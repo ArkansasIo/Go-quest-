@@ -290,12 +290,12 @@ export class RoamingState extends BaseState {
     // Extended menus, button-code secrets and hidden discoveries
 
     showGearMenu() {
-        this.extMenu = new ExtMenu(this.game, this.extMenus.gearRoot());
+        this.extMenu = new ExtMenu(this.game, this.extMenus.hubRoot());
         this.setSubstate('EXT_MENU');
     }
 
     showMoreMenu() {
-        this.extMenu = new ExtMenu(this.game, this.extMenus.moreRoot());
+        this.extMenu = new ExtMenu(this.game, this.extMenus.hubRoot());
         this.setSubstate('EXT_MENU');
     }
 

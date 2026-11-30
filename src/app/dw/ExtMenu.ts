@@ -93,18 +93,17 @@ export class ExtMenu {
         const tileSize = game.getTileSize();
         const depth = this.stack.indexOf(entry);
         let x: number;
-        let y: number;
+        const y = tileSize / 2;
         let w: number;
         if (depth === 0) {
-            // Root menu: a narrow vertical panel down the right side
-            w = Math.min(game.getWidth() - tileSize, tileSize * 9.5);
-            x = game.getWidth() - w - tileSize / 2;
-            y = tileSize / 2;
+            // Persistent left-side navigation rail, sized to leave room for content.
+            w = Math.min(game.getWidth() * 0.42, tileSize * 9.5);
+            x = tileSize / 2;
         } else {
-            // Submenus open over the screen, stepping in as they nest
-            x = tileSize / 2 + (depth - 1) * tileSize / 2;
-            y = tileSize / 2 + (depth - 1) * tileSize / 2;
-            w = game.getWidth() - tileSize - (depth - 1) * tileSize;
+            // Keep the current submenu beside the rail; deeper pages replace this panel.
+            const railWidth = Math.min(game.getWidth() * 0.42, tileSize * 9.5);
+            x = tileSize / 2 + railWidth + tileSize / 3;
+            w = game.getWidth() - x - tileSize / 2;
         }
         const h = Math.min(game.getHeight() - y - tileSize / 2, (items.length + 2) * 18 * game.scale);
         const bubble = new ChoiceBubble<MenuItem>(game, x, y, w, h, items,
@@ -173,8 +172,10 @@ export class ExtMenu {
         if (this.closed) {
             return;
         }
-        // Paint only the top two menus to keep the small screen readable
-        const visible = this.stack.slice(-2);
+        // Keep the root rail visible on every page, alongside the active submenu.
+        const root = this.stack[0];
+        const active = this.stack[this.stack.length - 1];
+        const visible = active && active !== root ? [ root, active ] : root ? [ root ] : [];
         visible.forEach((entry) => entry.bubble?.paint(ctx));
         this.info?.paint(ctx);
     }

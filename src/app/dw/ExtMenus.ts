@@ -66,6 +66,40 @@ export class ExtMenus {
     }
 
     // =====================================================================
+    // ADVENTURER HUB
+
+    /** One MMORPG-style hub that exposes the existing systems from a single entry point. */
+    hubRoot(): MenuNodeFactory {
+        return () => ({
+            title: 'ADVENTURER',
+            items: [
+                item('CHARACTER', () => this.characterMenu()),
+                item('GEAR & INVENTORY', () => this.gearRoot()),
+                item('WORLD & TRAVEL', () => () => ({
+                    title: 'WORLD & TRAVEL',
+                    items: [
+                        item('WORLD ATLAS', () => this.atlasMenu()),
+                        item(`WORLD TIER ${this.ext.save.worldTier}`, () => this.worldTierMenu()),
+                        item('MOUNTS', () => this.mountsMenu()),
+                        item('INSTANCES & BOSSES', () => this.adventureMenu()),
+                    ],
+                })),
+                item('QUESTS & JOURNAL', () => this.journalMenu()),
+                item('CRAFTING', () => () => ({
+                    title: 'CRAFTING',
+                    items: [
+                        item('PROFESSIONS', () => this.professionsMenu()),
+                        item('SUPPLIES', () => this.suppliesMenu()),
+                    ],
+                })),
+                item('SOCIAL & COMPANIONS', () => this.companionMenu()),
+                item('SEASON & EVENTS', () => this.seasonMenu()),
+                item('MORE SYSTEMS', () => this.moreRoot()),
+            ],
+        });
+    }
+
+    // =====================================================================
     // GEAR
 
     gearRoot(): MenuNodeFactory {
