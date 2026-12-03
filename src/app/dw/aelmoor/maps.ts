@@ -241,6 +241,12 @@ const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
             talks[p.name] = () => say(...p.lines);
         }
     });
+    const guardSpot = plan.plaza[town.people.length + 1];
+    if (guardSpot && b.isFree(guardSpot.row, guardSpot.col)) {
+        b.npcs.push({ name: 'town_guard', type: 'soldier_red', row: guardSpot.row, col: guardSpot.col,
+            wanders: false, behavior: 'guard', detectionRadius: 5, dir: 'south' });
+        talks.town_guard = () => say('The town watch keeps the roads safe.', 'Stay within the lantern light, traveller.');
+    }
     placeBanker(b, plan.plaza[town.people.length] ?? freeNeighbour(b, plan.entry), talks);
     b.properties.logicFile = town.map;
     b.properties.music = town.music === 'MUSIC_TOWN' ? townTrack(town.theme) : town.music;
@@ -353,7 +359,7 @@ const buildGatehall = (game: DwGame): GeneratedMap => {
         [ 'trial_warden', 'stonekin', 'trial' ], [ 'tower_warden', 'elder', 'tower' ],
     ];
     wardens.forEach(([ name, type, kind ], i) => {
-        b.npcs.push({ name, type, row: 6, col: 6 + i * 6, wanders: false });
+        b.npcs.push({ name, type, row: 6, col: 6 + i * 6, wanders: false, behavior: 'guard', detectionRadius: 6 });
     });
     b.npcs.push({ name: 'gate_keeper', type: 'priest', row: 12, col: 10, wanders: false });
     b.npcs.push({ name: 'riftkeeper', type: 'noble', row: 16, col: 6, wanders: false });

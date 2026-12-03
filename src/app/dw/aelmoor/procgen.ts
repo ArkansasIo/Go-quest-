@@ -100,6 +100,8 @@ export interface NpcSpec {
     wanders?: boolean;
     dir?: string;
     range?: string;
+    behavior?: 'stationary' | 'wander' | 'guard' | 'patrol' | 'flee';
+    detectionRadius?: number;
 }
 
 export interface ChestSpec {
@@ -187,7 +189,9 @@ export class MapBuilder {
             ...this.npcs.map((n) => ({
                 id: id++, name: n.name, type: 'npc', x: n.col * ts, y: n.row * ts, width: ts, height: ts, rotation: 0, visible: true,
                 properties: [ prop('type', n.type.toLowerCase()), prop('wanders', n.wanders ? 'true' : 'false'),
-                    ...n.dir ? [ prop('dir', n.dir) ] : [], ...n.range ? [ prop('range', n.range) ] : [] ],
+                    ...n.dir ? [ prop('dir', n.dir) ] : [], ...n.range ? [ prop('range', n.range) ] : [],
+                    ...n.behavior ? [ prop('behavior', n.behavior) ] : [],
+                    ...n.detectionRadius !== undefined ? [ prop('detectionRadius', n.detectionRadius) ] : [] ],
             })),
             ...this.chests.map((c) => ({
                 id: id++, name: c.name, type: 'chest', x: c.col * ts, y: c.row * ts, width: ts, height: ts, rotation: 0, visible: true,

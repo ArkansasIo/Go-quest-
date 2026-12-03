@@ -15,6 +15,7 @@ import {
 import { Hero } from './Hero';
 import { Shield } from './Shield';
 import { Npc } from './Npc';
+import type { NpcBehavior } from './systems/npcTactics';
 import { Armor } from './Armor';
 import { Weapon } from './Weapon';
 import { Direction } from './Direction';
@@ -699,6 +700,7 @@ export class DwGame extends Game {
             const npc = new Npc(this, {
                 name: extra.spec.name, type: getNpcType(extra.spec.type), direction: Direction.SOUTH,
                 wanders: !!extra.spec.wanders, mapRow: spot.row, mapCol: spot.col,
+                behavior: extra.spec.behavior, detectionRadius: extra.spec.detectionRadius,
             });
             map.npcs.push(npc);
             map.getLayer('collisionLayer').setData(spot.row, spot.col, 1);
@@ -1370,6 +1372,8 @@ export class DwGame extends Game {
         return new Npc(this, {
             name, type, direction: dir,
             range, wanders, mapRow: row, mapCol: col,
+            behavior: getProperty(obj, 'behavior', '') as NpcBehavior || undefined,
+            detectionRadius: Number(getProperty(obj, 'detectionRadius', '5')),
         });
     }
 
