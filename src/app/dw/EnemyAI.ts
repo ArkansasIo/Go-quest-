@@ -1,7 +1,8 @@
 import { Utils } from 'gtp';
 import { Hero } from './Hero';
 import { Enemy } from './Enemy';
-import { chooseEnemyTactic, EnemyTacticProfile } from './systems/enemyTactics';
+import { chooseEnemyTactic } from './systems/enemyTactics';
+import type { EnemyTacticProfile } from './systems/enemyTactics';
 
 type AiMap = Record<string, EnemyAiFunc>;
 
