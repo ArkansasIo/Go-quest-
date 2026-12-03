@@ -557,7 +557,7 @@ export class DwGame extends Game {
         }
         const talks: Record<string, NpcTextGenerator> = {};
         const conditions: Record<string, (game: DwGame) => boolean> = {};
-        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldBossNpcs() ] : [] ];
+        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldNpcs() ] : [] ];
         for (const extra of extras) {
             const spot = extra.place.kind === 'far' ? this.findFarTile(map) : this.findFreeTile(map, extra.place.row, extra.place.col);
             if (!spot) {

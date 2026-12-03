@@ -14,6 +14,8 @@ import { SETTLEMENTS } from './systems/world';
 import { paragonGrowth } from './systems/progression';
 import { NpcTextGenerator } from './mapLogic/AbstractMapLogic';
 import { WorkshopState, workshopOf } from './aelmoor/story';
+import { gatePortals } from './aelmoor/atlas';
+import { gateMapName, gateUnlockLevel } from './aelmoor/gates';
 import { timeOfDay } from './aelmoor/features';
 import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
 import {
@@ -429,8 +431,37 @@ export class Workshop {
 
     // ------------------------------------------------------------------------------ world bosses
 
+    /** Zone bosses, arch-bosses and instance gate wardens standing in the overworld. */
+    overworldNpcs(): OverworldBossNpc[] {
+        return [ ...this.overworldBossNpcs(), ...this.gateWardenNpcs() ];
+    }
+
+    /** One instance gate per zone: a warden who sends the hero into the dungeon, raid or trial. */
+    private gateWardenNpcs(): OverworldBossNpc[] {
+        return gatePortals().map(({ gate, row, col }) => ({
+            spec: { name: `gate_${gate.id}`, type: gate.kind === 'raid' ? 'soldier_red' : gate.kind === 'trial' ? 'stonekin' : 'gatekeeper', wanders: false },
+            place: { kind: 'near' as const, row, col },
+            talk: (game: DwGame) => {
+                const need = gateUnlockLevel(gate);
+                const done = game.story.flags.includes(`inst:${gate.id}`);
+                if (game.hero.level < need) {
+                    return [ { text: `Behind me lies ${gate.name}, a ${gate.kind} of level ${gate.level}. Return at level ${need}.` } ];
+                }
+                return [
+                    { text: `${gate.name}: a ${gate.kind} of level ${gate.level}${gate.kind === 'trial' ? '' : `, ${gate.floors} floors`}.${done ? ' Thou hast cleared it before.' : ''}` },
+                    { text: 'The gate is open. In thou goest!', action: () => {
+                        game.queueAfterTalk(() => {
+                            game.loadMapAtEntry(gateMapName(gate, 1));
+                        });
+                    } },
+                ];
+            },
+            visible: () => true,
+        }));
+    }
+
     /** Zone bosses and arch-bosses standing in the overworld. */
-    overworldBossNpcs(): OverworldBossNpc[] {
+    private overworldBossNpcs(): OverworldBossNpc[] {
         const npcs: OverworldBossNpc[] = zoneBosses().map((boss) => ({
             spec: { name: boss.id, type: 'boss_beast', wanders: false },
             place: { kind: 'near', row: boss.row, col: boss.col },

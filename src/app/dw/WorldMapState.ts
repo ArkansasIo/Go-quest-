@@ -1,8 +1,11 @@
 import { ImageUtils, InputManager, TiledLayer } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
-import { KINGDOMS, Landmark, REGIONS, SITES, ZONES, biomeForTile, getLandmarks, getRegion, kingdomForRegion, landmarkForMap } from './systems/world';
+import { KINGDOMS, REGIONS, ZONES, biomeForTile, getBiome, getRegion, kingdomForRegion, landmarkForMap } from './systems/world';
 import { hasFlag } from './aelmoor/story';
+import {
+    AtlasContext, CATEGORY_LABEL, MapPoi, POI_CATEGORIES, PoiCategory, atlasPois, atlasTotals, poiDiscovered, poiDone, poiStatus,
+} from './aelmoor/atlas';
 
 /** Map colours per biome, and for water / special tiles. */
 const BIOME_COLOR: Record<string, string> = {
@@ -16,20 +19,36 @@ const TILE_COLOR = new Map<number, string>([
 ]);
 const WATER = '#2a66ac';
 
-const KIND_COLOR: Record<string, string> = {
-    town: '#f8d66e', keep: '#f8d66e', dungeon: '#ff5a4a', shrine: '#fff4b0', tower: '#c4a8f0', gatehall: '#c4a8f0',
-    village: '#f0c060', cave: '#ff8a4a', mine: '#ff8a4a', crypt: '#ff8a4a', catacomb: '#ff8a4a', fort: '#9ad6ea', ruin: '#9ad6ea',
-    temple: '#9ad6ea', watchtower: '#c4a8f0', lighthouse: '#c4a8f0', farm: '#9ad6ea', camp: '#9ad6ea',
+/** Marker colour and shape per category. */
+const MARKER: Record<PoiCategory, { color: string; shape: 'square' | 'triangle' | 'diamond' | 'tall' | 'cross' | 'circle' | 'ring' }> = {
+    town: { color: '#f8d66e', shape: 'square' },
+    dungeon: { color: '#ff5a4a', shape: 'triangle' },
+    raid: { color: '#ff9a2a', shape: 'diamond' },
+    trial: { color: '#7ae0ff', shape: 'diamond' },
+    tower: { color: '#c4a8f0', shape: 'tall' },
+    boss: { color: '#ff3a8a', shape: 'cross' },
+    shrine: { color: '#fff4b0', shape: 'circle' },
+    site: { color: '#9ad6a0', shape: 'square' },
+    hub: { color: '#d8b8ff', shape: 'ring' },
 };
 
 const KINGDOM_TINT = [ 'rgba(216,176,72,0.28)', 'rgba(150,160,190,0.30)', 'rgba(90,140,80,0.30)', 'rgba(80,150,220,0.28)',
     'rgba(230,100,50,0.28)', 'rgba(180,140,240,0.28)' ];
 
-type MapView = 'REGIONS' | 'KINGDOMS' | 'ZONES';
+type MapView = 'REGIONS' | 'KINGDOMS' | 'ZONES' | 'BIOMES';
+const VIEWS: MapView[] = [ 'REGIONS', 'KINGDOMS', 'ZONES', 'BIOMES' ];
+
+/** ALL, then each category. */
+type Filter = 'ALL' | PoiCategory;
+const FILTERS: Filter[] = [ 'ALL', ...POI_CATEGORIES ];
 
 /**
- * The world map: the whole overworld at a glance, region names, every landmark the hero
- * has seen, and where the hero is. Up/down cycles through landmarks; any other key closes.
+ * The world map: the whole overworld, with region, kingdom, zone and biome views. It marks
+ * every place the hero has found (towns, dungeons, raids, trials, towers, bosses, shrines,
+ * other sites and the Gatehall), with a legend and each place's status.
+ *
+ * LEFT/RIGHT picks what to show, UP/DOWN steps through those places, Z changes the view,
+ * X closes.
  */
 export class WorldMapState extends BaseState {
 
@@ -40,20 +59,23 @@ export class WorldMapState extends BaseState {
     private oy = 0;
     private time = 0;
     private selected = -1;
-    private readonly known: Landmark[];
+    private filter = 0;
+    private readonly ctx: AtlasContext;
+    private readonly pois: MapPoi[];
     private readonly heroPos: { row: number; col: number };
     private readonly regionCenters: { name: string; row: number; col: number; visited: boolean }[] = [];
     private view: MapView = 'REGIONS';
     private kingdomCanvas?: HTMLCanvasElement;
     private zoneCanvas?: HTMLCanvasElement;
+    private biomeCanvas?: HTMLCanvasElement;
 
     constructor(game: DwGame, returnTo: BaseState) {
         super(game);
         this.returnTo = returnTo;
         const story = game.story;
+        this.ctx = { flags: story.flags, shrines: story.shrines, towerFloor: story.towerFloor, heroLevel: game.hero.level };
+        this.pois = atlasPois().filter((p) => poiDiscovered(p, this.ctx));
         const visited = (region: string) => hasFlag(story, `visit:${region}`);
-        this.known = [ ...getLandmarks(), ...SITES.map((x): Landmark => ({ name: x.name, kind: x.kind as Landmark['kind'], region: x.region,
-            row: x.row, col: x.col, map: x.map })) ].filter((l) => visited(l.region));
         const map = game.getMap();
         if (map.name === 'overworld') {
             this.heroPos = { row: game.hero.mapRow, col: game.hero.mapCol };
@@ -62,6 +84,13 @@ export class WorldMapState extends BaseState {
             this.heroPos = lm ? { row: lm.row, col: lm.col } : { row: 51, col: 50 };
         }
         this.buildCanvas(visited);
+    }
+
+    /** Places shown under the current filter, by level then name. */
+    private shown(): MapPoi[] {
+        const f = FILTERS[this.filter];
+        return this.pois.filter((p) => f === 'ALL' || p.category === f)
+            .sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name));
     }
 
     private buildCanvas(visited: (region: string) => boolean) {
@@ -81,19 +110,26 @@ export class WorldMapState extends BaseState {
         this.oy = 26;
         const canvas = ImageUtils.createCanvas(w * this.scale, h * this.scale);
         const ctx = canvas.getContext('2d')!;
+        const bc = ImageUtils.createCanvas(w * this.scale, h * this.scale);
+        const bctx = bc.getContext('2d')!;
         const sums = new Map<number, { r: number; c: number; n: number }>();
         for (let r = 0; r < h; r++) {
             for (let c = 0; c < w; c++) {
                 const t = tiles.getData(r, c) - 1;
                 const z = zones ? zones.getData(r, c) : 0;
                 const regionIdx = z > 0 ? z - 434 : -1;
-                let color = TILE_COLOR.get(t) ?? (t >= 48 && t <= 71 ? WATER : BIOME_COLOR[biomeForTile(t) ?? ''] ?? WATER);
+                const biome = biomeForTile(t);
+                let color = TILE_COLOR.get(t) ?? (t >= 48 && t <= 71 ? WATER : BIOME_COLOR[biome ?? ''] ?? WATER);
                 const region = REGIONS[regionIdx];
-                if (region && !visited(region.id)) {
+                const hidden = !!region && !visited(region.id);
+                if (hidden) {
                     color = '#1a1c28';
                 }
                 ctx.fillStyle = color;
                 ctx.fillRect(c * this.scale, r * this.scale, this.scale, this.scale);
+                // biome view: flat biome colours, no terrain detail
+                bctx.fillStyle = hidden ? '#1a1c28' : biome ? BIOME_COLOR[biome] : t >= 48 && t <= 71 ? WATER : color;
+                bctx.fillRect(c * this.scale, r * this.scale, this.scale, this.scale);
                 if (regionIdx >= 0) {
                     const sum = sums.get(regionIdx) ?? { r: 0, c: 0, n: 0 };
                     sum.r += r;
@@ -110,6 +146,7 @@ export class WorldMapState extends BaseState {
             }
         }
         this.mapCanvas = canvas;
+        this.biomeCanvas = bc;
         // kingdom tint overlay and zone border overlay
         const kc = ImageUtils.createCanvas(w * this.scale, h * this.scale);
         const kctx = kc.getContext('2d')!;
@@ -145,16 +182,97 @@ export class WorldMapState extends BaseState {
         this.time += delta;
         const im: InputManager = this.game.inputManager;
         if (this.game.actionKeyPressed()) {
-            this.view = this.view === 'REGIONS' ? 'KINGDOMS' : this.view === 'KINGDOMS' ? 'ZONES' : 'REGIONS';
+            this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length];
             return;
         }
-        if (im.down(true) || im.right(true)) {
-            this.selected = this.known.length ? (this.selected + 1) % this.known.length : -1;
-        } else if (im.up(true) || im.left(true)) {
-            this.selected = this.known.length ? (this.selected - 1 + this.known.length) % this.known.length : -1;
+        const count = this.shown().length;
+        if (im.right(true)) {
+            this.filter = (this.filter + 1) % FILTERS.length;
+            this.selected = -1;
+        } else if (im.left(true)) {
+            this.filter = (this.filter - 1 + FILTERS.length) % FILTERS.length;
+            this.selected = -1;
+        } else if (im.down(true)) {
+            this.selected = count ? (this.selected + 1) % count : -1;
+        } else if (im.up(true)) {
+            this.selected = count ? (this.selected - 1 + count) % count : -1;
         } else if (this.game.cancelKeyPressed() || im.enter(true)) {
             this.game.setState(this.returnTo);
         }
+    }
+
+    private drawMarker(ctx: CanvasRenderingContext2D, poi: MapPoi, x: number, y: number, size: number) {
+        const m = MARKER[poi.category];
+        const big = poi.kind === 'ARCH-BOSS' || poi.category === 'raid' ? size * 1.3 : size;
+        const h = big / 2;
+        ctx.fillStyle = m.color;
+        ctx.strokeStyle = poiDone(poi, this.ctx) ? '#7dff7d' : '#000';
+        ctx.lineWidth = Math.max(1, size / 4);
+        ctx.beginPath();
+        switch (m.shape) {
+            case 'triangle':
+                ctx.moveTo(x, y - h);
+                ctx.lineTo(x + h, y + h);
+                ctx.lineTo(x - h, y + h);
+                break;
+            case 'diamond':
+                ctx.moveTo(x, y - h);
+                ctx.lineTo(x + h, y);
+                ctx.lineTo(x, y + h);
+                ctx.lineTo(x - h, y);
+                break;
+            case 'tall':
+                ctx.rect(x - h / 2, y - h * 1.2, h, h * 2.4);
+                break;
+            case 'circle':
+            case 'ring':
+                ctx.arc(x, y, h, 0, Math.PI * 2);
+                break;
+            case 'cross':
+                ctx.moveTo(x - h, y - h);
+                ctx.lineTo(x + h, y + h);
+                ctx.moveTo(x + h, y - h);
+                ctx.lineTo(x - h, y + h);
+                ctx.lineWidth = Math.max(2, size / 2.5);
+                ctx.strokeStyle = '#000';
+                ctx.stroke();
+                ctx.lineWidth = Math.max(1, size / 4);
+                ctx.strokeStyle = poiDone(poi, this.ctx) ? '#7dff7d' : m.color;
+                ctx.stroke();
+                return;
+            default:
+                ctx.rect(x - h, y - h, big, big);
+        }
+        ctx.closePath();
+        if (m.shape === 'ring') {
+            ctx.lineWidth = Math.max(2, size / 3);
+            ctx.strokeStyle = m.color;
+            ctx.stroke();
+            return;
+        }
+        ctx.fill();
+        ctx.stroke();
+    }
+
+    private drawLegend(ctx: CanvasRenderingContext2D) {
+        const s = this.scale;
+        const margin = this.ox - 4;
+        if (margin < 50) {
+            return;
+        }
+        const x = this.ox + (this.mapCanvas?.width ?? 0) + 6;
+        ctx.save();
+        ctx.font = `bold ${Math.max(8, 4 * s)}px sans-serif`;
+        ctx.textBaseline = 'middle';
+        POI_CATEGORIES.forEach((c, i) => {
+            const y = this.oy + 10 + i * Math.max(16, 7 * s);
+            const active = FILTERS[this.filter] === 'ALL' || FILTERS[this.filter] === c;
+            ctx.globalAlpha = active ? 1 : 0.35;
+            this.drawMarker(ctx, { id: '', name: '', category: c, kind: '', row: 0, col: 0 }, x + 5, y, Math.max(6, 3 * s));
+            ctx.fillStyle = '#e8e2d0';
+            ctx.fillText(CATEGORY_LABEL[c].replace('OTHER SITES', 'OTHER'), x + 13, y);
+        });
+        ctx.restore();
     }
 
     override render(ctx: CanvasRenderingContext2D) {
@@ -167,27 +285,74 @@ export class WorldMapState extends BaseState {
             game.drawString('No map.', 20, 60);
             return;
         }
-        ctx.drawImage(this.mapCanvas, this.ox, this.oy);
+        ctx.drawImage(this.view === 'BIOMES' && this.biomeCanvas ? this.biomeCanvas : this.mapCanvas, this.ox, this.oy);
         const s = this.scale;
         if (this.view === 'KINGDOMS' && this.kingdomCanvas) {
             ctx.drawImage(this.kingdomCanvas, this.ox, this.oy);
         } else if (this.view === 'ZONES' && this.zoneCanvas) {
             ctx.drawImage(this.zoneCanvas, this.ox, this.oy);
         }
+        this.drawLabels(ctx);
+        const shown = this.shown();
+        shown.forEach((poi, i) => {
+            if (i !== this.selected) {
+                this.drawMarker(ctx, poi, this.ox + poi.col * s, this.oy + poi.row * s, Math.max(5, s * 2));
+            }
+        });
+        const sel = shown[this.selected];
+        if (sel) {
+            const x = this.ox + sel.col * s;
+            const y = this.oy + sel.row * s;
+            this.drawMarker(ctx, sel, x, y, Math.max(8, s * 4));
+            if (Math.floor(this.time / 250) % 2 === 0) {
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x - s * 4, y - s * 4, s * 8, s * 8);
+            }
+        }
+        // the hero blinks
+        if (Math.floor(this.time / 300) % 2 === 0) {
+            const x = this.ox + this.heroPos.col * s;
+            const y = this.oy + this.heroPos.row * s;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x - s * 2, y - s * 2, s * 4, s * 4);
+        }
+        this.drawLegend(ctx);
+        this.drawPanel(shown, sel);
+    }
+
+    private drawLabels(ctx: CanvasRenderingContext2D) {
+        const s = this.scale;
         ctx.save();
         ctx.font = `bold ${Math.max(9, 5 * s)}px sans-serif`;
         ctx.textAlign = 'center';
-        const labels = this.view === 'ZONES' ?
-            ZONES.filter((z) => z.row !== undefined).map((z) => ({ name: z.name, row: z.row!, col: z.col!,
-                visited: this.game.story.flags.includes(`zone:${z.index}`) })) :
-            this.view === 'KINGDOMS' ? KINGDOMS.map((k) => {
+        let labels: { name: string; row: number; col: number; visited: boolean }[];
+        if (this.view === 'ZONES') {
+            ctx.font = `bold ${Math.max(7, 3 * s)}px sans-serif`;
+            labels = ZONES.filter((z) => z.row !== undefined).map((z) => ({ name: z.name, row: z.row!, col: z.col!,
+                visited: this.game.story.flags.includes(`zone:${z.index}`) }));
+        } else if (this.view === 'KINGDOMS') {
+            labels = KINGDOMS.map((k) => {
                 const centers = this.regionCenters.filter((rc) => k.regions.some((r) => getRegion(r)?.name === rc.name));
                 return { name: k.name.replace(/^(KINGDOM|PRINCIPALITY) OF /, '').replace('FREE PORTS OF ', ''),
                     row: centers.reduce((a, c) => a + c.row, 0) / Math.max(1, centers.length),
                     col: centers.reduce((a, c) => a + c.col, 0) / Math.max(1, centers.length), visited: centers.some((c) => c.visited) };
-            }) : this.regionCenters;
-        if (this.view === 'ZONES') {
-            ctx.font = `bold ${Math.max(7, 3 * s)}px sans-serif`;
+            });
+        } else if (this.view === 'BIOMES') {
+            ctx.font = `bold ${Math.max(7, 3.5 * s)}px sans-serif`;
+            const byBiome = new Map<string, { r: number; c: number; n: number; visited: boolean }>();
+            for (const z of ZONES.filter((zz) => zz.row !== undefined)) {
+                const b = byBiome.get(z.biome) ?? { r: 0, c: 0, n: 0, visited: false };
+                b.r += z.row!;
+                b.c += z.col!;
+                b.n++;
+                b.visited ||= this.game.story.flags.includes(`zone:${z.index}`);
+                byBiome.set(z.biome, b);
+            }
+            labels = [ ...byBiome.entries() ].map(([ id, b ]) => ({ name: getBiome(id)?.name ?? id, row: b.r / b.n, col: b.c / b.n, visited: b.visited }));
+        } else {
+            labels = this.regionCenters;
         }
         for (const rc of labels) {
             const x = this.ox + rc.col * s;
@@ -200,33 +365,39 @@ export class WorldMapState extends BaseState {
             ctx.fillText(label, x, y);
         }
         ctx.restore();
-        this.known.forEach((lm, i) => {
-            const x = this.ox + lm.col * s;
-            const y = this.oy + lm.row * s;
-            const size = i === this.selected ? s * 3 : s * 2;
-            ctx.fillStyle = '#000';
-            ctx.fillRect(x - size / 2 - 1, y - size / 2 - 1, size + 2, size + 2);
-            ctx.fillStyle = KIND_COLOR[lm.kind] ?? '#fff';
-            ctx.fillRect(x - size / 2, y - size / 2, size, size);
-        });
-        // the hero blinks
-        if (Math.floor(this.time / 300) % 2 === 0) {
-            const x = this.ox + this.heroPos.col * s;
-            const y = this.oy + this.heroPos.row * s;
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(x - s * 2, y - s * 2, s * 4, s * 4);
-        }
-        const bottom = this.oy + this.mapCanvas.height + 6;
-        const sel = this.known[this.selected];
-        if (sel) {
-            const region = getRegion(sel.region);
-            game.drawString(`${sel.name.substring(0, 22)} (${sel.kind.toUpperCase()})`.substring(0, 33), 10, bottom);
-            game.drawString(`${region?.name ?? ''}  LV ${region?.levels.join('-') ?? ''}`, 10, bottom + game.stringHeight() + 4);
+    }
+
+    private drawPanel(shown: MapPoi[], sel: MapPoi | undefined) {
+        const game = this.game;
+        const lh = game.stringHeight() + 4;
+        let y = this.oy + (this.mapCanvas?.height ?? 0) + 6;
+        const f = FILTERS[this.filter];
+        if (f === 'ALL') {
+            const totals = atlasTotals(atlasPois(), this.ctx);
+            game.drawString(`<ALL PLACES> ${shown.length} FOUND`, 10, y);
+            y += lh;
+            if (!sel) {
+                game.drawString(`DUNG ${totals.dungeon.found}/${totals.dungeon.total} RAID ${totals.raid.found}/${totals.raid.total} BOSS ${totals.boss.done}/${totals.boss.total}`.substring(0, 34), 10, y);
+            }
         } else {
-            game.drawString('ARROWS: PLACES  Z: VIEW  X: CLOSE', 10, bottom);
-            const zonesSeen = game.story.flags.filter((f) => f.startsWith('zone:')).length;
-            game.drawString(`PAGES ${game.story.pages.length}/12  ZONES ${zonesSeen}/${ZONES.length}`, 10, bottom + game.stringHeight() + 4);
+            const all = atlasPois().filter((p) => p.category === f);
+            const done = shown.filter((p) => poiDone(p, this.ctx)).length;
+            game.drawString(`<${CATEGORY_LABEL[f]}> ${shown.length}/${all.length} FOUND${done ? ` ${done} DONE` : ''}`.substring(0, 34), 10, y);
+            y += lh;
+        }
+        if (sel) {
+            game.drawString(sel.name.substring(0, 34), 10, y);
+            y += lh;
+            const region = sel.region ? getRegion(sel.region)?.name ?? '' : '';
+            const status = poiStatus(sel, this.ctx);
+            game.drawString(`${sel.kind}${sel.level ? ` LV${sel.level}` : ''}${status ? `  ${status}` : ''}`.substring(0, 34), 10, y);
+            y += lh;
+            game.drawString((sel.zone ? sel.zone.name : region).substring(0, 34), 10, y);
+        } else {
+            y += f === 'ALL' ? lh : 0;
+            game.drawString('LEFT/RIGHT SHOW  UP/DOWN PLACE', 10, y);
+            y += lh;
+            game.drawString(`Z VIEW  X CLOSE  PAGES ${game.story.pages.length}/12`, 10, y);
         }
     }
 }
