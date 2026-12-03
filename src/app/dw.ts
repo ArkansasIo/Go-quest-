@@ -3,6 +3,7 @@
  */
 import { DwGame } from './dw/DwGame';
 import { LoadingState } from './dw/LoadingState';
+import { BUILD_DATE, DEVELOPER, ENGINE_NAME, ENGINE_VERSION, GAME_TITLE, versionLabel } from './dw/version';
 
 const SCALE = 2;
 const tileSize: number = 16 * SCALE;
@@ -12,8 +13,14 @@ const CANVAS_HEIGHT: number = tileSize * 15;
 const game = new DwGame({ parent: 'parent', scale: SCALE, width: CANVAS_WIDTH, height: CANVAS_HEIGHT,
     keyRefreshMillis: 300, targetFps: 60 });
 game.setState(new LoadingState(game));
+const buildInfo = document.getElementById('build-info');
+if (buildInfo) {
+    buildInfo.textContent = versionLabel();
+}
 // Expose the game for automated play-testing (?debug in the URL)
 if (new URLSearchParams(window.location.search).has('debug')) {
     (window as unknown as { aelmoorGame: DwGame }).aelmoorGame = game;
 }
 game.start();
+
+console.info(`${GAME_TITLE} ${versionLabel()} - ${DEVELOPER} - ${ENGINE_NAME} ${ENGINE_VERSION} - built ${BUILD_DATE}`);

@@ -2,6 +2,7 @@ import { Delay, Image, InputManager } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { InitialMenuState } from './InitialMenuState';
+import { DEVELOPER, ENGINE_NAME, versionLabel } from './version';
 
 export class TitleScreenState extends BaseState {
     private delay?: Delay;
@@ -81,6 +82,18 @@ export class TitleScreenState extends BaseState {
         ctx.fillText('THE EMBER CODEX', width / 2, 77);
         ctx.restore();
 
+        // version, developer and engine along the bottom edge
+        ctx.save();
+        ctx.font = '10px Georgia, "Times New Roman", serif';
+        ctx.fillStyle = 'rgba(240, 217, 162, 0.85)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+        ctx.shadowBlur = 3;
+        ctx.textAlign = 'left';
+        ctx.fillText(versionLabel(), 6, height - 5);
+        ctx.textAlign = 'right';
+        ctx.fillText(`(c) ${DEVELOPER} - ${ENGINE_NAME}`, width - 6, height - 5);
+        ctx.restore();
+
         if (!game.audio.isInitialized()) {
             ctx.save();
             ctx.textAlign = 'center';
@@ -97,7 +110,7 @@ export class TitleScreenState extends BaseState {
             ctx.fillStyle = '#fff1c6';
             ctx.shadowColor = 'rgba(255, 180, 62, 0.9)';
             ctx.shadowBlur = 10;
-            ctx.fillText('PRESS ENTER TO BEGIN', width / 2, height - 18);
+            ctx.fillText('PRESS ENTER TO BEGIN', width / 2, height - 22);
             ctx.restore();
         }
     }

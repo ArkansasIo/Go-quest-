@@ -5,6 +5,7 @@
 import { DwGame } from './DwGame';
 import { HERB } from './Item';
 import { WorkshopMenus } from './WorkshopMenus';
+import { aboutLines } from './version';
 import { QuestMenus } from './QuestMenus';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
@@ -115,6 +116,7 @@ export class ExtMenus {
                     (this.game.state as unknown as { showControls?: () => void }).showControls?.();
                     return 'close';
                 }),
+                item('ABOUT & VERSION', () => info('ABOUT', ...aboutLines())),
             ],
         });
     }

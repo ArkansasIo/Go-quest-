@@ -1,6 +1,7 @@
 import { FadeOutInState, Image } from 'gtp';
 import { BaseState } from './BaseState';
 import { TitleScreenState } from './TitleScreenState';
+import { DEVELOPER, ENGINE_NAME, ENGINE_VERSION, versionLabel } from './version';
 
 const EPILOGUE: string[][] = [
     [ 'The twelfth page settled into the Ember Codex,', 'and the book remembered its fire.' ],
@@ -14,9 +15,18 @@ const CREDITS = [
     'LANTERNS OF AELMOOR',
     'THE EMBER CODEX',
     '',
-    'Built on DragonWarriorJS by bobbylight',
+    'A game by',
+    DEVELOPER,
+    '',
     'Aelmoor world, story and systems:',
-    'Endgame Studio',
+    DEVELOPER,
+    '',
+    `${ENGINE_NAME} ${ENGINE_VERSION}`,
+    'Built on DragonWarriorJS by bobbylight',
+    'and the gtp game library',
+    'Rules content: SRD 5.2.1 (CC BY 4.0)',
+    '',
+    versionLabel(),
     '',
     'Twelve pages recovered.',
     'Twelve tyrants fallen.',

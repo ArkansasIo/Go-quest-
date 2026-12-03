@@ -137,6 +137,7 @@ export class LoadingState extends BaseState {
             void game.assets.addJson('zone_tiles.json', 'res/maps/zone_tiles.json');
             void game.assets.addJson('area_tiles.json', 'res/maps/area_tiles.json');
             game.assets.addImage('font', 'res/font_8x9.png');
+            game.assets.addImage('arklightLogo', 'res/branding/arklight_logo.png');
             void game.assets.addJson('enemies', 'res/enemies.json');
             void game.assets.addJson('enemyTerritories', 'res/enemyTerritories.json');
             game.assets.addCanvas('enemiesImage', 'res/monsters.png');
