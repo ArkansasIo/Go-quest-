@@ -677,6 +677,9 @@ Thy gold increases by ${result.gold}.`;
         if (typeof game.worldEvents?.onVictory === 'function') {
             lines.push(...game.worldEvents.onVictory(o, game.currentRegion()));
         }
+        if (typeof game.skyreach?.onVictory === 'function') {
+            lines.push(...game.skyreach.onVictory(o));
+        }
         if (typeof game.community?.onVictory === 'function') {
             lines.push(...game.community.onVictory(o, game.currentRegion(), this.isBossFight() || !!o.zoneBoss || !!o.archBoss));
         }

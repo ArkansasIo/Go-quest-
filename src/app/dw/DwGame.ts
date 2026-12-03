@@ -50,6 +50,7 @@ import { RoamingEntityRange } from './RoamingEntity';
 import { Groups } from './Groups';
 import { WorldEvents } from './WorldEvents';
 import { Community } from './Community';
+import { Skyreach } from './Skyreach';
 import { AudioDirector, playSfx } from './AudioDirector';
 import { fieldTrack } from './aelmoor/soundtrack';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
@@ -138,6 +139,8 @@ export class DwGame extends Game {
     readonly worldEvents: WorldEvents;
     /** Guild, housing, mailbox and faction services. */
     readonly community: Community;
+    /** SKYREACH, the floating fortress, and the 18 world towers. */
+    readonly skyreach: Skyreach;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -167,6 +170,7 @@ export class DwGame extends Game {
         this.director = new AudioDirector(this.audio);
         this.worldEvents = new WorldEvents(this);
         this.community = new Community(this);
+        this.skyreach = new Skyreach(this);
         this.ext.externalMods = () => this.community.mods();
     }
 
@@ -519,7 +523,7 @@ export class DwGame extends Game {
     }
 
     /** The Riftkeeper's and Forgemaster's menus. */
-    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market' | 'bank') {
+    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market' | 'bank' | 'sky') {
         (this.state as unknown as { openWorkshopMenu?: (k: string) => void }).openWorkshopMenu?.(kind);
     }
 
@@ -701,7 +705,7 @@ export class DwGame extends Game {
         }
         const talks: Record<string, NpcTextGenerator> = {};
         const conditions: Record<string, (game: DwGame) => boolean> = {};
-        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldNpcs() ] : [],
+        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldNpcs(), ...this.skyreach.overworldNpcs() ] : [],
             ...TOWN_MAPS.includes(map.name) && map.name !== 'tantegelCastleUpstairs' ? [ this.bankerNpc(map) ] : [] ];
         for (const extra of extras) {
             const spot = extra.place.kind === 'far' ? this.findFarTile(map) : this.findFreeTile(map, extra.place.row, extra.place.col);
