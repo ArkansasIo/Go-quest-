@@ -1453,7 +1453,7 @@
   "name": "Ice Warden",
   "image": "IceWarden",
   "damagedImage": "IceWarden_damaged",
-  "ai": "armoredKnightAi",
+  "ai": "riftWardenAi",
   "dodge": 2,
   "resist": {
    "sleep": 6,
@@ -1477,7 +1477,7 @@
   "name": "Winter Wyrm",
   "image": "WinterWyrm",
   "damagedImage": "WinterWyrm_damaged",
-  "ai": "greenDragonAi",
+  "ai": "stormDrakeAi",
   "dodge": 2,
   "resist": {
    "sleep": 6,
@@ -1573,7 +1573,7 @@
   "name": "Vine Horror",
   "image": "VineHorror",
   "damagedImage": "VineHorror_damaged",
-  "ai": "druinlordAi",
+  "ai": "plagueCallerAi",
   "dodge": 2,
   "resist": {
    "sleep": 6,
@@ -1693,7 +1693,7 @@
   "name": "Barrow Wight",
   "image": "BarrowWight",
   "damagedImage": "BarrowWight_damaged",
-  "ai": "wraithKnightAi",
+  "ai": "voidLichAi",
   "dodge": 2,
   "resist": {
    "sleep": 7,
