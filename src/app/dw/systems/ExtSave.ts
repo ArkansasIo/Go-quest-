@@ -73,6 +73,8 @@ export interface ExtSave {
     instances: Record<string, InstanceRecord>;
     /** Raid id -> week key of the last clear. */
     lockouts: Record<string, string>;
+    /** Local faction reputation by faction id; online authority is not implemented here. */
+    factionReputation: Record<string, number>;
     activeRun?: InstanceRun;
 }
 
@@ -110,6 +112,7 @@ export const createExtSave = (now = new Date()): ExtSave => ({
     worldTier: 1,
     instances: {},
     lockouts: {},
+    factionReputation: {},
 });
 
 /**
@@ -124,6 +127,7 @@ export const migrateExtSave = (raw: Partial<ExtSave> | undefined, now = new Date
     merged.bossProgress = { ...fresh.bossProgress, ...raw.bossProgress ?? {} };
     merged.season = { ...fresh.season, ...raw.season ?? {} };
     merged.jobs = { ...fresh.jobs, ...raw.jobs ?? {} };
+    merged.factionReputation = { ...fresh.factionReputation, ...raw.factionReputation ?? {} };
     if (!merged.jobs[merged.job]) {
         merged.jobs[merged.job] = { level: 1, xp: 0 };
     }
