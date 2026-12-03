@@ -117,7 +117,7 @@ export class Npc extends RoamingEntity {
             return;
         }
 
-        if (!this.wanders && this.behavior !== 'flee') {
+        if (!this.wanders) {
             return;
         }
 
