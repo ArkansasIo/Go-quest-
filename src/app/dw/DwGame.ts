@@ -46,6 +46,7 @@ import { toLocationString, LocationString } from './LocationString';
 import { BaseState } from './BaseState';
 import { EnemyData } from './Enemy';
 import { RoamingEntityRange } from './RoamingEntity';
+import { Groups } from './Groups';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
 import { HiddenItem, HiddenItemType } from '@/app/dw/HiddenItem';
 import { Kol } from '@/app/dw/mapLogic/kol';
@@ -125,6 +126,7 @@ export class DwGame extends Game {
     readonly quests: QuestTracker;
     /** Valor, Honor, the market, trade codes and the arena. */
     readonly trading: Trading;
+    readonly groups: Groups;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -150,6 +152,7 @@ export class DwGame extends Game {
         this.workshop = new Workshop(this);
         this.quests = new QuestTracker(this);
         this.trading = new Trading(this);
+        this.groups = new Groups(this);
     }
 
     /**

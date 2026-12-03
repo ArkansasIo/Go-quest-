@@ -40,6 +40,9 @@ What's in the game, and how the world and content are generated, is described in
   and vendors with daily stock, selling and buyback ([docs](docs/INVENTORY_BANK_VENDORS.md))
 * Turn-based or real-time battles, stances, Fury and EMBER BURST, and 35 buffs, debuffs and
   conditions ([docs](docs/COMBAT_SYSTEMS.md))
+* Party and group play: an open-world party of 4 that follows thee on the map, a Group Finder,
+  friends, and 4-player dungeons, 6-player trials and towers, and 12-player raids with tanks,
+  healers, loot rolls and wipes ([docs](docs/PARTY_AND_GROUPS.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace

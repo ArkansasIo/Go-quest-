@@ -2,6 +2,24 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.3.0
+
+* **Open-world party:** travel with up to three allies. They follow thee on the map with
+  their own looks and gear, fight beside thee in every battle, and add 10% experience each.
+  Foes grow tougher to match.
+* **Group Finder:** a daily board of adventurers looking for a party (tanks, healers and
+  damage dealers), plus thy hired companions. QUICK PARTY fills a balanced party at once.
+* **Group content:** dungeons for 4 (or 6), trials and towers for 6 (or 4 or 12), and raids
+  for 12 (or 6). The finder seats 1-2 tanks, 1-3 healers and the rest damage dealers around
+  thy own role, with a ready check on item level.
+* **Group battles:** tanks draw the foe's attacks, healers mend thee and the group, damage
+  dealers strike every round, bosses cleave anyone who misses the mechanic. Allies can be
+  knocked out; if all fall thou fightest on alone. The battle screen shows every member's
+  health.
+* **Rewards:** Valor for each clear, a need/greed roll on the boss's drop with better rarity
+  in bigger groups, and adventurers who may become friends to invite again.
+* The other adventurers are simulated: the game runs in the browser with no server.
+
 ## 1.2.0
 
 * **Gear on the hero:** the map sprite now shows the worn weapon (shaped by weapon family:

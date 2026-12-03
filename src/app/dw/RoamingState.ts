@@ -1,6 +1,7 @@
 import { Delay, InputManager, Keys, TiledLayerData } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
+import { PartyTrail } from './PartyTrail';
 import { CommandBubble } from './CommandBubble';
 import { StatBubble } from './StatBubble';
 import { TextBubble } from './TextBubble';
@@ -97,10 +98,14 @@ export class RoamingState extends BaseState {
 
     private static hintShown = false;
 
+    /** The open-world party following the hero. */
+    private readonly partyTrail: PartyTrail;
+
     constructor(game: DwGame) {
 
         super(game);
 
+        this.partyTrail = new PartyTrail(game);
         this.commandBubble = new CommandBubble(game);
         this.statBubble = new StatBubble(this.game);
         this.stationaryTimer = new Delay({ millis: 1000 });
@@ -1288,6 +1293,10 @@ export class RoamingState extends BaseState {
 
         this.renderGlimmers(ctx);
 
+        if ((this.game.story as unknown) && typeof this.game.groups === 'object') {
+            this.partyTrail.track();
+            this.partyTrail.render(ctx, this.game.groups.party);
+        }
         this.game.hero.render(ctx);
 
         this.game.getMap().npcs.forEach((npc: Npc) => {

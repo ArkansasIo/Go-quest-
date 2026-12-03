@@ -16,6 +16,7 @@ import { JobAbility, MonsterJob, RACE_ABILITIES, availableAbilities, getJob, rol
 import { heroHit, incomingHit } from './systems/battleMath';
 import { Rng, defaultRng } from './systems/rng';
 import { StatMods, addMods, capMods } from './systems/stats';
+import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
 import { companionAssist, getCompanion } from './systems/companions';
 import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
@@ -114,6 +115,8 @@ export class BattleState extends BaseState {
     private dead = false;
 
     private readonly rng: Rng = defaultRng;
+    /** Party or group members fighting alongside the hero. */
+    private readonly groupMembers: GroupMember[] = [];
     private readonly options: BattleOptions;
     private readonly boss?: BossDef;
     private readonly monsterJob?: MonsterJob;
@@ -214,6 +217,13 @@ export class BattleState extends BaseState {
             e.gp = Math.round(e.gp * NIGHT_SCALE.rewards);
         }
 
+        // Party and group content: allies fight beside the hero, so foes are tougher
+        this.groupMembers = !options.arena && typeof game.groups?.battleMembers === 'function' ? game.groups.battleMembers(!!options.instance) : [];
+        if (this.groupMembers.length) {
+            const e = this.enemy;
+            e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * groupHpScale(this.groupMembers.length, this.isBossFight())));
+        }
+
         // Supplies used before battle, and racial starts
         for (const buff of ext.save.pendingBuffs) {
             this.heroEffects.apply(buff, 5, { pool: buff === 'barrier' ? 20 : undefined });
@@ -227,6 +237,10 @@ export class BattleState extends BaseState {
     private backToRoaming() {
         if (this.options.instance && !this.enemiesDead) {
             this.game.ext.abandonRun(); // Fled from an instance
+            this.game.groups?.runFailed(false);
+        }
+        if (!this.options.instance && this.groupMembers.length) {
+            reviveGroup(this.groupMembers);
         }
         this.game.audio.fadeOutMusic(this.game.musicForHere());
         this.game.setState(new RoamingState(this.game));
@@ -388,7 +402,7 @@ export class BattleState extends BaseState {
      * The companion acts, then the enemy takes its turn.
      */
     private afterHeroAction() {
-        if (this.companionTurn()) {
+        if (this.companionTurn() || this.groupTurn()) {
             this.defeatedEnemy();
             return;
         }
@@ -435,6 +449,47 @@ export class BattleState extends BaseState {
         }
     }
 
+    /**
+     * The party or group acts: damage dealers strike, healers mend. Returns whether the
+     * enemy died.
+     */
+    private groupTurn(): boolean {
+        const members = this.groupMembers;
+        if (!members.some((m) => m.hp > 0) || this.enemy.isDead()) {
+            return false;
+        }
+        const hero = this.game.hero;
+        const heroHit = Math.max(1, hero.computePhysicalAttackDamage(this.enemy));
+        const res = this.game.groups.round(members, heroHit, 0, this.isBossFight(), this.rng);
+        const lines = [ `Thy ${members.length > 3 ? 'group' : 'party'} strikes for ${res.damage}.` ];
+        if (res.heroHeal > 0) {
+            const before = hero.hp;
+            hero.incHp(res.heroHeal);
+            lines.push(`A healer mends thee for ${hero.hp - before}.`);
+        }
+        lines.push(...res.lines);
+        this.textBubble.addToConversation({ text: lines.join('\n') }, true);
+        return this.enemy.takeDamage(res.damage);
+    }
+
+    /** The foe goes after the party instead of the hero. */
+    private foeAttacksGroup() {
+        const strike = this.game.groups.strikeGroup(this.groupMembers, this.enemy.str, this.isBossFight(), this.rng);
+        const lines = [ `The ${this.enemy.name} attacks ${strike.target ?? 'thy group'}!`, ...strike.lines ];
+        if (groupWiped(this.groupMembers)) {
+            lines.push('Thy allies have fallen! Thou fightest on alone.');
+        }
+        lines.push(...this.endOfTurn());
+        if (this.enemy.isDead()) {
+            this.textBubble.addToConversation({ text: lines.join('\n') }, true);
+            this.defeatedEnemy();
+            return;
+        }
+        lines.push('Command?');
+        this.textBubble.addToConversation({ text: lines.join('\n') }, true);
+        this.commandExecuting = false;
+    }
+
     private defeatedEnemy() {
 
         this.enemiesDead = true;
@@ -465,17 +520,35 @@ Thy gold increases by ${result.gold}.`;
             this.textBubble.addToConversation({ text: line });
         });
 
+        // Open-world party: shared XP bonus
+        const members = this.groupMembers;
+        if (members.length && !this.options.instance) {
+            const bonus = Math.round(result.xp * partyXpBonus(members.length));
+            if (bonus > 0) {
+                this.game.hero.exp += bonus;
+                this.textBubble.addToConversation({ text: `Party bonus: ${bonus} experience.` });
+            }
+        }
+
         // Instance runs chain into the next fight
         if (this.options.instance && ext.save.activeRun) {
             const run = ext.advanceRun(this.game.party);
             run.lines.forEach((line) => {
                 this.textBubble.addToConversation({ text: line });
             });
+            if (members.length) {
+                this.game.groups.afterVictory(members, run.done, this.rng).forEach((text) => {
+                    this.textBubble.addToConversation({ text });
+                });
+            }
             const next = run.done ? undefined : ext.currentRunEncounter();
             if (next) {
                 this.textBubble.addToConversation({ text: `Onward: ${next.label}.` });
                 this.nextInstanceFight = next;
             }
+        }
+        if (members.length && !this.options.instance) {
+            this.game.groups.afterVictory(members, false, this.rng);
         }
         this.commandExecuting = false;
     }
@@ -608,6 +681,11 @@ Thy gold increases by ${result.gold}.`;
             lines.push('Command?');
             this.textBubble.addToConversation({ text: lines.join('\n') }, true);
             this.commandExecuting = false;
+            return;
+        }
+
+        if (this.groupMembers.length && this.game.groups.foeTargetsGroup(this.groupMembers, this.rng)) {
+            this.foeAttacksGroup();
             return;
         }
 
@@ -1077,6 +1155,16 @@ Thy gold increases by ${result.gold}.`;
         heroFx.slice(0, 6).forEach((d, i) => {
             label(d.name, left, top + 18 * sc + i * 6 * sc, d.kind === 'buff' ? '#9dff9d' : '#ff9d9d');
         });
+        if (this.groupMembers.length) {
+            const x0 = w - 78 * sc;
+            const y0 = top + 20 * sc + Math.min(6, heroFx.length) * 6 * sc;
+            label(groupHealthLine(this.groupMembers), x0, y0, '#9dd0ff');
+            this.groupMembers.slice(0, 12).forEach((m, i) => {
+                const y = y0 + 2 * sc + i * 5 * sc;
+                label(`${m.role === 'tank' ? 'T' : m.role === 'healer' ? 'H' : 'D'} ${m.name.substring(0, 9)}`, x0, y + 3 * sc, m.hp > 0 ? '#fff' : '#777');
+                bar(x0 + 44 * sc, y, 26 * sc, m.hp / m.maxHp * 100, m.hp > 0 ? '#5fd35f' : '#444');
+            });
+        }
         const foeFx = this.enemyEffects.list().map((e) => EFFECTS[e.id]).filter(Boolean);
         ctx.textAlign = 'center';
         label(foeFx.map((d) => d.name).join(' ').substring(0, 40), w / 2, enemyBottom - 11 * sc, '#ffb070');
@@ -1249,6 +1337,8 @@ Thy gold increases by ${result.gold}.`;
 
         if (this.dead && this.textBubble.isDone()) {
             game.ext.abandonRun();
+            game.groups?.runFailed(this.groupMembers.length > 0);
+            reviveGroup(this.groupMembers);
             game.setState(new DeadState(game, this));
             return;
         }
