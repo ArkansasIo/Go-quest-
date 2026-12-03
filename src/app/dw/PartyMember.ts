@@ -136,7 +136,7 @@ export class PartyMember extends RoamingEntity {
 
         const tileSize: number = this.game.getTileSize();
 
-        const ssRow = 0;
+        const ssRow = Math.max(0, Math.min(7, this.game.heroLook ?? 0));
         let ssCol = 0;
         switch (this.direction) {
             case Direction.NORTH:

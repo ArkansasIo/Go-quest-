@@ -23,7 +23,9 @@ What's in the game, and how the world and content are generated, is described in
   6 nightly field bosses, daily contracts and a bestiary with collection bonuses
 * Original tiles, character sprites, backdrops, chiptune soundtrack and sound effects, all
   regenerable from `tools/`
-* Rebindable hotkeys (K), hero naming, and a working save list (continue / erase)
+* Character creation (name, 15 races, 16 starting classes, 8 looks), 5 save slots, and a title
+  menu with Continue / New Game / Load Game / Delete Game
+* Rebindable hotkeys (K)
 
 ## The original DragonWarriorJS
 

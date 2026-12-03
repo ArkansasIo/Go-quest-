@@ -58,7 +58,7 @@ import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { TileLocation, placeDiscoveries } from '@/app/dw/systems/discoveries';
 import { defaultRng } from '@/app/dw/systems/rng';
 import { AbstractMapLogic, NpcTextGenerator } from '@/app/dw/mapLogic/AbstractMapLogic';
-import { getMapState } from '@/app/dw/AdventureLog';
+import { deleteAdventureLog, getMapState } from '@/app/dw/AdventureLog';
 import { StoryState, createStoryState, duskmoorOpen, migrateStoryState, MapPoint } from '@/app/dw/aelmoor/story';
 import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@/app/dw/aelmoor/maps';
 import {
@@ -119,6 +119,8 @@ export class DwGame extends Game {
     private readonly extraTalks = new Map<string, Record<string, NpcTextGenerator>>();
     private readonly npcConditions = new Map<string, Record<string, (game: DwGame) => boolean>>();
     private readonly allNpcs = new Map<string, Npc[]>();
+    /** Hero appearance (row of hero.png). */
+    heroLook = 0;
     /** Field hotkeys (remappable from the CONTROLS screen). */
     keybinds: Bindings = loadBindings();
 
@@ -874,6 +876,7 @@ export class DwGame extends Game {
         const hero: Hero = this.hero;
         const log = this.adventureLog.hero;
         hero.name = log.name;
+        this.heroLook = log.look ?? 0;
         hero.hp = log.hp;
         hero.maxHp = log.maxHp;
         hero.mp = log.mp;
@@ -1006,6 +1009,7 @@ export class DwGame extends Game {
         log.party.inventory = this.party.getInventory().getItems().map((item) => item.name);
         log.party.armory = [ ...this.armory ];
         log.hero.gear = { ...this.gear };
+        log.hero.look = this.heroLook;
         log.story = this.story;
         log.ext = this.ext.save;
 
@@ -1211,14 +1215,35 @@ export class DwGame extends Game {
         this.cameraDy = dy;
     }
 
-    startNewGame(heroName?: string) {
+    startNewGame(heroName?: string, choice?: { race?: string; job?: string; look?: number; slot?: number }) {
         this.loadAdventureLog();
         const name = heroName?.trim();
         if (name) {
             this.adventureLog.hero.name = name;
             this.hero.name = name;
         }
+        if (choice) {
+            const log = this.adventureLog;
+            log.slot = choice.slot;
+            log.hero.look = choice.look ?? 0;
+            this.heroLook = log.hero.look;
+            if (choice.race) {
+                this.ext.save.race = choice.race;
+            }
+            if (choice.job) {
+                this.ext.save.job = choice.job;
+                this.ext.save.jobs[choice.job] ??= { level: 1, xp: 0 };
+            }
+            this.ext.applyDerived(this.hero);
+            // the first record is made right away so the slot is taken
+            this.saveAdventureLog();
+        }
         this.transitionToGame();
+    }
+
+    /** Overwrites a slot: deletes the quest saved there. */
+    clearSlot(id: string) {
+        deleteAdventureLog(id);
     }
 
     private transitionToGame() {

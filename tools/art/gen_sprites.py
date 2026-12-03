@@ -95,16 +95,17 @@ def figure(spec, facing, frame):
     if facing in ('S', 'N'):
         rect(a, tw[0] - 1, arm_y, tw[0] - 1, arm_y + 3 - step, spec['body'])
         rect(a, tw[1] + 1, arm_y, tw[1] + 1, arm_y + 2 + step, spec['body'])
-        put(a, tw[0] - 1, arm_y + 4 - step, SKIN)
-        put(a, tw[1] + 1, arm_y + 3 + step, SKIN)
+        put(a, tw[0] - 1, arm_y + 4 - step, spec.get('skin', SKIN))
+        put(a, tw[1] + 1, arm_y + 3 + step, spec.get('skin', SKIN))
     else:
         ax = 8 if facing == 'E' else 7
         rect(a, ax, arm_y, ax, arm_y + 3, darker(spec['body'], 0.85))
-        put(a, ax + (1 if facing == 'E' else -1) * step, arm_y + 4, SKIN)
+        put(a, ax + (1 if facing == 'E' else -1) * step, arm_y + 4, spec.get('skin', SKIN))
     # head
     hy0 = top
+    skin = spec.get('skin', SKIN)
     hm = mask_ellipse(16, 16, 7.5, hy0 + 3.5, 3.2, 3.4)
-    paint_mask(a, hm, SKIN)
+    paint_mask(a, hm, skin)
     head = spec.get('head')
     hair = spec.get('hair', rgb('3a2a1a'))
     if head in ('hair', 'long', 'bald', 'crown', 'bandana', 'hat'):
@@ -113,8 +114,12 @@ def figure(spec, facing, frame):
             if facing == 'S':
                 hmask[hy0 + 3:, :] = False
             paint_mask(a, hmask, hair)
-            if head == 'long' and facing != 'S':
-                rect(a, 4, hy0 + 3, 11, hy0 + 8, hair)
+            if head == 'long' and facing == 'N':
+                rect(a, 4, hy0 + 3, 11, hy0 + 7, hair)
+            elif head == 'long' and facing == 'E':
+                rect(a, 4, hy0 + 2, 6, hy0 + 7, hair)
+            elif head == 'long' and facing == 'W':
+                rect(a, 9, hy0 + 2, 11, hy0 + 7, hair)
             elif head == 'long':
                 vline(a, 4, hy0 + 3, hy0 + 7, hair)
                 vline(a, 11, hy0 + 3, hy0 + 7, hair)
@@ -211,13 +216,28 @@ def beast(spec, facing, frame):
     return a
 
 
-def hero_spec():
-    return dict(body=rgb('1e5a5c'), trim=rgb('d8b048'), head='hair', hair=rgb('6a3a1c'), legs=rgb('3a2a1a'),
-                cape=rgb('123a3c'), prop='lantern')
+# Appearance options for the character creator (one sheet row each). Keep in sync with
+# src/app/dw/aelmoor/creation.ts HERO_LOOKS.
+HERO_LOOKS = [
+    dict(body=rgb('1e5a5c'), cape=rgb('123a3c'), head='hair', hair=rgb('6a3a1c')),
+    dict(body=rgb('8c2c34'), cape=rgb('5e1c24'), head='hair', hair=rgb('1e1a1a')),
+    dict(body=rgb('2e6a3a'), cape=rgb('1a4224'), head='long', hair=rgb('e0c060')),
+    dict(body=rgb('5a3a7a'), cape=rgb('3a2450'), head='long', hair=rgb('e8e8f0')),
+    dict(body=rgb('2a3e7a'), cape=rgb('1a2850'), head='hair', hair=rgb('c0482c')),
+    dict(body=rgb('b4925a'), cape=rgb('7a6034'), head='hair', hair=rgb('1a1414'), skin=rgb('a8744c')),
+    dict(body=rgb('2a2a34'), cape=rgb('16161e'), head='long', hair=rgb('c8ccd8'), skin=rgb('e8c8b0')),
+    dict(body=rgb('9c7428'), cape=rgb('6a4c18'), head='long', hair=rgb('8a3a1a'), skin=rgb('7c5034')),
+]
 
 
-def hero_frame(facing, frame):
-    spec = hero_spec()
+def hero_spec(look=0):
+    base = dict(trim=rgb('d8b048'), legs=rgb('3a2a1a'), prop='lantern')
+    base.update(HERO_LOOKS[look])
+    return base
+
+
+def hero_frame(facing, frame, look=0):
+    spec = hero_spec(look)
     a = figure(spec, facing, frame)
     # the lantern in hand (always visible)
     lx = 13 if facing in ('S', 'E') else 2
@@ -245,7 +265,7 @@ def sheet(rows, order):
 def build_characters():
     hero_order = [('S', 0), ('S', 1), ('W', 0), ('W', 1), ('N', 0), ('N', 1), ('E', 0), ('E', 1)]
     npc_order = [('S', 0), ('S', 1), ('E', 0), ('E', 1), ('N', 0), ('N', 1), ('W', 0), ('W', 1)]
-    hero = sheet([hero_frame], hero_order)
+    hero = sheet([(lambda f, fr, lk=lk: hero_frame(f, fr, lk)) for lk in range(len(HERO_LOOKS))], hero_order)
     # keep the classic 256x256 canvas size
     full = Image.new('RGBA', (256, 256), KEY)
     full.paste(hero, (0, 0))

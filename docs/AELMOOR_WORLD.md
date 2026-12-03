@@ -59,6 +59,28 @@ Hollowmere and Saltreach) hold the endgame.
 Entering a region shows its banner (name, level range, act). Press **M** (or choose MAP) for
 the world map: regions the hero hasn't visited stay dark.
 
+## Starting a game
+
+The title menu offers:
+* **CONTINUE**: loads the most recently saved game.
+* **NEW GAME**: pick one of 5 slots. If the slot is already used, the game asks before overwriting it.
+* **LOAD GAME**: pick a used slot to load.
+* **DELETE GAME**: pick a slot to erase, then confirm.
+
+Saves sit in browser `localStorage`. Each one records its slot (`slot` on the adventure log).
+Saves made before slots existed fill the first free slots.
+
+New Game opens character creation (`CharacterCreationState`, data in `aelmoor/creation.ts`).
+Pick each of these, then BEGIN THE QUEST:
+* a name (Z opens the name-entry screen)
+* a race (from `RACES`)
+* a starting class (the first 16 of `JOBS`)
+* one of 8 looks
+
+On the class and race rows, the description panel shows their stat modifiers. A preview of the
+hero turns and walks while you choose. The look picks a row of `public/res/hero.png`;
+`tools/art/gen_sprites.py` draws them from `HERO_LOOKS`.
+
 ## Campaign
 
 Talk to the Elder in Elderwood Village to begin. Each tyrant waits on the last floor of its

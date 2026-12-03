@@ -1,135 +1,233 @@
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
-import { NameEntryState } from './NameEntryState';
-import { AdventureLogSummary, deleteAdventureLog, getAdventureLogSummaries } from './AdventureLog';
+import { AdventureLogSummary, deleteAdventureLog, getLatestSave, getSaveSlots } from './AdventureLog';
 import { ChoiceBubble } from './ChoiceBubble';
+import { CharacterCreationState } from './CharacterCreationState';
+import { SAVE_SLOTS } from './aelmoor/creation';
+import { getJob } from './systems/jobs';
+import { describeLocation } from './systems/world';
 
-type Substate = 'mainMenu' | 'saveSelect';
+type Substate = 'mainMenu' | 'slots' | 'confirm';
+type SlotMode = 'new' | 'load' | 'delete';
+
+const MENU = [ 'CONTINUE', 'NEW GAME', 'LOAD GAME', 'DELETE GAME' ] as const;
 
 /**
- * The initial menu shown to the user after pressing Enter on the title screen.
+ * The menu after the title screen: CONTINUE the latest quest, start a NEW GAME (choose one of
+ * the five slots, then create the hero), LOAD GAME from any slot, or DELETE GAME.
  */
 export class InitialMenuState extends BaseState {
 
-    private saves: AdventureLogSummary[] = [];
-    private erasing = false;
-
     private readonly menuBubble: ChoiceBubble<string>;
-    private saveSelectBubble: ChoiceBubble<string> | undefined;
-    private substate: Substate;
+    private slotBubble?: ChoiceBubble<string>;
+    private confirmBubble?: ChoiceBubble<string>;
+    private substate: Substate = 'mainMenu';
+    private mode: SlotMode = 'load';
+    private slots: (AdventureLogSummary | undefined)[] = [];
+    private pendingSlot = 0;
+    private message = '';
 
     constructor(game: DwGame) {
         super(game);
         this.menuBubble = this.createMenuBubble();
-        this.substate = 'mainMenu';
     }
 
     private createMenuBubble(): ChoiceBubble<string> {
-
         const game: DwGame = this.game;
         const tileSize: number = game.getTileSize();
         const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 7 * tileSize;
+        const h: number = 5 * tileSize;
         const x: number = (game.getWidth() - w) / 2;
-        const y: number = (game.getHeight() - h) / 2;
-
-        const choices: string[] = [
-            'CONTINUE A QUEST',
-            'CHANGE MESSAGE SPEED',
-            'BEGIN A NEW QUEST',
-            'COPY A QUEST',
-            'ERASE A QUEST',
-        ];
-
-        return new ChoiceBubble(this.game, x, y, w, h, choices);
+        const y: number = 2 * tileSize;
+        return new ChoiceBubble<string>(this.game, x, y, w, h, [ ...MENU ]);
     }
 
-    private createSaveSelectBubble(): ChoiceBubble<string> {
+    private slotLabel(i: number): string {
+        const s = this.slots[i];
+        if (!s) {
+            return `${i + 1}: - EMPTY -`;
+        }
+        let job = '';
+        try {
+            job = s.job ? getJob(s.job).name.substring(0, 8) : '';
+        } catch {
+            job = '';
+        }
+        return `${i + 1}: ${s.heroName.substring(0, 8)} LV${s.level} ${job}`.substring(0, 27);
+    }
 
+    private openSlots(mode: SlotMode) {
+        this.mode = mode;
+        this.slots = getSaveSlots(SAVE_SLOTS);
+        const game = this.game;
+        const ts = game.getTileSize();
+        const w = game.getWidth() - 2 * ts;
+        const h = (SAVE_SLOTS + 2) * 18 * game.scale;
+        const titles: Record<SlotMode, string> = { new: 'NEW GAME', load: 'LOAD GAME', delete: 'DELETE GAME' };
+        this.slotBubble = new ChoiceBubble(game, ts, 7 * ts, w, h, this.slots.map((unused, i) => this.slotLabel(i)), undefined, true,
+            titles[mode]);
+        this.menuBubble.setActive(false);
+        this.substate = 'slots';
+        this.message = '';
+    }
 
-        const game: DwGame = this.game;
-        const tileSize: number = game.getTileSize();
-        const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 2 * tileSize;
-        const x: number = (game.getWidth() - w) / 2 + tileSize;
-        const y: number = (game.getHeight() - h) / 2;
+    private openConfirm(question: string) {
+        const game = this.game;
+        const ts = game.getTileSize();
+        this.confirmBubble = new ChoiceBubble(game, ts * 4, ts * 9, game.getWidth() - ts * 8, 4 * 18 * game.scale,
+            [ 'YES', 'NO' ], undefined, true, question);
+        this.substate = 'confirm';
+    }
 
-        this.saves = getAdventureLogSummaries().sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt)).slice(0, 8);
-        const choices: string[] = this.saves.length ?
-            this.saves.map((save, i) => `${i + 1}: ${save.heroName.substring(0, 8)} LV ${save.level}`) : [ 'NO QUESTS RECORDED' ];
-        const listH = Math.max(h, (choices.length + 1) * 18 * game.scale);
-        return new ChoiceBubble(this.game, x, y - listH / 2 + h / 2, w, listH, choices, undefined, true);
+    private backToMenu() {
+        this.substate = 'mainMenu';
+        delete this.slotBubble;
+        delete this.confirmBubble;
+        this.menuBubble.setActive(true);
     }
 
     override enter() {
         super.enter();
-        this.substate = 'mainMenu';
+        this.backToMenu();
         this.game.audio.playMusic('MUSIC_TOWN');
     }
 
     override update(delta: number) {
-
         this.handleDefaultKeys();
-
         switch (this.substate) {
-
-            default:
             case 'mainMenu':
-                this.menuBubble.update(delta);
-                if (this.menuBubble.handleInput()) {
-                    const selection: number = this.menuBubble.getSelectedIndex();
-                    if (0 === selection || 4 === selection) { // Continue or erase a quest
-                        this.game.audio.playSound('menu');
-                        this.erasing = selection === 4;
-                        this.substate = 'saveSelect';
-                        this.menuBubble.setActive(false);
-                        this.saveSelectBubble = this.createSaveSelectBubble();
-                    } else if (2 === selection) { // Begin a new quest: name the hero first
-                        this.game.audio.playSound('menu');
-                        this.game.setState(new NameEntryState(this.game, (name) => {
-                            this.game.startNewGame(name);
-                        }));
-                    } else { // Message speed and copying are not implemented
-                        this.game.audio.playSound('missed1');
-                    }
+                this.updateMain(delta);
+                break;
+            case 'slots':
+                this.updateSlots(delta);
+                break;
+            case 'confirm':
+                this.updateConfirm(delta);
+                break;
+        }
+    }
+
+    private updateMain(delta: number) {
+        this.menuBubble.update(delta);
+        if (!this.menuBubble.handleInput()) {
+            return;
+        }
+        switch (MENU[this.menuBubble.getSelectedIndex()]) {
+            case 'CONTINUE': {
+                const latest = getLatestSave();
+                if (latest) {
+                    this.game.audio.playSound('confirmation');
+                    this.game.continueGame(latest.id);
+                } else {
+                    this.game.audio.playSound('bump');
+                    this.message = 'No quest has been recorded yet.';
                 }
                 break;
+            }
+            case 'NEW GAME':
+                this.game.audio.playSound('menu');
+                this.openSlots('new');
+                break;
+            case 'LOAD GAME':
+                this.game.audio.playSound('menu');
+                this.openSlots('load');
+                break;
+            case 'DELETE GAME':
+                this.game.audio.playSound('menu');
+                this.openSlots('delete');
+                break;
+        }
+    }
 
-            case 'saveSelect':
-                this.saveSelectBubble!.update(delta);
-                if (this.saveSelectBubble!.handleInput()) {
-                    const selection: number = this.saveSelectBubble!.getSelectedIndex();
-                    if (-1 === selection) {
-                        this.substate = 'mainMenu';
-                        this.menuBubble.setActive(true);
-                    } else if (!this.saves.length) {
-                        this.game.audio.playSound('bump');
-                        this.substate = 'mainMenu';
-                        this.menuBubble.setActive(true);
-                    } else if (this.erasing) {
-                        deleteAdventureLog(this.saves[selection].id);
-                        this.game.audio.playSound('receiveDamage');
-                        this.game.setStatusMessage(`Erased the quest of ${this.saves[selection].heroName}.`);
-                        this.substate = 'mainMenu';
-                        this.menuBubble.setActive(true);
-                    } else {
-                        this.game.audio.playSound('menu');
-                        this.game.continueGame(this.saves[selection].id);
-                    }
+    private updateSlots(delta: number) {
+        const bubble = this.slotBubble!;
+        bubble.update(delta);
+        if (!bubble.handleInput()) {
+            return;
+        }
+        const index = bubble.getSelectedIndex();
+        if (index < 0) {
+            this.backToMenu();
+            return;
+        }
+        const save = this.slots[index];
+        this.pendingSlot = index;
+        switch (this.mode) {
+            case 'new':
+                if (save) {
+                    this.openConfirm(`OVERWRITE ${save.heroName.substring(0, 8)}?`);
+                } else {
+                    this.startCreation();
+                }
+                break;
+            case 'load':
+                if (save) {
+                    this.game.audio.playSound('confirmation');
+                    this.game.continueGame(save.id);
+                } else {
+                    this.game.audio.playSound('bump');
+                    this.message = 'That slot is empty.';
+                    this.openSlots('load');
+                }
+                break;
+            case 'delete':
+                if (save) {
+                    this.openConfirm(`DELETE ${save.heroName.substring(0, 8)}?`);
+                } else {
+                    this.game.audio.playSound('bump');
+                    this.openSlots('delete');
                 }
                 break;
         }
     }
 
-    override render(ctx: CanvasRenderingContext2D) {
+    private updateConfirm(delta: number) {
+        const bubble = this.confirmBubble!;
+        bubble.update(delta);
+        if (!bubble.handleInput()) {
+            return;
+        }
+        const yes = bubble.getSelectedIndex() === 0;
+        const save = this.slots[this.pendingSlot];
+        delete this.confirmBubble;
+        if (!yes || !save) {
+            this.openSlots(this.mode);
+            return;
+        }
+        deleteAdventureLog(save.id);
+        if (this.mode === 'new') {
+            this.startCreation();
+        } else {
+            this.game.audio.playSound('receiveDamage');
+            this.openSlots('delete');
+            this.message = `The quest of ${save.heroName} is erased.`;
+        }
+    }
 
+    private startCreation() {
+        this.game.audio.playSound('confirmation');
+        this.game.setState(new CharacterCreationState(this.game, this.pendingSlot + 1, this));
+    }
+
+    override render(ctx: CanvasRenderingContext2D) {
         const game: DwGame = this.game;
         game.clearScreen();
-
+        const sc = game.scale;
+        const title = 'LANTERNS OF AELMOOR';
+        game.drawString(title, (game.getWidth() - game.stringWidth(title)) / 2, 10 * sc);
         this.menuBubble.paint(ctx);
-
-        if (this.substate === 'saveSelect') {
-            this.saveSelectBubble!.paint(ctx);
+        const latest = getLatestSave();
+        if (this.substate === 'mainMenu') {
+            const lines = latest ? [ `LAST: ${latest.heroName} LV ${latest.level}`,
+                latest.map ? describeLocation(latest.map).label.substring(0, 30) : '' ] : [ 'NO QUESTS YET. BEGIN A NEW GAME.' ];
+            lines.filter(Boolean).forEach((line, i) => {
+                game.drawString(line, 24 * sc, 120 * sc + i * (game.stringHeight() + 4 * sc));
+            });
+        }
+        this.slotBubble?.paint(ctx);
+        this.confirmBubble?.paint(ctx);
+        if (this.message) {
+            game.drawString(this.message.substring(0, 33), 10 * sc, game.getHeight() - 18 * sc);
         }
     }
 }
