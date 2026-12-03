@@ -2,6 +2,8 @@ import type { Contract } from './features';
 import type { ItemForge } from './forge';
 import type { RiftRun } from './rifts';
 import type { QuestLog } from './quests';
+import type { WeaponTree } from './mastery';
+import type { TradeState } from './trading';
 
 /**
  * Campaign progress for Lanterns of Aelmoor: the twelve pages of the Ember Codex, story
@@ -71,6 +73,10 @@ export interface StoryState {
     quests?: QuestLog;
     /** Battle rules: the classic Dragon Warrior math, or D20 mode. */
     rules?: 'classic' | 'd20';
+    /** Weapon mastery trees by weapon class. */
+    weaponTrees?: Record<string, WeaponTree>;
+    /** Valor, Honor, the market, trade codes and the arena. */
+    trade?: TradeState;
 }
 
 export interface WorkshopState {

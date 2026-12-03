@@ -34,6 +34,10 @@ What's in the game, and how the world and content are generated, is described in
 * A campaign of 66 acts: 12 base acts and 9 expansions of 6 acts, with 420 main and 1,272 side
   quests, plus optional D20 (SRD 5.2.1-style) combat rules ([docs](docs/CAMPAIGN_AND_D20.md))
 * Item levels and combat power, with recommended power on all content
+* Weapon mastery 1-200 for all 23 weapon classes, with Throne and Liberty-style point trees and
+  56 specializations ([docs](docs/MASTERY_AND_TRADING.md))
+* Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
+  simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace
 * Rifts and timed greater rifts (tiers 1-150), 90 zone bosses and 14 biome arch-bosses
 * WoW-style professions (8 primary, 3 gathering), a forge for tempering, masterworking and

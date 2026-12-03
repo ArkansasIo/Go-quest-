@@ -7,6 +7,7 @@ import { HERB } from './Item';
 import { WorkshopMenus } from './WorkshopMenus';
 import { aboutLines } from './version';
 import { QuestMenus } from './QuestMenus';
+import { TradeMenus } from './TradeMenus';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
 import { BOSSES, BOSS_CATEGORIES, bossCompletion, bossRank } from './systems/bosses';
@@ -67,10 +68,13 @@ export class ExtMenus {
     readonly workshopMenus: WorkshopMenus;
     /** The campaign and quests. */
     readonly questMenus: QuestMenus;
+    /** Trading, the arena and weapon mastery. */
+    readonly tradeMenus: TradeMenus;
 
     constructor(private readonly game: DwGame) {
         this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
         this.questMenus = new QuestMenus(game);
+        this.tradeMenus = new TradeMenus(game);
     }
 
     private get ext(): Extended {
@@ -116,6 +120,10 @@ export class ExtMenus {
                     (this.game.state as unknown as { showControls?: () => void }).showControls?.();
                     return 'close';
                 }),
+                item('TRADE & ARENA', () => () => ({
+                    title: 'TRADE & ARENA',
+                    items: [ ...this.tradeMenus.tradeRoot()().items.slice(0, 5), item('PVP ARENA', () => this.tradeMenus.arenaRoot()) ],
+                })),
                 item('ABOUT & VERSION', () => info('ABOUT', ...aboutLines())),
             ],
         });
@@ -346,6 +354,7 @@ export class ExtMenus {
                 item('PROFILE', () => this.heroInfo()),
                 item(`LEVEL ${this.game.hero.level}/${MAX_LEVEL}`, () => this.levelMenu()),
                 item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
+                item('WEAPON MASTERY', () => this.tradeMenus.masteryRoot()),
                 item(`COMBAT RULES: ${this.game.story.rules === 'd20' ? 'D20' : 'CLASSIC'}`, () => this.questMenus.rulesMenu()),
                 item('ATTRIBUTES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),

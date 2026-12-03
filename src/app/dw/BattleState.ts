@@ -69,6 +69,8 @@ export interface BattleOptions {
     towerFloor?: number;
     /** The guardian of the open rift. */
     riftGuardian?: boolean;
+    /** An arena duel against a rival (id): losing is a yield, not a death. */
+    arena?: string;
     /** Replaces the base monster's stats (world bosses and rift guardians borrow only the art). */
     baseStats?: { hp: number; str: number; agility: number; xp: number; gp: number };
     /** A zone boss (id) or a biome's arch-boss (biome id). */
@@ -532,6 +534,9 @@ Thy gold increases by ${result.gold}.`;
                 this.nextFight = extra.next;
             }
         }
+        if (typeof game.trading?.onVictory === 'function') {
+            lines.push(...game.trading.onVictory(o));
+        }
         if (o.finalBoss) {
             lines.push('The Dusk King laughs as his crown cracks. "Did you think the night had only one face?"');
             this.nextFight = { enemy: 'DuskKingUnbound', options: { finalForm: true, flag: 'boss:DuskKingUnbound' } };
@@ -716,6 +721,16 @@ Thy gold increases by ${result.gold}.`;
 
         if (!hero.isDead()) {
             lines.push(...this.endOfTurn());
+        }
+
+        if (hero.isDead() && this.options.arena && typeof this.game.trading?.arenaResult === 'function') {
+            // arena duels end in a yield
+            hero.hp = 1;
+            lines.push('Thou yieldest the duel.', ...this.game.trading.arenaResult(false, this.options.arena));
+            this.textBubble.addToConversation({ text: lines.join('\n') }, true);
+            this.commandExecuting = false;
+            this.enemiesDead = true;
+            return;
         }
 
         if (hero.isDead()) {

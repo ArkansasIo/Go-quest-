@@ -2,6 +2,17 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.1.0
+
+* **Weapon mastery:** levels 1-200 for every weapon class, a point tree (three branches,
+  twelve nodes, 20 ranks each), specializations at 50, 100, 150 and 200, and a respec.
+* **Trading:**
+  * Valor from PvE content and Honor from the PvP arena, with a vendor for each and an exchange
+  * a daily market stocked by simulated players, with listings, sales over time and a mailbox
+  * trade codes for player-to-player trading
+* **PvP arena:** eight daily rivals with stats matched to the hero, Elo rating, ranks from
+  Bronze to Champion, and losses that are yields rather than deaths.
+
 ## 1.0.0
 
 * **Branding:** ArkansasIo studio card and Arklight Engine splash, plus version and build info

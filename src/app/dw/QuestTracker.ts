@@ -203,6 +203,7 @@ export class QuestTracker {
         this.log.done.push(id);
         game.ext.addGold(game.party, q.gold);
         lines.push(`Thou receivest ${q.gold} gold.`);
+        lines.push(game.trading.addValor(q.kind === 'main' ? 5 : 2));
         lines.push(...game.ext.gainExperience(game.hero, q.xp).map((l) => l.replace('Courage and wit have served thee well. ', '')));
         lines.unshift(`+${q.xp} EXP`);
         const act = getAct(q.act);

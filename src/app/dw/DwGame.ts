@@ -64,7 +64,9 @@ import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@
 import { ascensionCheck, parseGateMap, parseTowerMap, towerLevel } from '@/app/dw/aelmoor/gates';
 import { parseRiftMap } from '@/app/dw/aelmoor/rifts';
 import { Workshop } from '@/app/dw/Workshop';
+import { treeMods } from '@/app/dw/aelmoor/mastery';
 import { QuestTracker } from '@/app/dw/QuestTracker';
+import { Trading } from '@/app/dw/Trading';
 import {
     EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
 } from '@/app/dw/aelmoor/gearSystem';
@@ -118,6 +120,8 @@ export class DwGame extends Game {
     readonly workshop: Workshop;
     /** The campaign: acts, main quests and side quests. */
     readonly quests: QuestTracker;
+    /** Valor, Honor, the market, trade codes and the arena. */
+    readonly trading: Trading;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -142,6 +146,7 @@ export class DwGame extends Game {
         this.ext = new Extended(createExtSave());
         this.workshop = new Workshop(this);
         this.quests = new QuestTracker(this);
+        this.trading = new Trading(this);
     }
 
     /**
@@ -190,7 +195,9 @@ export class DwGame extends Game {
             return {};
         }
         const unique = Object.keys(story.kills ?? {}).length;
-        return addMods(masteryMods(this.masteryLevelOf(this.weaponClass())), collectionMods(unique));
+        const cls = this.weaponClass();
+        const level = this.masteryLevelOf(cls);
+        return addMods(masteryMods(level), treeMods(story.weaponTrees?.[cls], cls, level), collectionMods(unique));
     }
 
     /** Today's contracts (regenerated each real day). */
@@ -446,7 +453,7 @@ export class DwGame extends Game {
     }
 
     /** The Riftkeeper's and Forgemaster's menus. */
-    openWorkshopMenu(kind: 'rift' | 'forge') {
+    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market') {
         (this.state as unknown as { openWorkshopMenu?: (k: string) => void }).openWorkshopMenu?.(kind);
     }
 
@@ -478,6 +485,7 @@ export class DwGame extends Game {
     onHeroStep() {
         this.workshop.onStep();
         this.quests.onStep();
+        this.trading.onStep();
         if (this.wardSteps > 0) {
             this.wardSteps--;
             if (this.wardSteps === 0) {

@@ -337,6 +337,8 @@ const buildGatehall = (game: DwGame): GeneratedMap => {
     b.npcs.push({ name: 'gate_keeper', type: 'priest', row: 12, col: 10, wanders: false });
     b.npcs.push({ name: 'riftkeeper', type: 'noble', row: 16, col: 6, wanders: false });
     b.npcs.push({ name: 'forgemaster', type: 'smith', row: 16, col: 23, wanders: false });
+    b.npcs.push({ name: 'arena_master', type: 'soldier_gray', row: 9, col: 4, wanders: false });
+    b.npcs.push({ name: 'quartermaster', type: 'merchant_green', row: 9, col: 25, wanders: false });
     b.npcs.push({ name: 'gate_scholar', type: 'man_blue', row: 12, col: 19, wanders: true, range: '16, 10, 23, 14' });
     const talks: Record<string, NpcTextGenerator> = {};
     talks.gate_keeper = lanternKeeperTalk;
@@ -348,6 +350,22 @@ const buildGatehall = (game: DwGame): GeneratedMap => {
                 g.openWorkshopMenu('rift');
             });
         }, next: Conversation.DONE },
+    ];
+    talks.arena_master = (g) => [
+        { text: 'The arena pits adventurer against adventurer. Win duels for Honor and climb from Bronze to Champion. Lose, and thou only yieldest.',
+            action: () => {
+                g.queueAfterTalk(() => {
+                    g.openWorkshopMenu('arena');
+                });
+            }, next: Conversation.DONE },
+    ];
+    talks.quartermaster = (g) => [
+        { text: 'The market, the Valor and Honor vendors, the exchange, and trade codes for dealing with other players. What will it be?',
+            action: () => {
+                g.queueAfterTalk(() => {
+                    g.openWorkshopMenu('market');
+                });
+            }, next: Conversation.DONE },
     ];
     talks.forgemaster = (g) => [
         { text: 'Hammer, anvil and rune-stone. Here thou canst temper, masterwork and salvage gear, carve runes, fuse boonstones, and learn a profession.',
