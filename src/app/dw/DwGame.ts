@@ -15,7 +15,7 @@ import {
 import { Hero } from './Hero';
 import { Shield } from './Shield';
 import { Npc } from './Npc';
-import { NpcBehavior } from './systems/npcTactics';
+import type { NpcBehavior } from './systems/npcTactics';
 import { Armor } from './Armor';
 import { Weapon } from './Weapon';
 import { Direction } from './Direction';
