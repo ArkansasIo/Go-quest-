@@ -59,6 +59,8 @@ The following items are roadmap work. They must not be represented as complete u
 - Navigation and encounter integration, plus deterministic server-side validation for online play.
 - Debug visualization and automated tests for behavior transitions.
 
+- **Local faction reputation progression implemented:** twelve Aelmoor factions, eight standing bands from Hated to Exalted, reputation caps, standing-based vendor discounts/access helpers, legacy-save migration, regional main/side quest rewards, and a player-facing Faction Reputation menu. Values are stored in the local character save; authoritative online reputation and vendor transactions remain outstanding.
+
 ### Alignment, factions and vendors
 
 - A consistent disposition model: **Friendly, Neutral, Wary, Hostile** (with optional faction-specific reputation modifiers).

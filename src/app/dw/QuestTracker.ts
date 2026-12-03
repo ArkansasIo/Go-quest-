@@ -11,6 +11,7 @@ import { defaultRng } from './systems/rng';
 import { paragonGrowth } from './systems/progression';
 import { bossBaseStats } from './aelmoor/worldBosses';
 import { Ability } from './aelmoor/campaignData';
+import { factionForBaseAct } from './systems/factions';
 
 /** Game minutes before a failed check can be tried again. */
 export const CHECK_RETRY_MINUTES = 60;
@@ -207,6 +208,13 @@ export class QuestTracker {
         lines.push(...game.ext.gainExperience(game.hero, q.xp).map((l) => l.replace('Courage and wit have served thee well. ', '')));
         lines.unshift(`+${q.xp} EXP`);
         const act = getAct(q.act);
+        if (act?.campaign === 'base') {
+            const factionId = factionForBaseAct(act.number);
+            if (factionId) {
+                const reputation = game.ext.changeFactionReputation(factionId, q.kind === 'main' ? 200 : 75);
+                lines.push(`Reputation with ${reputation.faction}: +${reputation.current - reputation.previous} (${reputation.standing}).`);
+            }
+        }
         if (act && q.kind === 'main' && actDone(act, this.log.done)) {
             const bonus = Math.round(q.xp * 1.5);
             lines.push(`ACT ${act.number} COMPLETE: ${act.title.toUpperCase()}`, act.epilogue, `Act reward: ${bonus} EXP.`);
