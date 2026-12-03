@@ -1,5 +1,7 @@
 import { Direction } from './Direction';
 import { ExtSave } from './systems/ExtSave';
+import { StoryState, createStoryState } from './aelmoor/story';
+import { OwnedGear } from './aelmoor/gearSystem';
 
 /**
  * Part of an adventure log that logs the status of a specific map.
@@ -54,6 +56,8 @@ export interface AdventureLog {
         sword: string;
         shield: string;
         armor: string;
+        /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
+        gear?: Partial<Record<string, string>>;
         map: string;
         row: number;
         col: number;
@@ -62,9 +66,13 @@ export interface AdventureLog {
     party: {
         gold: number;
         inventory: string[];
+        /** Gear owned but not worn. Absent in older saves. */
+        armory?: OwnedGear[];
     };
     mapStates: MapStateMap;
     savedGwaelin: boolean;
+    /** Lanterns of Aelmoor campaign progress. Absent in older saves. */
+    story?: StoryState;
     /** State of the extended systems (jobs, gear, gems, bosses, etc.). Absent in older saves. */
     ext?: ExtSave;
 }
@@ -115,7 +123,14 @@ export const createNewAdventureLog = (): AdventureLog => {
             tantegelCastle: createEmptyMapState(),
         },
         savedGwaelin: false,
+        story: createStoryState(),
     };
+};
+
+/** Returns a map's state record, creating it for maps added after the save was made. */
+export const getMapState = (log: AdventureLog, mapName: string): MapState => {
+    log.mapStates[mapName] ??= createEmptyMapState();
+    return log.mapStates[mapName];
 };
 
 const KEY_PREFIX = 'dw:adventureLog:';

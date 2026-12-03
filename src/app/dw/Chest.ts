@@ -1,7 +1,7 @@
 import { LocationString } from './LocationString';
 
 // TODO: Can this be pulled from/match items somehow?
-export type ChestContentType = 'gold' | 'magicKey';
+export type ChestContentType = 'gold' | 'magicKey' | 'item' | 'gear';
 
 /**
  * Denotes a treasure chest on the map. This is pulled from the "npcLayer" in the Tiled map data,
@@ -10,6 +10,7 @@ export type ChestContentType = 'gold' | 'magicKey';
 export interface Chest {
     id: string;
     contentType: ChestContentType;
-    contents: number | (() => number);
+    /** Gold amount, or the item name / equipment key. */
+    contents: number | string | (() => number);
     location: LocationString;
 }

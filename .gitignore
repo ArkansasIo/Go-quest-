@@ -7,3 +7,4 @@ node_modules
 dist
 Thumbs.db
 .claude/settings.local.json
+__pycache__/

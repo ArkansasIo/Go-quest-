@@ -6,6 +6,7 @@ import { Shield,ShieldData } from './Shield';
 import { DwGame } from './DwGame';
 import { GameStudioAdvertState } from './GameStudioAdvertState';
 import { EquipmentMap } from './dw';
+import { WorldData, setWorldData, BIOMES } from './systems/world';
 
 export interface EquipmentData {
     weapons: Record<string, WeaponData>;
@@ -129,6 +130,11 @@ export class LoadingState extends BaseState {
             game.assets.addSpriteSheet('hero', 'res/hero.png', 16, 16, 1, 1, true);
             game.assets.addSpriteSheet('npcs', 'res/npcs.png', 16, 16, 1, 1, true);
             game.assets.addImage('battleBG', 'res/battle_backgrounds.png');
+            for (const id of [ ...new Set([ ...BIOMES.map((b) => b.backdrop), 'dungeon', 'cave', 'tower' ]) ]) {
+                game.assets.addImage(`backdrop_${id}`, `res/backdrops/${id}.png`);
+            }
+            void game.assets.addJson('world', 'res/world.json');
+            void game.assets.addJson('zone_tiles.json', 'res/maps/zone_tiles.json');
             game.assets.addImage('font', 'res/font_8x9.png');
             void game.assets.addJson('enemies', 'res/enemies.json');
             void game.assets.addJson('enemyTerritories', 'res/enemyTerritories.json');
@@ -185,6 +191,8 @@ export class LoadingState extends BaseState {
                         game.assets.set(id, images[ id ]);
                     }
                 }
+
+                setWorldData(game.assets.get<WorldData>('world'));
 
                 const equipment: EquipmentData = game.assets.get('equipment');
                 const weaponsMap: EquipmentMap<Weapon> = LoadingState.createWeaponsMap(equipment.weapons);

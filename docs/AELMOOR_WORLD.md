@@ -1,0 +1,105 @@
+# Lanterns of Aelmoor: world, content and generators
+
+This is the guide to what is actually in the game today: the overworld and its 12 regions,
+the campaign, the generated maps, the gear and monster catalogues, and the scripts that
+produce them. (Most other files in `docs/` were carried over from the GB-Quest project and
+describe a different, much larger design.)
+
+## The world
+
+The overworld (`public/res/maps/overworld.json`, 200x160) keeps the original continent as the
+heartland and adds eight regions around it. Every land tile belongs to a region (a hidden
+`zoneLayer`), and the terrain under the hero decides the biome.
+
+| # | Region | Biome | Levels | Town | Dungeon (tyrant, page) |
+|---|---|---|---|---|---|
+| 1 | Elderwood | forest | 1-5 | Elderwood Village, Lanternhold Keep | Goblin Warren (King Gruk, I) |
+| 2 | Hollowmere | swamp | 3-8 | Fenwick | Drowned Shrine (Grandma Silt, II) |
+| 3 | Thornwood | forest | 6-10 | Briarwick | Briar Hollow (the Briarqueen, III) |
+| 4 | Greypeak Pass | mountain | 8-12 | Stonekin Hold | Stonekin Deep (Khalvorn, IV) |
+| 5 | Sandspire | desert | 10-14 | Kolvane Oasis | Bone Crypt (the Dune Devourer, V) |
+| 6 | Saltreach Coast | coast | 12-16 | Saltreach Port | Wreckers' Cove (Captain Verra, VI) |
+| 7 | Emberwaste | volcanic | 14-18 | Cinderhold | Molten Forge (Pyrrhax, VII) |
+| 8 | Frostmarch | tundra | 16-20 | Rimehollow | Rime Palace (Isvara, VIII) |
+| 9 | Verdant Deep | jungle | 18-22 | Tangleroot | Idol Temple (the Old Idol, IX) |
+| 10 | Ashen Barrows | blight | 20-24 | Barrowgate | Kings' Barrow (Vael Morrow, X) |
+| 11 | Silverhaven | crystal | 22-26 | Silverhaven City | Crystal Vault (Lady Serrin, XI) |
+| 12 | Duskmoor | dusk | 25-30 | Last Light Camp | Dusk Citadel (the Dusk King, XII) |
+
+Every region also has a **Lantern Shrine** on the overworld: step on it to heal, save, and
+make it your Homeward point. The **Dusk Bridge** to Duskmoor is sealed until the hero holds
+11 pages. The **Gatehall** (Elderwood) and the **Tower of Trials** (an island between
+Hollowmere and Saltreach) hold the endgame.
+
+Entering a region shows its banner (name, level range, act). Press **M** (or choose MAP) for
+the world map: regions the hero hasn't visited stay dark.
+
+## Campaign
+
+Talk to the Elder in Elderwood Village to begin. Each tyrant waits on the last floor of its
+region's dungeon; beating it recovers a Codex page and drops a legendary weapon. Pages,
+flags, shrines and tower progress are saved on the adventure log (`story`). Beating the Dusk
+King starts his last form; beating that plays the ending. CODEX in the menu shows the journal.
+
+## Generated maps
+
+Towns, region dungeons (all but the Goblin Warren), the Gatehall, the 90 instances and the
+100 tower floors are built in the game from their names (`src/app/dw/aelmoor/procgen.ts` and
+`maps.ts`) the first time the hero goes there. They are ordinary Tiled-format maps, so they
+use the same rendering, collision, warps, NPCs and chests as the hand-made ones. A test walks
+every generated map to make sure each exit, staircase, chest and person can be reached.
+
+* **Gatehall:** four wardens open the dungeon, raid and trial lists and the tower checkpoints.
+* **30 dungeons** (2-4 floors), **30 raids** (3-5 floors, elite champions, set loot) and
+  **30 trials** (an arena: three champions, then the master). Instance levels run past 30;
+  monsters scale up for paragon heroes.
+* **Tower of Trials:** 100 floors; every 10th floor has a sentinel on the stairs. Each sentinel
+  beaten becomes a checkpoint the tower guide can send you to.
+
+## Gear
+
+`public/res/equipment.json` (generated) holds:
+
+* **296 weapons in 23 classes** (dagger, straight/thrusting/curved swords, katana, twinblade,
+  greatsword, colossal sword, axe, greataxe, hammer, flail, great hammer, spear, halberd, reaper,
+  whip, fist, claw, bow, crossbow, staff, sacred seal). Each has a subclass, type
+  (one-/two-handed/dual), damage subtype, speed, crit rate, attribute requirements and scaling
+  grades, an affinity (Heavy, Keen, Flame, Frost, Storm, Sacred, Blood, Venom, Dusk) with an
+  on-hit effect, and rolled substats. Twelve legendary weapons drop from the tyrants.
+* **Armour in four classes** (cloth +MP, leather +dodge, chain +resist, plate +defence) for
+  body, helm, gauntlets and greaves in every tier, with weight, elemental resistances,
+  requirements and substats; shields; and **15 named armour sets** with 2- and 4-piece bonuses.
+* **Accessories:** cloaks, belts, amulets and rings with stat bonuses.
+
+The **EQUIP** screen has 12 slots: weapon, off-hand, helm, body, gauntlets, greaves, cloak,
+belt, amulet, ring, relic, artifact. Z swaps in anything from the armory, I shows the full stat
+sheet. Shops equip what you buy and put the old piece in the armory.
+
+## Magic and items
+
+Spells are learned by level: HEAL, HURT (1), SLEEP (5), GLOW (7), SILENCE (9), ESCAPE (10),
+HOMEWARD (12), WARD (14), HEALMORE (16), HURTMORE (18), EMBER NOVA (24), DAWNLIGHT (30).
+Items include the Greater Herb, Elixir, Homeward Feather, Ward Oil and Lantern Oil. Lava,
+swamp and dusk-glow floors hurt to cross.
+
+## Regenerating content
+
+All generators are deterministic; run them from the repository root.
+
+| Script | Writes |
+|---|---|
+| `python3 tools/art/gen_tiles.py` | `public/res/tiles.png` (360 original tiles; names in `tools/art/tile_index.json`) |
+| `python3 tools/art/gen_sprites.py` | `hero.png`, `npcs.png` (20 character types), `backdrops/*.png` (17 battle backdrops) |
+| `python3 tools/content/gen_content.py` | `enemies.json`, `enemyTerritories.json`, `monsters.png`, `enemyAtlas.json`, `equipment.json` |
+| `python3 tools/world/gen_world.py` | `maps/overworld.json`, `maps/zone_tiles.json`, `world.json` |
+| `python3 tools/world/preview_map.py <map.json> <out.png>` | a PNG preview of any map |
+
+`tools/content/source/` and `tools/world/heartland_source.json` keep the original inputs, so
+the generators can be re-run without compounding changes. The overworld can still be edited
+in Tiled afterwards, but re-running `gen_world.py` overwrites those edits.
+
+## Testing aids
+
+Add `?skipTitle` to the URL to start a new game straight away, and `?debug` to expose the
+game as `window.aelmoorGame`. The WARP cheat lists every town, dungeon, the Gatehall and the
+tower.

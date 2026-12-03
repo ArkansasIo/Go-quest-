@@ -12,4 +12,8 @@ const CANVAS_HEIGHT: number = tileSize * 15;
 const game = new DwGame({ parent: 'parent', scale: SCALE, width: CANVAS_WIDTH, height: CANVAS_HEIGHT,
     keyRefreshMillis: 300, targetFps: 60 });
 game.setState(new LoadingState(game));
+// Expose the game for automated play-testing (?debug in the URL)
+if (new URLSearchParams(window.location.search).has('debug')) {
+    (window as unknown as { aelmoorGame: DwGame }).aelmoorGame = game;
+}
 game.start();

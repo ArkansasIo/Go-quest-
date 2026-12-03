@@ -5,6 +5,7 @@ import { EnemyData } from './Enemy';
 import { Armor } from './Armor';
 import { Shield } from './Shield';
 import { Weapon } from './Weapon';
+import { DUNGEONS, TOWNS } from './aelmoor/regions';
 
 export type CheatOption =
     'Change Gold...' |
@@ -18,13 +19,15 @@ export type CheatOption =
 
 export type GoldOption = '9999 Gold' | '1000 Gold' | '1 Gold' | '0 Gold';
 
-export type WarpLocation =
-    'Brecconary' |
-    'Tantegel (1st floor)' |
-    'Tantegel (throne room)' |
-    'Garinham' |
-    'Erdrick\'s Cave' |
-    'Kol';
+export type WarpLocation = string;
+
+/** Generated Aelmoor destinations reachable with the warp cheat: label -> map. */
+const AELMOOR_WARPS: [string, string][] = [
+    ...TOWNS.map((t): [string, string] => [ t.name.substring(0, 18), t.map ]),
+    ...DUNGEONS.filter((d) => d.prefix !== 'erdricksCave').map((d): [string, string] => [ d.name.substring(0, 18), `${d.prefix}1` ]),
+    [ 'The Gatehall', 'gatehall' ],
+    [ 'Tower of Trials 1F', 'tower1' ],
+];
 
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class
 export class Cheats {
@@ -151,17 +154,18 @@ export class Cheats {
 
         const tileSize: number = game.getTileSize();
         const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 7 * tileSize;
+        const h: number = 12 * tileSize;
         const x: number = (game.getWidth() - w) / 2;
         const y: number = (game.getHeight() - h) / 2;
 
         const choices: WarpLocation[] = [
-            'Brecconary',
-            'Tantegel (1st floor)',
-            'Tantegel (throne room)',
-            'Garinham',
-            'Erdrick\'s Cave',
-            'Kol',
+            'Elderwood Village',
+            'Lanternhold (1st floor)',
+            'Lanternhold (throne)',
+            'Briarwick',
+            'Goblin Warren',
+            'Kolvane Oasis',
+            ...AELMOOR_WARPS.map(([ label ]) => label),
         ];
 
         return new ChoiceBubble(game, x, y, w, h, choices, undefined, true);
@@ -169,24 +173,31 @@ export class Cheats {
 
     static warp(game: DwGame, location: WarpLocation) {
         switch (location) {
-            case 'Brecconary':
-                Cheats.warpTo(game, 'brecconary', 15, 2, 'Brecconary', Direction.EAST);
+            case 'Elderwood Village':
+                Cheats.warpTo(game, 'brecconary', 15, 2, 'Elderwood Village', Direction.EAST);
                 break;
-            case 'Tantegel (1st floor)':
-                Cheats.warpTo(game, 'tantegelCastle', 15, 7, 'Tantegel Castle', Direction.WEST);
+            case 'Lanternhold (1st floor)':
+                Cheats.warpTo(game, 'tantegelCastle', 15, 7, 'Lanternhold Keep', Direction.WEST);
                 break;
-            case 'Tantegel (throne room)':
-                Cheats.warpTo(game, 'tantegelCastleUpstairs', 11, 10, 'the King at Tantegel Castle', Direction.WEST);
+            case 'Lanternhold (throne)':
+                Cheats.warpTo(game, 'tantegelCastleUpstairs', 11, 10, 'the Warden of Lanternhold', Direction.WEST);
                 break;
-            case 'Garinham':
-                Cheats.warpTo(game, 'garinham', 14, 1, 'Garinham');
+            case 'Briarwick':
+                Cheats.warpTo(game, 'garinham', 14, 1, 'Briarwick');
                 break;
-            case 'Erdrick\'s Cave':
-                Cheats.warpTo(game, 'erdricksCave1', 1, 1, 'Erdrick\'s Cave');
+            case 'Goblin Warren':
+                Cheats.warpTo(game, 'erdricksCave1', 1, 1, 'the Goblin Warren');
                 break;
-            case 'Kol':
-                Cheats.warpTo(game, 'kol', 24, 20, 'Kol', Direction.NORTH);
+            case 'Kolvane Oasis':
+                Cheats.warpTo(game, 'kol', 24, 20, 'Kolvane Oasis', Direction.NORTH);
                 break;
+            default: {
+                const target = AELMOOR_WARPS.find(([ label ]) => label === location);
+                if (target) {
+                    game.loadMapAtEntry(target[1]);
+                    game.setStatusMessage(`Warping to ${location}...`);
+                }
+            }
         }
     }
 

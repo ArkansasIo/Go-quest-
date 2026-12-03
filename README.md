@@ -1,5 +1,25 @@
 
-# DragonWarriorJS - A recreation of Dragon Warrior for the NES in TypeScript
+# Lanterns of Aelmoor
+
+An original fantasy RPG in TypeScript, built on DragonWarriorJS (a recreation of Dragon
+Warrior for the NES). Recover the twelve pages of the Ember Codex across twelve regions,
+then end the long night in Duskmoor.
+
+**Play:** https://arkansasio.github.io/Go-quest-/
+
+What's in the game, and how the world and content are generated, is described in
+[docs/AELMOOR_WORLD.md](docs/AELMOOR_WORLD.md). Highlights:
+
+* A 200x160 overworld with 12 regions, 14 biomes, region banners and a world map (M)
+* 13 towns, 12 region dungeons with a tyrant and Codex page each, 12 lantern shrines, an ending
+* The Gatehall's 90 instances (30 dungeons, 30 raids, 30 trials) and a 100-floor Tower of Trials
+* 296 weapons in 23 classes, cloth/leather/chain/plate armour, 15 armour sets, accessories,
+  and a 12-slot equipment screen
+* 104 monsters, 12 spells learned by level, battle backdrops per biome
+* Original tiles, character sprites and backdrops, all regenerable from `tools/`
+
+## The original DragonWarriorJS
+
 ![Build](https://github.com/bobbylight/DragonWarriorJS/actions/workflows/build.yml/badge.svg)
 ![CodeQL](https://github.com/bobbylight/DragonWarriorJS/actions/workflows/codeql-analysis.yml/badge.svg)
 

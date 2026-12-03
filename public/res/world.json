@@ -1,0 +1,470 @@
+{
+ "width": 200,
+ "height": 160,
+ "regions": [
+  {
+   "id": "elderwood",
+   "name": "ELDERWOOD",
+   "biome": "forest",
+   "levels": [
+    1,
+    5
+   ],
+   "act": 1
+  },
+  {
+   "id": "hollowmere",
+   "name": "HOLLOWMERE",
+   "biome": "swamp",
+   "levels": [
+    3,
+    8
+   ],
+   "act": 2
+  },
+  {
+   "id": "thornwood",
+   "name": "THORNWOOD",
+   "biome": "forest",
+   "levels": [
+    6,
+    10
+   ],
+   "act": 3
+  },
+  {
+   "id": "greypeak",
+   "name": "GREYPEAK PASS",
+   "biome": "mountain",
+   "levels": [
+    8,
+    12
+   ],
+   "act": 4
+  },
+  {
+   "id": "sandspire",
+   "name": "SANDSPIRE",
+   "biome": "desert",
+   "levels": [
+    10,
+    14
+   ],
+   "act": 5
+  },
+  {
+   "id": "saltreach",
+   "name": "SALTREACH COAST",
+   "biome": "coast",
+   "levels": [
+    12,
+    16
+   ],
+   "act": 6
+  },
+  {
+   "id": "emberwaste",
+   "name": "EMBERWASTE",
+   "biome": "volcanic",
+   "levels": [
+    14,
+    18
+   ],
+   "act": 7
+  },
+  {
+   "id": "frostmarch",
+   "name": "FROSTMARCH",
+   "biome": "tundra",
+   "levels": [
+    16,
+    20
+   ],
+   "act": 8
+  },
+  {
+   "id": "verdantdeep",
+   "name": "VERDANT DEEP",
+   "biome": "jungle",
+   "levels": [
+    18,
+    22
+   ],
+   "act": 9
+  },
+  {
+   "id": "ashenbarrows",
+   "name": "ASHEN BARROWS",
+   "biome": "blight",
+   "levels": [
+    20,
+    24
+   ],
+   "act": 10
+  },
+  {
+   "id": "silverhaven",
+   "name": "SILVERHAVEN",
+   "biome": "crystal",
+   "levels": [
+    22,
+    26
+   ],
+   "act": 11
+  },
+  {
+   "id": "duskmoor",
+   "name": "DUSKMOOR",
+   "biome": "dusk",
+   "levels": [
+    25,
+    30
+   ],
+   "act": 12
+  }
+ ],
+ "biomeByTile": {
+  "26": "grassland",
+  "38": "grassland",
+  "107": "grassland",
+  "27": "forest",
+  "39": "forest",
+  "89": "forest",
+  "28": "hills",
+  "40": "hills",
+  "82": "volcanic",
+  "29": "mountain",
+  "41": "mountain",
+  "32": "desert",
+  "44": "desert",
+  "91": "desert",
+  "90": "badlands",
+  "33": "swamp",
+  "109": "swamp",
+  "110": "swamp",
+  "72": "tundra",
+  "73": "tundra",
+  "74": "tundra",
+  "75": "tundra",
+  "76": "tundra",
+  "106": "tundra",
+  "77": "jungle",
+  "78": "jungle",
+  "79": "volcanic",
+  "80": "volcanic",
+  "81": "volcanic",
+  "83": "blight",
+  "84": "blight",
+  "85": "blight",
+  "86": "crystal",
+  "87": "coast",
+  "92": "dusk",
+  "93": "dusk"
+ },
+ "landmarks": [
+  {
+   "name": "BRIARWICK",
+   "kind": "town",
+   "region": "thornwood",
+   "row": 12,
+   "col": 4,
+   "map": "garinham"
+  },
+  {
+   "name": "GOBLIN WARREN",
+   "kind": "dungeon",
+   "region": "elderwood",
+   "row": 22,
+   "col": 30,
+   "map": "erdricksCave1"
+  },
+  {
+   "name": "ELDERWOOD VILLAGE",
+   "kind": "town",
+   "region": "elderwood",
+   "row": 51,
+   "col": 50,
+   "map": "brecconary"
+  },
+  {
+   "name": "LANTERNHOLD KEEP",
+   "kind": "keep",
+   "region": "elderwood",
+   "row": 53,
+   "col": 45,
+   "map": "tantegelCastle"
+  },
+  {
+   "name": "KOLVANE OASIS",
+   "kind": "town",
+   "region": "sandspire",
+   "row": 20,
+   "col": 106,
+   "map": "kol"
+  },
+  {
+   "name": "FENWICK",
+   "kind": "town",
+   "region": "hollowmere",
+   "row": 92,
+   "col": 30,
+   "map": "hollowmereTown"
+  },
+  {
+   "name": "DROWNED SHRINE",
+   "kind": "dungeon",
+   "region": "hollowmere",
+   "row": 104,
+   "col": 50,
+   "map": "hollowmereDungeon1"
+  },
+  {
+   "name": "BRIAR HOLLOW",
+   "kind": "dungeon",
+   "region": "thornwood",
+   "row": 20,
+   "col": 18,
+   "map": "thornwoodDungeon1"
+  },
+  {
+   "name": "STONEKIN HOLD",
+   "kind": "town",
+   "region": "greypeak",
+   "row": 37,
+   "col": 73,
+   "map": "greypeakTown"
+  },
+  {
+   "name": "STONEKIN DEEP",
+   "kind": "dungeon",
+   "region": "greypeak",
+   "row": 20,
+   "col": 80,
+   "map": "greypeakDungeon1"
+  },
+  {
+   "name": "BONE CRYPT",
+   "kind": "dungeon",
+   "region": "sandspire",
+   "row": 44,
+   "col": 112,
+   "map": "sandspireDungeon1"
+  },
+  {
+   "name": "SALTREACH PORT",
+   "kind": "town",
+   "region": "saltreach",
+   "row": 96,
+   "col": 104,
+   "map": "saltreachTown"
+  },
+  {
+   "name": "WRECKERS' COVE",
+   "kind": "dungeon",
+   "region": "saltreach",
+   "row": 90,
+   "col": 137,
+   "map": "saltreachDungeon1"
+  },
+  {
+   "name": "CINDERHOLD",
+   "kind": "town",
+   "region": "emberwaste",
+   "row": 80,
+   "col": 160,
+   "map": "emberwasteTown"
+  },
+  {
+   "name": "MOLTEN FORGE",
+   "kind": "dungeon",
+   "region": "emberwaste",
+   "row": 78,
+   "col": 186,
+   "map": "emberwasteDungeon1"
+  },
+  {
+   "name": "RIMEHOLLOW",
+   "kind": "town",
+   "region": "frostmarch",
+   "row": 40,
+   "col": 150,
+   "map": "frostmarchTown"
+  },
+  {
+   "name": "RIME PALACE",
+   "kind": "dungeon",
+   "region": "frostmarch",
+   "row": 14,
+   "col": 176,
+   "map": "frostmarchDungeon1"
+  },
+  {
+   "name": "TANGLEROOT",
+   "kind": "town",
+   "region": "verdantdeep",
+   "row": 124,
+   "col": 121,
+   "map": "verdantdeepTown"
+  },
+  {
+   "name": "IDOL TEMPLE",
+   "kind": "dungeon",
+   "region": "verdantdeep",
+   "row": 146,
+   "col": 100,
+   "map": "verdantdeepDungeon1"
+  },
+  {
+   "name": "BARROWGATE",
+   "kind": "town",
+   "region": "ashenbarrows",
+   "row": 120,
+   "col": 22,
+   "map": "ashenbarrowsTown"
+  },
+  {
+   "name": "KINGS' BARROW",
+   "kind": "dungeon",
+   "region": "ashenbarrows",
+   "row": 148,
+   "col": 40,
+   "map": "ashenbarrowsDungeon1"
+  },
+  {
+   "name": "SILVERHAVEN CITY",
+   "kind": "town",
+   "region": "silverhaven",
+   "row": 132,
+   "col": 146,
+   "map": "silverhavenTown"
+  },
+  {
+   "name": "CRYSTAL VAULT",
+   "kind": "dungeon",
+   "region": "silverhaven",
+   "row": 149,
+   "col": 155,
+   "map": "silverhavenDungeon1"
+  },
+  {
+   "name": "LAST LIGHT CAMP",
+   "kind": "town",
+   "region": "duskmoor",
+   "row": 144,
+   "col": 180,
+   "map": "duskmoorTown"
+  },
+  {
+   "name": "DUSK CITADEL",
+   "kind": "dungeon",
+   "region": "duskmoor",
+   "row": 138,
+   "col": 194,
+   "map": "duskmoorDungeon1"
+  },
+  {
+   "name": "LANTERN SHRINE OF ELDERWOOD",
+   "kind": "shrine",
+   "region": "elderwood",
+   "row": 58,
+   "col": 40
+  },
+  {
+   "name": "LANTERN SHRINE OF HOLLOWMERE",
+   "kind": "shrine",
+   "region": "hollowmere",
+   "row": 98,
+   "col": 40
+  },
+  {
+   "name": "LANTERN SHRINE OF THORNWOOD",
+   "kind": "shrine",
+   "region": "thornwood",
+   "row": 10,
+   "col": 24
+  },
+  {
+   "name": "LANTERN SHRINE OF GREYPEAK PASS",
+   "kind": "shrine",
+   "region": "greypeak",
+   "row": 30,
+   "col": 64
+  },
+  {
+   "name": "LANTERN SHRINE OF SANDSPIRE",
+   "kind": "shrine",
+   "region": "sandspire",
+   "row": 30,
+   "col": 100
+  },
+  {
+   "name": "LANTERN SHRINE OF SALTREACH COAST",
+   "kind": "shrine",
+   "region": "saltreach",
+   "row": 102,
+   "col": 108
+  },
+  {
+   "name": "LANTERN SHRINE OF EMBERWASTE",
+   "kind": "shrine",
+   "region": "emberwaste",
+   "row": 96,
+   "col": 176
+  },
+  {
+   "name": "LANTERN SHRINE OF FROSTMARCH",
+   "kind": "shrine",
+   "region": "frostmarch",
+   "row": 30,
+   "col": 166
+  },
+  {
+   "name": "LANTERN SHRINE OF VERDANT DEEP",
+   "kind": "shrine",
+   "region": "verdantdeep",
+   "row": 132,
+   "col": 106
+  },
+  {
+   "name": "LANTERN SHRINE OF ASHEN BARROWS",
+   "kind": "shrine",
+   "region": "ashenbarrows",
+   "row": 130,
+   "col": 34
+  },
+  {
+   "name": "LANTERN SHRINE OF SILVERHAVEN",
+   "kind": "shrine",
+   "region": "silverhaven",
+   "row": 148,
+   "col": 139
+  },
+  {
+   "name": "LANTERN SHRINE OF DUSKMOOR",
+   "kind": "shrine",
+   "region": "duskmoor",
+   "row": 138,
+   "col": 176
+  },
+  {
+   "name": "TOWER OF TRIALS",
+   "kind": "tower",
+   "region": "saltreach",
+   "row": 88,
+   "col": 72,
+   "map": "tower1"
+  },
+  {
+   "name": "THE GATEHALL",
+   "kind": "gatehall",
+   "region": "elderwood",
+   "row": 67,
+   "col": 39,
+   "map": "gatehall"
+  }
+ ],
+ "duskBarrier": {
+  "row": 141,
+  "col": 170
+ }
+}

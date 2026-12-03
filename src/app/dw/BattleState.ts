@@ -20,6 +20,11 @@ import { companionAssist, getCompanion } from './systems/companions';
 import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
 import { worldTierScaling } from './systems/instances';
+import { Spell } from './Spell';
+import { EquipmentTables, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
+import { addPage, getPage, roman, setFlag } from './aelmoor/story';
+import { biomeForTile, getBiome } from './systems/world';
+import { EndingState } from './EndingState';
 
 /**
  * Options for a battle beyond the enemy type.
@@ -33,7 +38,28 @@ export interface BattleOptions {
     name?: string;
     /** Part of a dungeon / raid / trial / tower run. */
     instance?: boolean;
+    /** Multiplies the foe's HP, strength, experience and gold (instances, tower, paragon content). */
+    scale?: number;
+    /** Display name for a guardian built on another monster's art. */
+    bossName?: string;
+    /** Story flag set when the foe is defeated. */
+    flag?: string;
+    /** Codex page recovered when the foe is defeated. */
+    pageId?: number;
+    /** The Dusk King's first form: victory leads into his last form. */
+    finalBoss?: boolean;
+    /** The Dusk King's last form: victory ends the game. */
+    finalForm?: boolean;
+    /** After victory, travel here (instances send the hero back to the Gatehall). */
+    returnTo?: { map: string; row: number; col: number };
+    /** Gear rewards on victory. */
+    loot?: { level: number; setBias?: number; set?: string; count?: number };
+    /** Tower of Trials floor whose sentinel this is. */
+    towerFloor?: number;
 }
+
+/** Foes that holy weapons sear (undead and the shadows of the long night). */
+const UNDEAD = /Skeleton|Bone|Wraith|Grave|Barrow|Lich|Crypt|Mourn|Shade|Wisp|Dead|Wight|Specter|Dusk|Night|Morrow/i;
 
 interface AbilityChoice {
     ability: JobAbility;
@@ -71,7 +97,10 @@ export class BattleState extends BaseState {
     private pendingEnemyResult?: EnemyAiResult;
     private relentlessUsed = false;
     private skillBubble?: ChoiceBubble<AbilityChoice>;
+    private spellBubble?: ChoiceBubble<Spell>;
     private nextInstanceFight?: { enemy: string; bossId?: string };
+    private nextFight?: { enemy: string; options: BattleOptions };
+    private endGame = false;
 
     constructor(game: DwGame, enemyName: string, options: BattleOptions = {}) {
         super(game);
@@ -110,6 +139,19 @@ export class BattleState extends BaseState {
             this.enemy.str = Math.round(this.enemy.str * tier.strMult);
         }
 
+        // Instance / tower / guardian scaling
+        if (options.scale && options.scale !== 1) {
+            const e = this.enemy;
+            e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * options.scale));
+            e.str = Math.round(e.str * Math.sqrt(options.scale) * 1.1);
+            e.agility = Math.round(e.agility * Math.min(2, Math.sqrt(options.scale)));
+            e.xp = Math.round(e.xp * options.scale * 1.2);
+            e.gp = Math.round(e.gp * options.scale);
+        }
+        if (options.bossName) {
+            this.enemy.name = options.bossName;
+        }
+
         // Supplies used before battle, and racial starts
         for (const buff of ext.save.pendingBuffs) {
             this.heroEffects.apply(buff, 5, { pool: buff === 'barrier' ? 20 : undefined });
@@ -124,8 +166,12 @@ export class BattleState extends BaseState {
         if (this.options.instance && !this.enemiesDead) {
             this.game.ext.abandonRun(); // Fled from an instance
         }
-        this.game.audio.fadeOutMusic('MUSIC_OVERWORLD');
+        this.game.audio.fadeOutMusic(this.game.getMap().getProperty('music', 'MUSIC_OVERWORLD'));
         this.game.setState(new RoamingState(this.game));
+        const back = this.enemiesDead ? this.options.returnTo : undefined;
+        if (back) {
+            this.game.loadMap(back.map, back.row, back.col);
+        }
     }
 
     /** Hero modifiers: passive bonuses plus active combat effects. */
@@ -163,7 +209,18 @@ export class BattleState extends BaseState {
             lines.push('Thou strikest twice!');
         }
         this.enemyEffects.absorbDamage(hit.damage); // wakes sleeping foes
-        const dead = this.enemy.takeDamage(hit.damage);
+        let dead = this.enemy.takeDamage(hit.damage);
+        const weaponDef = hero.weapon;
+        const proc = weaponDef && !dead ? rollWeaponProc(this.rng, weaponDef.effect, weaponDef.effectChance, hit.damage, this.enemy.maxHp,
+            UNDEAD.test(this.enemyName) || UNDEAD.test(this.enemy.name)) : undefined;
+        if (proc) {
+            lines.push(`${proc.text} ${proc.extraDamage} more damage.`);
+            dead = this.enemy.takeDamage(proc.extraDamage);
+            if (proc.freeze && !dead) {
+                this.enemyEffects.apply('stunned', 1);
+            }
+            hit.damage += proc.extraDamage;
+        }
         if (hit.healed > 0) {
             hero.incHp(hit.healed);
             lines.push(`Thou drainest ${hit.healed} HP.`);
@@ -255,6 +312,7 @@ export class BattleState extends BaseState {
             discoveryId: this.options.discoveryId,
         });
         ext.applyDerived(this.game.hero);
+        const storyLines = this.applyStoryRewards();
 
         const text = `
 Thou hast defeated the ${this.enemy.name}.
@@ -263,6 +321,9 @@ Thy gold increases by ${result.gold}.`;
 
         this.textBubble.addToConversation({ text: text, music: 'victory' });
         result.lines.forEach((line) => {
+            this.textBubble.addToConversation({ text: line });
+        });
+        storyLines.forEach((line) => {
             this.textBubble.addToConversation({ text: line });
         });
 
@@ -279,6 +340,64 @@ Thy gold increases by ${result.gold}.`;
             }
         }
         this.commandExecuting = false;
+    }
+
+    /** Pages, flags, loot and the final battle's chain. Returns lines to show. */
+    private applyStoryRewards(): string[] {
+        const game = this.game;
+        const story = game.story;
+        const lines: string[] = [];
+        const o = this.options;
+        if (o.flag) {
+            setFlag(story, o.flag);
+        }
+        if (o.towerFloor) {
+            story.towerFloor = Math.max(story.towerFloor, o.towerFloor);
+            lines.push(`The lantern on floor ${o.towerFloor} is lit. The tower guide can send thee here.`);
+        }
+        let eq: EquipmentTables | undefined;
+        try {
+            eq = game.getEquipment();
+        } catch {
+            eq = undefined;
+        }
+        if (o.pageId) {
+            const page = getPage(o.pageId);
+            if (addPage(story, o.pageId) && page) {
+                lines.push(`Thou hast recovered Codex Page ${roman(page.number)}: ${page.title}!`);
+                lines.push(`Pages of the Ember Codex: ${story.pages.length} of 12.`);
+                const legendary = eq ? legendaryFor(eq, this.enemyName) : undefined;
+                const name = legendary ? game.grantGear(legendary) : undefined;
+                if (name) {
+                    lines.push(`From the tyrant's hoard: ${name}! (See EQUIP.)`);
+                }
+                if (story.pages.length === 11) {
+                    lines.push('Far to the east, the wall of night across the Dusk Bridge shudders and breaks.');
+                }
+            }
+        }
+        if (o.loot && eq) {
+            for (let i = 0; i < (o.loot.count ?? 1); i++) {
+                const gear = rollLoot(eq, this.rng, o.loot.level, o.loot.setBias ?? 0, o.loot.set);
+                const name = gear ? game.grantGear(gear.key) : undefined;
+                if (name) {
+                    lines.push(`Thou foundest ${name}!`);
+                }
+            }
+        }
+        if (o.finalBoss) {
+            lines.push('The Dusk King laughs as his crown cracks. "Did you think the night had only one face?"');
+            this.nextFight = { enemy: 'DuskKingUnbound', options: { finalForm: true, flag: 'boss:DuskKingUnbound' } };
+        }
+        if (o.finalForm) {
+            story.complete = true;
+            setFlag(story, 'boss:DuskKing');
+            addPage(story, 12);
+            lines.push('The Dusk King unravels into a thousand fading shadows.');
+            lines.push('The twelfth page settles into thy hands, warm as a hearth.');
+            this.endGame = true;
+        }
+        return lines;
     }
 
     private rollEnemyAction(): EnemyAiResult {
@@ -323,6 +442,13 @@ Thy gold increases by ${result.gold}.`;
                 break;
             }
             case 'magic': {
+                if (this.enemyEffects.cannotCast()) {
+                    this.pendingEnemyResult = undefined;
+                    this.textBubble.addToConversation({ text: `The ${this.enemy.name} chants a spell, but its voice is silenced.\nCommand?`,
+                        afterSound: 'castSpell' }, true);
+                    this.commandExecuting = false;
+                    return;
+                }
                 const text = `The ${this.enemy.name} chants the spell of ${result.spellName}.`;
                 // TODO: Should conversations auto-wait for afterSounds to complete?
                 this.textBubble.addToConversation({ text, afterSound: 'castSpell' }, true);
@@ -466,6 +592,9 @@ Thy gold increases by ${result.gold}.`;
         let intro = `A ${this.enemy.name} draws near!`;
         if (this.boss && !this.boss.fixed) {
             intro = `The ${this.enemy.name} blocks thy path!`;
+        }
+        if (this.options.pageId || this.options.bossName || this.options.finalBoss || this.options.finalForm) {
+            intro = `${this.enemy.name} blocks thy path!`;
         }
         if (this.monsterJob) {
             intro += ` It is a ${this.monsterJob.id}.`;
@@ -617,7 +746,7 @@ Thy gold increases by ${result.gold}.`;
         const height: number = game.getHeight();
         const tileSize: number = game.getTileSize();
 
-        const battleBG: Image = game.assets.get('battleBG');
+        const battleBG: Image = this.getBackdrop();
         let x: number = (width - battleBG.width) / 2;
         let y: number = (height - battleBG.height) / 2 - tileSize;
         battleBG.draw(ctx, x, y);
@@ -642,6 +771,7 @@ Thy gold increases by ${result.gold}.`;
                 this.textBubble.paint(ctx);
             }
             this.skillBubble?.paint(ctx);
+            this.spellBubble?.paint(ctx);
 
         } else if (this.enemiesDead) {
             if (this.statBubble) {
@@ -652,6 +782,104 @@ Thy gold increases by ${result.gold}.`;
             }
         }
 
+    }
+
+    private backdrop?: Image;
+
+    /** The battle backdrop for where the fight happens. */
+    private getBackdrop(): Image {
+        if (!this.backdrop) {
+            const game = this.game;
+            const map = game.getMap();
+            let id: string = map.getProperty('battleBg', '');
+            if (!id && map.name === 'overworld') {
+                const tile = map.getLayer('tileLayer').getData(game.hero.mapRow, game.hero.mapCol) - 1;
+                id = getBiome(biomeForTile(tile) ?? 'grassland')?.backdrop ?? 'grassland';
+            } else if (!id) {
+                id = map.getProperty('requiresTorch', false) ? 'cave' : 'dungeon';
+                if (map.getProperty<string>('music', '') === 'MUSIC_TOWN') {
+                    id = 'grassland';
+                }
+            }
+            try {
+                this.backdrop = game.assets.get(`backdrop_${id}`);
+            } catch {
+                this.backdrop = game.assets.get('battleBG');
+            }
+        }
+        return this.backdrop;
+    }
+
+    /**
+     * Opens the list of spells usable in battle.
+     */
+    spell() {
+        const hero = this.game.hero;
+        const spells = hero.spells.filter((sp) => sp.battle !== false);
+        if (!spells.length) {
+            this.textBubble.addToConversation({ text: 'Thou hast not learned any battle spells. Command?' });
+            return;
+        }
+        const tileSize = this.game.getTileSize();
+        this.spellBubble = new ChoiceBubble<Spell>(this.game, tileSize * 6, tileSize, tileSize * 10,
+            (spells.length + 2) * 18 * this.game.scale, spells, (sp) => `${sp.name} ${sp.cost}MP`, true, 'SPELL');
+    }
+
+    private resisted(kind: 'sleep' | 'stopSpell' | 'hurt'): boolean {
+        const data = this.game.getEnemy(this.enemyName);
+        const resist = data?.resist?.[kind] ?? 0;
+        return this.rng() * 16 < resist || !!this.boss && kind !== 'hurt' && this.rng() < 0.4;
+    }
+
+    private castSpell(spell: Spell) {
+        const hero = this.game.hero;
+        if (hero.mp < spell.cost) {
+            this.textBubble.addToConversation({ text: 'Thy MP is too low. Command?' });
+            return;
+        }
+        this.commandExecuting = true;
+        hero.mp -= spell.cost;
+        this.textBubble.addToConversation({ text: `${hero.name} chants the spell of ${spell.name}.`, sound: 'castSpell' }, true);
+        const lines: string[] = [];
+        let dead = false;
+        switch (spell.name) {
+            case 'SLEEP':
+                if (this.resisted('sleep')) {
+                    lines.push('The spell will not work.');
+                } else {
+                    this.enemyEffects.apply('asleep', 6);
+                    lines.push(`Thou hast put the ${this.enemy.name} to sleep.`);
+                }
+                break;
+            case 'SILENCE':
+                if (this.resisted('stopSpell')) {
+                    lines.push('The spell will not work.');
+                } else {
+                    this.enemyEffects.apply('silenced', 99);
+                    lines.push(`The ${this.enemy.name}'s spells have been blocked.`);
+                }
+                break;
+            default: {
+                const healing = spell.field !== false && spell.name !== 'HURT';
+                if (healing) {
+                    const before = hero.hp;
+                    spell.cast(hero);
+                    lines.push(`Thou recoverest ${hero.hp - before} HP.`);
+                } else if (this.resisted('hurt')) {
+                    lines.push('The spell will not work.');
+                } else {
+                    const result = spell.cast(hero, this.enemy);
+                    result.conversationSegments?.forEach((seg) => seg.text && lines.push(seg.text));
+                    dead = this.enemy.isDead();
+                }
+            }
+        }
+        this.textBubble.addToConversation({ text: lines.join('\n') }, true);
+        if (dead) {
+            this.defeatedEnemy();
+        } else {
+            this.afterHeroAction();
+        }
     }
 
     run() {
@@ -668,7 +896,8 @@ Thy gold increases by ${result.gold}.`;
         delete this.fightDelay;
         const temp: number = Utils.randomInt(2);
         // Roaming bosses are harder to escape
-        const success: boolean = temp === 1 && !(this.boss && !this.boss.fixed && this.rng() < 0.5);
+        const guardian = this.options.pageId !== undefined || !!this.options.finalBoss || !!this.options.finalForm;
+        const success: boolean = !guardian && temp === 1 && !(this.boss && !this.boss.fixed && this.rng() < 0.5);
         if (success) {
             this.commandExecuting = false;
             this.backToRoaming();
@@ -699,7 +928,11 @@ Thy gold increases by ${result.gold}.`;
         if (this.enemiesDead && this.textBubble.isDone()) {
             if (game.anyKeyDown()) {
                 const next = this.nextInstanceFight;
-                if (next) {
+                if (this.endGame) {
+                    game.setState(new EndingState(game));
+                } else if (this.nextFight) {
+                    game.setState(new BattleState(game, this.nextFight.enemy, this.nextFight.options));
+                } else if (next) {
                     game.setState(new BattleState(game, next.enemy, { bossId: next.bossId, instance: true }));
                 } else {
                     this.backToRoaming();
@@ -720,6 +953,18 @@ Thy gold increases by ${result.gold}.`;
             this.enemyAttackShakeDelay.update(delta);
             this.shakeMillisCount += delta;
             this.shakeXOffs = this.shakeMillisCount % 100 > 50 ? 4 : -4;
+        }
+
+        if (this.spellBubble) {
+            this.spellBubble.update(delta);
+            if (this.spellBubble.handleInput()) {
+                const choice = this.spellBubble.getSelectedItem();
+                delete this.spellBubble;
+                if (choice) {
+                    this.castSpell(choice);
+                }
+            }
+            return;
         }
 
         if (this.skillBubble) {

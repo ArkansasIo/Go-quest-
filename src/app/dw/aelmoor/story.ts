@@ -1,0 +1,137 @@
+/**
+ * Campaign progress for Lanterns of Aelmoor: the twelve pages of the Ember Codex, story
+ * flags (defeated guardians, cleared instances, tower checkpoints), lit lantern shrines and
+ * the hero's "homeward" point. Stored on the adventure log as `story`.
+ */
+
+export interface CodexPage {
+    number: number;
+    title: string;
+    /** Region the page's tyrant rules. */
+    region: string;
+    /** Enemy key of the tyrant holding the page. */
+    boss: string;
+}
+
+export const CODEX_PAGES: CodexPage[] = [
+    { number: 1, title: 'The Page of Kindling', region: 'elderwood', boss: 'KingGruk' },
+    { number: 2, title: 'The Page of Still Water', region: 'hollowmere', boss: 'GrandmaSilt' },
+    { number: 3, title: 'The Page of Thorns', region: 'thornwood', boss: 'Briarqueen' },
+    { number: 4, title: 'The Page of Stone', region: 'greypeak', boss: 'Khalvorn' },
+    { number: 5, title: 'The Page of Sand', region: 'sandspire', boss: 'DuneDevourer' },
+    { number: 6, title: 'The Page of Salt', region: 'saltreach', boss: 'CaptainVerra' },
+    { number: 7, title: 'The Page of Embers', region: 'emberwaste', boss: 'Pyrrhax' },
+    { number: 8, title: 'The Page of Rime', region: 'frostmarch', boss: 'Isvara' },
+    { number: 9, title: 'The Page of Roots', region: 'verdantdeep', boss: 'OldIdol' },
+    { number: 10, title: 'The Page of Ashes', region: 'ashenbarrows', boss: 'VaelMorrow' },
+    { number: 11, title: 'The Page of Mirrors', region: 'silverhaven', boss: 'Serrin' },
+    { number: 12, title: 'The Page of Dawn', region: 'duskmoor', boss: 'DuskKing' },
+];
+
+/** Pages needed before the Dusk Bridge to Duskmoor opens. */
+export const PAGES_TO_OPEN_DUSKMOOR = 11;
+
+export interface MapPoint {
+    map: string;
+    row: number;
+    col: number;
+}
+
+export interface StoryState {
+    /** Codex page numbers recovered. */
+    pages: number[];
+    /** Free-form progress flags ("boss:KingGruk", "inst:dungeon_3", "tower:20", ...). */
+    flags: string[];
+    /** Lantern shrines lit (region ids). */
+    shrines: string[];
+    /** Where HOMEWARD and the Homeward Feather return the hero. */
+    homeward?: MapPoint;
+    /** Highest Tower of Trials floor reached. */
+    towerFloor: number;
+    /** Set once the Dusk King has fallen. */
+    complete: boolean;
+}
+
+export const createStoryState = (): StoryState => ({
+    pages: [],
+    flags: [],
+    shrines: [],
+    towerFloor: 0,
+    complete: false,
+});
+
+/** Fills in fields missing from older saves. */
+export const migrateStoryState = (s?: Partial<StoryState>): StoryState => ({
+    ...createStoryState(),
+    ...s ?? {},
+    pages: [ ...s?.pages ?? [] ],
+    flags: [ ...s?.flags ?? [] ],
+    shrines: [ ...s?.shrines ?? [] ],
+});
+
+export const hasFlag = (s: StoryState, flag: string): boolean => s.flags.includes(flag);
+
+export const setFlag = (s: StoryState, flag: string): boolean => {
+    if (s.flags.includes(flag)) {
+        return false;
+    }
+    s.flags.push(flag);
+    return true;
+};
+
+export const hasPage = (s: StoryState, page: number): boolean => s.pages.includes(page);
+
+/** Adds a page; returns false if it was already held. */
+export const addPage = (s: StoryState, page: number): boolean => {
+    if (s.pages.includes(page)) {
+        return false;
+    }
+    s.pages.push(page);
+    s.pages.sort((a, b) => a - b);
+    return true;
+};
+
+export const getPage = (n: number): CodexPage | undefined => CODEX_PAGES.find((p) => p.number === n);
+
+export const pageForBoss = (enemyKey: string): CodexPage | undefined => CODEX_PAGES.find((p) => p.boss === enemyKey);
+
+export const duskmoorOpen = (s: StoryState): boolean => s.pages.length >= PAGES_TO_OPEN_DUSKMOOR;
+
+/** Roman numerals for page titles. */
+export const roman = (n: number): string => {
+    const table: [number, string][] = [ [ 10, 'X' ], [ 9, 'IX' ], [ 5, 'V' ], [ 4, 'IV' ], [ 1, 'I' ] ];
+    let out = '';
+    let v = n;
+    for (const [ value, sym ] of table) {
+        while (v >= value) {
+            out += sym;
+            v -= value;
+        }
+    }
+    return out;
+};
+
+/** The next objective, for the journal and the Elder's hints. */
+export const nextObjective = (s: StoryState): string => {
+    if (s.complete) {
+        return 'The long night is over. Dawn has come to Aelmoor.';
+    }
+    const missing = CODEX_PAGES.filter((p) => !s.pages.includes(p.number));
+    const next = missing.find((p) => p.number < 12) ?? missing[0];
+    if (!next) {
+        return 'Return to the Elder.';
+    }
+    if (next.number === 12) {
+        return duskmoorOpen(s) ? 'Cross the Dusk Bridge and storm the Dusk Citadel.' :
+            `Recover ${PAGES_TO_OPEN_DUSKMOOR - s.pages.length} more pages to open the Dusk Bridge.`;
+    }
+    return `Seek ${next.title} in ${regionDisplayName(next.region)}.`;
+};
+
+const REGION_NAMES: Record<string, string> = {
+    elderwood: 'Elderwood', hollowmere: 'Hollowmere', thornwood: 'Thornwood', greypeak: 'Greypeak Pass',
+    sandspire: 'Sandspire', saltreach: 'the Saltreach Coast', emberwaste: 'the Emberwaste', frostmarch: 'Frostmarch',
+    verdantdeep: 'the Verdant Deep', ashenbarrows: 'the Ashen Barrows', silverhaven: 'Silverhaven', duskmoor: 'Duskmoor',
+};
+
+export const regionDisplayName = (id: string): string => REGION_NAMES[id] ?? id;

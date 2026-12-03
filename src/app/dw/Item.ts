@@ -62,7 +62,54 @@ export const TORCH: Item = new Item('Torch', {
     },
 });
 
-const ITEMS: Item[] = [ HERB, KEY, TORCH ];
+export const GREATER_HERB: Item = new Item('Greater Herb', {
+    baseCost: 120,
+    use: (state: RoamingState) => {
+        state.showOneLineConversation(false, '\\w{hero.name} used the Greater Herb.');
+        state.game.hero.incHp(Utils.randomInt(70, 91));
+        return true;
+    },
+});
+
+export const ELIXIR: Item = new Item('Elixir', {
+    baseCost: 600,
+    use: (state: RoamingState) => {
+        state.showOneLineConversation(false, '\\w{hero.name} drank the Elixir. Body and spirit are restored!');
+        state.game.hero.replenishHealthAndMagic();
+        return true;
+    },
+});
+
+export const HOMEWARD_FEATHER: Item = new Item('Homeward Feather', {
+    baseCost: 70,
+    use: (state: RoamingState) => state.goHomeward('\\w{hero.name} threw the Homeward Feather into the air.'),
+});
+
+export const WARD_OIL: Item = new Item('Ward Oil', {
+    baseCost: 38,
+    use: (state: RoamingState) => {
+        state.game.setWardSteps(128);
+        state.showOneLineConversation(false, '\\w{hero.name} anointed the lantern with Ward Oil. Weak monsters will keep away.');
+        return true;
+    },
+});
+
+export const LANTERN_OIL: Item = new Item('Lantern Oil', {
+    baseCost: 30,
+    use: (state: RoamingState) => {
+        if (state.game.getMap().getProperty('requiresTorch', false)) {
+            state.game.setGlowSteps(200);
+            state.showOneLineConversation(false, 'The lantern flares bright and wide!');
+            return true;
+        }
+        state.showOneLineConversation(false, 'Lantern Oil is best used in dark places.');
+        return false;
+    },
+});
+
+const ITEMS: Item[] = [ HERB, KEY, TORCH, GREATER_HERB, ELIXIR, HOMEWARD_FEATHER, WARD_OIL, LANTERN_OIL ];
+
+export const ALL_ITEMS = ITEMS;
 
 export const getItemByName = (name: string): Item | undefined => {
     return ITEMS.find((item) => name === item.name);
