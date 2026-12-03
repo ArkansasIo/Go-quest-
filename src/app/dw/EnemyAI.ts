@@ -1,10 +1,44 @@
 import { Utils } from 'gtp';
 import { Hero } from './Hero';
 import { Enemy } from './Enemy';
+import { chooseEnemyTactic, EnemyTacticProfile } from './systems/enemyTactics';
 
 type AiMap = Record<string, EnemyAiFunc>;
 
 const aiMap: AiMap = {};
+
+const tacticalAi = (profile: EnemyTacticProfile): EnemyAiFunc => (hero: Hero, enemy: Enemy) => {
+    const tactic = chooseEnemyTactic(profile, {
+        hpRatio: enemy.hp / Math.max(1, enemy.maxHp),
+        heroAsleep: hero.isAsleep(),
+        heroStopped: hero.isStopSpelled(),
+    }, Utils.randomInt(0, 100) / 100);
+
+    switch (tactic) {
+        case 'hurt':
+            return { type: 'magic', spellName: 'HURT', damage: enemy.computeHurtSpellDamage(hero) };
+        case 'hurtmore':
+            return { type: 'magic', spellName: 'HURTMORE', damage: enemy.computeHurtmoreSpellDamage(hero) };
+        case 'fire':
+            return { type: 'fire', damage: enemy.computeFireBreathDamage(hero) };
+        case 'sleep':
+            return { type: 'magic', spellName: 'SLEEP', damage: 0 };
+        case 'stopspell':
+            return { type: 'magic', spellName: 'STOPSPELL', damage: 0 };
+        case 'heal':
+            return { type: 'magic', spellName: 'HEAL', damage: 0 };
+        case 'healmore':
+            return { type: 'magic', spellName: 'HEALMORE', damage: 0 };
+        case 'physical':
+            return { type: 'physical', damage: enemy.computePhysicalAttackDamage(hero) };
+    }
+};
+
+aiMap.riftWardenAi = tacticalAi('riftWarden');
+aiMap.voidLichAi = tacticalAi('voidLich');
+aiMap.stormDrakeAi = tacticalAi('stormDrake');
+aiMap.frostStalkerAi = tacticalAi('frostStalker');
+aiMap.plagueCallerAi = tacticalAi('plagueCaller');
 aiMap.attackOnly = (hero: Hero, enemy: Enemy) => {
     return { type: 'physical', damage: enemy.computePhysicalAttackDamage(hero) };
 };
