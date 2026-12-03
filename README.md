@@ -38,6 +38,8 @@ What's in the game, and how the world and content are generated, is described in
   56 specializations ([docs](docs/MASTERY_AND_TRADING.md))
 * Rarity 1-9 on every piece of gear, a pack inventory, a Banker with a shared vault in every town,
   and vendors with daily stock, selling and buyback ([docs](docs/INVENTORY_BANK_VENDORS.md))
+* Turn-based or real-time battles, stances, Fury and EMBER BURST, and 35 buffs, debuffs and
+  conditions ([docs](docs/COMBAT_SYSTEMS.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace

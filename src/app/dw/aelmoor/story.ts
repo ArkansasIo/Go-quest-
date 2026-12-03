@@ -1,3 +1,4 @@
+import type { CombatSettings } from '../systems/combat';
 import type { Contract } from './features';
 import type { ItemForge } from './forge';
 import type { RiftRun } from './rifts';
@@ -82,6 +83,8 @@ export interface StoryState {
     wornRarity?: Partial<Record<string, number>>;
     /** Gold in the bank, the shared vault, and pack upgrades. */
     bank?: BankState;
+    /** Battle mode (turn-based / real-time), speed, auto-battle and stance. */
+    combat?: CombatSettings;
 }
 
 export interface WorkshopState {

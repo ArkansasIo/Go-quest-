@@ -25,6 +25,9 @@ import { EquipmentTables, gearTable, legendaryFor, rollLoot, rollWeaponProc } fr
 import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
 import { rollRarity } from './aelmoor/rarity';
 import {
+    CombatSettings, EMBER_BURST, FOE_DEBUFF_CHANCE, FURY_MAX, STANCE_MODS, createCombatSettings, foeDebuff, furyGain, gaugeGain, gaugeSpeed,
+} from './systems/combat';
+import {
     abilityMod, attackRoll, combineModes, critRangeFor, deathSave, describeCheck, heroArmorClass, monsterArmorClass, monsterAttackBonus,
     proficiencyBonus, saveDc, savingThrow,
 } from './systems/d20';
@@ -124,6 +127,10 @@ export class BattleState extends BaseState {
     private nextInstanceFight?: { enemy: string; bossId?: string };
     private nextFight?: { enemy: string; options: BattleOptions };
     private deathSaveUsed = false;
+    /** Real-time gauges (0-100) and the Fury gauge. */
+    private heroGauge = 0;
+    private enemyGauge = 0;
+    private fury = 0;
     private endGame = false;
     private readonly night: boolean;
 
@@ -231,7 +238,24 @@ export class BattleState extends BaseState {
 
     /** Hero modifiers: passive bonuses plus active combat effects. */
     private heroMods(): StatMods {
-        return capMods(addMods(this.game.getExtMods(), this.heroEffects.getMods()), true);
+        return capMods(addMods(this.game.getExtMods(), this.heroEffects.getMods(), STANCE_MODS[this.settings().stance]), true);
+    }
+
+    /** Battle mode, speed, auto-battle and stance (CHARACTER > COMBAT SETTINGS). */
+    private settings(): CombatSettings {
+        return (this.game.story as Partial<StoryState> | undefined)?.combat ?? createCombatSettings();
+    }
+
+    private realTime(): boolean {
+        return this.settings().mode === 'realtime';
+    }
+
+    private addFury(dealt: number, taken: number) {
+        const before = this.fury;
+        this.fury = Math.min(FURY_MAX, this.fury + furyGain(dealt, this.enemy.maxHp, taken, this.game.hero.maxHp));
+        if (before < FURY_MAX && this.fury >= FURY_MAX) {
+            this.textBubble.addToConversation({ text: 'Thy fury is full! EMBER BURST is ready (SKILL).' }, true);
+        }
     }
 
     // ------------------------------------------------------------------------- D20 mode
@@ -317,6 +341,7 @@ export class BattleState extends BaseState {
             lines.push('Thou strikest twice!');
         }
         this.enemyEffects.absorbDamage(hit.damage); // wakes sleeping foes
+        this.addFury(hit.damage, 0);
         let dead = this.enemy.takeDamage(hit.damage);
         const weaponDef = hero.weapon;
         const proc = weaponDef && !dead ? rollWeaponProc(this.rng, weaponDef.effect, weaponDef.effectChance, hit.damage, this.enemy.maxHp,
@@ -365,6 +390,11 @@ export class BattleState extends BaseState {
     private afterHeroAction() {
         if (this.companionTurn()) {
             this.defeatedEnemy();
+            return;
+        }
+        if (this.realTime()) {
+            // the foe acts on its own gauge
+            this.commandExecuting = false;
             return;
         }
         this.enemyAttack();
@@ -691,6 +721,12 @@ Thy gold increases by ${result.gold}.`;
             }
             hero.takeDamage(damage);
             lines.push(`Thy Hit Points decreased by ${damage}.`);
+            this.addFury(0, damage);
+            const debuff = physical && damage > 0 ? foeDebuff(`${this.enemyName} ${this.enemy.name}`) : undefined;
+            if (debuff && this.rng() < FOE_DEBUFF_CHANCE + (this.isBossFight() ? 0.1 : 0) && !hero.isDead()) {
+                this.heroEffects.apply(debuff, 3);
+                lines.push(`Thou art ${EFFECTS[debuff]?.name.toLowerCase() ?? debuff}!`);
+            }
             const armor = this.game.ext.save.enhancements.armor;
             if (armor && wearGear(armor, this.rng, 0.04)) {
                 lines.push('Thy armor has broken! Repair it in town.');
@@ -885,7 +921,8 @@ Thy gold increases by ${result.gold}.`;
         for (const core of ext.coreSkills()) {
             choices.push({ ability: { name: core.name, level: 1, effect: core.skill }, label: core.name.substring(0, 18) });
         }
-        return choices.filter((c) => !this.usedAbilities.has(c.ability.name));
+        const ready = choices.filter((c) => !this.usedAbilities.has(c.ability.name));
+        return this.fury >= FURY_MAX ? [ { ability: EMBER_BURST, label: 'EMBER BURST (FURY)' }, ...ready ] : ready;
     }
 
     /**
@@ -903,7 +940,17 @@ Thy gold increases by ${result.gold}.`;
     }
 
     private useAbility(ability: JobAbility) {
-        this.usedAbilities.add(ability.name);
+        if (ability.name === EMBER_BURST.name) {
+            // spends the fury and burns away every debuff
+            this.fury = 0;
+            for (const e of [ ...this.heroEffects.list() ]) {
+                if (EFFECTS[e.id]?.kind !== 'buff') {
+                    this.heroEffects.remove(e.id);
+                }
+            }
+        } else {
+            this.usedAbilities.add(ability.name);
+        }
         this.commandExecuting = true;
         const hero = this.game.hero;
         const effect = ability.effect;
@@ -984,6 +1031,7 @@ Thy gold increases by ${result.gold}.`;
             }
             this.skillBubble?.paint(ctx);
             this.spellBubble?.paint(ctx);
+            this.paintCombatHud(ctx, y);
 
         } else if (this.enemiesDead) {
             if (this.statBubble) {
@@ -994,6 +1042,45 @@ Thy gold increases by ${result.gold}.`;
             }
         }
 
+    }
+
+    /** Real-time gauges, Fury, and both sides' active effects. */
+    private paintCombatHud(ctx: CanvasRenderingContext2D, enemyBottom: number) {
+        const game = this.game;
+        const sc = game.scale;
+        const w = game.getWidth();
+        const bar = (x: number, y: number, width: number, value: number, color: string) => {
+            ctx.fillStyle = 'rgba(0,0,0,0.75)';
+            ctx.fillRect(x - 1, y - 1, width + 2, 4 * sc + 2);
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, width * Math.max(0, Math.min(100, value)) / 100, 4 * sc);
+        };
+        const left = w - 64 * sc;
+        const top = 64 * sc;
+        if (this.realTime()) {
+            bar(left, top, 56 * sc, this.heroGauge, this.heroGauge >= 100 ? '#7dff7d' : '#4aa8ff');
+            bar((w - 80 * sc) / 2, enemyBottom - 8 * sc, 80 * sc, this.enemyGauge, '#ff6a4a');
+        }
+        bar(left, top + 7 * sc, 56 * sc, this.fury, this.fury >= FURY_MAX ? '#ffd040' : '#c06020');
+        ctx.save();
+        ctx.font = `bold ${5 * sc}px sans-serif`;
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 3;
+        const label = (text: string, x: number, y: number, color = '#fff') => {
+            ctx.fillStyle = color;
+            ctx.strokeText(text, x, y);
+            ctx.fillText(text, x, y);
+        };
+        label(this.realTime() ? 'TIME  FURY' : 'FURY', left, top - 2 * sc);
+        const heroFx = this.heroEffects.list().map((e) => EFFECTS[e.id]).filter(Boolean);
+        heroFx.slice(0, 6).forEach((d, i) => {
+            label(d.name, left, top + 18 * sc + i * 6 * sc, d.kind === 'buff' ? '#9dff9d' : '#ff9d9d');
+        });
+        const foeFx = this.enemyEffects.list().map((e) => EFFECTS[e.id]).filter(Boolean);
+        ctx.textAlign = 'center';
+        label(foeFx.map((d) => d.name).join(' ').substring(0, 40), w / 2, enemyBottom - 11 * sc, '#ffb070');
+        ctx.restore();
     }
 
     private backdrop?: Image;
@@ -1122,6 +1209,40 @@ Thy gold increases by ${result.gold}.`;
         }
     }
 
+    /** Active time battle: fill both gauges; whoever is full acts. */
+    private updateRealTime(delta: number) {
+        const hero = this.game.hero;
+        const mods = this.heroMods();
+        const set = this.settings();
+        const busy = this.commandExecuting || !!this.fightDelay || !!this.enemyFlashDelay || !!this.enemyAttackDelay || !!this.enemyAttackShakeDelay;
+        if (!busy) {
+            this.heroGauge = Math.min(100, this.heroGauge + gaugeGain(delta, set.speed, gaugeSpeed(hero.agility, this.enemy.agility, mods.haste ?? 0)));
+            const enemyHaste = this.enemyEffects.has('slowed') ? -50 : this.enemyEffects.has('frostbite') ? -25 : 0;
+            if (!this.enemyEffects.losesTurn() || this.enemyGauge < 100) {
+                this.enemyGauge = Math.min(100, this.enemyGauge + gaugeGain(delta, set.speed, gaugeSpeed(this.enemy.agility, hero.agility, enemyHaste)));
+            }
+        }
+        if (!busy && this.enemyGauge >= 100) {
+            this.enemyGauge = 0;
+            this.commandExecuting = true;
+            this.commandBubble.reset();
+            this.enemyAttack();
+            return;
+        }
+        if (this.heroGauge < 100 || this.commandExecuting) {
+            return;
+        }
+        if (set.auto && !this.skillBubble && !this.spellBubble) {
+            this.heroGauge = 0;
+            this.fight();
+            return;
+        }
+        if (this.commandBubble.handleInput()) {
+            this.heroGauge = 0;
+            this.commandBubble.handleCommandChosen(this);
+        }
+    }
+
     override update(delta: number) {
 
         const game: DwGame = this.game;
@@ -1194,6 +1315,8 @@ Thy gold increases by ${result.gold}.`;
         if (!this.textBubble.isDone()) {
             this.textBubble.handleInput();
             this.textBubble.update(delta);
+        } else if (this.realTime() && !this.enemiesDead && !this.dead) {
+            this.updateRealTime(delta);
         } else if (!this.commandExecuting && this.commandBubble.handleInput()) {
             this.commandBubble.handleCommandChosen(this);
         }

@@ -4,6 +4,14 @@ Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
 ## 1.2.0
 
+* **Combat modes:** turn-based or real-time (active time battle), with gauges driven by
+  agility and haste, three speeds and auto-battle.
+* **Stances:** Balanced, Aggressive and Defensive.
+* **Fury:** a gauge that fills in battle and unleashes EMBER BURST, which strikes for triple
+  damage and cleanses debuffs.
+* **Foe debuffs:** monsters inflict burning, venom, frostbite, bleeding, weakness or shock.
+* **Battle display:** the time and Fury gauges, plus buffs and debuffs, are shown during battle.
+
 * **Rarity:** grades 1-9 (Poor to Divine) on every gear piece, with a colour for each. Rarity
   scales stats, item level and price. Drops, crafts and vendor stock roll it.
 * **Inventory:** a pack of 40-100 pieces, with a rarity filter and categories for items,
