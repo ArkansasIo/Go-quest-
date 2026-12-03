@@ -308,12 +308,17 @@ export class InventoryMenus {
         });
     }
 
+    /** A vendor price after the local faction discount. */
+    private cost(price: number): number {
+        return typeof this.game.community?.discountedPrice === 'function' ? this.game.community.discountedPrice(price) : price;
+    }
+
     private gearShop(kind: 'weapons' | 'armor', tier: number, shopId: string): MenuNodeFactory {
         return () => {
             const stock = vendorStock(this.game.getEquipment(), kind, tier, shopId, this.day()).filter((s) => !this.sold.has(s.id));
             return {
                 title: `BUY  ${this.game.party.gold}G`,
-                items: stock.length ? stock.map((s) => item(`${pad(`${s.price}G`, 7)}${this.gearName(s)}`.substring(0, 26), () => this.stockMenu(s), rarityColor(s.rarity))) :
+                items: stock.length ? stock.map((s) => item(`${pad(`${this.cost(s.price)}G`, 7)}${this.gearName(s)}`.substring(0, 26), () => this.stockMenu(s), rarityColor(s.rarity))) :
                     [ item('Sold out until tomorrow.', () => undefined) ],
             };
         };
@@ -323,15 +328,15 @@ export class InventoryMenus {
         return () => ({
             title: this.gearName(s).substring(0, 22),
             items: [
-                item('DETAILS', () => info(this.gearName(s), ...this.gearLines(s).slice(0, 2), `Price ${s.price} gold.`)),
-                item(`BUY FOR ${s.price}G`, () => {
-                    if (this.game.party.gold < s.price) {
-                        return info(undefined, `Thou needest ${s.price} gold.`);
+                item('DETAILS', () => info(this.gearName(s), ...this.gearLines(s).slice(0, 2), `Price ${this.cost(s.price)} gold.`)),
+                item(`BUY FOR ${this.cost(s.price)}G`, () => {
+                    if (this.game.party.gold < this.cost(s.price)) {
+                        return info(undefined, `Thou needest ${this.cost(s.price)} gold.`);
                     }
                     if (this.game.armory.length >= packCapacity(this.game.story.bank)) {
                         return info(undefined, 'Thy pack is full. Sell or store something first.');
                     }
-                    this.game.party.gold -= s.price;
+                    this.game.party.gold -= this.cost(s.price);
                     this.sold.add(s.id);
                     this.game.armory.push({ slot: s.slot, key: s.key, rarity: s.rarity });
                     return info(undefined, `Bought ${rarityName(s.rarity)} ${this.gearName(s)}. It is in thy pack.`);
@@ -347,18 +352,18 @@ export class InventoryMenus {
             return {
                 title: `BUY  ${this.game.party.gold}G`,
                 items: [
-                    ...items.map((name) => getItemByName(name)).filter((i): i is NonNullable<typeof i> => !!i).map((it) => item(`${pad(`${it.baseCost}G`, 7)}${it.displayName}`, () => {
-                        if (this.game.party.gold < it.baseCost) {
-                            return info(undefined, `Thou needest ${it.baseCost} gold.`);
+                    ...items.map((name) => getItemByName(name)).filter((i): i is NonNullable<typeof i> => !!i).map((it) => item(`${pad(`${this.cost(it.baseCost)}G`, 7)}${it.displayName}`, () => {
+                        if (this.game.party.gold < this.cost(it.baseCost)) {
+                            return info(undefined, `Thou needest ${this.cost(it.baseCost)} gold.`);
                         }
                         if (this.game.party.isInventoryFull()) {
                             return info(undefined, 'Thine item bag is full.');
                         }
-                        this.game.party.gold -= it.baseCost;
+                        this.game.party.gold -= this.cost(it.baseCost);
                         this.game.party.addInventoryItem(it);
                         return info(undefined, `Bought ${it.displayName}.`);
                     })),
-                    ...(Object.entries(SUPPLY_PRICES) as [SupplyId, number][]).map(([ id, price ]) => item(`${pad(`${price}G`, 7)}${SUPPLIES[id].name}`, () => {
+                    ...(Object.entries(SUPPLY_PRICES) as [SupplyId, number][]).map(([ id, basePrice ]) => [ id, this.cost(basePrice) ] as const).map(([ id, price ]) => item(`${pad(`${price}G`, 7)}${SUPPLIES[id].name}`, () => {
                         if (this.game.party.gold < price) {
                             return info(undefined, `Thou needest ${price} gold.`);
                         }

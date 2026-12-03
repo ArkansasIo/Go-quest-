@@ -19,7 +19,7 @@ export const ENGINE_VERSION = '1.0';
 /** The engine's foundations. */
 export const ENGINE_BASIS = 'gtp + DragonWarriorJS';
 
-export const GAME_VERSION = defined(typeof ARKLIGHT_GAME_VERSION === 'undefined' ? undefined : ARKLIGHT_GAME_VERSION, '1.3.0');
+export const GAME_VERSION = defined(typeof ARKLIGHT_GAME_VERSION === 'undefined' ? undefined : ARKLIGHT_GAME_VERSION, '1.4.0');
 export const BUILD_COMMIT = defined(typeof ARKLIGHT_BUILD_COMMIT === 'undefined' ? undefined : ARKLIGHT_BUILD_COMMIT, 'dev');
 export const BUILD_NUMBER = defined(typeof ARKLIGHT_BUILD_NUMBER === 'undefined' ? undefined : ARKLIGHT_BUILD_NUMBER, '0');
 export const BUILD_DATE = defined(typeof ARKLIGHT_BUILD_DATE === 'undefined' ? undefined : ARKLIGHT_BUILD_DATE, 'dev');

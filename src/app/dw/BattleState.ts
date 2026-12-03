@@ -18,6 +18,7 @@ import { Rng, defaultRng } from './systems/rng';
 import { StatMods, addMods, capMods } from './systems/stats';
 import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
 import { battleTrack, cueFor, isTownMusic } from './aelmoor/soundtrack';
+import { BossKind, CRUSH_GUARDED, EncounterState, absorbWithBarrier, createEncounter, drainHeal, encounterStatus, encounterTurn, interruptCharge } from './aelmoor/encounters';
 import { companionAssist, getCompanion } from './systems/companions';
 import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
@@ -116,6 +117,11 @@ export class BattleState extends BaseState {
     private dead = false;
 
     private readonly rng: Rng = defaultRng;
+    /** Boss mechanics (phases, enrage, crushing blows, barriers...), for boss fights. */
+    private readonly encounter?: EncounterState;
+    /** Damage multiplier and crushing-blow flag for the attack in progress. */
+    private pendingMult = 1;
+    private pendingCrush = false;
     /** Party or group members fighting alongside the hero. */
     private readonly groupMembers: GroupMember[] = [];
     private readonly options: BattleOptions;
@@ -223,6 +229,14 @@ export class BattleState extends BaseState {
         if (this.groupMembers.length) {
             const e = this.enemy;
             e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * groupHpScale(this.groupMembers.length, this.isBossFight())));
+        }
+
+        // Bosses fight with mechanics
+        if (this.isBossFight() || options.zoneBoss || options.archBoss || options.riftGuardian) {
+            const o = options;
+            const kind: BossKind = o.finalBoss || o.finalForm ? 'final' : o.archBoss ? 'arch' :
+                o.instance && o.bossId && game.ext.save.activeRun?.instanceId.startsWith('raid') ? 'raid' : o.zoneBoss ? 'zone' : 'boss';
+            this.encounter = createEncounter(this.enemy.name, kind);
         }
 
         // Supplies used before battle, and racial starts
@@ -357,13 +371,13 @@ export class BattleState extends BaseState {
         }
         this.enemyEffects.absorbDamage(hit.damage); // wakes sleeping foes
         this.addFury(hit.damage, 0);
-        let dead = this.enemy.takeDamage(hit.damage);
+        let dead = this.damageEnemy(hit.damage);
         const weaponDef = hero.weapon;
         const proc = weaponDef && !dead ? rollWeaponProc(this.rng, weaponDef.effect, weaponDef.effectChance, hit.damage, this.enemy.maxHp,
             UNDEAD.test(this.enemyName) || UNDEAD.test(this.enemy.name)) : undefined;
         if (proc) {
             lines.push(`${proc.text} ${proc.extraDamage} more damage.`);
-            dead = this.enemy.takeDamage(proc.extraDamage);
+            dead = this.damageEnemy(proc.extraDamage);
             if (proc.freeze && !dead) {
                 this.enemyEffects.apply('stunned', 1);
             }
@@ -433,7 +447,7 @@ export class BattleState extends BaseState {
                 const damage = Math.max(1, Math.round(hero.computePhysicalAttackDamage(this.enemy) * action.multiplier *
                     (1 + (ext.companionMods().dmg ?? 0) / 100)));
                 this.textBubble.addToConversation({ text: `${def.name} attacks! ${damage} damage.` }, true);
-                return this.enemy.takeDamage(damage);
+                return this.damageEnemy(damage);
             }
             case 'heal': {
                 const amount = Math.max(1, Math.round(hero.maxHp * action.pct / 100));
@@ -470,7 +484,19 @@ export class BattleState extends BaseState {
         }
         lines.push(...res.lines);
         this.textBubble.addToConversation({ text: lines.join('\n'), sound: res.heroHeal > 0 ? 'heal' : 'attack' }, true);
-        return this.enemy.takeDamage(res.damage);
+        return this.damageEnemy(res.damage);
+    }
+
+    /** Damage to the foe from the hero's side, soaked by a boss barrier first. */
+    private damageEnemy(amount: number): boolean {
+        if (this.encounter && this.encounter.barrier > 0) {
+            const r = absorbWithBarrier(this.encounter, amount);
+            if (r.absorbed > 0) {
+                this.textBubble.addToConversation({ text: r.broke ? `The barrier shatters! (${r.absorbed} absorbed)` : `The barrier absorbs ${r.absorbed}.` }, true);
+            }
+            amount = r.damage;
+        }
+        return amount > 0 ? this.enemy.takeDamage(amount) : this.enemy.isDead();
     }
 
     /** The foe goes after the party instead of the hero. */
@@ -537,6 +563,9 @@ Thy gold increases by ${result.gold}.`;
             run.lines.forEach((line) => {
                 this.textBubble.addToConversation({ text: line });
             });
+            if (run.done && typeof this.game.community?.goal === 'function') {
+                this.game.community.goal('instances');
+            }
             if (members.length) {
                 this.game.groups.afterVictory(members, run.done, this.rng).forEach((text) => {
                     this.textBubble.addToConversation({ text, sound: cueFor([ text ]) });
@@ -645,6 +674,12 @@ Thy gold increases by ${result.gold}.`;
         if (typeof game.trading?.onVictory === 'function') {
             lines.push(...game.trading.onVictory(o));
         }
+        if (typeof game.worldEvents?.onVictory === 'function') {
+            lines.push(...game.worldEvents.onVictory(o, game.currentRegion()));
+        }
+        if (typeof game.community?.onVictory === 'function') {
+            lines.push(...game.community.onVictory(o, game.currentRegion(), this.isBossFight() || !!o.zoneBoss || !!o.archBoss));
+        }
         if (o.finalBoss) {
             lines.push('The Dusk King laughs as his crown cracks. "Did you think the night had only one face?"');
             this.nextFight = { enemy: 'DuskKingUnbound', options: { finalForm: true, flag: 'boss:DuskKingUnbound' } };
@@ -672,6 +707,9 @@ Thy gold increases by ${result.gold}.`;
 
         if (this.enemyEffects.losesTurn()) {
             const lines = [ `The ${this.enemy.name} cannot move!`, ...this.endOfTurn() ];
+            if (this.encounter && interruptCharge(this.encounter)) {
+                lines.splice(1, 0, 'Its gathered power fades: the blow is broken!');
+            }
             if (this.enemy.isDead()) {
                 lines.forEach((text) => {
                     this.textBubble.addToConversation({ text }, true);
@@ -685,7 +723,39 @@ Thy gold increases by ${result.gold}.`;
             return;
         }
 
-        if (this.groupMembers.length && this.game.groups.foeTargetsGroup(this.groupMembers, this.rng)) {
+        this.pendingMult = 1;
+        this.pendingCrush = false;
+        if (this.encounter) {
+            const plan = encounterTurn(this.encounter, this.enemy.hp / Math.max(1, this.enemy.maxHp), this.enemy.maxHp, this.rng);
+            if (plan.strengthMult !== 1) {
+                this.enemy.str = Math.round(this.enemy.str * plan.strengthMult);
+            }
+            if (plan.skipAttack) {
+                const lines = [ ...plan.lines, ...this.endOfTurn() ];
+                if (this.enemy.isDead()) {
+                    this.textBubble.addToConversation({ text: lines.join('\n') }, true);
+                    this.defeatedEnemy();
+                    return;
+                }
+                lines.push('Command?');
+                this.textBubble.addToConversation({ text: lines.join('\n'), sound: 'buff' }, true);
+                this.commandExecuting = false;
+                return;
+            }
+            this.pendingMult = plan.damageMult;
+            this.pendingCrush = plan.crushing;
+            if (plan.lines.length) {
+                this.textBubble.addToConversation({ text: plan.lines.join('\n'), sound: plan.crushing ? 'critical' : 'debuff' }, true);
+            }
+            if (plan.crushing) {
+                // a crushing blow always goes for the hero (unless a tank stands in front)
+                if (this.groupMembers.some((m) => m.role === 'tank' && m.hp > 0)) {
+                    this.foeAttacksGroup();
+                    return;
+                }
+            }
+        }
+        if (!this.pendingCrush && this.groupMembers.length && this.game.groups.foeTargetsGroup(this.groupMembers, this.rng)) {
             this.foeAttacksGroup();
             return;
         }
@@ -761,7 +831,13 @@ Thy gold increases by ${result.gold}.`;
         const physical = result.type === 'physical';
         const lines: string[] = [];
         let mods = this.heroMods();
-        let damageIn = result.damage;
+        let damageIn = Math.round(result.damage * this.pendingMult);
+        if (this.pendingCrush && this.heroEffects.has('fortify')) {
+            damageIn = Math.round(damageIn * CRUSH_GUARDED);
+            lines.push('Thy guard holds against the crushing blow!');
+        }
+        this.pendingMult = 1;
+        this.pendingCrush = false;
         let missed = false;
         if (this.d20Mode()) {
             const scores = this.abilityScores();
@@ -800,6 +876,11 @@ Thy gold increases by ${result.gold}.`;
             }
             hero.takeDamage(damage);
             lines.push(`Thy Hit Points decreased by ${damage}.`);
+            const drained = this.encounter ? drainHeal(this.encounter, damage) : 0;
+            if (drained > 0 && !this.enemy.isDead()) {
+                this.enemy.hp = Math.min(this.enemy.maxHp, this.enemy.hp + drained);
+                lines.push(`The ${this.enemy.name} drains ${drained} health.`);
+            }
             this.addFury(0, damage);
             const debuff = physical && damage > 0 ? foeDebuff(`${this.enemyName} ${this.enemy.name}`) : undefined;
             if (debuff && this.rng() < FOE_DEBUFF_CHANCE + (this.isBossFight() ? 0.1 : 0) && !hero.isDead()) {
@@ -1178,6 +1259,12 @@ Thy gold increases by ${result.gold}.`;
                 label(`${m.role === 'tank' ? 'T' : m.role === 'healer' ? 'H' : 'D'} ${m.name.substring(0, 9)}`, x0, y + 3 * sc, m.hp > 0 ? '#fff' : '#777');
                 bar(x0 + 44 * sc, y, 26 * sc, m.hp / m.maxHp * 100, m.hp > 0 ? '#5fd35f' : '#444');
             });
+        }
+        if (this.encounter) {
+            ctx.save();
+            ctx.textAlign = 'center';
+            label(encounterStatus(this.encounter), w / 2, enemyBottom - 17 * sc, this.encounter.charging || this.encounter.enraged ? '#ff6060' : '#ffd080');
+            ctx.restore();
         }
         const foeFx = this.enemyEffects.list().map((e) => EFFECTS[e.id]).filter(Boolean);
         ctx.textAlign = 'center';

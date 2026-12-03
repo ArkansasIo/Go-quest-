@@ -48,6 +48,8 @@ import { BaseState } from './BaseState';
 import { EnemyData } from './Enemy';
 import { RoamingEntityRange } from './RoamingEntity';
 import { Groups } from './Groups';
+import { WorldEvents } from './WorldEvents';
+import { Community } from './Community';
 import { AudioDirector, playSfx } from './AudioDirector';
 import { fieldTrack } from './aelmoor/soundtrack';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
@@ -132,6 +134,10 @@ export class DwGame extends Game {
     readonly groups: Groups;
     /** Volumes, streamed music and the Music Room. */
     readonly director: AudioDirector;
+    /** World events and the WANTED board. */
+    readonly worldEvents: WorldEvents;
+    /** Guild, housing, mailbox and faction services. */
+    readonly community: Community;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -159,6 +165,9 @@ export class DwGame extends Game {
         this.trading = new Trading(this);
         this.groups = new Groups(this);
         this.director = new AudioDirector(this.audio);
+        this.worldEvents = new WorldEvents(this);
+        this.community = new Community(this);
+        this.ext.externalMods = () => this.community.mods();
     }
 
     /**
@@ -540,7 +549,9 @@ export class DwGame extends Game {
     }
 
     getEncounterRate(): number {
-        return 20;
+        // world events (invasions, blood moons) bring more fights to their region
+        const mult = typeof this.worldEvents === 'object' && this.map ? this.worldEvents.encounterMult(this.currentRegion()) : 1;
+        return Math.max(4, Math.round(20 / mult));
     }
 
     /** Called after every step: lantern effects wear off, hazards hurt. */
@@ -1169,6 +1180,7 @@ export class DwGame extends Game {
         this.initHeroFromAdventureLog();
         this.initPartyFromAdventureLog();
         this.ext = new Extended(migrateExtSave(this.adventureLog.ext));
+        this.ext.externalMods = () => this.community.mods();
         this.ext.catchUpParagonStats(this.hero);
         this.ext.applyDerived(this.hero);
     }
@@ -1654,6 +1666,14 @@ export class DwGame extends Game {
     }
 
     startRandomEncounter(): boolean {
+        const region = this.currentRegion();
+        const wanted = this.randomEncounters ? this.worldEvents.bountyEncounter(region) : undefined;
+        if (wanted && this.getEnemy(wanted.enemy)) {
+            this.setStatusMessage('A WANTED foe appears!');
+            this.startEncounter(wanted.enemy, wanted.options);
+            return true;
+        }
+        const eventScale = this.worldEvents.eventScale(region);
         const custom = this.randomEncounters ? this.mapEncounter() : undefined;
         if (custom) {
             if (!custom.pool.length) {
@@ -1664,7 +1684,7 @@ export class DwGame extends Game {
                 return false;
             }
             this.startEncounter(enemyName, {
-                ...custom.scale !== 1 ? { scale: custom.scale } : {},
+                ...custom.scale * eventScale !== 1 ? { scale: custom.scale * eventScale } : {},
                 ...custom.paragon > 1 ? { paragon: custom.paragon } : {},
             });
             return true;
@@ -1688,7 +1708,7 @@ export class DwGame extends Game {
                         if (this.wardRepels(enemyName)) {
                             return false;
                         }
-                        this.startEncounter(enemyName);
+                        this.startEncounter(enemyName, eventScale !== 1 ? { scale: eventScale } : {});
                         return true;
                     }
                 }

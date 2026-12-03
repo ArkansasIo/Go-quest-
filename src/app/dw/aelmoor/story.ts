@@ -1,5 +1,7 @@
 import type { CombatSettings } from '../systems/combat';
+import type { CommunityState } from '../Community';
 import type { GroupState } from './groups';
+import type { WorldState } from './worldEvents';
 import type { Contract } from './features';
 import type { ItemForge } from './forge';
 import type { RiftRun } from './rifts';
@@ -88,6 +90,10 @@ export interface StoryState {
     combat?: CombatSettings;
     /** The open-world party, friends and the group for the active instance run. */
     groups?: GroupState;
+    /** World events and the WANTED board. */
+    world?: WorldState;
+    /** Guild, house, mailbox and faction tabards. */
+    community?: CommunityState;
 }
 
 export interface WorkshopState {

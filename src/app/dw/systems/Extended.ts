@@ -156,8 +156,12 @@ export class Extended {
     }
 
     /** Every passive modifier on the hero, capped to gear caps. */
+    /** Mods from systems outside the save (guild perks, housing), set by the game. */
+    externalMods: () => StatMods = () => ({});
+
     derivedMods(hero: HeroLike): StatMods {
         return capMods(addMods(
+            this.externalMods(),
             getRace(this.save.race).mods,
             this.jobMods(hero),
             attributeMods(this.attributes()),

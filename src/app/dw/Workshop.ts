@@ -239,6 +239,9 @@ export class Workshop {
     gather(prof: CraftProfession): string[] {
         const lines = this.game.ext.gatherHere(prof.stateId, this.game.hero).lines;
         playSfx(this.game, 'gather');
+        if (typeof this.game.worldEvents?.onGather === 'function') {
+            lines.push(...this.game.worldEvents.onGather(this.game.currentRegion()));
+        }
         if (prof.bonusFamily && chance(this.rng, 0.35)) {
             const slot = materialSlotForLevel(Math.min(contentLevel(this.game.hero.level), Math.max(1, this.skill(prof)) + 40));
             lines.push(`Also: ${this.give(materialId(prof.bonusFamily, slot), 1)}.`);
@@ -273,6 +276,9 @@ export class Workshop {
             lines.push(`${prof.name} skill is now ${st.skill}.`);
         }
         this.game.ext.save.counters.crafted = (this.game.ext.save.counters.crafted ?? 0) + attempt.count;
+        if (typeof this.game.community?.goal === 'function') {
+            this.game.community.goal('crafts', attempt.count);
+        }
         return lines;
     }
 

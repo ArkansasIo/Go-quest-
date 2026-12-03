@@ -11,6 +11,8 @@ import { TradeMenus } from './TradeMenus';
 import { InventoryMenus } from './InventoryMenus';
 import { GroupMenus } from './GroupMenus';
 import { AudioMenus } from './AudioMenus';
+import { CommunityMenus } from './CommunityMenus';
+import { unreadCount } from './aelmoor/mail';
 import { playSfx } from './AudioDirector';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
@@ -81,6 +83,8 @@ export class ExtMenus {
     readonly groupMenus: GroupMenus;
     /** Volumes, the Music Room and the sound test. */
     readonly audioMenus: AudioMenus;
+    /** Guild, housing, mail, factions, world events and the journal. */
+    readonly communityMenus: CommunityMenus;
 
     constructor(private readonly game: DwGame) {
         this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
@@ -89,6 +93,7 @@ export class ExtMenus {
         this.inventoryMenus = new InventoryMenus(game);
         this.groupMenus = new GroupMenus(game, () => this.startRunFight());
         this.audioMenus = new AudioMenus(game);
+        this.communityMenus = new CommunityMenus(game, (n) => this.addHerbs(n));
     }
 
     private get ext(): Extended {
@@ -120,6 +125,8 @@ export class ExtMenus {
                         item(`WORLD TIER ${this.ext.save.worldTier}`, () => this.worldTierMenu()),
                         item('MOUNTS', () => this.mountsMenu()),
                         item('INSTANCES & BOSSES', () => this.adventureMenu()),
+                        item('WORLD EVENTS & WANTED', () => this.communityMenus.worldRoot()),
+                        item('ADVENTURE JOURNAL', () => this.communityMenus.journalRoot()),
                     ],
                 })),
                 item('QUESTS & JOURNAL', () => this.journalMenu()),
@@ -128,6 +135,15 @@ export class ExtMenus {
                     items: [ ...this.workshopMenus.craftingRoot()().items, item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
                 item('PARTY & GROUPS', () => this.groupMenus.root()),
+                item(`GUILD, HOME & MAIL${unreadCount(this.game.community.mailbox) ? ` (${unreadCount(this.game.community.mailbox)})` : ''}`, () => () => ({
+                    title: 'GUILD, HOME & MAIL',
+                    items: [
+                        item('GUILD', () => this.communityMenus.guildRoot()),
+                        item('HOUSING', () => this.communityMenus.housingRoot()),
+                        item(`MAILBOX (${unreadCount(this.game.community.mailbox)} NEW)`, () => this.communityMenus.mailRoot()),
+                        item('FACTION SERVICES', () => this.communityMenus.factionServices()),
+                    ],
+                })),
                 item('SOCIAL & COMPANIONS', () => this.companionMenu()),
                 item('FACTION REPUTATION', () => this.factionMenu()),
                 item('SEASON & EVENTS', () => this.seasonMenu()),
