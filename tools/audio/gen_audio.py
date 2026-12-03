@@ -1,7 +1,7 @@
 """
 Generates the original Lanterns of Aelmoor soundtrack and sound effects (chiptune style):
 two pulse channels, a triangle bass and a noise drum channel, rendered with numpy and
-encoded to OGG with ffmpeg into public/res/audio/.
+encoded to OGG (and an AAC .m4a copy for Safari) with ffmpeg into public/res/audio/.
 
 Every track is composed from seeded motifs over a chord progression (A A' B A form), so
 re-running the script gives the same music.
@@ -306,6 +306,8 @@ def write_ogg(name, data):
         w.writeframes(pcm.tobytes())
     out = os.path.join(OUT, name + '.ogg')
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-c:a', 'libvorbis', '-q:a', '2', out], check=True)
+    # AAC copy for browsers that cannot decode OGG (Safari before 18.4)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-ac', '1', '-c:a', 'aac', '-b:a', '48k', out[:-4] + '.m4a'], check=True)
     os.unlink(path)
     return out
 

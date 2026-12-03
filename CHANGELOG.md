@@ -2,6 +2,17 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.1.1
+
+* **Fix:** the game no longer sticks on "Loading..." in browsers that cannot decode a sound,
+  such as Safari before 18.4, which has no OGG support. The engine's loader waited forever
+  for any sound that failed to decode.
+  * Sounds now load separately, using AAC (.m4a) copies where OGG is unsupported.
+  * A sound that fails is skipped.
+  * Sounds that are still loading after 15 seconds finish in the background.
+* **Loading screen:** if loading stalls, the screen now names the files it is waiting for, and
+  shows any startup error instead of hanging silently.
+
 ## 1.1.0
 
 * **Weapon mastery:** levels 1-200 for every weapon class, a point tree (three branches,
