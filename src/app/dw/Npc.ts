@@ -33,15 +33,15 @@ export class Npc extends RoamingEntity {
         super(game, args);
         this.type = args.type ?? 'MERCHANT_GREEN';
         this.wanders = args.wanders;
-        this.behavior = args.behavior ?? (args.wanders ? 'wander' : 'patrol');
+        this.behavior = args.behavior ?? (args.wanders ? 'wander' : 'stationary');
         this.detectionRadius = Math.max(1, args.detectionRadius ?? 5);
 
         this.origMapRow = this.mapRow;
         this.origMapCol = this.mapCol;
         this.origDir = this.direction;
 
-        if (this.wanders || this.behavior === 'guard' || this.behavior === 'flee') {
-            this.stepDelay = new Delay({ millis: this.behavior === 'guard' ? 900 : 3000, minDelta: -200, maxDelta: 500 });
+        if (this.wanders || this.behavior === 'guard' || this.behavior === 'flee' || this.behavior === 'patrol') {
+            this.stepDelay = new Delay({ millis: this.behavior === 'guard' ? 900 : this.behavior === 'patrol' ? 1800 : 3000, minDelta: -200, maxDelta: 500 });
         }
 
         this.dirFuncs = [ this.tryToMoveUp.bind(this), this.tryToMoveDown.bind(this),
@@ -118,7 +118,7 @@ export class Npc extends RoamingEntity {
             return;
         }
 
-        if (!this.wanders) {
+        if (!this.wanders && this.behavior !== 'patrol') {
             return;
         }
 
