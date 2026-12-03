@@ -1373,7 +1373,7 @@ export class DwGame extends Game {
             name, type, direction: dir,
             range, wanders, mapRow: row, mapCol: col,
             behavior: getProperty(obj, 'behavior', '') as NpcBehavior || undefined,
-            detectionRadius: Number(getProperty(obj, 'detectionRadius', '5')), 
+            detectionRadius: Number(getProperty(obj, 'detectionRadius', '5')),
         });
     }
 
