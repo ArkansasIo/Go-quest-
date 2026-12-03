@@ -2,6 +2,17 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.2.0
+
+* **Rarity:** grades 1-9 (Poor to Divine) on every gear piece, with a colour for each. Rarity
+  scales stats, item level and price. Drops, crafts and vendor stock roll it.
+* **Inventory:** a pack of 40-100 pieces, with a rarity filter and categories for items,
+  materials, gems, runes, boonstones and supplies.
+* **Bank and vault:** a Banker in every town and village. The bank pays daily interest, and
+  the vault is shared across towns, with up to 6 tabs.
+* **Vendors:** daily rarity-graded stock from weaponsmiths and armourers, item merchants with
+  supplies and pack upgrades, selling, sell-all-Poor, and buyback.
+
 ## 1.1.1
 
 * **Fix:** the game no longer sticks on "Loading..." in browsers that cannot decode a sound,

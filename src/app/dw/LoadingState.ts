@@ -1,5 +1,6 @@
 import { BitmapFont, FadeOutInState, Game, Image, ImageAtlas, ImageAtlasInfo, ImageMap, Sound, Utils } from 'gtp';
 import { BaseState } from './BaseState';
+import { RARITY_TINT } from './aelmoor/rarity';
 import { Weapon,WeaponData } from './Weapon';
 import { Armor,ArmorData } from './Armor';
 import { Shield,ShieldData } from './Shield';
@@ -300,6 +301,10 @@ export class LoadingState extends BaseState {
                 bitmapFont.addVariant('statDecrease',
                     { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xa0, toB: 0xa0 },
                 );
+                // rarity colours r1-r9 (Poor to Divine)
+                RARITY_TINT.forEach(([ r, g, bl ], i) => {
+                    bitmapFont.addVariant(`r${i + 1}`, { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: r, toG: g, toB: bl });
+                });
                 game.assets.set('font', bitmapFont);
 
                 game.assets.addTmxMap(game.initLoadedMap('overworld.json'));

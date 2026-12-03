@@ -23,6 +23,7 @@ import { worldTierScaling } from './systems/instances';
 import { Spell } from './Spell';
 import { EquipmentTables, gearTable, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
 import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
+import { rollRarity } from './aelmoor/rarity';
 import {
     abilityMod, attackRoll, combineModes, critRangeFor, deathSave, describeCheck, heroArmorClass, monsterArmorClass, monsterAttackBonus,
     proficiencyBonus, saveDc, savingThrow,
@@ -516,9 +517,12 @@ Thy gold increases by ${result.gold}.`;
             }
         }
         if (o.loot && eq) {
+            // tougher foes and magic find push rarity up
+            const mf = (game.getExtMods?.().mf ?? 0) / 100;
+            const rarityBonus = (o.archBoss || o.riftGuardian ? 2.5 : o.zoneBoss || o.pageId ? 1.5 : 1) + mf + (o.paragon ? Math.log2(o.paragon) : 0);
             for (let i = 0; i < (o.loot.count ?? 1); i++) {
                 const gear = rollLoot(eq, this.rng, o.loot.level, o.loot.setBias ?? 0, o.loot.set);
-                const name = gear ? game.grantGear(gear.key) : undefined;
+                const name = gear ? game.grantGear(gear.key, rollRarity(this.rng, rarityBonus)) : undefined;
                 if (name) {
                     lines.push(`Thou foundest ${name}!`);
                 }

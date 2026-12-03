@@ -64,6 +64,11 @@ export class Trading {
         }
     }
 
+    /** Slot of a gear key. */
+    slotOf(key: string) {
+        return this.gearSlot(key);
+    }
+
     private gearSlot(key: string) {
         for (const slot of GEAR_SLOTS) {
             if (gearTable(this.game.getEquipment(), slot)[key]) {
@@ -111,6 +116,14 @@ export class Trading {
         Object.entries(ext.gems).filter(([ , n ]) => n > 0).forEach(([ ref, n ]) => out.push({ kind: 'gem', ref, count: n }));
         Object.entries(ext.runes).filter(([ , n ]) => n > 0).forEach(([ ref, n ]) => out.push({ kind: 'rune', ref, count: n }));
         return out;
+    }
+
+    takeItem(item: TradeItem): boolean {
+        return this.take(item);
+    }
+
+    giveItem(item: TradeItem): void {
+        this.give(item);
     }
 
     private take(item: TradeItem): boolean {

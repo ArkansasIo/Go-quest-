@@ -117,6 +117,8 @@ export interface EquipmentTables {
 export interface OwnedGear {
     slot: GearSlot;
     key: string;
+    /** Rarity grade 1-9 (absent on pieces from older saves: they count as their default). */
+    rarity?: number;
 }
 
 export const gearTable = (eq: EquipmentTables, slot: GearSlot): Record<string, GearPieceData> =>

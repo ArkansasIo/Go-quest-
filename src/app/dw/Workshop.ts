@@ -18,6 +18,7 @@ import { gatePortals } from './aelmoor/atlas';
 import { gateMapName, gateUnlockLevel } from './aelmoor/gates';
 import { timeOfDay } from './aelmoor/features';
 import { GEAR_SLOTS, GearSlot, OwnedGear, SLOT_LABEL, gearTable } from './aelmoor/gearSystem';
+import { RARITY_STAT, clampRarity, rarityItemLevel, rollRarity } from './aelmoor/rarity';
 import {
     MAX_ITEM_LEVEL, PowerBreakdown, PowerRating, averageItemLevel, combatPower, itemLevel, powerLine, powerRating, recommendedPower,
 } from './aelmoor/power';
@@ -85,21 +86,50 @@ export class Workshop {
             return {}; // equipment not loaded (tests)
         }
         const story = this.game.story as Partial<typeof this.game.story> | undefined;
-        if (!story?.workshop) {
+        if (!story?.flags) {
             return {};
         }
-        const forged = this.game.equippedGear().map((g) =>
-            itemForgeMods(story.workshop!.items[g.key], gearTable(eq, g.slot)[g.key], g.slot));
-        return addMods(...forged, slottedBoonMods(story.workshop.boonSlots, this.game.hero.level));
+        const worn = this.game.equippedGear();
+        const forged = worn.map((g) => itemForgeMods(story.workshop?.items[g.key], gearTable(eq, g.slot)[g.key], g.slot));
+        return addMods(...forged, ...worn.map((g) => this.rarityMods(g)), slottedBoonMods(story.workshop?.boonSlots ?? [], this.game.hero.level));
     }
 
-    // ------------------------------------------------------------------------------ item level & power
+    // ------------------------------------------------------------------------------ rarity, item level & power
+
+    /** What a worn piece's rarity adds: a share of its power/defense and of its bonuses. */
+    rarityMods(g: OwnedGear): StatMods {
+        let piece;
+        try {
+            piece = gearTable(this.game.getEquipment(), g.slot)[g.key];
+        } catch {
+            return {};
+        }
+        if (!piece) {
+            return {};
+        }
+        const extra = RARITY_STAT[clampRarity(this.game.wornRarityOf(g.slot)) - 1] - 1;
+        const base: StatMods = g.slot === 'weapon' ? { hit: Math.round((piece.power ?? 0) * extra) } : { acb: Math.round((piece.defense ?? 0) * extra) };
+        const bonus: StatMods = {};
+        for (const [ k, v ] of Object.entries(piece.mods ?? {}) as [keyof StatMods, number][]) {
+            bonus[k] = Math.round(v * extra * 100) / 100;
+        }
+        return addMods(base, bonus);
+    }
+
+    /** Rarity of a piece: its own, the worn one's, or its default. */
+    rarityFor(g: OwnedGear): number {
+        if (g.rarity) {
+            return g.rarity;
+        }
+        return this.game.getWorn(g.slot) === g.key ? this.game.wornRarityOf(g.slot) : this.game.rarityOf(g);
+    }
 
     /** Item level of a gear piece, forge work included. */
     itemLevelOf(g: OwnedGear): number {
         try {
             const piece = gearTable(this.game.getEquipment(), g.slot)[g.key];
-            return itemLevel(piece, (this.game.story as Partial<typeof this.game.story> | undefined)?.workshop?.items[g.key]);
+            const base = itemLevel(piece, (this.game.story as Partial<typeof this.game.story> | undefined)?.workshop?.items[g.key]);
+            return piece ? Math.max(1, Math.min(MAX_ITEM_LEVEL, base + rarityItemLevel(this.rarityFor(g)))) : 0;
         } catch {
             return 0;
         }
@@ -249,7 +279,10 @@ export class Workshop {
         switch (out.type) {
             case 'gear': {
                 const key = this.pickCraftedGear(out.slots, gearTierForSlot(recipe.slot), out.armorClass);
-                const name = key ? this.game.grantGear(key) : undefined;
+                // skill well above the recipe makes finer work
+                const prof = ALL_CRAFT_PROFESSIONS.find((p) => p.id === recipe.profession)!;
+                const bonus = Math.max(0, (this.skill(prof) - recipe.skill) / 60);
+                const name = key ? this.game.grantGear(key, rollRarity(this.rng, bonus, 2)) : undefined;
                 return name ? `Thou hast crafted ${name}! (See EQUIP.)` : 'The work came to nothing.';
             }
             case 'supply':

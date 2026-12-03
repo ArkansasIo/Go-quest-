@@ -1,0 +1,423 @@
+/**
+ * Menus for the inventory (pack, materials, gems, runes, boonstones, items), the bank and
+ * vault (every Banker), and the town vendors (weapons, armour, items).
+ */
+import type { DwGame } from './DwGame';
+import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
+import { Trading } from './Trading';
+import { getItemByName } from './Item';
+import { SUPPLIES, SupplyId } from './systems/professions';
+import { socketableName } from './systems/sockets';
+import { OwnedGear, SLOT_LABEL, describeArmor, describeWeapon, gearTable } from './aelmoor/gearSystem';
+import { RARITY_NAMES, rarityColor, rarityName } from './aelmoor/rarity';
+import {
+    BankState, MAX_VAULT_TABS, PACK_MAX, PACK_STEP, createBank, packCapacity, packUpgradeCost, payInterest, vaultAdd, vaultCapacity, vaultTabCost,
+    vaultTake, vaultUsed,
+} from './aelmoor/bank';
+import { VendorGear, VendorKind, gearPrice, sellPrice, vendorStock } from './aelmoor/vendors';
+import { timeOfDay } from './aelmoor/features';
+import { TradeItem } from './aelmoor/trading';
+
+const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
+const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
+const pad = (text: string, width: number): string => text.length >= width ? text.substring(0, width) : text + ' '.repeat(width - text.length);
+
+/** Supplies the item merchant sells, and their prices. */
+const SUPPLY_PRICES: Partial<Record<SupplyId, number>> = { bandage: 30, elixir: 120, armorKit: 90, runeOil: 90 };
+
+export class InventoryMenus {
+
+    /** Lowest rarity shown in the pack (1 = everything). */
+    private minRarity = 1;
+    /** Pieces sold this session, for buyback. */
+    private readonly buyback: (OwnedGear & { price: number })[] = [];
+    /** Vendor stock bought today, by stock id. */
+    private readonly sold = new Set<string>();
+
+    constructor(private readonly game: DwGame) {}
+
+    private get tr(): Trading {
+        return this.game.trading;
+    }
+
+    get bank(): BankState {
+        this.game.story.bank ??= createBank();
+        return this.game.story.bank;
+    }
+
+    private day(): number {
+        return timeOfDay(this.game.story.clock).day;
+    }
+
+    private piece(g: { slot: OwnedGear['slot']; key: string }) {
+        try {
+            return gearTable(this.game.getEquipment(), g.slot)[g.key];
+        } catch {
+            return undefined;
+        }
+    }
+
+    private gearName(g: OwnedGear): string {
+        return this.piece(g)?.displayName ?? g.key;
+    }
+
+    private gearLines(g: OwnedGear): string[] {
+        const p = this.piece(g);
+        const r = this.game.rarityOf(g);
+        return [
+            `${rarityName(r)} (${r}/9)  ITEM LEVEL ${this.game.workshop.itemLevelOf({ ...g, rarity: r })}`,
+            `${SLOT_LABEL[g.slot]}  ${p ? g.slot === 'weapon' ? describeWeapon(p) : describeArmor(p, this.game.getEquipment().sets) : ''}`.substring(0, 60),
+            `Sells for ${sellPrice(p, r)} gold.`,
+        ];
+    }
+
+    // ------------------------------------------------------------------------------ inventory
+
+    inventoryRoot(): MenuNodeFactory {
+        return () => {
+            const ext = this.game.ext.save;
+            const mats = Object.values(ext.materials).reduce((a, b) => a + Math.max(0, b), 0);
+            return {
+                title: 'INVENTORY',
+                items: [
+                    item(`PACK ${this.game.armory.length}/${packCapacity(this.game.story.bank)}`, () => this.packMenu(),
+                        this.game.armory.length >= packCapacity(this.game.story.bank) ? 'statDecrease' : undefined),
+                    item(`ITEMS ${this.game.party.getInventory().getSize()}`, () => this.itemsInfo()),
+                    item(`MATERIALS ${mats}`, () => this.stackInfo('MATERIALS', this.tr.tradeables().filter((t) => t.kind === 'material'))),
+                    item('GEMS & RUNES', () => this.stackInfo('GEMS & RUNES', this.tr.tradeables().filter((t) => t.kind === 'gem' || t.kind === 'rune'))),
+                    item('BOONSTONES', () => this.stackInfo('BOONSTONES', this.tr.tradeables().filter((t) => t.kind === 'boonstone'))),
+                    item('SUPPLIES', () => info('SUPPLIES', ...(Object.keys(SUPPLIES) as SupplyId[]).filter((id) => (ext.supplies[id] ?? 0) > 0)
+                        .map((id) => `${SUPPLIES[id].name} x${ext.supplies[id]}`), 'Use them from CRAFTING > SUPPLIES.')),
+                    item(`GOLD ${this.game.party.gold}  BANK ${this.bank.gold}`, () => undefined),
+                    item('RARITY GUIDE', () => info('RARITY 1-9', ...RARITY_NAMES.map((n, i) => `${i + 1} ${n}`),
+                        'Higher rarity: stronger stats, more item level, higher price.')),
+                ],
+            };
+        };
+    }
+
+    private packMenu(): MenuNodeFactory {
+        return () => {
+            const list = this.game.armory.map((g, i) => ({ g, i, r: this.game.rarityOf(g) }))
+                .filter((x) => x.r >= this.minRarity)
+                .sort((a, b) => b.r - a.r || this.game.workshop.itemLevelOf(b.g) - this.game.workshop.itemLevelOf(a.g));
+            return {
+                title: `PACK ${this.game.armory.length}/${packCapacity(this.game.story.bank)}`,
+                items: [
+                    item(`SHOW: ${this.minRarity === 1 ? 'ALL' : `${rarityName(this.minRarity)}+`}`, () => {
+                        this.minRarity = this.minRarity % 9 + 1;
+                        return undefined;
+                    }, 'blue'),
+                    ...list.map(({ g, r }) => item(`${pad(SLOT_LABEL[g.slot].substring(0, 4), 5)}${this.gearName(g)}`.substring(0, 26), () => this.packItemMenu(g), rarityColor(r))),
+                ],
+            };
+        };
+    }
+
+    private packItemMenu(g: OwnedGear): MenuNodeFactory {
+        return () => ({
+            title: this.gearName(g).substring(0, 22),
+            items: [
+                item('DETAILS', () => info(this.gearName(g), ...this.gearLines(g))),
+                item('EQUIP', () => {
+                    if (!this.game.armory.includes(g)) {
+                        return info(undefined, 'That piece is gone.');
+                    }
+                    this.game.equipGear(g);
+                    this.game.ext.applyDerived(this.game.hero);
+                    return info(undefined, `Equipped ${this.gearName(g)}.`);
+                }, 'blue'),
+                item('STORE IN VAULT', () => this.storeGear(g)),
+                item('DISCARD', () => {
+                    const idx = this.game.armory.indexOf(g);
+                    if (idx >= 0) {
+                        this.game.armory.splice(idx, 1);
+                    }
+                    return info(undefined, `${this.gearName(g)} discarded.`);
+                }, 'statDecrease'),
+            ],
+        });
+    }
+
+    private itemsInfo(): MenuInfo {
+        const items = this.game.party.getInventory().getItems();
+        return info('ITEMS', ...items.length ? items.map((i) => i.displayName) : [ 'No items.' ], 'Use items from the ITEM command.');
+    }
+
+    private stackInfo(title: string, list: TradeItem[]): MenuInfo {
+        return info(title, ...list.length ? list.map((t) => t.kind === 'gem' || t.kind === 'rune' ? `${socketableName(t.ref)} x${t.count}` : this.tr.itemName(t)) : [ 'Nothing.' ]);
+    }
+
+    // ------------------------------------------------------------------------------ bank & vault
+
+    private atBank(): MenuInfo | undefined {
+        return this.game.workshop.atSettlement() ? undefined : info(undefined, 'Find a Banker in any town or village.');
+    }
+
+    bankRoot(): MenuNodeFactory {
+        return () => {
+            const b = this.bank;
+            const interest = payInterest(b, this.day());
+            if (interest > 0) {
+                this.game.setStatusMessage(`The bank paid ${interest} gold in interest.`);
+            }
+            return {
+                title: `BANK ${b.gold}G`,
+                items: [
+                    item('DEPOSIT GOLD', () => this.goldMenu(true)),
+                    item('WITHDRAW GOLD', () => this.goldMenu(false)),
+                    item(`VAULT ${vaultUsed(b)}/${vaultCapacity(b)}`, () => this.vaultMenu()),
+                    item('STORE IN VAULT', () => this.storeMenu()),
+                    b.tabs < MAX_VAULT_TABS ? item(`BUY VAULT TAB ${vaultTabCost(b)}G`, () => {
+                        const cost = vaultTabCost(b);
+                        if (this.game.party.gold < cost) {
+                            return info(undefined, `A new tab costs ${cost} gold.`);
+                        }
+                        this.game.party.gold -= cost;
+                        b.tabs++;
+                        return info(undefined, `Vault tab ${b.tabs} opened: ${vaultCapacity(b)} slots.`);
+                    }) : item('VAULT FULLY EXPANDED', () => undefined),
+                    item('ABOUT', () => info('LANTERN BANK', 'Gold in the bank earns 1% each day (up to 5000).',
+                        'The vault is shared by every Banker in Aelmoor.', 'Gear keeps its rarity in the vault.')),
+                ],
+            };
+        };
+    }
+
+    private goldMenu(deposit: boolean): MenuNodeFactory {
+        return () => {
+            const b = this.bank;
+            const have = deposit ? this.game.party.gold : b.gold;
+            const amounts = [ 100, 1000, 10000 ].filter((a) => a < have);
+            return {
+                title: deposit ? `DEPOSIT (${have})` : `WITHDRAW (${have})`,
+                items: [ ...amounts, have ].filter((a, i, arr) => a > 0 && arr.indexOf(a) === i).map((a) => item(a === have ? `ALL (${a})` : String(a), () => {
+                    const block = this.atBank();
+                    if (block) {
+                        return block;
+                    }
+                    if (deposit) {
+                        this.game.party.gold -= a;
+                        b.gold += a;
+                    } else {
+                        b.gold -= a;
+                        this.game.ext.addGold(this.game.party, a);
+                    }
+                    return info(undefined, `${deposit ? 'Deposited' : 'Withdrew'} ${a} gold. Bank: ${b.gold}.`);
+                })),
+            };
+        };
+    }
+
+    private storeGear(g: OwnedGear): MenuInfo {
+        const block = this.atBank();
+        if (block) {
+            return block;
+        }
+        const idx = this.game.armory.indexOf(g);
+        if (idx < 0) {
+            return info(undefined, 'That piece is gone.');
+        }
+        if (!vaultAdd(this.bank, { kind: 'gear', ref: g.key, count: 1, rarity: this.game.rarityOf(g) })) {
+            return info(undefined, 'The vault is full. Buy another tab.');
+        }
+        this.game.armory.splice(idx, 1);
+        return info(undefined, `${this.gearName(g)} stored in the vault.`);
+    }
+
+    private storeMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'STORE WHAT?',
+            items: [
+                ...this.game.armory.map((g) => item(this.gearName(g).substring(0, 26), () => this.storeGear(g), rarityColor(this.game.rarityOf(g)))),
+                ...this.tr.tradeables().filter((t) => t.kind !== 'gear').map((t) => item(this.tr.itemName(t).substring(0, 26), () => {
+                    const block = this.atBank();
+                    if (block) {
+                        return block;
+                    }
+                    if (!this.tr.takeItem(t)) {
+                        return info(undefined, 'Thou dost not have that.');
+                    }
+                    if (!vaultAdd(this.bank, t)) {
+                        this.tr.giveItem(t);
+                        return info(undefined, 'The vault is full.');
+                    }
+                    return info(undefined, `${this.tr.itemName(t)} stored.`);
+                })),
+            ],
+        });
+    }
+
+    private vaultMenu(): MenuNodeFactory {
+        return () => {
+            const b = this.bank;
+            return {
+                title: `VAULT ${vaultUsed(b)}/${vaultCapacity(b)}`,
+                items: b.vault.length ? b.vault.map((v, i) => {
+                    const name = v.kind === 'gear' ? (() => {
+                        const slot = this.tr.slotOf(v.ref);
+                        return slot ? this.gearName({ slot, key: v.ref }) : v.ref;
+                    })() : this.tr.itemName(v);
+                    return item(name.substring(0, 26), () => {
+                        const block = this.atBank();
+                        if (block) {
+                            return block;
+                        }
+                        if (v.kind === 'gear' && this.game.armory.length >= packCapacity(b)) {
+                            return info(undefined, 'Thy pack is full.');
+                        }
+                        const taken = vaultTake(b, i, v.count);
+                        if (!taken) {
+                            return info(undefined, 'Nothing there.');
+                        }
+                        if (taken.kind === 'gear') {
+                            const slot = this.tr.slotOf(taken.ref);
+                            if (slot) {
+                                this.game.armory.push({ slot, key: taken.ref, rarity: taken.rarity });
+                            }
+                        } else {
+                            this.tr.giveItem(taken);
+                        }
+                        return info(undefined, `${name} taken from the vault.`);
+                    }, v.kind === 'gear' ? rarityColor(v.rarity) : undefined);
+                }) : [ item('The vault is empty.', () => undefined) ],
+            };
+        };
+    }
+
+    // ------------------------------------------------------------------------------ vendors
+
+    vendorRoot(kind: VendorKind, tier: number, shopId: string, items: string[]): MenuNodeFactory {
+        return () => ({
+            title: kind === 'weapons' ? 'WEAPONSMITH' : kind === 'armor' ? 'ARMOURER' : 'ITEM MERCHANT',
+            items: [
+                item('BUY', () => kind === 'items' ? this.itemShop(items) : this.gearShop(kind, tier, shopId)),
+                item('SELL GEAR', () => this.sellMenu()),
+                item('SELL ALL POOR', () => {
+                    const junk = this.game.armory.filter((g) => this.game.rarityOf(g) === 1);
+                    let gold = 0;
+                    for (const g of junk) {
+                        gold += sellPrice(this.piece(g), 1);
+                        this.game.armory.splice(this.game.armory.indexOf(g), 1);
+                    }
+                    this.game.ext.addGold(this.game.party, gold);
+                    return info(undefined, junk.length ? `Sold ${junk.length} Poor piece${junk.length > 1 ? 's' : ''} for ${gold} gold.` : 'Thou hast no Poor gear.');
+                }),
+                item(`BUYBACK (${this.buyback.length})`, () => this.buybackMenu()),
+            ],
+        });
+    }
+
+    private gearShop(kind: 'weapons' | 'armor', tier: number, shopId: string): MenuNodeFactory {
+        return () => {
+            const stock = vendorStock(this.game.getEquipment(), kind, tier, shopId, this.day()).filter((s) => !this.sold.has(s.id));
+            return {
+                title: `BUY  ${this.game.party.gold}G`,
+                items: stock.length ? stock.map((s) => item(`${pad(`${s.price}G`, 7)}${this.gearName(s)}`.substring(0, 26), () => this.stockMenu(s), rarityColor(s.rarity))) :
+                    [ item('Sold out until tomorrow.', () => undefined) ],
+            };
+        };
+    }
+
+    private stockMenu(s: VendorGear): MenuNodeFactory {
+        return () => ({
+            title: this.gearName(s).substring(0, 22),
+            items: [
+                item('DETAILS', () => info(this.gearName(s), ...this.gearLines(s).slice(0, 2), `Price ${s.price} gold.`)),
+                item(`BUY FOR ${s.price}G`, () => {
+                    if (this.game.party.gold < s.price) {
+                        return info(undefined, `Thou needest ${s.price} gold.`);
+                    }
+                    if (this.game.armory.length >= packCapacity(this.game.story.bank)) {
+                        return info(undefined, 'Thy pack is full. Sell or store something first.');
+                    }
+                    this.game.party.gold -= s.price;
+                    this.sold.add(s.id);
+                    this.game.armory.push({ slot: s.slot, key: s.key, rarity: s.rarity });
+                    return info(undefined, `Bought ${rarityName(s.rarity)} ${this.gearName(s)}. It is in thy pack.`);
+                }, 'blue'),
+            ],
+        });
+    }
+
+    private itemShop(items: string[]): MenuNodeFactory {
+        return () => {
+            const b = this.bank;
+            const ext = this.game.ext.save;
+            return {
+                title: `BUY  ${this.game.party.gold}G`,
+                items: [
+                    ...items.map((name) => getItemByName(name)).filter((i): i is NonNullable<typeof i> => !!i).map((it) => item(`${pad(`${it.baseCost}G`, 7)}${it.displayName}`, () => {
+                        if (this.game.party.gold < it.baseCost) {
+                            return info(undefined, `Thou needest ${it.baseCost} gold.`);
+                        }
+                        if (this.game.party.isInventoryFull()) {
+                            return info(undefined, 'Thine item bag is full.');
+                        }
+                        this.game.party.gold -= it.baseCost;
+                        this.game.party.addInventoryItem(it);
+                        return info(undefined, `Bought ${it.displayName}.`);
+                    })),
+                    ...(Object.entries(SUPPLY_PRICES) as [SupplyId, number][]).map(([ id, price ]) => item(`${pad(`${price}G`, 7)}${SUPPLIES[id].name}`, () => {
+                        if (this.game.party.gold < price) {
+                            return info(undefined, `Thou needest ${price} gold.`);
+                        }
+                        this.game.party.gold -= price;
+                        ext.supplies[id] = (ext.supplies[id] ?? 0) + 1;
+                        return info(undefined, `Bought ${SUPPLIES[id].name}. ${SUPPLIES[id].description}`);
+                    })),
+                    packCapacity(b) < PACK_MAX ? item(`${pad(`${packUpgradeCost(b)}G`, 7)}BIGGER PACK +${PACK_STEP}`, () => {
+                        const cost = packUpgradeCost(b);
+                        if (this.game.party.gold < cost) {
+                            return info(undefined, `Thou needest ${cost} gold.`);
+                        }
+                        this.game.party.gold -= cost;
+                        b.packBonus += PACK_STEP;
+                        return info(undefined, `Thy pack now holds ${packCapacity(b)} pieces.`);
+                    }, 'blue') : item('PACK FULLY UPGRADED', () => undefined),
+                ],
+            };
+        };
+    }
+
+    private sellMenu(): MenuNodeFactory {
+        return () => ({
+            title: `SELL  ${this.game.party.gold}G`,
+            items: this.game.armory.length ? this.game.armory.map((g) => {
+                const r = this.game.rarityOf(g);
+                const price = sellPrice(this.piece(g), r);
+                return item(`${pad(`${price}G`, 7)}${this.gearName(g)}`.substring(0, 26), () => {
+                    const idx = this.game.armory.indexOf(g);
+                    if (idx < 0) {
+                        return info(undefined, 'That piece is gone.');
+                    }
+                    this.game.armory.splice(idx, 1);
+                    this.game.ext.addGold(this.game.party, price);
+                    this.buyback.unshift({ ...g, rarity: r, price });
+                    this.buyback.splice(10);
+                    return info(undefined, `Sold ${rarityName(r)} ${this.gearName(g)} for ${price} gold.`);
+                }, rarityColor(r));
+            }) : [ item('Thy pack is empty.', () => undefined) ],
+        });
+    }
+
+    private buybackMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'BUYBACK',
+            items: this.buyback.length ? this.buyback.map((g, i) => item(`${pad(`${g.price}G`, 7)}${this.gearName(g)}`.substring(0, 26), () => {
+                if (this.game.party.gold < g.price) {
+                    return info(undefined, `Thou needest ${g.price} gold.`);
+                }
+                this.game.party.gold -= g.price;
+                this.buyback.splice(i, 1);
+                this.game.armory.push({ slot: g.slot, key: g.key, rarity: g.rarity });
+                return info(undefined, `${this.gearName(g)} bought back.`);
+            }, rarityColor(g.rarity))) : [ item('Nothing to buy back.', () => undefined) ],
+        });
+    }
+
+    /** Shown in vendor and shop lists. */
+    priceOf(g: OwnedGear): number {
+        return gearPrice(this.piece(g), this.game.rarityOf(g));
+    }
+}

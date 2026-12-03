@@ -149,15 +149,6 @@ const itemFor = (level: number, rng: () => number): string => {
     return pool[Math.floor(rng() * pool.length)];
 };
 
-const merchantFor = (game: DwGame, town: TownDef, kind: 'weapons' | 'armor' | 'items'): NpcText => {
-    const eq: EquipmentTables = game.assets.get('equipment');
-    if (kind === 'items') {
-        return { conversationType: 'merchant', choices: town.items, introText: 'Welcome! Supplies for the road. Wilt thou buy something?' };
-    }
-    const intro = kind === 'weapons' ? 'Steel forged for these dark days. Care to look?' : 'Armour and shields, fitted while thou waitest. Care to look?';
-    return { conversationType: 'merchant', choices: shopStock(eq, town.tier, kind), introText: intro };
-};
-
 /** The Lantern Keeper found in every town: records the adventure and points the way. */
 export const lanternKeeperTalk = (game: DwGame): NpcText => [
     {
@@ -195,6 +186,34 @@ const guardianTalk = (game: DwGame, lines: string[], enemy: string, opts: Record
 
 // ---------------------------------------------------------------------------------- towns
 
+/** A shopkeeper who opens the vendor menu: weapons, armour or items, stocked for the town's tier. */
+const vendorTalk = (kind: 'weapons' | 'armor' | 'items', tier: number, shopId: string, items: string[]): NpcTextGenerator => (g) => [
+    { text: kind === 'weapons' ? 'Steel forged for these dark days. Buy, sell, or buy back?' :
+        kind === 'armor' ? 'Armour of every weight, and trinkets too. Buy, sell, or buy back?' : 'Supplies for the road, and a bigger pack if thou needest one.',
+    action: () => {
+        g.queueAfterTalk(() => {
+            g.openVendor(kind, tier, shopId, items);
+        });
+    }, next: Conversation.DONE },
+];
+
+/** The Banker: gold, the shared vault and pack upgrades, in every town and village. */
+const bankerTalk: NpcTextGenerator = (g) => [
+    { text: 'Welcome to the Lantern Bank. Thy gold earns interest here, and thy vault follows thee to every town.',
+        action: () => {
+            g.queueAfterTalk(() => {
+                g.openWorkshopMenu('bank');
+            });
+        }, next: Conversation.DONE },
+];
+
+const placeBanker = (b: MapBuilder, spot: Point | undefined, talks: Record<string, NpcTextGenerator>) => {
+    if (spot && b.isFree(spot.row, spot.col)) {
+        b.npcs.push({ name: 'banker', type: 'noble', row: spot.row, col: spot.col, wanders: false });
+        talks.banker = bankerTalk;
+    }
+};
+
 const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
     const exit = exitPointFor(game, town.map);
     const plan = buildTown(`town:${town.map}`, TOWN_THEMES[town.theme] ?? TOWN_THEMES.stone, [
@@ -208,10 +227,10 @@ const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
     const b = plan.builder;
     const talks: Record<string, NpcTextGenerator> = {
         innkeeper: () => ({ conversationType: 'innkeeper', cost: town.innCost }),
-        weaponsmith: (g) => merchantFor(g, town, 'weapons'),
-        armorer: (g) => merchantFor(g, town, 'armor'),
+        weaponsmith: vendorTalk('weapons', town.tier, town.map, town.items),
+        armorer: vendorTalk('armor', town.tier, town.map, town.items),
     };
-    talks.item_merchant = (g) => merchantFor(g, town, 'items');
+    talks.item_merchant = vendorTalk('items', town.tier, town.map, town.items);
     talks.lantern_keeper = lanternKeeperTalk;
     town.people.forEach((p, i) => {
         const spot = plan.plaza[i];
@@ -221,6 +240,7 @@ const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
             talks[p.name] = () => say(...p.lines);
         }
     });
+    placeBanker(b, plan.plaza[town.people.length] ?? freeNeighbour(b, plan.entry), talks);
     b.properties.logicFile = town.map;
     b.properties.music = town.music;
     b.properties.displayName = town.name;
@@ -687,17 +707,15 @@ const buildSettlementSite = (game: DwGame, site: SiteDef): GeneratedMap => {
     ];
     const plan = buildTown(`site:${site.id}`, townThemeForBiome(site.biome), buildings, exit);
     const b = plan.builder;
-    const eq: EquipmentTables = game.assets.get('equipment');
     const tier = siteTier(site.level);
     const zone = ZONES[site.zone];
     const kingdom = kingdomForRegion(site.region);
     const talks: Record<string, NpcTextGenerator> = {
         innkeeper: () => ({ conversationType: 'innkeeper', cost: Math.max(6, site.level * 4) }),
-        weaponsmith: () => ({ conversationType: 'merchant', choices: shopStock(eq, tier, 'weapons'), introText: 'Blades and bows. Care to look?' }),
-        armorer: () => ({ conversationType: 'merchant', choices: [ ...shopStock(eq, tier, 'armor'), ...shopStock(eq, tier, 'accessories') ],
-            introText: 'Armour of every weight: cloth, leather, chain and plate. Care to look?' }),
+        weaponsmith: vendorTalk('weapons', tier, site.map, siteItems(site.level)),
+        armorer: vendorTalk('armor', tier, site.map, siteItems(site.level)),
     };
-    talks.item_merchant = () => ({ conversationType: 'merchant', choices: siteItems(site.level), introText: 'Supplies for the road?' });
+    talks.item_merchant = vendorTalk('items', tier, site.map, siteItems(site.level));
     talks.lantern_keeper = lanternKeeperTalk;
     const rumours = rumoursFor(site);
     const count = town ? 5 : 3;
@@ -714,6 +732,7 @@ const buildSettlementSite = (game: DwGame, site: SiteDef): GeneratedMap => {
             [ rumours[(i - 1) % Math.max(1, rumours.length)] ?? 'Mind the road after dark.' ];
         talks[name] = () => say(...lines);
     }
+    placeBanker(b, plan.plaza[count] ?? freeNeighbour(b, plan.entry), talks);
     b.properties.logicFile = site.map;
     b.properties.music = 'MUSIC_TOWN';
     b.properties.displayName = site.name;

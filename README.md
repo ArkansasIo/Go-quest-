@@ -36,6 +36,8 @@ What's in the game, and how the world and content are generated, is described in
 * Item levels and combat power, with recommended power on all content
 * Weapon mastery 1-200 for all 23 weapon classes, with Throne and Liberty-style point trees and
   56 specializations ([docs](docs/MASTERY_AND_TRADING.md))
+* Rarity 1-9 on every piece of gear, a pack inventory, a Banker with a shared vault in every town,
+  and vendors with daily stock, selling and buyback ([docs](docs/INVENTORY_BANK_VENDORS.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace
