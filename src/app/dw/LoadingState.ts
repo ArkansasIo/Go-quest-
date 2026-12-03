@@ -1,4 +1,4 @@
-import { BitmapFont, FadeOutInState, Game, Image, ImageAtlas, ImageAtlasInfo, ImageMap, Utils } from 'gtp';
+import { BitmapFont, FadeOutInState, Game, Image, ImageAtlas, ImageAtlasInfo, ImageMap, Sound, Utils } from 'gtp';
 import { BaseState } from './BaseState';
 import { Weapon,WeaponData } from './Weapon';
 import { Armor,ArmorData } from './Armor';
@@ -13,6 +13,11 @@ export interface EquipmentData {
     armor: Record<string, ArmorData>;
     shields: Record<string, ShieldData>;
 }
+
+/** Sounds still loading after this long are not waited for. */
+const SOUND_TIMEOUT_MS = 15000;
+/** After this long the loading screen lists what it is still waiting for. */
+const STALL_REPORT_MS = 10000;
 
 export class LoadingState extends BaseState {
 
@@ -113,9 +118,80 @@ export class LoadingState extends BaseState {
         return map;
     }
 
+    /** Sounds still loading, and whether the gtp assets are done. */
+    private pendingSounds = 0;
+    private assetsDone = false;
+    private finished = false;
+    private elapsed = 0;
+    private loadError?: string;
+
+    /**
+     * Loads a sound without ever blocking the game. The engine's own loader waits forever if
+     * a browser cannot decode a file (Safari before 18.4 has no OGG), so sounds load here
+     * instead: AAC (.m4a) where OGG is unsupported, and a failed sound is simply skipped.
+     */
+    private loadSound(id: string, base: string, loopStart = 0, loopByDefault = true) {
+        const audio = this.game.audio;
+        const context = (audio as unknown as { context?: AudioContext }).context;
+        if (!audio.isInitialized() || !context) {
+            return;
+        }
+        const ogg = typeof document !== 'undefined' && document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') !== '';
+        this.pendingSounds++;
+        fetch(`${base}.${ogg ? 'ogg' : 'm4a'}`)
+            .then((r) => r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status} ${r.url}`)))
+            .then((data) => new Promise<AudioBuffer>((resolve, reject) => {
+                // the callbacks settle this promise; the returned one (if any) must not go unhandled
+                context.decodeAudioData(data, resolve, reject)?.catch(() => undefined);
+            }))
+            .then((buffer) => {
+                const sound = new Sound(id, buffer, loopStart);
+                sound.setLoopsByDefaultIfMusic(loopByDefault);
+                audio.addSound(sound);
+            })
+            .catch((e: unknown) => {
+                console.warn(`Sound ${id} skipped:`, e);
+            })
+            .finally(() => {
+                this.pendingSounds--;
+                this.finishWhenReady();
+            });
+    }
+
+    /** Moves on once images, data and sounds are in (sounds give up after a while). */
+    private finishWhenReady(force = false) {
+        if (this.finished || !this.assetsDone || this.pendingSounds > 0 && !force) {
+            return;
+        }
+        this.finished = true;
+        const game = this.game;
+        try {
+            const skipTitle: string | null = Utils.getRequestParam('skipTitle');
+            if (skipTitle !== null) { // Allow empty strings
+                game.startNewGame();
+            } else {
+                game.setState(new FadeOutInState(this, new GameStudioAdvertState(this.game)));
+            }
+        } catch (e) {
+            this.loadError = e instanceof Error ? e.message : String(e);
+            console.error('Starting the game failed:', e);
+        }
+    }
+
+    /** Asset ids the engine is still waiting for. */
+    private stillLoading(): string[] {
+        const loader = this.game.assets as unknown as { loadingAssetData?: Record<string, unknown> };
+        return Object.keys(loader.loadingAssetData ?? {});
+    }
+
     override update(delta: number) {
 
         this.handleDefaultKeys();
+        this.elapsed += delta;
+        // sounds that take too long are left to finish in the background
+        if (this.assetsDone && !this.finished && this.elapsed > SOUND_TIMEOUT_MS) {
+            this.finishWhenReady(true);
+        }
 
         if (!this.assetsLoaded) {
 
@@ -155,38 +231,38 @@ export class LoadingState extends BaseState {
             void game.assets.addJson('garinham.json', 'res/maps/garinham.json');
             void game.assets.addJson('kol.json', 'res/maps/kol.json');
             // Original soundtrack and sound effects (tools/audio/gen_audio.py)
-            void game.assets.addSound('MUSIC_TITLE_SCREEN', 'res/audio/title.ogg');
-            void game.assets.addSound('MUSIC_TANTEGEL', 'res/audio/castle.ogg');
-            void game.assets.addSound('MUSIC_TANTEGEL_LOWER', 'res/audio/castle_lower.ogg');
-            void game.assets.addSound('MUSIC_TOWN', 'res/audio/town.ogg');
-            void game.assets.addSound('MUSIC_OVERWORLD', 'res/audio/overworld.ogg');
-            void game.assets.addSound('MUSIC_OVERWORLD_SOUTH', 'res/audio/overworld_south.ogg');
-            void game.assets.addSound('MUSIC_OVERWORLD_EAST', 'res/audio/overworld_east.ogg');
-            void game.assets.addSound('MUSIC_OVERWORLD_DUSK', 'res/audio/overworld_dusk.ogg');
-            void game.assets.addSound('MUSIC_BATTLE', 'res/audio/battle.ogg');
-            void game.assets.addSound('MUSIC_BOSS', 'res/audio/boss.ogg');
-            void game.assets.addSound('MUSIC_DUNGEON_FLOOR_1', 'res/audio/dungeon.ogg');
-            void game.assets.addSound('dead', 'res/audio/dead.ogg');
-            void game.assets.addSound('overnight', 'res/audio/overnight.ogg');
-            void game.assets.addSound('victory', 'res/audio/victory.ogg', 0, false);
-            void game.assets.addSound('special', 'res/audio/special_item.ogg', 0, false);
-            void game.assets.addSound('menu', 'res/audio/sfx_menu.ogg');
-            void game.assets.addSound('confirmation', 'res/audio/sfx_confirmation.ogg');
-            void game.assets.addSound('talk', 'res/audio/sfx_talk.ogg');
-            void game.assets.addSound('bump', 'res/audio/sfx_bump.ogg');
-            void game.assets.addSound('stairs', 'res/audio/sfx_stairs.ogg');
-            void game.assets.addSound('run', 'res/audio/sfx_run.ogg');
-            void game.assets.addSound('door', 'res/audio/sfx_door.ogg');
-            void game.assets.addSound('openChest', 'res/audio/sfx_openChest.ogg');
-            void game.assets.addSound('attack', 'res/audio/sfx_attack.ogg');
-            void game.assets.addSound('hit', 'res/audio/sfx_hit.ogg');
-            void game.assets.addSound('excellentMove', 'res/audio/sfx_excellentMove.ogg');
-            void game.assets.addSound('receiveDamage', 'res/audio/sfx_receiveDamage.ogg');
-            void game.assets.addSound('prepareToAttack', 'res/audio/sfx_prepareToAttack.ogg');
-            void game.assets.addSound('missed1', 'res/audio/sfx_missed1.ogg');
-            void game.assets.addSound('missed2', 'res/audio/sfx_missed2.ogg');
-            void game.assets.addSound('castSpell', 'res/audio/sfx_castSpell.ogg');
-            void game.assets.addSound('breatheFire', 'res/audio/sfx_breatheFire.ogg');
+            this.loadSound('MUSIC_TITLE_SCREEN', 'res/audio/title');
+            this.loadSound('MUSIC_TANTEGEL', 'res/audio/castle');
+            this.loadSound('MUSIC_TANTEGEL_LOWER', 'res/audio/castle_lower');
+            this.loadSound('MUSIC_TOWN', 'res/audio/town');
+            this.loadSound('MUSIC_OVERWORLD', 'res/audio/overworld');
+            this.loadSound('MUSIC_OVERWORLD_SOUTH', 'res/audio/overworld_south');
+            this.loadSound('MUSIC_OVERWORLD_EAST', 'res/audio/overworld_east');
+            this.loadSound('MUSIC_OVERWORLD_DUSK', 'res/audio/overworld_dusk');
+            this.loadSound('MUSIC_BATTLE', 'res/audio/battle');
+            this.loadSound('MUSIC_BOSS', 'res/audio/boss');
+            this.loadSound('MUSIC_DUNGEON_FLOOR_1', 'res/audio/dungeon');
+            this.loadSound('dead', 'res/audio/dead');
+            this.loadSound('overnight', 'res/audio/overnight');
+            this.loadSound('victory', 'res/audio/victory', 0, false);
+            this.loadSound('special', 'res/audio/special_item', 0, false);
+            this.loadSound('menu', 'res/audio/sfx_menu');
+            this.loadSound('confirmation', 'res/audio/sfx_confirmation');
+            this.loadSound('talk', 'res/audio/sfx_talk');
+            this.loadSound('bump', 'res/audio/sfx_bump');
+            this.loadSound('stairs', 'res/audio/sfx_stairs');
+            this.loadSound('run', 'res/audio/sfx_run');
+            this.loadSound('door', 'res/audio/sfx_door');
+            this.loadSound('openChest', 'res/audio/sfx_openChest');
+            this.loadSound('attack', 'res/audio/sfx_attack');
+            this.loadSound('hit', 'res/audio/sfx_hit');
+            this.loadSound('excellentMove', 'res/audio/sfx_excellentMove');
+            this.loadSound('receiveDamage', 'res/audio/sfx_receiveDamage');
+            this.loadSound('prepareToAttack', 'res/audio/sfx_prepareToAttack');
+            this.loadSound('missed1', 'res/audio/sfx_missed1');
+            this.loadSound('missed2', 'res/audio/sfx_missed2');
+            this.loadSound('castSpell', 'res/audio/sfx_castSpell');
+            this.loadSound('breatheFire', 'res/audio/sfx_breatheFire');
             game.assets.onLoad(() => {
 
                 // TODO: This could be done much, much more cleanly
@@ -235,12 +311,8 @@ export class LoadingState extends BaseState {
                 game.assets.addTmxMap(game.initLoadedMap('garinham.json'));
                 game.assets.addTmxMap(game.initLoadedMap('kol.json'));
                 game.assets.onLoad(() => {
-                    const skipTitle: string | null = Utils.getRequestParam('skipTitle');
-                    if (skipTitle !== null) { // Allow empty strings
-                        game.startNewGame();
-                    } else {
-                        game.setState(new FadeOutInState(this, new GameStudioAdvertState(this.game)));
-                    }
+                    this.assetsDone = true;
+                    this.finishWhenReady();
                 });
             });
 
@@ -265,6 +337,19 @@ export class LoadingState extends BaseState {
 
         ctx.fillStyle = 'rgb(0, 0, 0)';
         ctx.fillText(str, this.textX, this.textY);
+
+        // if loading stalls, say what it is waiting for (and any error) instead of hanging silently
+        if (this.loadError || this.elapsed > STALL_REPORT_MS) {
+            ctx.font = '12px sans-serif';
+            ctx.fillStyle = 'rgb(255, 255, 255)';
+            const pending = this.stillLoading();
+            const lines = this.loadError ? [ 'Something went wrong starting the game:', this.loadError, 'Try a hard refresh (Ctrl+Shift+R).' ] :
+                [ `Still waiting for: ${pending.slice(0, 4).join(', ') || (this.pendingSounds ? `${this.pendingSounds} sound(s)` : 'nothing')}`,
+                    'If this does not finish, try a hard refresh (Ctrl+Shift+R).' ];
+            lines.forEach((line, i) => {
+                ctx.fillText(line.substring(0, 60), 10, this.textY! + 30 + i * 16);
+            });
+        }
 
     }
 }
