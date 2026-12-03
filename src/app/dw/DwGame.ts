@@ -64,6 +64,7 @@ import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@
 import { ascensionCheck, parseGateMap, parseTowerMap, towerLevel } from '@/app/dw/aelmoor/gates';
 import { parseRiftMap } from '@/app/dw/aelmoor/rifts';
 import { Workshop } from '@/app/dw/Workshop';
+import { QuestTracker } from '@/app/dw/QuestTracker';
 import {
     EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
 } from '@/app/dw/aelmoor/gearSystem';
@@ -115,6 +116,8 @@ export class DwGame extends Game {
     armory: OwnedGear[] = [];
     /** Professions, forge, boonstones, rifts and world bosses. */
     readonly workshop: Workshop;
+    /** The campaign: acts, main quests and side quests. */
+    readonly quests: QuestTracker;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -138,6 +141,7 @@ export class DwGame extends Game {
         this.party.addMember(this.hero);
         this.ext = new Extended(createExtSave());
         this.workshop = new Workshop(this);
+        this.quests = new QuestTracker(this);
     }
 
     /**
@@ -216,6 +220,34 @@ export class DwGame extends Game {
             return z > 0 ? regionIds[z - 434] : undefined;
         }
         return regionForMap(map.name);
+    }
+
+    /** Notes a map as visited (for quests) and checks quest progress. */
+    private recordMapVisit(name: string) {
+        const story = this.story as Partial<StoryState> | undefined;
+        if (!story?.flags) {
+            return;
+        }
+        if (!story.flags.includes(`map:${name}`)) {
+            story.flags.push(`map:${name}`);
+        }
+        this.quests.sync();
+    }
+
+    /** Where the hero stands, for quest kill objectives: zone index, region and biome. */
+    questLocation(): { zone?: number; region?: string; biome?: string } {
+        const map = this.map;
+        const rift = this.story.workshop?.rift;
+        if (map && rift && parseRiftMap(map.name) !== undefined) {
+            return { biome: rift.biome };
+        }
+        const region = this.currentRegion();
+        if (map?.name === 'overworld') {
+            const v = map.getLayerIfExists('areaLayer')?.getData(this.hero.mapRow, this.hero.mapCol) ?? 0;
+            const zone = v > 0 ? ZONES.find((z) => z.index === Math.floor((v - 446) / 3)) : undefined;
+            return { zone: zone?.index, region: zone?.country ?? region, biome: zone?.biome };
+        }
+        return { region, biome: REGIONS.find((r) => r.id === region)?.biome };
     }
 
     /** Content level where the hero stands: zone, rift, tower floor, instance or region. */
@@ -445,6 +477,7 @@ export class DwGame extends Game {
     /** Called after every step: lantern effects wear off, hazards hurt. */
     onHeroStep() {
         this.workshop.onStep();
+        this.quests.onStep();
         if (this.wardSteps > 0) {
             this.wardSteps--;
             if (this.wardSteps === 0) {
@@ -1009,6 +1042,7 @@ export class DwGame extends Game {
         this.ensureMap(assetName.replace(/\.json$/, ''));
         this.map = this.maps[ assetName ];
         this.resetMap(this.map);
+        this.recordMapVisit(this.map.name);
         this.refreshMapState(this.map);
         if (prevMap && prevMap.getProperty('requiresTorch', false) !==
             this.getMap().getProperty('requiresTorch', false)) {

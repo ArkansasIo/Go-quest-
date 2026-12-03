@@ -21,8 +21,12 @@ import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
 import { worldTierScaling } from './systems/instances';
 import { Spell } from './Spell';
-import { EquipmentTables, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
-import { addPage, getPage, roman, setFlag } from './aelmoor/story';
+import { EquipmentTables, gearTable, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
+import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
+import {
+    abilityMod, attackRoll, combineModes, critRangeFor, deathSave, describeCheck, heroArmorClass, monsterArmorClass, monsterAttackBonus,
+    proficiencyBonus, saveDc, savingThrow,
+} from './systems/d20';
 import { biomeForTile, getBiome } from './systems/world';
 import { EndingState } from './EndingState';
 import { NIGHT_SCALE, masteryLevel } from './aelmoor/features';
@@ -116,6 +120,7 @@ export class BattleState extends BaseState {
     private spellBubble?: ChoiceBubble<Spell>;
     private nextInstanceFight?: { enemy: string; bossId?: string };
     private nextFight?: { enemy: string; options: BattleOptions };
+    private deathSaveUsed = false;
     private endGame = false;
     private readonly night: boolean;
 
@@ -226,6 +231,47 @@ export class BattleState extends BaseState {
         return capMods(addMods(this.game.getExtMods(), this.heroEffects.getMods()), true);
     }
 
+    // ------------------------------------------------------------------------- D20 mode
+
+    /** Whether this battle uses the D20 rules (an option in CHARACTER). */
+    private d20Mode(): boolean {
+        return (this.game.story as Partial<StoryState> | undefined)?.rules === 'd20';
+    }
+
+    private abilityScores(): Record<string, number> {
+        return typeof this.game.ext?.attributes === 'function' ? this.game.ext.attributes() : {};
+    }
+
+    private isBossFight(): boolean {
+        return !!this.boss || !!this.options.bossName || !!this.options.flag;
+    }
+
+    /** Hero attack: d20 + proficiency + STR (or DEX for light weapons), advantage against helpless foes. */
+    private heroAttackRoll(mods: StatMods) {
+        const hero = this.game.hero;
+        const scores = this.abilityScores();
+        const finesse = /dagger|bow|rapier|katana|whip|claw|fist|crossbow/i.test((hero.weapon as { class?: string } | undefined)?.class ?? hero.weapon?.name ?? '');
+        const mod = Math.max(abilityMod(scores.STR ?? 10), finesse ? abilityMod(scores.DEX ?? 10) : -99);
+        const bonus = proficiencyBonus(hero.level) + mod;
+        const ac = monsterArmorClass(this.enemy.agility, hero.agility, hero.level, this.isBossFight());
+        const helpless = this.enemyEffects.has('asleep') || this.enemyEffects.has('stunned');
+        const mode = combineModes(helpless || this.heroEffects.has('foresight'), this.heroEffects.has('blind'));
+        return attackRoll(this.rng, bonus, ac, mode, critRangeFor(mods.crit ?? 0));
+    }
+
+    /** Hero AC from DEX, body armour class, shield and dodge. */
+    private heroArmorClassNow(mods: StatMods): number {
+        const hero = this.game.hero;
+        const scores = this.abilityScores();
+        let armorClass: string | undefined;
+        try {
+            armorClass = hero.armor ? gearTable(this.game.getEquipment(), 'armor')[hero.armor.name]?.armorClass : undefined;
+        } catch {
+            armorClass = undefined;
+        }
+        return heroArmorClass(abilityMod(scores.DEX ?? 10), armorClass, !!hero.shield, mods.dodge ?? 0);
+    }
+
     fight() {
         this.commandExecuting = true;
         this.fightDelay = new Delay({ millis: [ 300 ], callback: this.fightCallback.bind(this) });
@@ -244,11 +290,23 @@ export class BattleState extends BaseState {
      */
     private strikeEnemy(multiplier: number): { damage: number; dead: boolean; lines: string[] } {
         const hero = this.game.hero;
+        const lines: string[] = [];
+        // D20 mode: an attack roll against the foe's AC decides hit, miss and critical
+        let d20Crit = false;
+        let mods = this.heroMods();
+        if (this.d20Mode()) {
+            const atk = this.heroAttackRoll(mods);
+            if (!atk.success) {
+                return { damage: 0, dead: false, lines: [ `Attack ${describeCheck(atk)}: ${atk.fumble ? 'a fumble!' : 'a miss!'}` ] };
+            }
+            d20Crit = atk.critical;
+            lines.push(`Attack ${describeCheck(atk)}: ${atk.critical ? 'CRITICAL HIT!' : 'a hit.'}`);
+            mods = { ...mods, crit: 0 };
+        }
         const base = hero.computePhysicalAttackDamage(this.enemy) * multiplier;
         const second = hero.computePhysicalAttackDamage(this.enemy) * multiplier;
-        const hit = heroHit(this.rng, base, this.heroMods(), this.enemyEffects.getTakenPct(),
-            this.monsterJob?.armour ?? 0, this.enemyEffects.attacksAutoCrit(), second);
-        const lines: string[] = [];
+        const hit = heroHit(this.rng, base, mods, this.enemyEffects.getTakenPct(),
+            this.monsterJob?.armour ?? 0, d20Crit || this.enemyEffects.attacksAutoCrit(), second);
         if (hit.crit) {
             lines.push('Excellent move!');
         }
@@ -464,6 +522,9 @@ Thy gold increases by ${result.gold}.`;
                 }
             }
         }
+        if (typeof game.quests?.onVictory === 'function' && typeof game.questLocation === 'function') {
+            game.quests.onVictory(game.questLocation());
+        }
         if (typeof game.workshop?.onVictory === 'function') {
             const extra = game.workshop.onVictory(o);
             lines.push(...extra.lines);
@@ -580,11 +641,37 @@ Thy gold increases by ${result.gold}.`;
         const result = this.pendingEnemyResult ?? this.enemy.ai(hero, this.enemy);
         delete this.pendingEnemyResult;
         const physical = result.type === 'physical';
-        const incoming = incomingHit(this.rng, result.damage, this.heroMods(), this.heroEffects.getTakenPct(), physical);
         const lines: string[] = [];
+        let mods = this.heroMods();
+        let damageIn = result.damage;
+        let missed = false;
+        if (this.d20Mode()) {
+            const scores = this.abilityScores();
+            if (physical) {
+                const bonus = monsterAttackBonus(this.enemy.str, hero.getDefense(), hero.level, this.isBossFight());
+                const atk = attackRoll(this.rng, bonus, this.heroArmorClassNow(mods), this.heroEffects.has('ac') ? 'disadvantage' : 'normal');
+                missed = !atk.success;
+                lines.push(`${this.enemy.name} attacks ${describeCheck(atk)}: ${atk.critical ? 'CRITICAL!' : atk.success ? 'hit.' : 'miss!'}`);
+                if (atk.critical) {
+                    damageIn *= 2;
+                }
+            } else {
+                // spells and breath: DEX save against breath, WIS save against spells; success halves
+                const ability = result.type === 'fire' ? 'DEX' : 'WIS';
+                const save = savingThrow(this.rng, abilityMod(scores[ability] ?? 10) + proficiencyBonus(hero.level) + Math.floor((mods.saves ?? 0) / 5),
+                    saveDc(hero.level, 3, this.isBossFight() ? 2 : 0));
+                lines.push(`${ability} save ${describeCheck(save)}: ${save.success ? 'half damage!' : 'failed.'}`);
+                if (save.success) {
+                    damageIn = Math.floor(damageIn / 2);
+                }
+            }
+            mods = { ...mods, dodge: 0 };
+        }
+        const incoming = missed ? { damage: 0, dodged: true, blocked: false, thorns: 0 } :
+            incomingHit(this.rng, damageIn, mods, this.heroEffects.getTakenPct(), physical);
 
         if (incoming.dodged) {
-            lines.push('Thou hast dodged the attack!');
+            lines.push(missed ? 'The blow glances off thine armour!' : 'Thou hast dodged the attack!');
         } else {
             if (incoming.blocked) {
                 lines.push('Thou blockest with thy shield!');
@@ -603,6 +690,17 @@ Thy gold increases by ${result.gold}.`;
                 this.relentlessUsed = true;
                 hero.hp = 1;
                 lines.push('Thou refusest to fall!');
+            }
+            // D20 mode: one death saving throw per battle
+            if (hero.isDead() && this.d20Mode() && !this.deathSaveUsed) {
+                this.deathSaveUsed = true;
+                const save = deathSave(this.rng);
+                if (save.success) {
+                    hero.hp = save.natural === 20 ? Math.max(1, Math.floor(hero.maxHp / 4)) : 1;
+                    lines.push(`Death save: ${save.natural}. Thou clingest to life!`);
+                } else {
+                    lines.push(`Death save: ${save.natural}. Thy strength fails...`);
+                }
             }
         }
 

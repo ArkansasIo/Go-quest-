@@ -15,6 +15,9 @@ What's in the game, and how the world and content are generated, is described in
 * 178 enterable places across the zones: villages, towns, towers, caves, mines, crypts,
   catacombs, forts, ruins, temples, watchtowers, farms and camps
 * 13 towns, 12 region dungeons with a tyrant and Codex page each, 12 lantern shrines, an ending
+* A campaign of 66 acts: 12 base acts and 9 expansions of 6 acts, with 420 main and 1,272 side
+  quests, plus optional D20 (SRD 5.2.1-style) combat rules ([docs](docs/CAMPAIGN_AND_D20.md))
+* Item levels and combat power, with recommended power on all content
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace
 * Rifts and timed greater rifts (tiers 1-150), 90 zone bosses and 14 biome arch-bosses
 * WoW-style professions (8 primary, 3 gathering), a forge for tempering, masterworking and

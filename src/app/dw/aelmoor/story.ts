@@ -1,6 +1,7 @@
 import type { Contract } from './features';
 import type { ItemForge } from './forge';
 import type { RiftRun } from './rifts';
+import type { QuestLog } from './quests';
 
 /**
  * Campaign progress for Lanterns of Aelmoor: the twelve pages of the Ember Codex, story
@@ -66,6 +67,10 @@ export interface StoryState {
     clock: number;
     /** Professions known, the forge, boonstones and rifts (created on first use). */
     workshop?: WorkshopState;
+    /** The campaign quest log (created on first use). */
+    quests?: QuestLog;
+    /** Battle rules: the classic Dragon Warrior math, or D20 mode. */
+    rules?: 'classic' | 'd20';
 }
 
 export interface WorkshopState {

@@ -5,6 +5,7 @@
 import { DwGame } from './DwGame';
 import { HERB } from './Item';
 import { WorkshopMenus } from './WorkshopMenus';
+import { QuestMenus } from './QuestMenus';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
 import { BOSSES, BOSS_CATEGORIES, bossCompletion, bossRank } from './systems/bosses';
@@ -63,9 +64,12 @@ export class ExtMenus {
 
     /** Professions, forge, rune forge, boonstones, rifts and world bosses. */
     readonly workshopMenus: WorkshopMenus;
+    /** The campaign and quests. */
+    readonly questMenus: QuestMenus;
 
     constructor(private readonly game: DwGame) {
         this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
+        this.questMenus = new QuestMenus(game);
     }
 
     private get ext(): Extended {
@@ -340,6 +344,7 @@ export class ExtMenus {
                 item('PROFILE', () => this.heroInfo()),
                 item(`LEVEL ${this.game.hero.level}/${MAX_LEVEL}`, () => this.levelMenu()),
                 item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
+                item(`COMBAT RULES: ${this.game.story.rules === 'd20' ? 'D20' : 'CLASSIC'}`, () => this.questMenus.rulesMenu()),
                 item('ATTRIBUTES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
                 item('SUBCLASS', () => this.subclassMenu()),
@@ -535,6 +540,7 @@ export class ExtMenus {
     private journalMenu(): MenuNodeFactory {
         return () => {
             const items: MenuItem[] = [
+                item('CAMPAIGN & QUESTS', () => this.questMenus.root()),
                 item('HERO', () => this.heroInfo()),
                 item('BOSS JOURNAL', () => this.bossJournal()),
                 item('ACHIEVEMENTS', () => this.achievementsInfo()),
