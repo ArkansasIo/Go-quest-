@@ -17,7 +17,10 @@ import { WorkshopState, workshopOf } from './aelmoor/story';
 import { gatePortals } from './aelmoor/atlas';
 import { gateMapName, gateUnlockLevel } from './aelmoor/gates';
 import { timeOfDay } from './aelmoor/features';
-import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
+import { GEAR_SLOTS, GearSlot, OwnedGear, SLOT_LABEL, gearTable } from './aelmoor/gearSystem';
+import {
+    MAX_ITEM_LEVEL, PowerBreakdown, PowerRating, averageItemLevel, combatPower, itemLevel, powerLine, powerRating, recommendedPower,
+} from './aelmoor/power';
 import {
     ALL_CRAFT_PROFESSIONS, CraftProfession, CraftRecipe, PRIMARY_PROFESSIONS, attemptCraft, canLearnPrimary, gearTierForSlot, materialId,
     materialName, materialSlotForLevel,
@@ -88,6 +91,52 @@ export class Workshop {
         const forged = this.game.equippedGear().map((g) =>
             itemForgeMods(story.workshop!.items[g.key], gearTable(eq, g.slot)[g.key], g.slot));
         return addMods(...forged, slottedBoonMods(story.workshop.boonSlots, this.game.hero.level));
+    }
+
+    // ------------------------------------------------------------------------------ item level & power
+
+    /** Item level of a gear piece, forge work included. */
+    itemLevelOf(g: OwnedGear): number {
+        try {
+            const piece = gearTable(this.game.getEquipment(), g.slot)[g.key];
+            return itemLevel(piece, (this.game.story as Partial<typeof this.game.story> | undefined)?.workshop?.items[g.key]);
+        } catch {
+            return 0;
+        }
+    }
+
+    /** Item levels of the 12 equipment slots (0 when empty). */
+    slotItemLevels(): { slot: string; level: number }[] {
+        const worn = this.game.equippedGear();
+        const gear = GEAR_SLOTS.map((slot) => {
+            const g = worn.find((w) => w.slot === slot);
+            return { slot: SLOT_LABEL[slot], level: g ? this.itemLevelOf(g) : 0 };
+        });
+        const extra = ([ 'relic', 'artifact' ] as const).map((slot) => ({
+            slot: SLOT_LABEL[slot], level: Math.min(MAX_ITEM_LEVEL, this.game.ext.save[slot]?.itemLevel ?? 0),
+        }));
+        return [ ...gear, ...extra ];
+    }
+
+    heroItemLevel(): number {
+        return averageItemLevel(this.slotItemLevels().map((s) => s.level));
+    }
+
+    power(): PowerBreakdown {
+        const hero = this.game.hero;
+        return combatPower({
+            attack: hero.getStrength(), defense: hero.getDefense(), maxHp: hero.maxHp, maxMp: hero.maxMp,
+            mods: this.game.getExtMods(), itemLevel: this.heroItemLevel(),
+        });
+    }
+
+    /** "REC POWER 1234 (HARD)" for content of a level. */
+    powerCheck(level: number): string {
+        return powerLine(this.power().total, level);
+    }
+
+    rating(level: number): PowerRating {
+        return powerRating(this.power().total, recommendedPower(level));
     }
 
     // ------------------------------------------------------------------------------ places
@@ -228,7 +277,7 @@ export class Workshop {
                 const options = ENCHANTS.filter((e) => e.category === out.category);
                 const affix = options[Math.floor(this.rng() * options.length)];
                 const item = this.itemState(target);
-                item.enchant = { id: affix.id, value: rollAffix(this.rng, affix, recipe.slot + 1) };
+                item.enchant = { id: affix.id, value: rollAffix(this.rng, affix, recipe.slot + 1), tier: recipe.slot + 1 };
                 const piece = gearTable(this.game.getEquipment(), target.slot)[target.key];
                 return `${piece?.displayName ?? target.key} is enchanted: ${affix.name} +${item.enchant.value}${affix.flat ? '' : '%'}.`;
             }
@@ -449,6 +498,7 @@ export class Workshop {
                 }
                 return [
                     { text: `${gate.name}: a ${gate.kind} of level ${gate.level}${gate.kind === 'trial' ? '' : `, ${gate.floors} floors`}.${done ? ' Thou hast cleared it before.' : ''}` },
+                    { text: `${this.powerCheck(gate.level)}. Thy power: ${this.power().total}.` },
                     { text: 'The gate is open. In thou goest!', action: () => {
                         game.queueAfterTalk(() => {
                             game.loadMapAtEntry(gateMapName(gate, 1));
@@ -466,7 +516,7 @@ export class Workshop {
             spec: { name: boss.id, type: 'boss_beast', wanders: false },
             place: { kind: 'near', row: boss.row, col: boss.col },
             talk: (game: DwGame) => [
-                { text: `${boss.name}, master of ${boss.zone.name}, bars thy way!` },
+                { text: `${boss.name}, master of ${boss.zone.name}, bars thy way! ${this.powerCheck(bossFightLevel(boss.level, game.hero.level, game.story.flags.includes(zoneBossFirstFlag(boss.id))))}.` },
                 { text: 'Fight it?', action: () => {
                     game.queueAfterTalk(() => {
                         this.fightZoneBoss(boss);
@@ -485,7 +535,7 @@ export class Workshop {
                 spec: { name: `arch_${arch.biome}`, type: 'boss_royal', wanders: false },
                 place: { kind: 'near', row: spot.row, col: spot.col },
                 talk: (game: DwGame) => [
-                    { text: `${arch.name.toUpperCase()}, ARCH-BOSS OF THE ${arch.biome.toUpperCase()}!` },
+                    { text: `${arch.name.toUpperCase()}, ARCH-BOSS OF THE ${arch.biome.toUpperCase()}! ${this.powerCheck(archBossLevel(arch.biome))}.` },
                     { text: arch.title, action: () => {
                         game.queueAfterTalk(() => {
                             this.fightArchBoss(arch);

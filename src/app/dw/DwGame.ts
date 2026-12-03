@@ -61,12 +61,13 @@ import { AbstractMapLogic, NpcTextGenerator } from '@/app/dw/mapLogic/AbstractMa
 import { deleteAdventureLog, getMapState } from '@/app/dw/AdventureLog';
 import { StoryState, createStoryState, duskmoorOpen, migrateStoryState, MapPoint } from '@/app/dw/aelmoor/story';
 import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@/app/dw/aelmoor/maps';
-import { ascensionCheck, parseTowerMap } from '@/app/dw/aelmoor/gates';
+import { ascensionCheck, parseGateMap, parseTowerMap, towerLevel } from '@/app/dw/aelmoor/gates';
+import { parseRiftMap } from '@/app/dw/aelmoor/rifts';
 import { Workshop } from '@/app/dw/Workshop';
 import {
     EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
 } from '@/app/dw/aelmoor/gearSystem';
-import { getWorldData, regionForMap } from '@/app/dw/systems/world';
+import { REGIONS, ZONES, getWorldData, regionForMap } from '@/app/dw/systems/world';
 import { Bindings, loadBindings } from '@/app/dw/aelmoor/keybinds';
 import {
     Contract, FIELD_BOSSES, MS_PER_GAME_MINUTE, advanceContracts, collectionMods, dayKey, fieldBossFlag, fieldBossZone,
@@ -215,6 +216,35 @@ export class DwGame extends Game {
             return z > 0 ? regionIds[z - 434] : undefined;
         }
         return regionForMap(map.name);
+    }
+
+    /** Content level where the hero stands: zone, rift, tower floor, instance or region. */
+    currentZoneLevel(): number {
+        const map = this.map;
+        if (!map) {
+            return this.hero.level;
+        }
+        if (map.name === 'overworld') {
+            const v = map.getLayerIfExists('areaLayer')?.getData(this.hero.mapRow, this.hero.mapCol) ?? 0;
+            const zone = v > 0 ? ZONES.find((z) => z.index === Math.floor((v - 446) / 3)) : undefined;
+            if (zone) {
+                return zone.maxLevel;
+            }
+        }
+        const rift = this.story.workshop?.rift;
+        if (rift && parseRiftMap(map.name) !== undefined) {
+            return rift.level;
+        }
+        const floor = parseTowerMap(map.name);
+        if (floor !== undefined) {
+            return towerLevel(floor, this.story.ascension ?? 0);
+        }
+        const gate = parseGateMap(map.name);
+        if (gate) {
+            return gate.gate.level + (gate.floor - 1) * 2;
+        }
+        const region = this.currentRegion();
+        return REGIONS.find((r) => r.id === region)?.levels[1] ?? this.hero.level;
     }
 
     /** Music for where the hero is: the map's own, or the region's theme on the overworld. */

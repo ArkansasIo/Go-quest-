@@ -19,6 +19,8 @@ import { GearPieceData, GearSlot } from './gearSystem';
 export interface ForgeRoll {
     id: string;
     value: number;
+    /** Tier I-X it was made at (adds item level). */
+    tier?: number;
 }
 
 /** Forge state of one gear piece (by key). */
@@ -126,7 +128,7 @@ export const temper = (rng: Rng, item: ItemForge, slotIndex: number, temperId: s
     }
     const value = rollAffix(rng, affix, tier);
     const old = item.tempers[slotIndex];
-    item.tempers[slotIndex] = { id: temperId, value };
+    item.tempers[slotIndex] = { id: temperId, value, tier };
     item.charges--;
     return { ok: true, message: `${old ? 'Retempered' : 'Tempered'}: ${affix.name} +${value}${affix.flat ? '' : '%'} (${item.charges} left).` };
 };

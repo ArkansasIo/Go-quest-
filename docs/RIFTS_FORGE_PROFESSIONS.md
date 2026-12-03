@@ -120,3 +120,28 @@ A **greater rift** costs a keystone and runs at a chosen tier from 1 to 150.
 Bosses borrow only a monster's art. Their stats come from their level (`bossBaseStats`),
 plus a boss multiplier and the paragon factor. Players can check progress in
 ADVENTURE > WORLD BOSSES.
+
+## Item level and combat power
+
+`src/app/dw/aelmoor/power.ts`.
+
+**Item level** (1-800) rates one piece of gear. It is the sum of:
+* the piece's level x4
+* +12 for a set piece, or +30 for a legendary
+* +40 per masterwork rank
+* +6 per temper tier and +4 per enchant tier
+
+The hero's item level is the average over the 12 equipment slots; empty slots count as 0.
+
+**Combat power** has three parts, added together:
+* **Offense:** attack, with damage, elemental, crit, crit damage, haste and lifesteal.
+* **Survival:** HP, with resist, dodge and block, plus defense, thorns and healing.
+* **Support:** MP and item level.
+
+**Recommended power** is what a typical hero of a content level has with typical gear. Your
+power compared to it gives a rating: TRIVIAL, EASY, FAIR, HARD or DEADLY. The rating appears
+on:
+* CHARACTER > POWER, which also shows item level per slot
+* the equipment screen (ITEM LV and POWER, and each piece's item level on I)
+* the world map's details panel, instance gate wardens and boss challenges
+* the Riftkeeper's menu, where greater rift tiers are coloured by rating

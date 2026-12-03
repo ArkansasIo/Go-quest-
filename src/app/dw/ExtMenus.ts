@@ -339,6 +339,7 @@ export class ExtMenus {
             items: [
                 item('PROFILE', () => this.heroInfo()),
                 item(`LEVEL ${this.game.hero.level}/${MAX_LEVEL}`, () => this.levelMenu()),
+                item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
                 item('ATTRIBUTES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
                 item('SUBCLASS', () => this.subclassMenu()),

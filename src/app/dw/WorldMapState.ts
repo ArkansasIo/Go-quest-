@@ -6,6 +6,7 @@ import { hasFlag } from './aelmoor/story';
 import {
     AtlasContext, CATEGORY_LABEL, MapPoi, POI_CATEGORIES, PoiCategory, atlasPois, atlasTotals, poiDiscovered, poiDone, poiStatus,
 } from './aelmoor/atlas';
+import { powerRating, ratingColor, recommendedPower } from './aelmoor/power';
 
 /** Map colours per biome, and for water / special tiles. */
 const BIOME_COLOR: Record<string, string> = {
@@ -62,6 +63,7 @@ export class WorldMapState extends BaseState {
     private filter = 0;
     private readonly ctx: AtlasContext;
     private readonly pois: MapPoi[];
+    private readonly power: number;
     private readonly heroPos: { row: number; col: number };
     private readonly regionCenters: { name: string; row: number; col: number; visited: boolean }[] = [];
     private view: MapView = 'REGIONS';
@@ -75,6 +77,7 @@ export class WorldMapState extends BaseState {
         const story = game.story;
         this.ctx = { flags: story.flags, shrines: story.shrines, towerFloor: story.towerFloor, heroLevel: game.hero.level };
         this.pois = atlasPois().filter((p) => poiDiscovered(p, this.ctx));
+        this.power = game.workshop.power().total;
         const visited = (region: string) => hasFlag(story, `visit:${region}`);
         const map = game.getMap();
         if (map.name === 'overworld') {
@@ -392,7 +395,11 @@ export class WorldMapState extends BaseState {
             const status = poiStatus(sel, this.ctx);
             game.drawString(`${sel.kind}${sel.level ? ` LV${sel.level}` : ''}${status ? `  ${status}` : ''}`.substring(0, 34), 10, y);
             y += lh;
-            game.drawString((sel.zone ? sel.zone.name : region).substring(0, 34), 10, y);
+            const rating = sel.level ? powerRating(this.power, recommendedPower(sel.level)) : undefined;
+            game.drawString((sel.zone ? sel.zone.name : region).substring(0, 22), 10, y);
+            if (rating) {
+                game.drawString(rating, game.getWidth() - 10 - game.stringWidth(rating), y, ratingColor(rating));
+            }
         } else {
             y += f === 'ALL' ? lh : 0;
             game.drawString('LEFT/RIGHT SHOW  UP/DOWN PLACE', 10, y);

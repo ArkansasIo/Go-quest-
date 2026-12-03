@@ -53,6 +53,12 @@ export class EquipmentState extends BaseState {
         ctx.fillRect(12 * sc, y0, w, h);
         ctx.strokeStyle = '#d8b048';
         ctx.strokeRect(12 * sc, y0, w, h);
+        if (this.isGearSlot(slot)) {
+            const key = game.getWorn(slot);
+            if (key) {
+                lines = [ `ITEM LEVEL ${game.workshop.itemLevelOf({ slot, key })}`, ...lines ];
+            }
+        }
         game.drawString(this.slotItemName(slot).substring(0, 30), 18 * sc, y0 + 6 * sc, 'blue');
         lines.forEach((line, i) => {
             game.drawString(line.substring(0, 31), 18 * sc, y0 + 6 * sc + (i + 1) * lh);
@@ -216,6 +222,8 @@ export class EquipmentState extends BaseState {
         ctx.fillRect(10 * sc, y - 4 * sc, W - 20 * sc, sc);
         const mods = game.getExtMods();
         game.drawString(`ATK ${hero.getStrength()}  DEF ${hero.getDefense()}  HP ${hero.maxHp}  MP ${hero.maxMp}`.substring(0, 32), 12 * sc, y);
+        y += lh;
+        game.drawString(`ITEM LV ${game.workshop.heroItemLevel()}  POWER ${game.workshop.power().total}`.substring(0, 32), 12 * sc, y, 'blue');
         y += lh;
         const sets = setBonuses(game.getEquipment(), game.equippedGear());
         const setLine = sets.map((b) => `${b.name.toUpperCase()} ${b.count}PC`).join(' ');

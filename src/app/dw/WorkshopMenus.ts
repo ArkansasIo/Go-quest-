@@ -14,6 +14,7 @@ import {
 import { MAX_MASTERWORK, TEMPER_CHARGES, affixMax, describeRoll, masterworkCost, masterworkMultiplier, temperCost } from './aelmoor/forge';
 import { BOON_SLOT_LEVELS, boonSlotsFor, boonstoneName, describeBoonstone } from './aelmoor/boonstones';
 import { GREATER_RIFT_STEPS, MAX_GREATER_TIER, greaterRiftLevel } from './aelmoor/rifts';
+import { ratingColor, recommendedPower } from './aelmoor/power';
 import { ARCH_BOSSES, archBossAwake, archBossFirstFlag, archBossLevel, archBossZone, zoneBossFirstFlag, zoneBosses } from './aelmoor/worldBosses';
 
 /** Steps the hero must walk between gathering attempts (shared with the old menu). */
@@ -72,6 +73,23 @@ export class WorkshopMenus {
                 item('MATERIALS', () => this.materialsInfo()),
             ],
         });
+    }
+
+    // ------------------------------------------------------------------------------ power
+
+    /** Combat power, its parts, item level per slot, and how the hero measures up here. */
+    powerInfo(): MenuInfo {
+        const p = this.ws.power();
+        const level = Math.max(this.game.hero.level, 1);
+        const zoneLevel = this.game.currentZoneLevel();
+        const slots = this.ws.slotItemLevels();
+        return info(`COMBAT POWER ${p.total}`,
+            `OFFENSE ${p.offense}  SURVIVAL ${p.survival}`,
+            `SUPPORT ${p.support}  ITEM LEVEL ${this.ws.heroItemLevel()}`,
+            `HERE LV${zoneLevel}: NEED ${recommendedPower(zoneLevel)} ${this.ws.rating(zoneLevel)}`,
+            `THY LV${level}: NEED ${recommendedPower(level)} ${this.ws.rating(level)}`,
+            ...[ 0, 3, 6, 9 ].map((i) => slots.slice(i, i + 3).map((s) => `${s.slot.substring(0, 4)} ${s.level}`).join('  ')),
+            'Masterwork, tempers and enchants raise item level.');
     }
 
     // ------------------------------------------------------------------------------ professions
@@ -326,6 +344,9 @@ export class WorkshopMenus {
             const s = this.ws.state;
             const items: MenuItem[] = [];
             const atKeeper = this.game.getMap().name === 'gatehall';
+            if (!s.rift) {
+                items.push(item(this.ws.powerCheck(this.game.hero.level).substring(0, 28), () => this.powerInfo()));
+            }
             if (s.rift) {
                 items.push(item(`STATUS: ${this.ws.riftLine() ?? ''}`.substring(0, 28), () => undefined, 'blue'));
                 if (atKeeper) {
@@ -365,7 +386,7 @@ export class WorkshopMenus {
                 items: tiers.map((t) => item(`TIER ${String(t).padStart(3)}  LV ${greaterRiftLevel(t)}`, () => {
                     const msg = this.ws.openRift('greater', t);
                     return this.ws.state.rift ? 'close' : info(undefined, msg);
-                })),
+                }, ratingColor(this.ws.rating(greaterRiftLevel(t))))),
             };
         };
     }
