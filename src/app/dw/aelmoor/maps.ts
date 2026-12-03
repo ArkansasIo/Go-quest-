@@ -352,7 +352,7 @@ const buildGatehall = (game: DwGame): GeneratedMap => {
         [ 'trial_warden', 'stonekin', 'trial' ], [ 'tower_warden', 'elder', 'tower' ],
     ];
     wardens.forEach(([ name, type, kind ], i) => {
-        b.npcs.push({ name, type, row: 6, col: 6 + i * 6, wanders: false });
+        b.npcs.push({ name, type, row: 6, col: 6 + i * 6, wanders: false, behavior: 'guard', detectionRadius: 6 });
     });
     b.npcs.push({ name: 'gate_keeper', type: 'priest', row: 12, col: 10, wanders: false });
     b.npcs.push({ name: 'riftkeeper', type: 'noble', row: 16, col: 6, wanders: false });
