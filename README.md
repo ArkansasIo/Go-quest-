@@ -48,6 +48,10 @@ What's in the game, and how the world and content are generated, is described in
   quartermasters, tabards and discounts, a guild with ranks, levels, perks, a bank and weekly
   goals, a house with four rooms, a mailbox and an adventure journal
   ([docs](docs/WORLD_SYSTEMS.md))
+* SKYREACH, a floating fortress over the heart of Aelmoor with 50 floors of sky-towns, fields,
+  labyrinths and guardians, and 18 world towers on the map ([docs](docs/SKYREACH.md))
+* 125 crafting materials in 5 classes and 25 subclasses, with a refinery, transmuting and gear
+  forging ([docs](docs/MATERIAL_CLASSES.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace

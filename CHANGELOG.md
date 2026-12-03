@@ -2,6 +2,20 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.5.0
+
+* **SKYREACH, the floating fortress:** an island castle drifting over the heart of Aelmoor,
+  drawn in the sky with its shadow below. The sky anchor lifts thee up to 50 floors in five
+  tiers (verdant, sunscorched, frozen, crystal, starfall), from level 16 to 720. Every floor
+  has a sky-town (gatekeeper, inn, merchant, herald), open fields and a labyrinth with a
+  guardian on the stairs up. Every tenth guardian is a tier lord with a title; floor 50 holds
+  the Sky Sovereign.
+* **18 world towers:** the tower instances now stand on the world map as spires with wardens,
+  6-11 floors each and a boss on top.
+* **125 material classes:** mineral, botanical, creature, arcane and refined classes, 5
+  subclasses each, 5 grades each. They come from gathering, monsters and bosses; refine,
+  transmute and forge gear from them in the new MATERIAL CODEX.
+
 ## 1.4.0
 
 * **Boss mechanics:** every boss has 2-6 mechanics chosen from its name: PHASES, ENRAGE,

@@ -10,6 +10,7 @@ import {
     MATERIALS, MATERIAL_TIER_STARTS, MAX_SKILL, MaterialBag, MaterialFamily, ProfessionState, SupplyId, getMaterial, perkValue, tierLevel,
 } from '../systems/professions';
 import { Rng, chance, rollInt } from '../systems/rng';
+import { getClassMaterial } from './materialClasses';
 import { GearSlot } from './gearSystem';
 
 export type CraftKind = 'primary' | 'gathering';
@@ -74,7 +75,7 @@ export const SPECIAL_MATERIALS: Record<string, { name: string; text: string }> =
     archember: { name: 'Arch Ember', text: 'The heart-fire of an arch-boss. Masterwork ranks 9-12.' },
 };
 
-export const materialName = (id: string): string => SPECIAL_MATERIALS[id]?.name ?? getMaterial(id)?.name ?? id;
+export const materialName = (id: string): string => SPECIAL_MATERIALS[id]?.name ?? getMaterial(id)?.name ?? getClassMaterial(id)?.name ?? id;
 
 export const materialId = (family: MaterialFamily, slot: number): string => `${family.toLowerCase()}_${Math.max(0, Math.min(9, slot))}`;
 

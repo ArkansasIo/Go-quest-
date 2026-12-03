@@ -51,6 +51,7 @@ import { Groups } from './Groups';
 import { WorldEvents } from './WorldEvents';
 import { Community } from './Community';
 import { Skyreach } from './Skyreach';
+import { MaterialCodex } from './MaterialCodex';
 import { AudioDirector, playSfx } from './AudioDirector';
 import { fieldTrack } from './aelmoor/soundtrack';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
@@ -141,6 +142,8 @@ export class DwGame extends Game {
     readonly community: Community;
     /** SKYREACH, the floating fortress, and the 18 world towers. */
     readonly skyreach: Skyreach;
+    /** The 125 classed crafting materials. */
+    readonly materials: MaterialCodex;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -171,6 +174,7 @@ export class DwGame extends Game {
         this.worldEvents = new WorldEvents(this);
         this.community = new Community(this);
         this.skyreach = new Skyreach(this);
+        this.materials = new MaterialCodex(this);
         this.ext.externalMods = () => this.community.mods();
     }
 

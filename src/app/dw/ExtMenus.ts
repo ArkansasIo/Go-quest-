@@ -132,7 +132,8 @@ export class ExtMenus {
                 item('QUESTS & JOURNAL', () => this.journalMenu()),
                 item('CRAFTING', () => () => ({
                     title: 'CRAFTING',
-                    items: [ ...this.workshopMenus.craftingRoot()().items, item('SUPPLIES', () => this.suppliesMenu()) ],
+                    items: [ item('MATERIAL CODEX', () => this.game.materials.root()), ...this.workshopMenus.craftingRoot()().items,
+                        item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
                 item('PARTY & GROUPS', () => this.groupMenus.root()),
                 item(`GUILD, HOME & MAIL${unreadCount(this.game.community.mailbox) ? ` (${unreadCount(this.game.community.mailbox)})` : ''}`, () => () => ({
