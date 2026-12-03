@@ -39,7 +39,7 @@ export class Npc extends RoamingEntity {
         this.origMapCol = this.mapCol;
         this.origDir = this.direction;
 
-        if (this.wanders) {
+        if (this.wanders || this.behavior === 'guard' || this.behavior === 'flee') {
             this.stepDelay = new Delay({ millis: this.behavior === 'guard' ? 900 : 3000, minDelta: -200, maxDelta: 500 });
         }
 
