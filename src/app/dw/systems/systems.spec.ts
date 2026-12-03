@@ -16,7 +16,7 @@ import { claimChapter, createSeasonState, recordSeasonProgress, seasonFor, weekl
 import { checkAchievements } from './achievements';
 import { Extended, HeroLike } from './Extended';
 import { createExtSave, migrateExtSave } from './ExtSave';
-import { FACTIONS, canUseFactionVendor, factionStanding, factionVendorDiscount } from './factions';
+import { FACTIONS, canUseFactionVendor, factionForBaseAct, factionStanding, factionVendorDiscount } from './factions';
 
 const makeHero = (): HeroLike => ({
     name: 'Erdrick', level: 1, exp: 0, strength: 4, agility: 4, hp: 15, maxHp: 15, mp: 0, maxMp: 0,
@@ -29,6 +29,10 @@ describe('faction reputation', () => {
     it('defines twelve distinct Aelmoor factions', () => {
         expect(FACTIONS).toHaveLength(12);
         expect(new Set(FACTIONS.map((faction) => faction.id)).size).toBe(12);
+        expect(Array.from({ length: 12 }, (_, index) => factionForBaseAct(index + 1))).toEqual([
+            'lantern', 'fenfolk', 'fey', 'stonekin', 'nomad', 'saltreach', 'ember', 'frostmarch', 'verdant', 'barrow', 'haven', 'dusk',
+        ]);
+        expect(factionForBaseAct(13)).toBeUndefined();
     });
 
     it('maps reputation into the eight standing bands', () => {
