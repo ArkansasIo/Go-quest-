@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import {resolve} from 'path';
 
 export default defineConfig({
+    // Relative base so the build works when served from a sub-path,
+    // e.g. https://<user>.github.io/Go-quest-/ on GitHub Pages.
+    base: './',
     resolve: {
         alias: {
             "@": resolve(__dirname, "./src/"),
