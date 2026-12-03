@@ -999,6 +999,13 @@ export class RoamingState extends BaseState {
         const hero: Hero = this.game.hero;
         const im: InputManager = this.game.inputManager;
 
+        // ENTER opens the ADVENTURER menu (every system); Z opens the command menu
+        if (im.enter(true)) {
+            this.game.audio.playSound('menu');
+            this.showMoreMenu();
+            return;
+        }
+
         if (this.game.actionKeyPressed()) {
             this.game.setNpcsPaused(true);
             this.commandBubble.reset();
