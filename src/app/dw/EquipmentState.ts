@@ -1,5 +1,6 @@
 import { InputManager } from 'gtp';
 import { BaseState } from './BaseState';
+import { rarityColor, rarityName } from './aelmoor/rarity';
 import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
 import {
@@ -56,10 +57,11 @@ export class EquipmentState extends BaseState {
         if (this.isGearSlot(slot)) {
             const key = game.getWorn(slot);
             if (key) {
-                lines = [ `ITEM LEVEL ${game.workshop.itemLevelOf({ slot, key })}`, ...lines ];
+                lines = [ `${rarityName(game.wornRarityOf(slot))}  ITEM LEVEL ${game.workshop.itemLevelOf({ slot, key })}`, ...lines ];
             }
         }
-        game.drawString(this.slotItemName(slot).substring(0, 30), 18 * sc, y0 + 6 * sc, 'blue');
+        const wornColor = this.isGearSlot(slot) && game.getWorn(slot) ? rarityColor(game.wornRarityOf(slot)) : 'blue';
+        game.drawString(this.slotItemName(slot).substring(0, 30), 18 * sc, y0 + 6 * sc, wornColor);
         lines.forEach((line, i) => {
             game.drawString(line.substring(0, 31), 18 * sc, y0 + 6 * sc + (i + 1) * lh);
         });
@@ -108,7 +110,7 @@ export class EquipmentState extends BaseState {
             this.game.armory.filter((g) => g.slot === slot).forEach((g) => {
                 const d = gearTable(eq, slot)[g.key];
                 const stat = slot === 'weapon' ? `A${d?.power ?? 0}` : d?.mods ? describeMods(d.mods) : `D${d?.defense ?? 0}`;
-                choices.push({ label: `${(d?.displayName ?? g.key).substring(0, 20)} ${stat}`.substring(0, 28), owned: g });
+                choices.push({ label: `${rarityName(this.game.rarityOf(g)).substring(0, 3)} ${(d?.displayName ?? g.key).substring(0, 17)} ${stat}`.substring(0, 28), owned: g });
             });
             if (slot !== 'weapon' && slot !== 'armor' && slot !== 'shield' && this.game.getWorn(slot)) {
                 choices.push({ label: 'REMOVE', remove: true });
@@ -213,7 +215,8 @@ export class EquipmentState extends BaseState {
                 game.drawArrow(9 * sc, y);
             }
             game.drawString(SLOT_LABEL[slot], 18 * sc, y, 'blue');
-            game.drawString(this.slotItemName(slot).substring(0, 20), 18 * sc + game.stringWidth('GAUNTLETS '), y);
+            const color = this.isGearSlot(slot) && game.getWorn(slot) ? rarityColor(game.wornRarityOf(slot)) : undefined;
+            game.drawString(this.slotItemName(slot).substring(0, 20), 18 * sc + game.stringWidth('GAUNTLETS '), y, color);
         });
 
         // stats panel

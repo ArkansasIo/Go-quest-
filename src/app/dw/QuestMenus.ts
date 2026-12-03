@@ -9,6 +9,7 @@ import { ActDef, MAX_SIDE_QUESTS, QuestDef, actDone, campaign, campaignTotals, g
 import { EXPANSIONS } from './aelmoor/campaignData';
 import { powerRating, ratingColor, recommendedPower } from './aelmoor/power';
 import { proficiencyBonus } from './systems/d20';
+import { STANCE_TEXT, Stance, createCombatSettings } from './systems/combat';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -33,7 +34,7 @@ export class QuestMenus {
                     item('CAMPAIGN: 12 ACTS', () => this.actsMenu('base')),
                     item('EXPANSIONS: 9', () => this.expansionsMenu()),
                     item('SIDE QUESTS', () => this.sideActsMenu()),
-                    item('COMBAT RULES', () => this.rulesMenu()),
+                    item('COMBAT SETTINGS', () => this.rulesMenu()),
                     item('ABOUT', () => info('THE CAMPAIGN', `${t.acts} acts, ${t.main} main quests, ${t.side} side quests.`,
                         'Base game: 12 acts, one per region. 9 expansions of 6 acts carry the story from level 31 to 720.',
                         `Main quests join thy log by themselves. Take up to ${MAX_SIDE_QUESTS} side quests at once.`,
@@ -185,19 +186,46 @@ export class QuestMenus {
         return () => {
             const story = this.game.story;
             const d20 = story.rules === 'd20';
+            story.combat ??= createCombatSettings();
+            const c = story.combat;
+            const SPEEDS = [ '', 'SLOW', 'NORMAL', 'FAST' ];
             return {
-                title: `RULES: ${d20 ? 'D20' : 'CLASSIC'}`,
+                title: 'COMBAT SETTINGS',
                 items: [
-                    item(d20 ? 'SWITCH TO CLASSIC' : 'SWITCH TO D20', () => {
+                    item(`MODE: ${c.mode === 'realtime' ? 'REAL-TIME' : 'TURN-BASED'}`, () => {
+                        c.mode = c.mode === 'realtime' ? 'turn' : 'realtime';
+                        return info(undefined, c.mode === 'realtime' ?
+                            'REAL-TIME: both sides fill a time gauge; the foe acts when its gauge fills, without waiting for thee.' :
+                            'TURN-BASED: thou actest, then the foe.');
+                    }, 'blue'),
+                    item(`SPEED: ${SPEEDS[c.speed]}`, () => {
+                        c.speed = c.speed % 3 + 1;
+                        return undefined;
+                    }),
+                    item(`AUTO-BATTLE: ${c.auto ? 'ON' : 'OFF'}`, () => {
+                        c.auto = !c.auto;
+                        return info(undefined, 'In real-time mode, auto-battle attacks whenever thy gauge fills.');
+                    }),
+                    item(`STANCE: ${c.stance.toUpperCase()}`, () => () => ({
+                        title: 'STANCE',
+                        items: (Object.keys(STANCE_TEXT) as Stance[]).map((st) => item(st.toUpperCase(), () => {
+                            c.stance = st;
+                            return info(undefined, `${st.toUpperCase()}: ${STANCE_TEXT[st]}`);
+                        }, st === c.stance ? 'blue' : undefined)),
+                    })),
+                    item(`RULES: ${d20 ? 'D20' : 'CLASSIC'}`, () => {
                         story.rules = d20 ? 'classic' : 'd20';
                         return info(undefined, `Battles now use the ${story.rules === 'd20' ? 'D20' : 'classic'} rules.`);
-                    }, 'blue'),
+                    }),
+                    item('ABOUT COMBAT', () => info('COMBAT',
+                        'FURY fills as thou dealest and takest damage. When full, SKILL offers EMBER BURST: x3 damage, foe vulnerable, thou mighty, debuffs cleansed.',
+                        'Monsters may inflict burning, venom, frostbite, bleeding, weakness or shock.',
+                        'Buffs (green) and debuffs (red) show beside the battle; the foe\'s above it.')),
                     item('ABOUT D20 MODE', () => info('D20 RULES',
                         'Attacks: d20 + proficiency + STR (DEX with light weapons) against AC. Nat 20 crits, nat 1 misses.',
                         'Foes roll against thy AC: 10 + DEX + armour (cloth 1, leather 2, chain 4, plate 6) + shield 2.',
                         'Spells and breath: a WIS or DEX save halves the damage.',
-                        `Advantage against sleeping or stunned foes. One death save per battle. Proficiency now +${proficiencyBonus(this.game.hero.level)}.`,
-                        'Damage keeps Aelmoor\'s own formulas.')),
+                        `Advantage against sleeping or stunned foes. One death save per battle. Proficiency now +${proficiencyBonus(this.game.hero.level)}.`)),
                 ],
             };
         };

@@ -1,9 +1,11 @@
+import type { CombatSettings } from '../systems/combat';
 import type { Contract } from './features';
 import type { ItemForge } from './forge';
 import type { RiftRun } from './rifts';
 import type { QuestLog } from './quests';
 import type { WeaponTree } from './mastery';
 import type { TradeState } from './trading';
+import type { BankState } from './bank';
 
 /**
  * Campaign progress for Lanterns of Aelmoor: the twelve pages of the Ember Codex, story
@@ -77,6 +79,12 @@ export interface StoryState {
     weaponTrees?: Record<string, WeaponTree>;
     /** Valor, Honor, the market, trade codes and the arena. */
     trade?: TradeState;
+    /** Rarity (1-9) of each worn gear piece, by slot. */
+    wornRarity?: Partial<Record<string, number>>;
+    /** Gold in the bank, the shared vault, and pack upgrades. */
+    bank?: BankState;
+    /** Battle mode (turn-based / real-time), speed, auto-battle and stance. */
+    combat?: CombatSettings;
 }
 
 export interface WorkshopState {

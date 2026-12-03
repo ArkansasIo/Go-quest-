@@ -2,6 +2,30 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.2.0
+
+* **Gear on the hero:** the map sprite now shows the worn weapon (shaped by weapon family:
+  blades, heavy blades, axes and hammers, polearms, claws, bows, staves), the armour (metal
+  by tier, shoulder plates from tier 6, a crest from tier 10, rarity trim) and the shield.
+* **Menus:** every menu and submenu sizes itself to its longest entry. ENTER opens the
+  ADVENTURER menu while walking and confirms in menus and dialogs, alongside Z.
+* **Combat modes:** turn-based or real-time (active time battle), with gauges driven by
+  agility and haste, three speeds and auto-battle.
+* **Stances:** Balanced, Aggressive and Defensive.
+* **Fury:** a gauge that fills in battle and unleashes EMBER BURST, which strikes for triple
+  damage and cleanses debuffs.
+* **Foe debuffs:** monsters inflict burning, venom, frostbite, bleeding, weakness or shock.
+* **Battle display:** the time and Fury gauges, plus buffs and debuffs, are shown during battle.
+
+* **Rarity:** grades 1-9 (Poor to Divine) on every gear piece, with a colour for each. Rarity
+  scales stats, item level and price. Drops, crafts and vendor stock roll it.
+* **Inventory:** a pack of 40-100 pieces, with a rarity filter and categories for items,
+  materials, gems, runes, boonstones and supplies.
+* **Bank and vault:** a Banker in every town and village. The bank pays daily interest, and
+  the vault is shared across towns, with up to 6 tabs.
+* **Vendors:** daily rarity-graded stock from weaponsmiths and armourers, item merchants with
+  supplies and pack upgrades, selling, sell-all-Poor, and buyback.
+
 ## 1.1.1
 
 * **Fix:** the game no longer sticks on "Loading..." in browsers that cannot decode a sound,

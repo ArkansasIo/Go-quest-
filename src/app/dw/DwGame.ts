@@ -64,6 +64,9 @@ import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@
 import { ascensionCheck, parseGateMap, parseTowerMap, towerLevel } from '@/app/dw/aelmoor/gates';
 import { parseRiftMap } from '@/app/dw/aelmoor/rifts';
 import { Workshop } from '@/app/dw/Workshop';
+import { TOWN_MAPS } from '@/app/dw/systems/jobs';
+import { defaultRarity, rarityFloor, rarityName } from '@/app/dw/aelmoor/rarity';
+import { createBank, packCapacity, vaultAdd } from '@/app/dw/aelmoor/bank';
 import { treeMods } from '@/app/dw/aelmoor/mastery';
 import { QuestTracker } from '@/app/dw/QuestTracker';
 import { Trading } from '@/app/dw/Trading';
@@ -376,25 +379,71 @@ export class DwGame extends Game {
         this.armory.push(owned);
     }
 
-    /** Gives the hero a piece by key: it goes to the armory. Returns its display name. */
-    grantGear(key: string): string | undefined {
+    /** Rarity of a worn piece (its default grade if never rolled). */
+    wornRarityOf(slot: GearSlot): number {
+        const r = (this.story as Partial<StoryState> | undefined)?.wornRarity?.[slot];
+        if (r) {
+            return r;
+        }
+        const key = this.getWorn(slot);
+        try {
+            return key ? defaultRarity(gearTable(this.getEquipment(), slot)[key]) : 2;
+        } catch {
+            return 2;
+        }
+    }
+
+    /** Rarity of an armory piece (its default grade if never rolled). */
+    rarityOf(owned: OwnedGear): number {
+        if (owned.rarity) {
+            return owned.rarity;
+        }
+        try {
+            return defaultRarity(gearTable(this.getEquipment(), owned.slot)[owned.key]);
+        } catch {
+            return 2;
+        }
+    }
+
+    /**
+     * Gives the hero a piece by key: it goes to the armory, or to the vault if the pack is
+     * full. `rarity` defaults to the piece's own grade. Returns its display name.
+     */
+    grantGear(key: string, rarity?: number): string | undefined {
         const owned = findGear(this.getEquipment(), key);
         if (!owned) {
             return undefined;
         }
-        this.addToArmory(owned);
-        return gearTable(this.getEquipment(), owned.slot)[key]?.displayName ?? key;
+        const piece = gearTable(this.getEquipment(), owned.slot)[key];
+        const grade = Math.max(rarityFloor(piece), rarity ?? defaultRarity(piece));
+        const item: OwnedGear = { ...owned, rarity: grade };
+        const name = piece?.displayName ?? key;
+        if (this.armory.length >= packCapacity(this.story.bank)) {
+            this.story.bank ??= createBank();
+            if (vaultAdd(this.story.bank, { kind: 'gear', ref: key, count: 1, rarity: grade })) {
+                this.setStatusMessage(`Thy pack is full: ${name} was sent to the vault.`);
+                return `${rarityName(grade)} ${name}`;
+            }
+            this.setStatusMessage('Thy pack and vault are full! Sell or store something.');
+        }
+        this.addToArmory(item);
+        return `${rarityName(grade)} ${name}`;
     }
 
-    /** Wears a piece; whatever was in its slot goes to the armory. */
+    /** Wears a piece; whatever was in its slot goes to the armory (rarity travels with it). */
     equipGear(owned: OwnedGear) {
-        const idx = this.armory.findIndex((g) => g.slot === owned.slot && g.key === owned.key);
-        if (idx >= 0) {
-            this.armory.splice(idx, 1);
+        let idx = this.armory.findIndex((g) => g.slot === owned.slot && g.key === owned.key && (owned.rarity === undefined || g.rarity === owned.rarity));
+        if (idx < 0) {
+            idx = this.armory.findIndex((g) => g.slot === owned.slot && g.key === owned.key);
         }
+        const taken = idx >= 0 ? this.armory.splice(idx, 1)[0] : owned;
         const previous = this.getWorn(owned.slot);
         if (previous) {
-            this.armory.push({ slot: owned.slot, key: previous });
+            this.armory.push({ slot: owned.slot, key: previous, rarity: this.wornRarityOf(owned.slot) });
+        }
+        const story = this.story as Partial<StoryState> | undefined;
+        if (story) {
+            story.wornRarity = { ...story.wornRarity ?? {}, [owned.slot]: this.rarityOf(taken) };
         }
         switch (owned.slot) {
             case 'weapon':
@@ -421,8 +470,12 @@ export class DwGame extends Game {
         if (!key) {
             return false;
         }
+        const rarity = this.wornRarityOf(slot);
         this.gear = Object.fromEntries(Object.entries(this.gear).filter(([ k ]) => k !== slot));
-        this.armory.push({ slot, key });
+        this.armory.push({ slot, key, rarity });
+        if (this.story.wornRarity) {
+            this.story.wornRarity = Object.fromEntries(Object.entries(this.story.wornRarity).filter(([ k ]) => k !== slot));
+        }
         return true;
     }
 
@@ -453,8 +506,13 @@ export class DwGame extends Game {
     }
 
     /** The Riftkeeper's and Forgemaster's menus. */
-    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market') {
+    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market' | 'bank') {
         (this.state as unknown as { openWorkshopMenu?: (k: string) => void }).openWorkshopMenu?.(kind);
+    }
+
+    /** A shopkeeper's vendor menu. */
+    openVendor(kind: 'weapons' | 'armor' | 'items', tier: number, shopId: string, items: string[]) {
+        (this.state as unknown as { openVendor?: (k: string, t: number, id: string, i: string[]) => void }).openVendor?.(kind, tier, shopId, items);
     }
 
     enterShrine(region: string, name: string) {
@@ -628,7 +686,8 @@ export class DwGame extends Game {
         }
         const talks: Record<string, NpcTextGenerator> = {};
         const conditions: Record<string, (game: DwGame) => boolean> = {};
-        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldNpcs() ] : [] ];
+        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldNpcs() ] : [],
+            ...TOWN_MAPS.includes(map.name) && map.name !== 'tantegelCastleUpstairs' ? [ this.bankerNpc(map) ] : [] ];
         for (const extra of extras) {
             const spot = extra.place.kind === 'far' ? this.findFarTile(map) : this.findFreeTile(map, extra.place.row, extra.place.col);
             if (!spot) {
@@ -647,6 +706,23 @@ export class DwGame extends Game {
         }
         this.extraTalks.set(map.name, talks);
         this.npcConditions.set(map.name, { ...this.npcConditions.get(map.name) ?? {}, ...conditions });
+    }
+
+    /** A Banker for the hand-made towns (generated towns place their own). */
+    private bankerNpc(map: DwMap) {
+        return {
+            spec: { name: 'banker', type: 'noble', wanders: false },
+            place: { kind: 'near' as const, row: Math.floor(map.height / 2), col: Math.floor(map.width / 2) },
+            talk: (game: DwGame) => [
+                { text: 'Welcome to the Lantern Bank. Thy gold earns interest here, and thy vault follows thee to every town.',
+                    action: () => {
+                        game.queueAfterTalk(() => {
+                            game.openWorkshopMenu('bank');
+                        });
+                    } },
+            ],
+            visible: () => true,
+        };
     }
 
     /** Field bosses stand in their region's wildest zone at night, once per in-game day. */

@@ -68,7 +68,7 @@ export class InfoBubble extends Bubble {
      * @return Whether the bubble has been dismissed.
      */
     handleInput(): boolean {
-        if (this.game.actionKeyPressed() || this.game.cancelKeyPressed()) {
+        if (this.game.actionKeyPressed() || this.game.cancelKeyPressed() || this.game.inputManager.enter(true)) {
             this.page++;
             if (this.page >= this.pages.length) {
                 return true;

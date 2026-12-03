@@ -8,6 +8,7 @@ import { WorkshopMenus } from './WorkshopMenus';
 import { aboutLines } from './version';
 import { QuestMenus } from './QuestMenus';
 import { TradeMenus } from './TradeMenus';
+import { InventoryMenus } from './InventoryMenus';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
 import { BOSSES, BOSS_CATEGORIES, bossCompletion, bossRank } from './systems/bosses';
@@ -70,11 +71,14 @@ export class ExtMenus {
     readonly questMenus: QuestMenus;
     /** Trading, the arena and weapon mastery. */
     readonly tradeMenus: TradeMenus;
+    /** Inventory, bank and vault, and town vendors. */
+    readonly inventoryMenus: InventoryMenus;
 
     constructor(private readonly game: DwGame) {
         this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
         this.questMenus = new QuestMenus(game);
         this.tradeMenus = new TradeMenus(game);
+        this.inventoryMenus = new InventoryMenus(game);
     }
 
     private get ext(): Extended {
@@ -138,6 +142,8 @@ export class ExtMenus {
             return {
                 title: 'GEAR',
                 items: [
+                    item('INVENTORY', () => this.inventoryMenus.inventoryRoot()),
+                    item('BANK & VAULT', () => this.inventoryMenus.bankRoot()),
                     item('EQUIPMENT', () => this.equipmentInfo()),
                     item('GEM FORGE', () => this.forgeSlots('gem')),
                     item('RUNE FORGE', () => this.forgeSlots('rune')),
@@ -355,7 +361,7 @@ export class ExtMenus {
                 item(`LEVEL ${this.game.hero.level}/${MAX_LEVEL}`, () => this.levelMenu()),
                 item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
                 item('WEAPON MASTERY', () => this.tradeMenus.masteryRoot()),
-                item(`COMBAT RULES: ${this.game.story.rules === 'd20' ? 'D20' : 'CLASSIC'}`, () => this.questMenus.rulesMenu()),
+                item(`COMBAT: ${this.game.story.combat?.mode === 'realtime' ? 'REAL-TIME' : 'TURN'}`, () => this.questMenus.rulesMenu()),
                 item('ATTRIBUTES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
                 item('SUBCLASS', () => this.subclassMenu()),

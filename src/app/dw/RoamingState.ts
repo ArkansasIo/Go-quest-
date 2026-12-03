@@ -885,11 +885,18 @@ export class RoamingState extends BaseState {
     }
 
     /** The Riftkeeper's and Forgemaster's menus. */
-    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market') {
+    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market' | 'bank') {
         const menus = this.extMenus.workshopMenus;
         const trade = this.extMenus.tradeMenus;
-        const root = kind === 'rift' ? menus.riftRoot() : kind === 'forge' ? menus.forgeRoot() : kind === 'arena' ? trade.arenaRoot() : trade.tradeRoot();
+        const root = kind === 'rift' ? menus.riftRoot() : kind === 'forge' ? menus.forgeRoot() : kind === 'arena' ? trade.arenaRoot() :
+            kind === 'bank' ? this.extMenus.inventoryMenus.bankRoot() : trade.tradeRoot();
         this.extMenu = new ExtMenu(this.game, root);
+        this.setSubstate('EXT_MENU');
+    }
+
+    /** A town shopkeeper's vendor menu. */
+    openVendor(kind: 'weapons' | 'armor' | 'items', tier: number, shopId: string, items: string[]) {
+        this.extMenu = new ExtMenu(this.game, this.extMenus.inventoryMenus.vendorRoot(kind, tier, shopId, items));
         this.setSubstate('EXT_MENU');
     }
 
@@ -991,6 +998,13 @@ export class RoamingState extends BaseState {
 
         const hero: Hero = this.game.hero;
         const im: InputManager = this.game.inputManager;
+
+        // ENTER opens the ADVENTURER menu (every system); Z opens the command menu
+        if (im.enter(true)) {
+            this.game.audio.playSound('menu');
+            this.showMoreMenu();
+            return;
+        }
 
         if (this.game.actionKeyPressed()) {
             this.game.setNpcsPaused(true);

@@ -92,18 +92,22 @@ export class ExtMenu {
         const game = this.game;
         const tileSize = game.getTileSize();
         const depth = this.stack.indexOf(entry);
-        let x: number;
         const y = tileSize / 2;
-        let w: number;
+        const full = game.getWidth() - tileSize;
+        // size every menu to its longest label (plus the cursor and borders), within the screen
+        const widthFor = (labels: string[], title: string) => {
+            const chars = Math.max(title.length + 2, ...labels.map((l) => l.length + 2));
+            return Math.min(full, Math.max(tileSize * 5, chars * game.stringWidth('M') + 4 * tileSize / 2));
+        };
+        const railW = this.stack[0]?.bubble ? this.stack[0].bubble.w : widthFor(this.stack[0] ? this.stack[0].factory().items.map((i) => i.label) : [], 'ADVENTURER');
+        const w = widthFor(items.map((i) => i.label), node.title);
+        let x: number;
         if (depth === 0) {
-            // Persistent left-side navigation rail, sized to leave room for content.
-            w = Math.min(game.getWidth() * 0.42, tileSize * 9.5);
             x = tileSize / 2;
         } else {
-            // Keep the current submenu beside the rail; deeper pages replace this panel.
-            const railWidth = Math.min(game.getWidth() * 0.42, tileSize * 9.5);
-            x = tileSize / 2 + railWidth + tileSize / 3;
-            w = game.getWidth() - x - tileSize / 2;
+            // beside the root menu when it fits, otherwise over it, using the whole screen
+            const beside = tileSize / 2 + railW + tileSize / 3;
+            x = beside + w <= game.getWidth() - tileSize / 2 ? beside : Math.max(tileSize / 2, game.getWidth() - tileSize / 2 - w);
         }
         const h = Math.min(game.getHeight() - y - tileSize / 2, (items.length + 2) * 18 * game.scale);
         const bubble = new ChoiceBubble<MenuItem>(game, x, y, w, h, items,
