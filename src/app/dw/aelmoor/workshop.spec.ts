@@ -10,7 +10,7 @@ import {
 } from './forge';
 import { BOONS, boonSlotsFor, boonstoneId, fuseBoonstones, slotBoonstone, slottedBoonMods } from './boonstones';
 import {
-    GREATER_RIFT_STEPS, MAX_GREATER_TIER, addRiftProgress, createRift, greaterRiftLevel, keystoneUpgrade, parseRiftMap, riftParagon, riftReward,
+    GREATER_RIFT_STEPS, MAX_GREATER_TIER, addRiftProgress, createRift, greaterRiftLevel, isSeasonalKeystoneRun, keystoneUpgrade, parseRiftMap, riftParagon, riftReward,
 } from './rifts';
 import {
     ARCH_BOSSES, archBossAwake, archBossZone, bossBaseStats, bossFightLevel, riftOnlyBiomes, zoneBossFirstFlag, zoneBosses,
@@ -113,6 +113,15 @@ describe('boonstones', () => {
 });
 
 describe('rifts', () => {
+    it('counts only completed greater rifts for seasonal keystone progress', () => {
+        const normal = createRift('normal', 40, 0, 7);
+        const greater = createRift('greater', 40, 1, 7);
+        expect(isSeasonalKeystoneRun(normal)).toBe(false);
+        expect(isSeasonalKeystoneRun(greater)).toBe(false);
+        greater.guardianDefeated = true;
+        expect(isSeasonalKeystoneRun(greater)).toBe(true);
+    });
+
     it('scales greater rift tiers to level 720', () => {
         expect(greaterRiftLevel(1)).toBe(15);
         expect(greaterRiftLevel(142)).toBe(720);

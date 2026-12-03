@@ -34,6 +34,7 @@ import {
 import { boonstoneName, fuseBoonstones, rollBoonstone, slotBoonstone, slottedBoonMods, unslotBoonstone } from './aelmoor/boonstones';
 import {
     MAX_GREATER_TIER, RiftRun, createRift, parseRiftMap, riftLabel, riftParagon, riftReward, riftStatus, addRiftProgress, rollRiftProgress,
+    isSeasonalKeystoneRun,
 } from './aelmoor/rifts';
 import {
     ARCH_BOSSES, ArchBoss, ZoneBoss, archBossAwake, archBossDayFlag, archBossFirstFlag, archBossLevel, archBossZone, bossFightLevel,
@@ -687,6 +688,9 @@ export class Workshop {
             return [];
         }
         run.guardianDefeated = true;
+        if (isSeasonalKeystoneRun(run)) {
+            this.game.ext.record('keystones', undefined);
+        }
         const reward = riftReward(run);
         const lines = [ `${riftLabel(run)} cleared!` ];
         lines.push(`Spoils: ${this.give('riftshard', reward.shards)}.`);

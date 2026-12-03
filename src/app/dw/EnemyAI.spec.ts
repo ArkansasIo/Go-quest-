@@ -34,6 +34,48 @@ describe('getEnemyAi()', () => {
         vi.restoreAllMocks();
     });
 
+    describe('new tactical profiles', () => {
+        it('riftWardenAi heals at critical health and otherwise silences before striking', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(10);
+            const hero = makeHero();
+            const { enemy } = makeEnemy(2, 10);
+            expect(getEnemyAi('riftWardenAi')(hero, enemy)).toEqual({ type: 'magic', spellName: 'HEALMORE', damage: 0 });
+
+            vi.restoreAllMocks();
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(10);
+            const full = makeEnemy(10, 10);
+            expect(getEnemyAi('riftWardenAi')(hero, full.enemy)).toEqual({ type: 'magic', spellName: 'STOPSPELL', damage: 0 });
+        });
+
+        it('stormDrakeAi uses fire breath on its fire roll', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(20);
+            const hero = makeHero();
+            const { enemy, computeFireBreathDamage } = makeEnemy();
+            expect(getEnemyAi('stormDrakeAi')(hero, enemy)).toEqual({ type: 'fire', damage: 20 });
+            expect(computeFireBreathDamage).toHaveBeenCalledWith(hero);
+        });
+
+        it('frostStalkerAi does not repeat sleep against an already sleeping hero', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(10);
+            const hero = makeHero({ isAsleep: () => true });
+            const { enemy, computeHurtSpellDamage } = makeEnemy();
+            expect(getEnemyAi('frostStalkerAi')(hero, enemy)).toEqual({ type: 'magic', spellName: 'HURT', damage: 12 });
+            expect(computeHurtSpellDamage).toHaveBeenCalledWith(hero);
+        });
+
+        it('voidLichAi and plagueCallerAi expose the intended high-level spell rotations', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(70);
+            const hero = makeHero();
+            const { enemy: lich } = makeEnemy();
+            expect(getEnemyAi('voidLichAi')(hero, lich)).toEqual({ type: 'magic', spellName: 'HURTMORE', damage: 37 });
+
+            vi.restoreAllMocks();
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(60);
+            const { enemy: caller } = makeEnemy();
+            expect(getEnemyAi('plagueCallerAi')(hero, caller)).toEqual({ type: 'magic', spellName: 'HURT', damage: 12 });
+        });
+    });
+
     describe('attackOnly', () => {
         it('always returns a physical attack', () => {
             const hero = makeHero();

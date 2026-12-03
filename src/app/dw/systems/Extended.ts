@@ -28,6 +28,7 @@ import {
 import { CLASSIC_MAX_LEVEL, MASTERY_GAIN, MasteryStat, checkLevelUp, masteryPointsForLevel, statsForLevel, tierForLevel } from './progression';
 import { Rng, chance, defaultRng, pick } from './rng';
 import { SeasonObjective, recordSeasonProgress, refreshSeason , weekKey } from './seasons';
+import { FactionId, FactionStanding, changeFactionReputation as adjustFactionReputation, factionById, factionStanding } from './factions';
 import {
     GEM_FAMILIES, RUNE_FAMILIES, SocketKind, addToBag, fuse, socketFromBag, socketableId, socketableName,
     tierForItemLevel, unsocketToBag, emptySockets, socketCapacity,
@@ -477,6 +478,34 @@ export class Extended {
         if (counter) {
             bump(this.save.counters, counter, amount);
         }
+    }
+
+    /** Current local-save reputation for a faction. */
+    factionReputation(id: FactionId): number {
+        return this.save.factionReputation[id] ?? 0;
+    }
+
+    /**
+     * Changes local faction reputation and returns the resulting standing.
+     * This is an offline progression hook; online rewards must be server-validated.
+     */
+    changeFactionReputation(id: FactionId, amount: number): {
+        faction: string;
+        previous: number;
+        current: number;
+        standing: FactionStanding;
+        standingChanged: boolean;
+    } {
+        const faction = factionById(id);
+        if (!faction) {
+            throw new Error(`Unknown faction: ${id}`);
+        }
+        const previous = this.factionReputation(id);
+        const current = adjustFactionReputation(previous, amount);
+        this.save.factionReputation[id] = current;
+        const beforeStanding = factionStanding(previous);
+        const standing = factionStanding(current);
+        return { faction: faction.name, previous, current, standing, standingChanged: beforeStanding !== standing };
     }
 
     /** Returns lines for any newly unlocked achievements. */

@@ -50,6 +50,7 @@ import {
     worldTierScaling, worldTierUnlockLevel,
 } from './systems/instances';
 import { EFFECTS } from './systems/effects';
+import { FACTIONS, factionStanding, factionVendorDiscount } from './systems/factions';
 
 /** Steps the hero must walk between gathering attempts. */
 export const GATHER_STEP_COOLDOWN = 12;
@@ -128,6 +129,7 @@ export class ExtMenus {
                 })),
                 item('PARTY & GROUPS', () => this.groupMenus.root()),
                 item('SOCIAL & COMPANIONS', () => this.companionMenu()),
+                item('FACTION REPUTATION', () => this.factionMenu()),
                 item('SEASON & EVENTS', () => this.seasonMenu()),
                 item('MORE SYSTEMS', () => this.moreRoot()),
                 item('AUDIO & MUSIC', () => this.audioMenus.root()),
@@ -357,6 +359,7 @@ export class ExtMenus {
                 item('SOCIAL', () => this.companionMenu()),
                 item('JOURNAL', () => this.journalMenu()),
                 item('SEASON', () => this.seasonMenu()),
+                item('FACTIONS', () => this.factionMenu()),
                 item('TITLE', () => this.titleMenu()),
             ],
         });
@@ -573,6 +576,7 @@ export class ExtMenus {
                 item('HERO', () => this.heroInfo()),
                 item('BOSS JOURNAL', () => this.bossJournal()),
                 item('ACHIEVEMENTS', () => this.achievementsInfo()),
+                item('FACTION REPUTATION', () => this.factionMenu()),
             ];
             if (this.ext.save.discoveries.length) {
                 items.push(item('HIDDEN WORLD', () => this.hiddenWorldInfo()));
@@ -904,6 +908,24 @@ export class ExtMenus {
     }
 
     // ---- Season ----
+
+    private factionMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'FACTION REPUTATION',
+            items: FACTIONS.map((faction) => {
+                const reputation = this.ext.factionReputation(faction.id);
+                const standing = factionStanding(reputation);
+                const discount = factionVendorDiscount(reputation);
+                return item(`${faction.name.toUpperCase()} - ${standing}`.substring(0, 30), () => info(faction.name,
+                    faction.description,
+                    `Territory: ${faction.territory}`,
+                    `Reputation: ${reputation.toLocaleString()} / 42,000`,
+                    `Standing: ${standing}`,
+                    discount ? `Faction vendor discount: ${discount}%` : 'Faction vendor discount: none',
+                    'Earn reputation by completing campaign quests in this faction’s region.'));
+            }),
+        });
+    }
 
     private seasonMenu(): MenuNodeFactory {
         return () => {

@@ -18,6 +18,10 @@ import { BIOMES } from '../systems/world';
 
 export type RiftKind = 'normal' | 'greater';
 
+/** Only timed greater rift completions advance the seasonal keystone objective. */
+export const isSeasonalKeystoneRun = (run: Pick<RiftRun, 'kind' | 'guardianDefeated'>): boolean =>
+    run.kind === 'greater' && run.guardianDefeated;
+
 export interface RiftRun {
     kind: RiftKind;
     /** Greater rift tier (0 for normal rifts). */
