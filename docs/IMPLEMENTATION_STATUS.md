@@ -45,6 +45,8 @@ The following items are roadmap work. They must not be represented as complete u
 - Boss progression is currently local-save authoritative only. Server-side account validation, cross-device synchronization and anti-tamper reward issuance remain outstanding.
 
 - **Hidden world secrets implemented:** 100 deterministic concealed discoveries distributed across the world zones across Hollowmere, Greypeak, Ashen Barrows, Ardenhold, Duskmoor and Emberwaste. Includes a secret NPC, invisible cache, repeatable secret dungeon/portal entrances, developer workshop, ultra-rare hidden boss, one-time rewards, a guaranteed legendary relic, proximity glimmers and a Hidden World journal. See [HIDDEN_WORLD_SECRETS.md](HIDDEN_WORLD_SECRETS.md). Online reward validation remains server-side work.
+- **Regional tactical enemy AI implemented:** added reusable deterministic combat intent selection and wired Rift Warden, Void Lich, Storm Drake, Frost Stalker and Plague Caller profiles into Ice Warden, Barrow Wight, Winter Wyrm, Snow Wraith and Vine Horror. Includes generated source data, shipped enemy data and unit tests. This is battle AI, not the full overworld patrol/guard/vendor behavior-tree runtime.
+
 ### NPC and creature AI
 
 - A reusable behavior-tree or equivalent hierarchical AI runtime.
