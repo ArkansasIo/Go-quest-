@@ -700,7 +700,8 @@ export class DwGame extends Game {
             const npc = new Npc(this, {
                 name: extra.spec.name, type: getNpcType(extra.spec.type), direction: Direction.SOUTH,
                 wanders: !!extra.spec.wanders, mapRow: spot.row, mapCol: spot.col,
-                behavior: extra.spec.behavior, detectionRadius: extra.spec.detectionRadius,
+                behavior: 'behavior' in extra.spec ? extra.spec.behavior : undefined,
+                detectionRadius: 'detectionRadius' in extra.spec ? extra.spec.detectionRadius : undefined,
             });
             map.npcs.push(npc);
             map.getLayer('collisionLayer').setData(spot.row, spot.col, 1);

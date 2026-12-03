@@ -42,20 +42,11 @@ const BANDS: readonly { min: number; standing: FactionStanding }[] = [
 ];
 
 /** Base campaign act -> regional faction. Expansion campaigns can define their own later. */
-export const factionForBaseAct = (actNumber: number): FactionId | undefined => ({
-    1: 'lantern',
-    2: 'fenfolk',
-    3: 'fey',
-    4: 'stonekin',
-    5: 'nomad',
-    6: 'saltreach',
-    7: 'ember',
-    8: 'frostmarch',
-    9: 'verdant',
-    10: 'barrow',
-    11: 'haven',
-    12: 'dusk',
-} as Partial<Record<number, FactionId>>)[actNumber];
+const BASE_ACT_FACTIONS: FactionId[] = [ 'lantern', 'fenfolk', 'fey', 'stonekin', 'nomad', 'saltreach', 'ember', 'frostmarch', 'verdant',
+    'barrow', 'haven', 'dusk' ];
+
+export const factionForBaseAct = (actNumber: number): FactionId | undefined =>
+    Number.isInteger(actNumber) && actNumber >= 1 ? BASE_ACT_FACTIONS[actNumber - 1] as FactionId | undefined : undefined;
 
 export const factionById = (id: string): FactionDef | undefined => FACTIONS.find((faction) => faction.id === id);
 

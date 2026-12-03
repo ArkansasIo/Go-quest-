@@ -68,17 +68,17 @@ export interface ProfessionDefinition {
 }
 
 export const PROFESSIONS: Record<ProfessionId, ProfessionDefinition> = {
-    blacksmithing: { id: 'blacksmithing', name: 'Blacksmithing', category: 'primary', description: 'Forge weapons, plate armor, shields and metal components.', outputs: ['weapons', 'plate-armor', 'shields', 'forge-components'] },
-    leatherworking: { id: 'leatherworking', name: 'Leatherworking', category: 'primary', description: 'Craft leather and mail armor, quivers and rugged gear.', outputs: ['leather-armor', 'mail-armor', 'quivers', 'armor-kits'] },
-    tailoring: { id: 'tailoring', name: 'Tailoring', category: 'primary', description: 'Craft cloth armor, bags, banners and spellweave garments.', outputs: ['cloth-armor', 'bags', 'banners', 'spellweave'] },
-    engineering: { id: 'engineering', name: 'Engineering', category: 'primary', description: 'Build gadgets, traps, ammunition, tools and mechanical devices.', outputs: ['gadgets', 'traps', 'ammunition', 'devices'] },
-    alchemy: { id: 'alchemy', name: 'Alchemy', category: 'primary', description: 'Brew potions, elixirs, flasks, oils and transmutation reagents.', outputs: ['potions', 'elixirs', 'flasks', 'weapon-oils'] },
-    enchanting: { id: 'enchanting', name: 'Enchanting', category: 'primary', description: 'Disenchant gear and apply permanent or temporary magical bonuses.', outputs: ['weapon-enchants', 'armor-enchants', 'rings', 'shards'] },
-    jewelcrafting: { id: 'jewelcrafting', name: 'Jewelcrafting', category: 'primary', description: 'Cut gems and craft rings, amulets and socket components.', outputs: ['gems', 'rings', 'amulets', 'sockets'] },
-    inscription: { id: 'inscription', name: 'Inscription & Rune Forging', category: 'primary', description: 'Create glyphs, runes, rune stones, spell scrolls and rune-forged upgrades.', outputs: ['runes', 'glyphs', 'scrolls', 'rune-stones'] },
-    mining: { id: 'mining', name: 'Mining', category: 'gathering', description: 'Mine ores, stone, crystals and rare rift minerals.', outputs: ['ore', 'stone', 'crystals', 'rift-shards'] },
-    herbalism: { id: 'herbalism', name: 'Herbalism', category: 'gathering', description: 'Gather herbs, flowers, roots and volatile biome reagents.', outputs: ['herbs', 'roots', 'flowers', 'volatile-reagents'] },
-    skinning: { id: 'skinning', name: 'Skinning', category: 'gathering', description: 'Harvest hides, scales, furs and monster components.', outputs: ['hides', 'scales', 'furs', 'monster-components'] },
+    blacksmithing: { id: 'blacksmithing', name: 'Blacksmithing', category: 'primary', description: 'Forge weapons, plate armor, shields and metal components.', outputs: [ 'weapons', 'plate-armor', 'shields', 'forge-components' ] },
+    leatherworking: { id: 'leatherworking', name: 'Leatherworking', category: 'primary', description: 'Craft leather and mail armor, quivers and rugged gear.', outputs: [ 'leather-armor', 'mail-armor', 'quivers', 'armor-kits' ] },
+    tailoring: { id: 'tailoring', name: 'Tailoring', category: 'primary', description: 'Craft cloth armor, bags, banners and spellweave garments.', outputs: [ 'cloth-armor', 'bags', 'banners', 'spellweave' ] },
+    engineering: { id: 'engineering', name: 'Engineering', category: 'primary', description: 'Build gadgets, traps, ammunition, tools and mechanical devices.', outputs: [ 'gadgets', 'traps', 'ammunition', 'devices' ] },
+    alchemy: { id: 'alchemy', name: 'Alchemy', category: 'primary', description: 'Brew potions, elixirs, flasks, oils and transmutation reagents.', outputs: [ 'potions', 'elixirs', 'flasks', 'weapon-oils' ] },
+    enchanting: { id: 'enchanting', name: 'Enchanting', category: 'primary', description: 'Disenchant gear and apply permanent or temporary magical bonuses.', outputs: [ 'weapon-enchants', 'armor-enchants', 'rings', 'shards' ] },
+    jewelcrafting: { id: 'jewelcrafting', name: 'Jewelcrafting', category: 'primary', description: 'Cut gems and craft rings, amulets and socket components.', outputs: [ 'gems', 'rings', 'amulets', 'sockets' ] },
+    inscription: { id: 'inscription', name: 'Inscription & Rune Forging', category: 'primary', description: 'Create glyphs, runes, rune stones, spell scrolls and rune-forged upgrades.', outputs: [ 'runes', 'glyphs', 'scrolls', 'rune-stones' ] },
+    mining: { id: 'mining', name: 'Mining', category: 'gathering', description: 'Mine ores, stone, crystals and rare rift minerals.', outputs: [ 'ore', 'stone', 'crystals', 'rift-shards' ] },
+    herbalism: { id: 'herbalism', name: 'Herbalism', category: 'gathering', description: 'Gather herbs, flowers, roots and volatile biome reagents.', outputs: [ 'herbs', 'roots', 'flowers', 'volatile-reagents' ] },
+    skinning: { id: 'skinning', name: 'Skinning', category: 'gathering', description: 'Harvest hides, scales, furs and monster components.', outputs: [ 'hides', 'scales', 'furs', 'monster-components' ] },
 };
 
 export const PRIMARY_PROFESSIONS: ProfessionId[] = [
@@ -86,7 +86,7 @@ export const PRIMARY_PROFESSIONS: ProfessionId[] = [
     'alchemy', 'enchanting', 'jewelcrafting', 'inscription',
 ];
 
-export const GATHERING_PROFESSIONS: ProfessionId[] = ['mining', 'herbalism', 'skinning'];
+export const GATHERING_PROFESSIONS: ProfessionId[] = [ 'mining', 'herbalism', 'skinning' ];
 
 export const BOONSTONES: Record<string, BoonstoneDefinition> = {
     forest: { id: 'forest', name: 'Verdant Heartstone', biome: 'forest', durationSeconds: 1800, effects: { xpPct: 8, moveSpeedPct: 5, lootPct: 4 }, dailyUses: 3 },
@@ -108,16 +108,16 @@ const BIOME_NAMES: Record<BiomeId, string> = {
 };
 
 const BIOME_MECHANICS: Record<BiomeId, string[]> = {
-    forest: ['Overgrowth', 'Thornburst', 'Ancient Roots'],
-    plains: ['Solar Lance', 'Stampede', 'Dust Cyclone'],
-    desert: ['Heat Surge', 'Buried Ambush', 'Sand Prison'],
-    tundra: ['Deep Freeze', 'Glacial Shards', 'Whiteout'],
-    mountain: ['Falling Stone', 'Quake', 'Titanic Slam'],
-    swamp: ['Toxic Mire', 'Leech Swarm', 'Bog Sink'],
-    volcanic: ['Lava Surge', 'Eruption', 'Ashen Ground'],
-    coastal: ['Undertow', 'Tidal Wave', 'Stormcall'],
-    crystal: ['Prism Beams', 'Resonance', 'Shatterfield'],
-    shadow: ['Umbral Chains', 'Darkness Veil', 'Soul Rend'],
+    forest: [ 'Overgrowth', 'Thornburst', 'Ancient Roots' ],
+    plains: [ 'Solar Lance', 'Stampede', 'Dust Cyclone' ],
+    desert: [ 'Heat Surge', 'Buried Ambush', 'Sand Prison' ],
+    tundra: [ 'Deep Freeze', 'Glacial Shards', 'Whiteout' ],
+    mountain: [ 'Falling Stone', 'Quake', 'Titanic Slam' ],
+    swamp: [ 'Toxic Mire', 'Leech Swarm', 'Bog Sink' ],
+    volcanic: [ 'Lava Surge', 'Eruption', 'Ashen Ground' ],
+    coastal: [ 'Undertow', 'Tidal Wave', 'Stormcall' ],
+    crystal: [ 'Prism Beams', 'Resonance', 'Shatterfield' ],
+    shadow: [ 'Umbral Chains', 'Darkness Veil', 'Soul Rend' ],
 };
 
 export function getBoonstone(biome: BiomeId): BoonstoneDefinition {
@@ -132,18 +132,18 @@ export function createWorldBosses(world: WorldContext): BossDefinition[] {
         {
             id: `${world.zoneId}-warden`, name: `${prefix} Zone Warden`, biome: world.biome,
             role: 'zone', level: base, healthMultiplier: 18, damageMultiplier: 1.7,
-            phases: 2, mechanics: mechanics.slice(0, 2), lootTags: ['zone-set', 'crafting-mat', 'boss-token'],
+            phases: 2, mechanics: mechanics.slice(0, 2), lootTags: [ 'zone-set', 'crafting-mat', 'boss-token' ],
         },
         {
             id: `${world.worldId}-world-tyrant`, name: `${prefix} World Tyrant`, biome: world.biome,
             role: 'world', level: base + 5, healthMultiplier: 120, damageMultiplier: 2.4,
-            phases: 3, mechanics, lootTags: ['world-boss-cache', 'rare-mount', 'legendary-material'],
+            phases: 3, mechanics, lootTags: [ 'world-boss-cache', 'rare-mount', 'legendary-material' ],
         },
         {
             id: `${world.worldId}-arc-sovereign`, name: `Apex Arc Sovereign of ${prefix}`, biome: world.biome,
             role: 'arc', level: base + 10, healthMultiplier: 500, damageMultiplier: 3.2,
-            phases: 4, mechanics: [...mechanics, 'Realm Collapse', 'Final Judgment'],
-            lootTags: ['arc-boss-cache', 'mythic-material', 'unique-relic', 'arc-title'],
+            phases: 4, mechanics: [ ...mechanics, 'Realm Collapse', 'Final Judgment' ],
+            lootTags: [ 'arc-boss-cache', 'mythic-material', 'unique-relic', 'arc-title' ],
         },
     ];
 }
@@ -161,7 +161,7 @@ export function createRift(world: WorldContext, tier: RiftTier): RiftDefinition 
         bossId: `${world.zoneId}-rift-guardian-t${tier}`,
         arcBossId: bosses[2].id,
         boonstoneId: world.biome,
-        modifiers: [...BIOME_MECHANICS[world.biome], ...(tier >= 5 ? ['Elite Affixes'] : []), ...(tier >= 8 ? ['Boss Enrage', 'Corrupted Ground'] : [])],
+        modifiers: [ ...BIOME_MECHANICS[world.biome], ...tier >= 5 ? [ 'Elite Affixes' ] : [], ...tier >= 8 ? [ 'Boss Enrage', 'Corrupted Ground' ] : [] ],
     };
 }
 
@@ -232,15 +232,15 @@ export interface CraftingRecipe {
 }
 
 export const CRAFTING_RECIPES: CraftingRecipe[] = [
-    { id: 'iron longsword', name: 'Iron Longsword', profession: 'blacksmithing', skillRequired: 1, materials: [{ material: 'iron-ore', quantity: 8 }, { material: 'hardwood', quantity: 2 }], output: 'iron-longsword', outputQuantity: 1 },
-    { id: 'rune plate', name: 'Runed Plate Cuirass', profession: 'blacksmithing', skillRequired: 75, materials: [{ material: 'star-iron', quantity: 12 }, { material: 'rune-shard', quantity: 4 }], output: 'runed-plate-cuirass', outputQuantity: 1 },
-    { id: 'reinforced hide', name: 'Reinforced Hide', profession: 'leatherworking', skillRequired: 1, materials: [{ material: 'thick-hide', quantity: 6 }], output: 'reinforced-hide', outputQuantity: 2 },
-    { id: 'spellweave robe', name: 'Spellweave Robe', profession: 'tailoring', skillRequired: 75, materials: [{ material: 'spellcloth', quantity: 10 }, { material: 'arcane-thread', quantity: 4 }], output: 'spellweave-robe', outputQuantity: 1 },
-    { id: 'field turret', name: 'Field Turret', profession: 'engineering', skillRequired: 50, materials: [{ material: 'iron-ingot', quantity: 8 }, { material: 'charged-core', quantity: 1 }], output: 'field-turret', outputQuantity: 1 },
-    { id: 'greater elixir', name: 'Greater Elixir', profession: 'alchemy', skillRequired: 50, materials: [{ material: 'moonleaf', quantity: 5 }, { material: 'crystal-vial', quantity: 1 }], output: 'greater-elixir', outputQuantity: 3 },
-    { id: 'weapon enchant', name: 'Keen Weapon Enchant', profession: 'enchanting', skillRequired: 75, materials: [{ material: 'arcane-dust', quantity: 8 }, { material: 'rift-shard', quantity: 2 }], output: 'keen-enchant', outputQuantity: 1 },
-    { id: 'prismatic gem', name: 'Prismatic Gem', profession: 'jewelcrafting', skillRequired: 75, materials: [{ material: 'prism-crystal', quantity: 4 }, { material: 'gold-ingot', quantity: 2 }], output: 'prismatic-gem', outputQuantity: 1 },
-    { id: 'rune of mending', name: 'Rune of Mending', profession: 'inscription', skillRequired: 25, materials: [{ material: 'herb-bundle', quantity: 4 }, { material: 'rune-shard', quantity: 1 }], output: 'rune-of-mending', outputQuantity: 2 },
+    { id: 'iron longsword', name: 'Iron Longsword', profession: 'blacksmithing', skillRequired: 1, materials: [ { material: 'iron-ore', quantity: 8 }, { material: 'hardwood', quantity: 2 } ], output: 'iron-longsword', outputQuantity: 1 },
+    { id: 'rune plate', name: 'Runed Plate Cuirass', profession: 'blacksmithing', skillRequired: 75, materials: [ { material: 'star-iron', quantity: 12 }, { material: 'rune-shard', quantity: 4 } ], output: 'runed-plate-cuirass', outputQuantity: 1 },
+    { id: 'reinforced hide', name: 'Reinforced Hide', profession: 'leatherworking', skillRequired: 1, materials: [ { material: 'thick-hide', quantity: 6 } ], output: 'reinforced-hide', outputQuantity: 2 },
+    { id: 'spellweave robe', name: 'Spellweave Robe', profession: 'tailoring', skillRequired: 75, materials: [ { material: 'spellcloth', quantity: 10 }, { material: 'arcane-thread', quantity: 4 } ], output: 'spellweave-robe', outputQuantity: 1 },
+    { id: 'field turret', name: 'Field Turret', profession: 'engineering', skillRequired: 50, materials: [ { material: 'iron-ingot', quantity: 8 }, { material: 'charged-core', quantity: 1 } ], output: 'field-turret', outputQuantity: 1 },
+    { id: 'greater elixir', name: 'Greater Elixir', profession: 'alchemy', skillRequired: 50, materials: [ { material: 'moonleaf', quantity: 5 }, { material: 'crystal-vial', quantity: 1 } ], output: 'greater-elixir', outputQuantity: 3 },
+    { id: 'weapon enchant', name: 'Keen Weapon Enchant', profession: 'enchanting', skillRequired: 75, materials: [ { material: 'arcane-dust', quantity: 8 }, { material: 'rift-shard', quantity: 2 } ], output: 'keen-enchant', outputQuantity: 1 },
+    { id: 'prismatic gem', name: 'Prismatic Gem', profession: 'jewelcrafting', skillRequired: 75, materials: [ { material: 'prism-crystal', quantity: 4 }, { material: 'gold-ingot', quantity: 2 } ], output: 'prismatic-gem', outputQuantity: 1 },
+    { id: 'rune of mending', name: 'Rune of Mending', profession: 'inscription', skillRequired: 25, materials: [ { material: 'herb-bundle', quantity: 4 }, { material: 'rune-shard', quantity: 1 } ], output: 'rune-of-mending', outputQuantity: 2 },
 ];
 
 export interface ProfessionProgress {

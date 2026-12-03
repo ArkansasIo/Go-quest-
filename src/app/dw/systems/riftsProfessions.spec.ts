@@ -22,14 +22,14 @@ describe('rifts and biome encounters', () => {
 
     it('creates zone, world and arc bosses for a world zone', () => {
         const bosses = createWorldBosses(world);
-        expect(bosses.map((boss) => boss.role)).toEqual(['zone', 'world', 'arc']);
+        expect(bosses.map((boss) => boss.role)).toEqual([ 'zone', 'world', 'arc' ]);
         expect(bosses[2].phases).toBe(4);
     });
 
     it('requires the guardian defeat before a rift can be claimed', () => {
         const run = {
             riftId: 'test-rift', tier: 1 as const, wave: 4, deaths: 0,
-            startedAt: 1000, completed: false, bossDefeated: false, participantIds: ['player-1'],
+            startedAt: 1000, completed: false, bossDefeated: false, participantIds: [ 'player-1' ],
         };
         expect(() => completeRift(run, 2000)).toThrow();
         const bossReady = advanceRiftWave(run);
@@ -56,19 +56,19 @@ describe('professions and gear upgrades', () => {
     it('crafts only when profession, skill and material costs are met', () => {
         const recipe = {
             id: 'test-blade', name: 'Test Blade', profession: 'blacksmithing' as const,
-            skillRequired: 1, materials: [{ material: 'iron-ore', quantity: 3 }],
+            skillRequired: 1, materials: [ { material: 'iron-ore', quantity: 3 } ],
             output: 'test-blade', outputQuantity: 1,
         };
-        const result = craftItem(recipe, { profession: 'blacksmithing', skill: 10, maxSkill: 720 }, { 'iron-ore': 3 });
+        const result = craftItem(recipe, { profession: 'blacksmithing', skill: 10, maxSkill: 720 }, { ['iron-ore']: 3 });
         expect(result['iron-ore']).toBe(0);
         expect(result['test-blade']).toBe(1);
-        expect(() => craftItem(recipe, { profession: 'alchemy', skill: 10, maxSkill: 720 }, { 'iron-ore': 3 })).toThrow();
+        expect(() => craftItem(recipe, { profession: 'alchemy', skill: 10, maxSkill: 720 }, { ['iron-ore']: 3 })).toThrow();
     });
 
     it('tempers to rank 12 and gates masterworking on temper rank', () => {
         const gear = { itemId: 'blade-1', itemLevel: 50, temper: 0, masterwork: 0, durability: 100 };
-        expect(() => masterworkGear(gear, { 'masterwork-core': 2, gold: 10000 })).toThrow();
-        const tempered = temperGear(gear, { 'tempering-stone': 3, gold: 100 });
+        expect(() => masterworkGear(gear, { ['masterwork-core']: 2, gold: 10000 })).toThrow();
+        const tempered = temperGear(gear, { ['tempering-stone']: 3, gold: 100 });
         expect(tempered.gear.temper).toBe(1);
         expect(tempered.materials['tempering-stone']).toBe(0);
     });
