@@ -14,6 +14,9 @@ import { dungeonForMap } from './regions';
 import { FIELD_BOSSES, fieldBossZone } from './features';
 import { ARCH_BOSSES, archBossAwake, archBossFirstFlag, archBossLevel, archBossZone, zoneBossFirstFlag, zoneBosses } from './worldBosses';
 
+import { worldTowers } from './worldTowers';
+import { SKY_ANCHOR, SKY_FLOORS, SKY_NAME, highestSkyFloor, skyCleared, skyLevel } from './skyreach';
+
 export type PoiCategory = 'town' | 'dungeon' | 'raid' | 'trial' | 'tower' | 'boss' | 'shrine' | 'site' | 'hub';
 
 export interface MapPoi {
@@ -103,6 +106,11 @@ export const atlasPois = (): MapPoi[] => {
             pois.push({ id: `arch:${a.biome}`, name: a.name, category: 'boss', kind: 'ARCH-BOSS', row: spot.row, col: spot.col, region: zone.country, zone, level: archBossLevel(a.biome) });
         }
     }
+    for (const t of worldTowers()) {
+        pois.push({ id: `wt:${t.instance.id}`, name: t.instance.name, category: 'tower', kind: 'WORLD TOWER', row: t.row, col: t.col,
+            region: t.zone.country, zone: t.zone, level: t.instance.level });
+    }
+    pois.push({ id: 'sky:fortress', name: SKY_NAME, category: 'tower', kind: 'FLOATING FORTRESS', row: SKY_ANCHOR.row, col: SKY_ANCHOR.col, level: skyLevel(1) });
     for (const f of FIELD_BOSSES) {
         const zone = fieldBossZone(f);
         if (zone?.row !== undefined && zone.col !== undefined) {
@@ -114,7 +122,7 @@ export const atlasPois = (): MapPoi[] => {
 
 /** Has the hero found this place? Zone-bound places need the zone; the rest their region. */
 export const poiDiscovered = (poi: MapPoi, ctx: AtlasContext): boolean => {
-    const zoneBound = !!poi.gate || poi.id.startsWith('zb:') || poi.id.startsWith('arch:');
+    const zoneBound = !!poi.gate || poi.id.startsWith('zb:') || poi.id.startsWith('arch:') || poi.id.startsWith('wt:');
     if (zoneBound && poi.zone) {
         return ctx.flags.includes(`zone:${poi.zone.index}`);
     }
@@ -140,6 +148,12 @@ export const poiStatus = (poi: MapPoi, ctx: AtlasContext): string => {
     }
     if (poi.id.startsWith('fb:')) {
         return 'NIGHTS ONLY';
+    }
+    if (poi.id.startsWith('wt:')) {
+        return has(`wtower:${poi.id.substring(3)}`) ? 'CLEARED' : 'UNCLIMBED';
+    }
+    if (poi.id === 'sky:fortress') {
+        return skyCleared(ctx.flags) ? 'CLEARED' : `FLOOR ${highestSkyFloor(ctx.flags)}/${SKY_FLOORS}`;
     }
     if (poi.category === 'shrine') {
         return poi.region && ctx.shrines.includes(poi.region) ? 'LIT' : 'UNLIT';

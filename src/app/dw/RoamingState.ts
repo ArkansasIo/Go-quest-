@@ -894,10 +894,10 @@ export class RoamingState extends BaseState {
     }
 
     /** The Riftkeeper's and Forgemaster's menus. */
-    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market' | 'bank') {
+    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market' | 'bank' | 'sky') {
         const menus = this.extMenus.workshopMenus;
         const trade = this.extMenus.tradeMenus;
-        const root = kind === 'rift' ? menus.riftRoot() : kind === 'forge' ? menus.forgeRoot() : kind === 'arena' ? trade.arenaRoot() :
+        const root = kind === 'sky' ? this.game.skyreach.gateMenu() : kind === 'rift' ? menus.riftRoot() : kind === 'forge' ? menus.forgeRoot() : kind === 'arena' ? trade.arenaRoot() :
             kind === 'bank' ? this.extMenus.inventoryMenus.bankRoot() : trade.tradeRoot();
         this.extMenu = new ExtMenu(this.game, root);
         this.setSubstate('EXT_MENU');
@@ -1297,6 +1297,9 @@ export class RoamingState extends BaseState {
 
         this.renderGlimmers(ctx);
 
+        if (typeof this.game.skyreach === 'object') {
+            this.game.skyreach.renderGround(ctx);
+        }
         if ((this.game.story as unknown) && typeof this.game.groups === 'object') {
             this.partyTrail.track();
             this.partyTrail.render(ctx, this.game.groups.party);
@@ -1306,6 +1309,9 @@ export class RoamingState extends BaseState {
         this.game.getMap().npcs.forEach((npc: Npc) => {
             this.possiblyRenderNpc(npc, ctx);
         });
+        if (typeof this.game.skyreach === 'object') {
+            this.game.skyreach.renderSky(ctx, typeof performance === 'undefined' ? 0 : performance.now());
+        }
 
         if (this.game.getMap().propertiesByName.get('requiresTorch')) {
             ctx.restore();

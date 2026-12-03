@@ -13,6 +13,7 @@ import { NpcText } from '../mapLogic/MapLogic';
 import { NpcTextGenerator } from '../mapLogic/AbstractMapLogic';
 import { REGIONS, SITES, SiteDef, ZONES, getBiome, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
+import { instanceBoss } from '../systems/instances';
 import { dungeonTrack, townTrack } from './soundtrack';
 import { RIFT_FLOORS, RIFT_THEMES, parseRiftMap, riftLabel, riftMapName, riftParagon } from './rifts';
 import {
@@ -25,6 +26,11 @@ import {
     towerBoss, towerFlag, towerLevel, towerMapName, towerTheme,
 } from './gates';
 import { EquipmentTables, rollLoot, shopStock } from './gearSystem';
+import {
+    SKY_ANCHOR, SKY_FLOORS, SKY_NAME, SKY_SPOTS, highestSkyFloor, isTierLord, parseSkyMap, planSkyFloor, skyCleared, skyFlag, skyGuardianName,
+    skyLevel, skyMapName, tierForFloor,
+} from './skyreach';
+import { WorldTower, parseWorldTowerMap, towerMapNameFor, worldTowerFlag, worldTowerFloorLevel, worldTowers } from './worldTowers';
 import { StoryState, getPage, hasFlag, nextObjective, roman } from './story';
 
 export interface GeneratedMap {
@@ -933,11 +939,179 @@ const buildSite = (game: DwGame, mapName: string): GeneratedMap | undefined => {
     return site.kind === 'village' || site.kind === 'town' ? buildSettlementSite(game, site) : buildBuildingSite(game, site);
 };
 
+
+// ---------------------------------------------------------------------------------- SKYREACH and the world towers
+
+/** A walkable overworld tile near a spot (searches outward), for warps back to the ground. */
+const overworldSpotNear = (game: DwGame, row: number, col: number): { map: string; row: number; col: number } => {
+    const ow = game.maps['overworld.json'] as typeof game.maps[string] | undefined;
+    const coll = ow?.getLayerIfExists('collisionLayer');
+    for (let rad = 1; rad <= 6; rad++) {
+        for (let dr = -rad; dr <= rad; dr++) {
+            for (let dc = -rad; dc <= rad; dc++) {
+                if (Math.max(Math.abs(dr), Math.abs(dc)) === rad && coll?.getData(row + dr, col + dc) === 0) {
+                    return { map: 'overworld', row: row + dr, col: col + dc };
+                }
+            }
+        }
+    }
+    return { map: 'overworld', row: row + 1, col };
+};
+
+const SKY_ITEMS = [ 'Herb', 'Torch', 'Homeward Feather', 'Ward Oil' ];
+
+const buildSkyFloor = (game: DwGame, floor: number): GeneratedMap => {
+    const name = skyMapName(floor);
+    const plan = planSkyFloor(floor);
+    const b = plan.builder;
+    const tier = tierForFloor(floor);
+    const level = skyLevel(floor);
+    const paragon = paragonScale(level);
+    const talks: Record<string, NpcTextGenerator> = {};
+    const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    const S = SKY_SPOTS;
+
+    // down to the floor below (or back to the ground), up to the floor above
+    if (floor === 1) {
+        const exit = overworldSpotNear(game, SKY_ANCHOR.row, SKY_ANCHOR.col);
+        b.warps.push({ name: 'down', row: S.down.row, col: S.down.col, map: exit.map, toRow: exit.row, toCol: exit.col, dir: 'south' });
+    } else {
+        b.warps.push({ name: 'down', row: S.down.row, col: S.down.col, map: skyMapName(floor - 1), toRow: S.entry.row, toCol: S.entry.col, dir: 'south' });
+    }
+    if (floor < SKY_FLOORS) {
+        b.warps.push({ name: 'up', row: S.up.row, col: S.up.col, map: skyMapName(floor + 1), toRow: S.entry.row, toCol: S.entry.col, dir: 'north' });
+    }
+
+    // the guardian stands on the stairs up until beaten
+    const flag = skyFlag(floor);
+    const guardian = skyGuardianName(floor);
+    const lord = isTierLord(floor);
+    b.npcs.push({ name: 'sky_guardian', type: floor === SKY_FLOORS ? 'boss_royal' : lord ? 'boss_beast' : 'boss_shade', row: S.up.row, col: S.up.col, wanders: false });
+    talks.sky_guardian = (g) => guardianTalk(g, [
+        `FLOOR ${floor} OF ${SKY_NAME}. ${guardian} guards the way up.`,
+        floor === SKY_FLOORS ? 'Fifty floors thou hast climbed. The sky is mine, and so is thy fall.' : lord ? `I am lord of the ${tier.name}. None pass.` : 'Turn back, groundling!',
+    ], bossBaseForLevel(level), {
+        bossName: guardian, scale: floor === SKY_FLOORS ? 3.4 : lord ? 3 : 2.4, paragon, flag,
+        loot: { level, setBias: 0.5, count: floor === SKY_FLOORS ? 3 : lord ? 2 : 1 },
+    });
+    npcConditions.sky_guardian = (g) => !hasFlag(g.story, flag);
+
+    // the sky-town
+    b.npcs.push({ name: 'sky_gatekeeper', type: 'gatekeeper', row: S.gatekeeper.row, col: S.gatekeeper.col, wanders: false });
+    talks.sky_gatekeeper = (g) => [
+        { text: `Welcome to floor ${floor} of ${SKY_NAME}, in the ${tier.name}. I can send thee to any floor thou hast reached, or down to the ground.`,
+            action: () => {
+                g.queueAfterTalk(() => {
+                    g.openWorkshopMenu('sky');
+                });
+            }, next: Conversation.DONE },
+    ];
+    b.npcs.push({ name: 'innkeeper', type: 'man_blue', row: S.innkeeper.row, col: S.innkeeper.col, wanders: false });
+    talks.innkeeper = () => ({ conversationType: 'innkeeper', cost: Math.max(10, floor * 12) });
+    b.npcs.push({ name: 'item_merchant', type: 'merchant_green', row: S.merchant.row, col: S.merchant.col, wanders: false });
+    talks.item_merchant = vendorTalk('items', Math.min(12, 2 + Math.floor(floor / 4)), `sky${floor}`, SKY_ITEMS);
+    b.npcs.push({ name: 'sky_herald', type: 'elder', row: S.herald.row, col: S.herald.col, wanders: false });
+    talks.sky_herald = (g) => {
+        const top = highestSkyFloor(g.story.flags);
+        return [
+            `Floor ${floor} of ${SKY_FLOORS}: monsters of level ${level}. The labyrinth lies north; its guardian waits at the heart.`,
+            hasFlag(g.story, flag) ? `${guardian} has fallen. The stairs up are open.` : `${guardian} still holds the stairs.`,
+            `Thou hast reached floor ${top}.${skyCleared(g.story.flags) ? ' The Sky Sovereign is no more. Thou rulest these skies.' : ''}`,
+        ];
+    };
+
+    // chests
+    const rng = seededRng(hashString(`loot:${name}`));
+    const eq: EquipmentTables = game.assets.get('equipment');
+    plan.chests.forEach((spot, i) => {
+        const gear = i === plan.chests.length - 1 || rng() < 0.25 ? rollLoot(eq, rng, level, 0.3) : undefined;
+        b.chests.push(gear ? { name: `chest_${i}`, row: spot.row, col: spot.col, contentType: 'gear', contents: gear.key } :
+            { name: `chest_${i}`, row: spot.row, col: spot.col, contentType: 'gold', contents: goldFor(level, rng) });
+    });
+
+    b.properties.logicFile = name;
+    b.properties.music = floor === SKY_FLOORS ? 'MUSIC_FINAL_BOSS' : tier.music;
+    b.properties.displayName = `${SKY_NAME} ${floor}F`;
+    b.properties.encounterPool = poolForLevel(game, level).join(',');
+    b.properties.paragonScale = String(paragon);
+    b.properties.battleBg = tier.backdrop;
+    return { name, data: b.build(), entry: S.entry, talks, npcConditions };
+};
+
+const worldTowerStairs = new Map<string, { up: Point; down: Point }>();
+
+const carveWorldTowerFloor = (t: WorldTower, floor: number) => {
+    const theme = DUNGEON_THEMES[t.theme] ?? DUNGEON_THEMES.tower;
+    if (floor === t.floors) {
+        return buildArena(`wtower:${t.index}:${floor}`, theme);
+    }
+    return carveFloor(`wtower:${t.index}:${floor}`, 24 + floor, 20 + Math.floor(floor / 2), theme, 4 + Math.floor(floor / 3));
+};
+
+const worldTowerFloorStairs = (t: WorldTower, floor: number) => {
+    const key = `${t.index}:${floor}`;
+    let s = worldTowerStairs.get(key);
+    if (!s) {
+        const plan = carveWorldTowerFloor(t, floor);
+        s = { up: plan.up, down: plan.down };
+        worldTowerStairs.set(key, s);
+    }
+    return s;
+};
+
+const buildWorldTowerFloor = (game: DwGame, t: WorldTower, floor: number): GeneratedMap => {
+    const name = towerMapNameFor(t.index, floor);
+    const plan = carveWorldTowerFloor(t, floor);
+    const b = plan.builder;
+    const level = worldTowerFloorLevel(t, floor);
+    const paragon = paragonScale(level);
+    const talks: Record<string, NpcTextGenerator> = {};
+    const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    // arrival on the "up" spot (stairs down); the "down" spot holds the stairs to the next floor
+    b.set(plan.up.row, plan.up.col, TILE.stairsDown, false);
+    if (floor === 1) {
+        const exit = overworldSpotNear(game, t.row, t.col);
+        b.warps.push({ name: 'exit', row: plan.up.row, col: plan.up.col, map: exit.map, toRow: exit.row, toCol: exit.col, dir: 'south' });
+    } else {
+        const prev = worldTowerFloorStairs(t, floor - 1);
+        b.warps.push({ name: 'down', row: plan.up.row, col: plan.up.col, map: towerMapNameFor(t.index, floor - 1), toRow: prev.down.row, toCol: prev.down.col });
+    }
+    if (floor < t.floors) {
+        b.set(plan.down.row, plan.down.col, TILE.stairsUp, false);
+        const next = worldTowerFloorStairs(t, floor + 1);
+        b.warps.push({ name: 'up', row: plan.down.row, col: plan.down.col, map: towerMapNameFor(t.index, floor + 1), toRow: next.up.row, toCol: next.up.col });
+        const rng = seededRng(hashString(`loot:${name}`));
+        const spot = freeSpotInRooms(plan);
+        const eq: EquipmentTables = game.assets.get('equipment');
+        if (spot) {
+            const gear = rng() < 0.3 ? rollLoot(eq, rng, level, 0.3) : undefined;
+            b.chests.push(gear ? { name: 'chest_0', row: spot.row, col: spot.col, contentType: 'gear', contents: gear.key } :
+                { name: 'chest_0', row: spot.row, col: spot.col, contentType: 'gold', contents: goldFor(level, rng) });
+        }
+    } else {
+        // the tower's boss waits on the top floor
+        const boss = instanceBoss(t.instance);
+        const flag = worldTowerFlag(t);
+        b.npcs.push({ name: 'tower_boss', type: 'boss_shade', row: plan.down.row, col: plan.down.col, wanders: false });
+        talks.tower_boss = (g) => guardianTalk(g, [ `The top of ${t.instance.name}.`, `${boss.name.toUpperCase()} turns to face thee!` ],
+            boss.baseEnemy, { bossId: boss.id, scale: 1.4, paragon, flag, loot: { level, setBias: 0.6, count: 2 } });
+        npcConditions.tower_boss = (g) => !hasFlag(g.story, flag);
+    }
+    b.properties.logicFile = name;
+    b.properties.music = 'MUSIC_TOWER';
+    b.properties.displayName = `${t.instance.name} ${floor}F`.substring(0, 26);
+    b.properties.encounterPool = floor === t.floors ? '' : poolForLevel(game, level).join(',');
+    b.properties.paragonScale = String(paragon);
+    b.properties.battleBg = 'tower';
+    return { name, data: b.build(), entry: plan.up, talks, npcConditions };
+};
+
 // ---------------------------------------------------------------------------------- registry
 
 /** Whether a map name is generated rather than loaded from a JSON file. */
 export const isGeneratedMap = (name: string): boolean =>
-    /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined || parseRiftMap(name) !== undefined;
+    /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined || parseRiftMap(name) !== undefined ||
+    parseSkyMap(name) !== undefined || !!parseWorldTowerMap(name);
 
 export const buildGeneratedMap = (game: DwGame, name: string): GeneratedMap | undefined => {
     const gen = buildUnpadded(game, name);
@@ -970,6 +1144,14 @@ const buildUnpadded = (game: DwGame, name: string): GeneratedMap | undefined => 
     const rift = parseRiftMap(name);
     if (rift !== undefined) {
         return buildRiftFloor(game, rift);
+    }
+    const sky = parseSkyMap(name);
+    if (sky !== undefined) {
+        return buildSkyFloor(game, sky);
+    }
+    const wt = parseWorldTowerMap(name);
+    if (wt) {
+        return buildWorldTowerFloor(game, wt.tower, wt.floor);
     }
     return undefined;
 };
@@ -1025,6 +1207,8 @@ export const allGeneratedMapNames = (): string[] => [
     ...GATES.flatMap((g) => Array.from({ length: g.floors }, (u, i) => gateMapName(g, i + 1))),
     ...Array.from({ length: TOWER_FLOORS }, (u, i) => towerMapName(i + 1)),
     ...SITES.flatMap((site) => site.floors ? Array.from({ length: site.floors }, (u, i) => siteFloorName(site, i + 1)) : [ site.map ]),
+    ...Array.from({ length: SKY_FLOORS }, (u, i) => skyMapName(i + 1)),
+    ...worldTowers().flatMap((t) => Array.from({ length: t.floors }, (u, i) => towerMapNameFor(t.index, i + 1))),
 ];
 
 export { GATES, gateUnlockLevel, getRegion };

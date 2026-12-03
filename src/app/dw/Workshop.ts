@@ -239,6 +239,9 @@ export class Workshop {
     gather(prof: CraftProfession): string[] {
         const lines = this.game.ext.gatherHere(prof.stateId, this.game.hero).lines;
         playSfx(this.game, 'gather');
+        if (typeof this.game.materials?.onGather === 'function') {
+            lines.push(...this.game.materials.onGather(prof.id));
+        }
         if (typeof this.game.worldEvents?.onGather === 'function') {
             lines.push(...this.game.worldEvents.onGather(this.game.currentRegion()));
         }
