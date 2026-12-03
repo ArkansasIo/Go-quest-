@@ -100,6 +100,8 @@ export interface NpcSpec {
     wanders?: boolean;
     dir?: string;
     range?: string;
+    behavior?: 'wander' | 'guard' | 'patrol' | 'flee';
+    detectionRadius?: number;
 }
 
 export interface ChestSpec {
