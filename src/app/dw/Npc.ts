@@ -6,7 +6,7 @@ import { NpcType, getNpcSpriteRow } from './NpcType';
 import { DwGame } from './DwGame';
 import { chooseNpcDirection, NpcBehavior } from './systems/npcTactics';
 
-type DirFunctionType = () => void;
+type DirFunctionType = () => boolean;
 
 export interface NpcArgs extends RoamingEntityArgs {
     type?: NpcType;
