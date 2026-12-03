@@ -4,7 +4,8 @@ import { Direction } from './Direction';
 import { Hero } from './Hero';
 import { NpcType, getNpcSpriteRow } from './NpcType';
 import { DwGame } from './DwGame';
-import { chooseNpcDirection, NpcBehavior } from './systems/npcTactics';
+import { chooseNpcDirection } from './systems/npcTactics';
+import type { NpcBehavior } from './systems/npcTactics';
 
 type DirFunctionType = () => boolean;
 
