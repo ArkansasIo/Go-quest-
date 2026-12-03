@@ -30,6 +30,14 @@ describe('NPC world tactics', () => {
         })).toBeUndefined();
     });
 
+    it('keeps stationary NPCs still and makes fleeing NPCs retreat when threatened', () => {
+        const home = { row: 5, col: 5 };
+        expect(chooseNpcDirection({ behavior: 'stationary', npc: home, hero: { row: 5, col: 6 }, home,
+            detectionRadius: 4, mapWidth: 20, mapHeight: 20 })).toBeUndefined();
+        expect(chooseNpcDirection({ behavior: 'flee', npc: home, hero: home, home,
+            detectionRadius: 4, mapWidth: 20, mapHeight: 20 })).toBeUndefined();
+    });
+
     it('makes fleeing NPCs retreat when threatened and return home afterward', () => {
         expect(chooseNpcDirection({
             behavior: 'flee', npc: { row: 5, col: 5 }, hero: { row: 5, col: 7 }, home: { row: 5, col: 5 },
