@@ -30,7 +30,7 @@ import { ExtMenus } from '@/app/dw/ExtMenus';
 import { EASTER_EGGS, InputKey, SequenceRecognizer, discover, discoverEgg, getDiscovery, withinGlimmer } from '@/app/dw/systems/discoveries';
 import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { seededRng, hashString } from '@/app/dw/systems/rng';
-import { describeLocation, getRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
+import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
 import { WorldMapState } from '@/app/dw/WorldMapState';
 import { EquipmentState } from '@/app/dw/EquipmentState';
 import { GATES, GateKind, TOWER_FLOORS, gateMapName, gateUnlockLevel, towerMapName } from '@/app/dw/aelmoor/gates';
@@ -436,9 +436,11 @@ export class RoamingState extends BaseState {
         const hero = this.game.hero;
         if (map.name === 'overworld') {
             const zoneLayer = map.getLayerIfExists('zoneLayer');
+            const areaLayer = map.getLayerIfExists('areaLayer');
             const z = zoneLayer ? zoneLayer.getData(hero.mapRow, hero.mapCol) : 0;
+            const a = areaLayer ? areaLayer.getData(hero.mapRow, hero.mapCol) : 0;
             const tile = map.getLayer('tileLayer').getData(hero.mapRow, hero.mapCol) - 1;
-            return describeLocation('overworld', z > 0 ? z - 434 : -1, tile);
+            return describeLocation('overworld', z > 0 ? z - 434 : -1, tile, undefined, a > 0 ? a - 446 : -1);
         }
         return describeLocation(map.name, -1, -1, map.getProperty<string>('displayName', map.name));
     }
@@ -449,17 +451,27 @@ export class RoamingState extends BaseState {
         if (loc.id !== this.lastLocationId) {
             this.lastLocationId = loc.id;
             const isNew = this.game.ext.visit(loc.id);
-            this.game.setStatusMessage(isNew ? `${loc.label} *NEW*` : loc.label);
+            if (loc.zone) {
+                setFlag(this.game.story, `zone:${loc.zone.index}`);
+            }
+            const levels = loc.zone ? ` LV${loc.zone.minLevel}-${loc.zone.maxLevel}` : '';
+            this.game.setStatusMessage(isNew ? `${loc.label} *NEW*` : `${loc.label}${levels}`.substring(0, 33));
         }
         const regionId = loc.region?.id ?? regionForMap(this.game.getMap().name);
         if (regionId && regionId !== RoamingState.lastRegionId) {
             const firstTime = setFlag(this.game.story, `visit:${regionId}`);
+            const prevKingdom = RoamingState.lastRegionId ? kingdomForRegion(RoamingState.lastRegionId) : undefined;
+            const kingdom = kingdomForRegion(regionId);
+            if (kingdom && kingdom !== prevKingdom) {
+                setFlag(this.game.story, `kingdom:${kingdom.id}`);
+            }
             if (RoamingState.lastRegionId !== undefined || firstTime) {
                 const region = getRegion(regionId);
                 if (region) {
                     this.banner = {
                         title: region.name,
-                        subtitle: `${firstTime ? 'DISCOVERED  ' : ''}LV ${region.levels[0]}-${region.levels[1]}  ACT ${roman(region.act)}`,
+                        subtitle: kingdom && kingdom !== prevKingdom ? kingdom.name :
+                            `${firstTime ? 'DISCOVERED  ' : ''}LV ${region.levels[0]}-${region.levels[1]}  ACT ${roman(region.act)}`,
                         millis: 3200,
                     };
                 }

@@ -387,6 +387,220 @@ def main():
     landmark('TOWER OF TRIALS', 'tower', 'saltreach', T['ruined_tower'], near=(88, 72), warp_map='tower1')
     landmark('THE GATEHALL', 'gatehall', 'elderwood', T['dark_keep'], near=(66, 44), warp_map='gatehall')
 
+
+    # ---- kingdoms, 90 zones and 270 sub-zones
+    KINGDOMS = [
+        dict(id='lanternhold', name='KINGDOM OF LANTERNHOLD', regions=['elderwood', 'thornwood'], capital='LANTERNHOLD KEEP'),
+        dict(id='stonekin', name='STONEKIN DOMINION', regions=['greypeak', 'sandspire'], capital='STONEKIN HOLD'),
+        dict(id='fenmarch', name='PRINCIPALITY OF FENMARCH', regions=['hollowmere', 'ashenbarrows'], capital='FENWICK'),
+        dict(id='saltreach', name='FREE PORTS OF SALTREACH', regions=['saltreach', 'verdantdeep'], capital='SALTREACH PORT'),
+        dict(id='concord', name='EMBER-RIME CONCORD', regions=['emberwaste', 'frostmarch'], capital='CINDERHOLD'),
+        dict(id='crystal', name='CRYSTAL THRONE', regions=['silverhaven', 'duskmoor'], capital='SILVERHAVEN CITY'),
+    ]
+    ZONE_TOTAL = 90
+    PREFIX = dict(
+        elderwood=['Mist', 'Fern', 'Oak', 'Willow', 'Amber', 'Hollow', 'Lantern', 'Dew', 'Moss', 'Hearth', 'Bell', 'Hart'],
+        hollowmere=['Reed', 'Murk', 'Heron', 'Silt', 'Toad', 'Lily', 'Drown', 'Peat', 'Eel', 'Gloam'],
+        thornwood=['Thorn', 'Briar', 'Rose', 'Bramble', 'Fey', 'Sloe', 'Hawthorn', 'Nettle'],
+        greypeak=['Grey', 'Crag', 'Iron', 'Eagle', 'Oath', 'Flint', 'Storm', 'Anvil', 'Cairn', 'High'],
+        sandspire=['Sun', 'Dune', 'Spire', 'Mirage', 'Scorch', 'Jackal', 'Nomad', 'Ochre', 'Oasis', 'Bone'],
+        saltreach=['Salt', 'Gull', 'Tide', 'Wreck', 'Kelp', 'Pearl', 'Driftwood', 'Anchor', 'Brine'],
+        emberwaste=['Ember', 'Cinder', 'Ash', 'Slag', 'Magma', 'Soot', 'Pyre', 'Brand', 'Furnace'],
+        frostmarch=['Frost', 'Rime', 'Winter', 'Hoar', 'Glacier', 'Snow', 'Ice', 'Wolf', 'Pale'],
+        verdantdeep=['Vine', 'Idol', 'Canopy', 'Jade', 'Orchid', 'Root', 'Serpent', 'Monkey', 'Emerald'],
+        ashenbarrows=['Barrow', 'Grave', 'Mourn', 'Crow', 'Bone', 'Wight', 'Hollow', 'Lich', 'Pall'],
+        silverhaven=['Silver', 'Glass', 'Prism', 'Mirror', 'Star', 'Opal', 'Glimmer', 'Crystal'],
+        duskmoor=['Dusk', 'Night', 'Shadow', 'Starless', 'Eclipse', 'Umbral', 'Gloam'],
+    )
+    SUFFIX = dict(
+        forest=['wood', 'weald', 'grove', 'thicket', 'holt'], grassland=['fields', 'meadow', 'downs', 'leas', 'vale'],
+        hills=['hills', 'knolls', 'rise', 'tor'], mountain=['crags', 'peaks', 'spine', 'heights'],
+        desert=['sands', 'dunes', 'waste', 'flats'], badlands=['mesa', 'canyons', 'badlands'],
+        swamp=['fen', 'mire', 'bog', 'marsh'], coast=['strand', 'shore', 'cove', 'reach'],
+        volcanic=['cinders', 'scorch', 'caldera', 'barrens'], tundra=['frostfield', 'snows', 'expanse', 'taiga'],
+        jungle=['tangle', 'canopy', 'deep', 'wilds'], blight=['barrows', 'gloom', 'wastes', 'graves'],
+        crystal=['glimmer', 'shards', 'prism fields'], dusk=['moor', 'shade', 'reach'],
+    )
+    zone_of = [[-1] * W for _ in range(H)]
+    sub_of = [[-1] * W for _ in range(H)]
+    region_tiles = {}
+    for y in range(H):
+        for x in range(W):
+            if region[y][x] >= 0 and terrain[y][x] not in WATER_TILES and terrain[y][x] != T['bridge']:
+                region_tiles.setdefault(region[y][x], []).append((y, x))
+    total = sum(len(v) for v in region_tiles.values())
+    alloc = {r: max(4, round(ZONE_TOTAL * len(t) / total)) for r, t in region_tiles.items()}
+    while sum(alloc.values()) > ZONE_TOTAL:
+        r = max(alloc, key=lambda k: alloc[k] / len(region_tiles[k]))
+        alloc[r] -= 1
+    while sum(alloc.values()) < ZONE_TOTAL:
+        r = min(alloc, key=lambda k: alloc[k] / len(region_tiles[k]))
+        alloc[r] += 1
+
+    def kmeans(points, k, seed):
+        rr = random.Random(seed)
+        cents = [rr.choice(points)]
+        while len(cents) < k:  # farthest-point init
+            far = max(points, key=lambda p: min((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 for c in cents))
+            cents.append(far)
+        cents = [list(c) for c in cents]
+        assign = [0] * len(points)
+        for _ in range(8):
+            for i, p in enumerate(points):
+                assign[i] = min(range(k), key=lambda j: (p[0] - cents[j][0]) ** 2 + (p[1] - cents[j][1]) ** 2)
+            for j in range(k):
+                mem = [points[i] for i in range(len(points)) if assign[i] == j]
+                if mem:
+                    cents[j] = [sum(m[0] for m in mem) / len(mem), sum(m[1] for m in mem) / len(mem)]
+        return assign, cents
+
+    zones = []
+    used_names = set()
+    town_by_region = {}
+    for lm in landmarks:
+        if lm['kind'] in ('town', 'keep'):
+            town_by_region.setdefault(lm['region'], (lm['row'], lm['col']))
+    for ridx in sorted(region_tiles):
+        rid = REGIONS[ridx]['id']
+        pts = region_tiles[ridx]
+        k = alloc[ridx]
+        assign, cents = kmeans(pts, k, 'zones:' + rid)
+        lo, hi = REGIONS[ridx]['levels']
+        home = town_by_region.get(rid, (cents[0][0], cents[0][1]))
+        maxd = max(math.hypot(c[0] - home[0], c[1] - home[1]) for c in cents) or 1
+        order = sorted(range(k), key=lambda j: math.hypot(cents[j][0] - home[0], cents[j][1] - home[1]))
+        rnd = random.Random('names:' + rid)
+        for rank, j in enumerate(order):
+            mem = [pts[i] for i in range(len(pts)) if assign[i] == j]
+            if not mem:
+                continue
+            zid = len(zones)
+            counts = {}
+            for (y, x) in mem:
+                b = BIOME_BY_TILE.get(terrain[y][x])
+                if b:
+                    counts[b] = counts.get(b, 0) + 1
+            biome = max(counts, key=counts.get) if counts else REGIONS[ridx]['biome']
+            name = ''
+            for _ in range(40):
+                name = f"{rnd.choice(PREFIX[rid])}{rnd.choice(SUFFIX.get(biome, ['lands']))}".upper()
+                if name not in used_names:
+                    break
+            used_names.add(name)
+            d = math.hypot(cents[j][0] - home[0], cents[j][1] - home[1]) / maxd
+            zlo = round(lo + (hi - lo) * d * 0.7)
+            zone = dict(id=f'z{zid}', index=zid, name=name, region=rid, biome=biome, levels=[zlo, min(hi + 2, zlo + 3)],
+                        row=round(cents[j][0]), col=round(cents[j][1]), tiles=len(mem), subZones=[])
+            for (y, x) in mem:
+                zone_of[y][x] = zid
+            # 3 sub-zones named by compass position
+            sub_assign, sub_cents = kmeans(mem, 3 if len(mem) >= 9 else 1, f'sub:{zid}')
+            for si, sc in enumerate(sub_cents):
+                dy, dx = sc[0] - cents[j][0], sc[1] - cents[j][1]
+                if abs(dy) < 2 and abs(dx) < 2:
+                    part = 'CENTRAL'
+                elif abs(dy) > abs(dx):
+                    part = 'NORTHERN' if dy < 0 else 'SOUTHERN'
+                else:
+                    part = 'WESTERN' if dx < 0 else 'EASTERN'
+                sub_idx = zid * 3 + si
+                zone['subZones'].append(dict(id=f'z{zid}s{si}', index=sub_idx, name=f'{part} {name}', row=round(sc[0]), col=round(sc[1])))
+            for i, (y, x) in enumerate(mem):
+                sub_of[y][x] = zid * 3 + sub_assign[i]
+            zones.append(zone)
+    # bridges and other non-land tiles take the nearest zone of their region
+    for y in range(H):
+        for x in range(W):
+            if region[y][x] >= 0 and zone_of[y][x] < 0:
+                best = None
+                for r in range(1, 10):
+                    for yy in range(max(0, y - r), min(H, y + r + 1)):
+                        for xx in range(max(0, x - r), min(W, x + r + 1)):
+                            if zone_of[yy][xx] >= 0:
+                                best = (yy, xx)
+                                break
+                        if best:
+                            break
+                    if best:
+                        break
+                if best:
+                    zone_of[y][x] = zone_of[best[0]][best[1]]
+                    sub_of[y][x] = sub_of[best[0]][best[1]]
+
+    # ---- sites: villages, towns, towers, underground areas and buildings in every zone
+    SITE_TILE = dict(village=T['village'], town=T['town'], tower=T['ruined_tower'], cave=T['cave'], mine=42, crypt=T['barrow'],
+                     catacomb=T['barrow'], fort=36, ruin=47, temple=T['temple'], watchtower=T['ruined_tower'], lighthouse=T['ruined_tower'],
+                     farm=37, camp=T['village'])
+    BIOME_VILLAGE = dict(tundra=T['snow_town'], swamp=T['swamp_town'], crystal=T['crystal_city'])
+    WORDS = dict(
+        village=['Hamlet', 'Village', 'Steading', 'Crossing'], town=['Town', 'Market', 'Bridge'],
+        tower=['Tower', 'Spire', 'Watch', 'Obelisk'], cave=['Cave', 'Grotto', 'Hollow'], mine=['Mine', 'Delve', 'Pit'],
+        crypt=['Crypt', 'Tomb', 'Ossuary'], catacomb=['Catacombs', 'Undercroft', 'Vaults'], fort=['Fort', 'Bastion', 'Garrison'],
+        ruin=['Ruins', 'Remnant', 'Shell'], temple=['Temple', 'Sanctum', 'Chapel'], watchtower=['Watchtower', 'Lookout'],
+        lighthouse=['Lighthouse', 'Beacon'], farm=['Farm', 'Homestead', 'Orchard'], camp=['Camp', 'Caravan', 'Outpost'],
+    )
+    sites = []
+    taken = set(placed)
+
+    def site_spot(zid, near):
+        best = None
+        for y in range(max(2, near[0] - 14), min(H - 2, near[0] + 15)):
+            for x in range(max(2, near[1] - 14), min(W - 2, near[1] + 15)):
+                if zone_of[y][x] != zid or not walkable(y, x):
+                    continue
+                if any(abs(y - ly) + abs(x - lx) < 6 for (ly, lx) in taken):
+                    continue
+                if sum(walkable(y + dy, x + dx) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1))) < 3:
+                    continue
+                d = (y - near[0]) ** 2 + (x - near[1]) ** 2
+                if best is None or d < best[0]:
+                    best = (d, y, x)
+        return (best[1], best[2]) if best else None
+
+    has_town = set()
+    for lm in landmarks:
+        if lm['kind'] in ('town', 'keep'):
+            z = zone_of[lm['row']][lm['col']]
+            has_town.add(z)
+            lm['zone'] = z
+        elif 0 <= lm['row'] < H:
+            lm['zone'] = zone_of[lm['row']][lm['col']]
+    rs = random.Random('sites')
+    for zone in zones:
+        zid = zone['index']
+        if zone['region'] == 'duskmoor':
+            kinds = ['ruin', 'crypt'] if zid % 2 else ['camp', 'tower']
+        else:
+            first = 'town' if zid % 7 == 3 else 'village' if zid not in has_town and zid % 2 == 0 else \
+                ('lighthouse' if zone['biome'] == 'coast' else rs.choice(['fort', 'ruin', 'temple', 'watchtower', 'farm', 'camp']))
+            second = ['cave', 'mine', 'crypt', 'catacomb', 'tower'][zid % 5] if zid % 3 != 1 else rs.choice(['ruin', 'farm', 'temple', 'tower'])
+            kinds = [first, second]
+        for n, kind in enumerate(kinds):
+            off = (-4, -4) if n == 0 else (4, 4)
+            spot = site_spot(zid, (zone['row'] + off[0], zone['col'] + off[1])) or site_spot(zid, (zone['row'], zone['col']))
+            if not spot:
+                continue
+            y, x = spot
+            sid = len(sites)
+            name = f"{zone['name'].split()[0].title()} {rs.choice(WORDS[kind])}".upper()
+            floors = 0
+            if kind == 'tower':
+                floors = 3 + zid % 3
+            elif kind in ('cave', 'mine', 'crypt', 'catacomb'):
+                floors = 2 + zid % 2
+            tile = BIOME_VILLAGE.get(zone['biome'], SITE_TILE[kind]) if kind == 'village' else SITE_TILE[kind]
+            terrain[y][x] = tile
+            taken.add((y, x))
+            mapname = f'site{sid}' + ('_f1' if floors else '')
+            site = dict(id=sid, kind=kind, name=name, zone=zid, region=zone['region'], row=y, col=x,
+                        level=sum(zone['levels']) // 2, floors=floors, biome=zone['biome'], map=mapname)
+            sites.append(site)
+            warps.append(dict(name=name, type='warp', x=x * 16, y=y * 16, width=16, height=16,
+                              properties=[dict(name='map', type='string', value=mapname), dict(name='row', type='string', value='1'),
+                                          dict(name='col', type='string', value='1')]))
+    print('zones:', len(zones), 'sub-zones:', sum(len(z['subZones']) for z in zones), 'sites:', len(sites),
+          {k: sum(1 for s in sites if s['kind'] == k) for k in WORDS})
+
     # ---- shore autotiles
     final = [row[:] for row in terrain]
 
@@ -420,8 +634,8 @@ def main():
                     final[y][x] = T['water'] if near else T['deep']
 
     # ---- layers
-    COLL_GID, TERR_GID, ZONE_GID = 361, 370, 434
-    tile_data, coll, terr, zone = [], [], [], []
+    COLL_GID, TERR_GID, ZONE_GID, AREA_GID = 361, 370, 434, 446
+    tile_data, coll, terr, zone, area = [], [], [], [], []
     town_spots = [(lm['row'], lm['col'], lm['region']) for lm in landmarks if lm['kind'] in ('town', 'keep')]
     for y in range(H):
         for x in range(W):
@@ -431,6 +645,7 @@ def main():
             coll.append(COLL_GID if solid else 0)
             rg = region[y][x]
             zone.append(ZONE_GID + rg if rg >= 0 else 0)
+            area.append(AREA_GID + sub_of[y][x] if sub_of[y][x] >= 0 else 0)
             if solid or rg < 0 or g in (T['bridge'],):
                 terr.append(0)
                 continue
@@ -450,11 +665,12 @@ def main():
     out = dict(
         compressionlevel=-1, width=W, height=H, infinite=False, orientation='orthogonal', renderorder='right-down',
         tiledversion='1.11.2', version='1.11', type='map', tilewidth=16, tileheight=16,
-        nextlayerid=8, nextobjectid=100 + len(warps),
+        nextlayerid=9, nextobjectid=100 + len(warps),
         properties=[dict(name='logicFile', type='string', value='overworld'),
                     dict(name='music', type='string', value='MUSIC_OVERWORLD')],
         tilesets=[dict(firstgid=1, source='tileset_tiles.json'), dict(firstgid=COLL_GID, source='collision_tiles.json'),
-                  dict(firstgid=TERR_GID, source='enemy_territory_tiles.json'), dict(firstgid=ZONE_GID, source='zone_tiles.json')],
+                  dict(firstgid=TERR_GID, source='enemy_territory_tiles.json'), dict(firstgid=ZONE_GID, source='zone_tiles.json'),
+                  dict(firstgid=AREA_GID, source='area_tiles.json')],
         layers=[
             tl('tileLayer', tile_data, True, 1),
             tl('collisionLayer', coll, False, 2),
@@ -462,6 +678,7 @@ def main():
             dict(draworder='topdown', id=4, name='npcLayer', objects=npc_objs, opacity=1, type='objectgroup', visible=True, x=0, y=0),
             tl('enemyTerritoryLayer', terr, False, 5),
             tl('zoneLayer', zone, False, 6),
+            tl('areaLayer', area, False, 7),
         ],
     )
     with open(os.path.join(MAPS, 'overworld.json'), 'w') as f:
@@ -473,6 +690,9 @@ def main():
         biomeByTile={str(k): v for k, v in BIOME_BY_TILE.items()},
         landmarks=landmarks,
         duskBarrier=dict(row=barrier[0], col=barrier[1]) if barrier else None,
+        kingdoms=KINGDOMS,
+        zones=zones,
+        sites=sites,
     )
     with open(os.path.join(ROOT, 'public', 'res', 'world.json'), 'w') as f:
         json.dump(world, f, indent=1)
@@ -482,6 +702,26 @@ def main():
                    tilecount=12, tiledversion='1.11.2', tileheight=16, tilewidth=16, type='tileset', version='1.11')
     with open(os.path.join(MAPS, 'zone_tiles.json'), 'w') as f:
         json.dump(zone_ts, f, indent=1)
+    # area tileset (one tint per sub-zone, for viewing the 270 sub-zones in Tiled)
+    n_sub = ZONE_TOTAL * 3
+    cols = 18
+    rows_ = (n_sub + cols - 1) // cols
+    area_ts = dict(columns=cols, image='../area_colors.png', imageheight=rows_ * 17 - 1, imagewidth=cols * 17 - 1, margin=0,
+                   name='areas', spacing=1, tilecount=n_sub, tiledversion='1.11.2', tileheight=16, tilewidth=16, type='tileset',
+                   version='1.11')
+    with open(os.path.join(MAPS, 'area_tiles.json'), 'w') as f:
+        json.dump(area_ts, f, indent=1)
+    try:
+        from PIL import Image, ImageDraw
+        aimg = Image.new('RGBA', (cols * 17 - 1, rows_ * 17 - 1), (0, 0, 0, 0))
+        ad = ImageDraw.Draw(aimg)
+        ar = random.Random('areacolors')
+        for i in range(n_sub):
+            x0, y0 = (i % cols) * 17, (i // cols) * 17
+            ad.rectangle([x0, y0, x0 + 15, y0 + 15], fill=(ar.randrange(40, 255), ar.randrange(40, 255), ar.randrange(40, 255), 120))
+        aimg.save(os.path.join(ROOT, 'public', 'res', 'area_colors.png'))
+    except ImportError:
+        pass
     try:
         from PIL import Image, ImageDraw
         img = Image.new('RGBA', (67, 50), (0, 0, 0, 0))

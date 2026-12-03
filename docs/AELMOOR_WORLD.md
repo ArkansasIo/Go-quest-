@@ -26,6 +26,31 @@ heartland and adds eight regions around it. Every land tile belongs to a region 
 | 11 | Silverhaven | crystal | 22-26 | Silverhaven City | Crystal Vault (Lady Serrin, XI) |
 | 12 | Duskmoor | dusk | 25-30 | Last Light Camp | Dusk Citadel (the Dusk King, XII) |
 
+### Kingdoms, zones and sub-zones
+
+The 12 regions are grouped into **6 kingdoms**: Lanternhold (Elderwood, Thornwood), the
+Stonekin Dominion (Greypeak, Sandspire), Fenmarch (Hollowmere, Ashen Barrows), the Free Ports
+of Saltreach (Saltreach, Verdant Deep), the Ember-Rime Concord (Emberwaste, Frostmarch) and the
+Crystal Throne (Silverhaven, Duskmoor). Each region is split into named **zones**, 90 in all
+(4-14 per region by size), and every zone into 3 **sub-zones** (270), named by their compass
+position ("NORTHERN AMBERTHICKET"). A zone takes its biome from its terrain, and its level
+range rises with distance from the region's town. The status line names the sub-zone, biome
+and level range as you walk; the world map's Z key cycles between region, kingdom and zone
+views. Sub-zones are stored in the overworld's hidden `areaLayer` (value - 446 = sub-zone
+index; zone = index / 3).
+
+### Places in every zone
+
+Each zone holds one or two of **178 generated places**, all of which can be entered:
+
+* **Villages (28) and towns (12):** inn, item shop and Lantern Keeper (towns add weapon and
+  armour shops); villagers who name nearby places and their direction.
+* **Towers (20, 3-5 floors)** and **underground areas (48: caves, mines, crypts, catacombs,
+  2-3 floors):** monsters at the zone's level, chests, and a guardian at the top or bottom.
+* **Buildings (70):** forts (garrison, armoury chest), ruins (a shade guarding treasure),
+  temples (save and a free heal), watchtowers (a scout with rumours), farms (herb seller) and
+  camps (a travelling trader).
+
 Every region also has a **Lantern Shrine** on the overworld: step on it to heal, save, and
 make it your Homeward point. The **Dusk Bridge** to Duskmoor is sealed until the hero holds
 11 pages. The **Gatehall** (Elderwood) and the **Tower of Trials** (an island between
@@ -91,7 +116,7 @@ All generators are deterministic; run them from the repository root.
 | `python3 tools/art/gen_tiles.py` | `public/res/tiles.png` (360 original tiles; names in `tools/art/tile_index.json`) |
 | `python3 tools/art/gen_sprites.py` | `hero.png`, `npcs.png` (20 character types), `backdrops/*.png` (17 battle backdrops) |
 | `python3 tools/content/gen_content.py` | `enemies.json`, `enemyTerritories.json`, `monsters.png`, `enemyAtlas.json`, `equipment.json` |
-| `python3 tools/world/gen_world.py` | `maps/overworld.json`, `maps/zone_tiles.json`, `world.json` |
+| `python3 tools/world/gen_world.py` | `maps/overworld.json`, `maps/zone_tiles.json`, `maps/area_tiles.json`, `world.json` (kingdoms, 90 zones, sites) |
 | `python3 tools/world/preview_map.py <map.json> <out.png>` | a PNG preview of any map |
 
 `tools/content/source/` and `tools/world/heartland_source.json` keep the original inputs, so

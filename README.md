@@ -10,7 +10,10 @@ then end the long night in Duskmoor.
 What's in the game, and how the world and content are generated, is described in
 [docs/AELMOOR_WORLD.md](docs/AELMOOR_WORLD.md). Highlights:
 
-* A 200x160 overworld with 12 regions, 14 biomes, region banners and a world map (M)
+* A 200x160 overworld: 6 kingdoms, 12 regions, 90 zones, 270 sub-zones, 14 biomes, and a world
+  map (M) with region, kingdom and zone views
+* 178 enterable places across the zones: villages, towns, towers, caves, mines, crypts,
+  catacombs, forts, ruins, temples, watchtowers, farms and camps
 * 13 towns, 12 region dungeons with a tyrant and Codex page each, 12 lantern shrines, an ending
 * The Gatehall's 90 instances (30 dungeons, 30 raids, 30 trials) and a 100-floor Tower of Trials
 * 296 weapons in 23 classes, cloth/leather/chain/plate armour, 15 armour sets, accessories,

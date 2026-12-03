@@ -120,8 +120,9 @@ const SERVICES: Record<SettlementKind, string[]> = {
     camp: [ 'INN', 'ITEMS', 'LANTERN KEEPER' ],
 };
 
-const settlement = (id: string, name: string, kind: SettlementKind, country: string, map: string): SettlementDef =>
-    ({ id, name, kind, country, map, services: SERVICES[kind] });
+function settlement(id: string, name: string, kind: SettlementKind, country: string, map: string): SettlementDef {
+    return { id, name, kind, country, map, services: SERVICES[kind] };
+}
 
 export const SETTLEMENTS: SettlementDef[] = [
     settlement('lanternhold', 'LANTERNHOLD KEEP', 'capital', 'elderwood', 'tantegelCastle'),
@@ -184,20 +185,47 @@ export interface SubZoneDef {
     id: string;
     name: string;
     subBiome: string;
+    row?: number;
+    col?: number;
 }
 
 export interface ZoneDef {
     id: string;
     index: number;
     name: string;
+    /** Region id (regions double as the atlas's countries). */
     country: string;
     biome: string;
     minLevel: number;
     maxLevel: number;
     subZones: SubZoneDef[];
+    row?: number;
+    col?: number;
 }
 
-/** One zone per region; its sub-zones are the region's signature sub-biomes. */
+export interface KingdomDef {
+    id: string;
+    name: string;
+    regions: string[];
+    capital: string;
+}
+
+/** Six kingdoms, two regions each. Keep in sync with tools/world/gen_world.py KINGDOMS. */
+export const KINGDOMS: KingdomDef[] = [
+    { id: 'lanternhold', name: 'KINGDOM OF LANTERNHOLD', regions: [ 'elderwood', 'thornwood' ], capital: 'LANTERNHOLD KEEP' },
+    { id: 'stonekin', name: 'STONEKIN DOMINION', regions: [ 'greypeak', 'sandspire' ], capital: 'STONEKIN HOLD' },
+    { id: 'fenmarch', name: 'PRINCIPALITY OF FENMARCH', regions: [ 'hollowmere', 'ashenbarrows' ], capital: 'FENWICK' },
+    { id: 'saltreach', name: 'FREE PORTS OF SALTREACH', regions: [ 'saltreach', 'verdantdeep' ], capital: 'SALTREACH PORT' },
+    { id: 'concord', name: 'EMBER-RIME CONCORD', regions: [ 'emberwaste', 'frostmarch' ], capital: 'CINDERHOLD' },
+    { id: 'crystal', name: 'CRYSTAL THRONE', regions: [ 'silverhaven', 'duskmoor' ], capital: 'SILVERHAVEN CITY' },
+];
+
+export const kingdomForRegion = (regionId: string): KingdomDef | undefined => KINGDOMS.find((k) => k.regions.includes(regionId));
+
+/**
+ * The overworld's zones. Before world.json loads (and in unit tests) there is one per region;
+ * {@link setWorldData} replaces them with the 90 generated zones, each with 3 sub-zones.
+ */
 export const ZONES: ZoneDef[] = REGIONS.map((r, index) => {
     const biome = BIOMES.find((b) => b.id === r.biome)!;
     return {
@@ -207,7 +235,8 @@ export const ZONES: ZoneDef[] = REGIONS.map((r, index) => {
     };
 });
 
-export const ZONE_COUNT = ZONES.length;
+/** Number of overworld zones once the world is loaded. */
+export const ZONE_COUNT = 90;
 
 export const getZone = (id: string): ZoneDef | undefined => ZONES.find((z) => z.id === id);
 export const getCountry = (id: string): CountryDef | undefined => COUNTRIES.find((c) => c.id === id);
@@ -222,6 +251,30 @@ export const biomeForTile = (tileIndex: number): string | undefined => BIOME_BY_
 
 export type LandmarkKind = 'town' | 'keep' | 'dungeon' | 'shrine' | 'tower' | 'gatehall';
 
+export type SiteKind = 'village' | 'town' | 'tower' | 'cave' | 'mine' | 'crypt' | 'catacomb' | 'fort' | 'ruin' | 'temple' |
+    'watchtower' | 'lighthouse' | 'farm' | 'camp';
+
+/** A generated place inside a zone: settlement, tower, underground area or building. */
+export interface SiteDef {
+    id: number;
+    kind: SiteKind;
+    name: string;
+    zone: number;
+    region: string;
+    row: number;
+    col: number;
+    level: number;
+    /** Floors for towers and underground areas (0 for single-map sites). */
+    floors: number;
+    biome: string;
+    /** First map, e.g. "site12" or "site40_f1". */
+    map: string;
+}
+
+export const UNDERGROUND_SITE_KINDS: SiteKind[] = [ 'cave', 'mine', 'crypt', 'catacomb' ];
+export const SETTLEMENT_SITE_KINDS: SiteKind[] = [ 'village', 'town' ];
+export const BUILDING_SITE_KINDS: SiteKind[] = [ 'fort', 'ruin', 'temple', 'watchtower', 'lighthouse', 'farm', 'camp' ];
+
 export interface Landmark {
     name: string;
     kind: LandmarkKind;
@@ -231,17 +284,75 @@ export interface Landmark {
     map?: string;
 }
 
+interface WorldZoneData {
+    id: string;
+    index: number;
+    name: string;
+    region: string;
+    biome: string;
+    levels: [number, number];
+    row: number;
+    col: number;
+    subZones: { id: string; index: number; name: string; row: number; col: number }[];
+}
+
 export interface WorldData {
     width: number;
     height: number;
     landmarks: Landmark[];
     duskBarrier?: { row: number; col: number } | null;
+    zones?: WorldZoneData[];
+    sites?: SiteDef[];
 }
 
 let worldData: WorldData = { width: 200, height: 160, landmarks: [] };
 
+/** The generated sites, once the world is loaded. */
+export const SITES: SiteDef[] = [];
+
+/** Loads public/res/world.json: landmarks, the 90 zones and their sub-zones, and every site. */
 export const setWorldData = (data: WorldData): void => {
     worldData = data;
+    if (data.zones?.length) {
+        const zones: ZoneDef[] = data.zones.map((z) => ({
+            id: z.id, index: z.index, name: z.name, country: z.region, biome: z.biome, minLevel: z.levels[0], maxLevel: z.levels[1],
+            row: z.row, col: z.col,
+            subZones: z.subZones.map((sz, i) => ({
+                id: sz.id, name: sz.name, row: sz.row, col: sz.col,
+                subBiome: getBiome(z.biome)?.subBiomes[i % 3] ?? '',
+            })),
+        }));
+        ZONES.splice(0, ZONES.length, ...zones);
+    }
+    SITES.splice(0, SITES.length, ...data.sites ?? []);
+    for (const site of SITES) {
+        if (SETTLEMENT_SITE_KINDS.includes(site.kind) && !SETTLEMENTS.some((x) => x.map === site.map)) {
+            SETTLEMENTS.push(settlement(`site${site.id}`, site.name, site.kind === 'town' ? 'town' : 'village', site.region, site.map));
+        }
+        if ((UNDERGROUND_SITE_KINDS.includes(site.kind) || site.kind === 'tower') && !UNDERGROUND.some((u) => u.map === site.map)) {
+            UNDERGROUND.push({
+                id: `site${site.id}`, name: site.name, kind: site.kind === 'tower' ? 'ruin' : site.kind === 'cave' || site.kind === 'mine' ? 'cave' : 'crypt',
+                country: site.region, minLevel: site.level, map: site.map,
+                floors: Array.from({ length: site.floors }, (unused, i) => site.kind === 'tower' ? `${i + 1}F` : `B${i + 1}`),
+            });
+        }
+    }
+};
+
+/** The site a generated site map belongs to ("site12", "site40_f2"). */
+export const siteForMap = (mapName: string): { site: SiteDef; floor: number } | undefined => {
+    const m = /^site(\d+)(?:_f(\d+))?$/.exec(mapName);
+    if (!m) {
+        return undefined;
+    }
+    const site = SITES.find((x) => x.id === parseInt(m[1], 10));
+    return site ? { site, floor: m[2] ? parseInt(m[2], 10) : 0 } : undefined;
+};
+
+/** Zone and sub-zone for an areaLayer value (sub-zone index, or -1). */
+export const zoneForSubIndex = (subIndex: number): { zone?: ZoneDef; sub?: SubZoneDef } => {
+    const zone = subIndex >= 0 ? ZONES[Math.floor(subIndex / 3)] : undefined;
+    return { zone, sub: zone?.subZones[subIndex % 3] };
 };
 
 export const getWorldData = (): WorldData => worldData;
@@ -250,6 +361,10 @@ export const getLandmarks = (): Landmark[] => worldData.landmarks;
 
 /** The overworld landmark whose warp leads to a map (or the first floor of its dungeon). */
 export const landmarkForMap = (mapName: string): Landmark | undefined => {
+    const site = siteForMap(mapName)?.site;
+    if (site) {
+        return { name: site.name, kind: 'town', region: site.region, row: site.row, col: site.col, map: site.map };
+    }
     const base = mapName.replace(/Dungeon\d+$/, 'Dungeon1').replace(/^erdricksCave\d$/, 'erdricksCave1')
         .replace(/^tantegelCastleUpstairs$/, 'tantegelCastle');
     return worldData.landmarks.find((l) => l.map === base);
@@ -257,6 +372,10 @@ export const landmarkForMap = (mapName: string): Landmark | undefined => {
 
 /** Which region a non-overworld map belongs to. */
 export const regionForMap = (mapName: string): string | undefined => {
+    const site = siteForMap(mapName);
+    if (site) {
+        return site.site.region;
+    }
     const lm = landmarkForMap(mapName);
     if (lm) {
         return lm.region;
@@ -273,6 +392,8 @@ export interface LocationInfo {
     /** Region (zone) the spot belongs to. */
     region?: RegionDef;
     biome?: BiomeDef;
+    zone?: ZoneDef;
+    subZone?: SubZoneDef;
 }
 
 const SETTLEMENT_BY_MAP: Record<string, SettlementDef> = Object.fromEntries(SETTLEMENTS.map((s) => [ s.map, s ]));
@@ -282,7 +403,7 @@ SETTLEMENT_BY_MAP.tantegelCastleUpstairs = SETTLEMENTS[0];
  * Describes a spot. On the overworld pass the zone index (from the zoneLayer) and the tile
  * index under the hero; other maps are described by name.
  */
-export const describeLocation = (mapName: string, zoneIndex = -1, tileIndex = -1, mapLabel?: string): LocationInfo => {
+export const describeLocation = (mapName: string, zoneIndex = -1, tileIndex = -1, mapLabel?: string, subIndex = -1): LocationInfo => {
     if (mapName === 'overworld') {
         const region = REGIONS[zoneIndex];
         const biomeId = biomeForTile(tileIndex) ?? region?.biome;
@@ -290,7 +411,16 @@ export const describeLocation = (mapName: string, zoneIndex = -1, tileIndex = -1
         if (!region) {
             return { id: 'sea', label: 'THE OPEN SEA', biome: getBiome('coast') };
         }
+        const { zone, sub } = zoneForSubIndex(subIndex);
+        if (zone && sub) {
+            return { id: `${sub.id}:${biome?.id ?? ''}`, label: `${sub.name} - ${biome?.name ?? ''}`, region, biome, zone, subZone: sub };
+        }
         return { id: `${region.id}:${biome?.id ?? ''}`, label: `${region.name} - ${biome?.name ?? ''}`, region, biome };
+    }
+    const site = siteForMap(mapName);
+    if (site) {
+        const floor = site.floor ? site.site.kind === 'tower' ? ` ${site.floor}F` : ` B${site.floor}` : '';
+        return { id: mapName, label: `${site.site.name}${floor}`, region: getRegion(site.site.region), zone: ZONES[site.site.zone] };
     }
     const settlementDef = SETTLEMENT_BY_MAP[mapName];
     const regionId = settlementDef?.country ?? regionForMap(mapName);

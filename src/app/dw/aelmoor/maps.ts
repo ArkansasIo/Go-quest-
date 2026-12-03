@@ -11,15 +11,15 @@ import type { DwGame } from '../DwGame';
 import { Conversation } from '../Conversation';
 import { NpcText } from '../mapLogic/MapLogic';
 import { NpcTextGenerator } from '../mapLogic/AbstractMapLogic';
-import { REGIONS, getRegion, landmarkForMap } from '../systems/world';
+import { REGIONS, SITES, SiteDef, ZONES, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
 import {
     DUNGEON_THEMES, MapBuilder, NpcSpec, Point, TOWN_THEMES, TILE, buildArena, buildTown, carveFloor, freeNeighbour, freeSpotInRooms,
-    placeSolidSafely,
+    placeSolidSafely, townThemeForBiome, BuildingSpec,
 } from './procgen';
 import { DUNGEONS, DungeonDef, TOWNS, TownDef, dungeonForMap, getTown } from './regions';
 import {
-    GATES, GateDef, TOWER_FLOORS, gateMapName, gateUnlockLevel, isTowerBossFloor, paragonScale, parseGateMap, parseTowerMap,
+    bossBaseForLevel, GATES, GateDef, TOWER_FLOORS, gateMapName, gateUnlockLevel, isTowerBossFloor, paragonScale, parseGateMap, parseTowerMap,
     towerBoss, towerLevel, towerMapName, towerTheme,
 } from './gates';
 import { EquipmentTables, rollLoot, shopStock } from './gearSystem';
@@ -552,11 +552,290 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
     return { name, data: b.build(), entry: plan.up, talks, npcConditions };
 };
 
+
+// ---------------------------------------------------------------------------------- zone sites
+
+const COMPASS = [ 'north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west' ];
+
+const direction = (from: { row: number; col: number }, to: { row: number; col: number }): string => {
+    const angle = Math.atan2(to.col - from.col, from.row - to.row); // 0 = north, clockwise
+    return COMPASS[(Math.round(angle / (Math.PI / 4)) + 8) % 8];
+};
+
+/** A few rumours about other places in the region, for villagers. */
+const rumoursFor = (site: SiteDef): string[] => {
+    const others = SITES.filter((x) => x.region === site.region && x.id !== site.id)
+        .sort((a, b) => Math.hypot(a.row - site.row, a.col - site.col) - Math.hypot(b.row - site.row, b.col - site.col));
+    const lines: string[] = [];
+    for (const o of others.slice(0, 4)) {
+        const dir = direction(site, o);
+        switch (o.kind) {
+            case 'tower':
+                lines.push(`An old tower rises to the ${dir}: the ${o.name.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())}. Something guards its top.`);
+                break;
+            case 'cave':
+            case 'mine':
+            case 'crypt':
+            case 'catacomb':
+                lines.push(`Don't go down into the ${o.kind} to the ${dir} without a torch.`);
+                break;
+            case 'village':
+            case 'town':
+                lines.push(`There's a ${o.kind} to the ${dir}, a few days' walk.`);
+                break;
+            default:
+                lines.push(`Travellers speak of a ${o.kind} to the ${dir}.`);
+        }
+    }
+    return lines;
+};
+
+const siteItems = (level: number): string[] => level < 8 ? [ 'Herb', 'Torch', 'Homeward Feather', 'Ward Oil' ] :
+    level < 18 ? [ 'Herb', 'Greater Herb', 'Homeward Feather', 'Ward Oil', 'Lantern Oil' ] :
+        [ 'Greater Herb', 'Elixir', 'Homeward Feather', 'Ward Oil', 'Lantern Oil' ];
+
+const siteTier = (level: number): number => Math.max(1, Math.min(12, Math.round(level / 2.5)));
+
+const VILLAGER_TYPES = [ 'man_blue', 'woman_blue', 'child', 'old_man_gray', 'fenfolk', 'nomad', 'sailor', 'stonekin' ];
+
+const buildSettlementSite = (game: DwGame, site: SiteDef): GeneratedMap => {
+    const exit = exitPointFor(game, site.map);
+    const town = site.kind === 'town';
+    const buildings: BuildingSpec[] = town ? [
+        { kind: 'inn', keeper: 'innkeeper', keeperType: 'man_blue' }, { kind: 'weapons', keeper: 'weaponsmith', keeperType: 'smith' },
+        { kind: 'shrine', keeper: 'lantern_keeper', keeperType: 'priest' }, { kind: 'items', keeper: 'item_merchant', keeperType: 'merchant_green' },
+        { kind: 'armor', keeper: 'armorer', keeperType: 'stonekin' }, { kind: 'house' },
+    ] : [
+        { kind: 'inn', keeper: 'innkeeper', keeperType: 'man_blue' }, { kind: 'house' },
+        { kind: 'shrine', keeper: 'lantern_keeper', keeperType: 'priest' }, { kind: 'items', keeper: 'item_merchant', keeperType: 'merchant_green' },
+    ];
+    const plan = buildTown(`site:${site.id}`, townThemeForBiome(site.biome), buildings, exit);
+    const b = plan.builder;
+    const eq: EquipmentTables = game.assets.get('equipment');
+    const tier = siteTier(site.level);
+    const zone = ZONES[site.zone];
+    const kingdom = kingdomForRegion(site.region);
+    const talks: Record<string, NpcTextGenerator> = {
+        innkeeper: () => ({ conversationType: 'innkeeper', cost: Math.max(6, site.level * 4) }),
+        weaponsmith: () => ({ conversationType: 'merchant', choices: shopStock(eq, tier, 'weapons'), introText: 'Blades and bows. Care to look?' }),
+        armorer: () => ({ conversationType: 'merchant', choices: [ ...shopStock(eq, tier, 'armor'), ...shopStock(eq, tier, 'accessories') ],
+            introText: 'Armour of every weight: cloth, leather, chain and plate. Care to look?' }),
+    };
+    talks.item_merchant = () => ({ conversationType: 'merchant', choices: siteItems(site.level), introText: 'Supplies for the road?' });
+    talks.lantern_keeper = lanternKeeperTalk;
+    const rumours = rumoursFor(site);
+    const count = town ? 5 : 3;
+    for (let i = 0; i < count; i++) {
+        const spot = plan.plaza[i];
+        if (!spot) {
+            continue;
+        }
+        const name = `villager_${i}`;
+        b.npcs.push({ name, type: VILLAGER_TYPES[(site.id + i) % VILLAGER_TYPES.length], row: spot.row, col: spot.col, wanders: i % 2 === 0,
+            range: `${spot.col - 3}, ${spot.row - 3}, ${spot.col + 3}, ${spot.row + 3}` });
+        const lines = i === 0 ? [ `Welcome to ${site.name.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())}, in the ${zone?.name ?? ''}.`,
+            kingdom ? `We are subjects of the ${kingdom.name.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())}.` : '' ].filter(Boolean) :
+            [ rumours[(i - 1) % Math.max(1, rumours.length)] ?? 'Mind the road after dark.' ];
+        talks[name] = () => say(...lines);
+    }
+    b.properties.logicFile = site.map;
+    b.properties.music = 'MUSIC_TOWN';
+    b.properties.displayName = site.name;
+    return { name: site.map, data: b.build(), entry: plan.entry, talks, npcConditions: {} };
+};
+
+/** Single-room buildings: forts, ruins, temples, watchtowers, lighthouses, farms and camps. */
+const buildBuildingSite = (game: DwGame, site: SiteDef): GeneratedMap => {
+    const W = 18;
+    const H = 14;
+    const town = townThemeForBiome(site.biome);
+    const wall = site.kind === 'ruin' ? TILE.mossyWall : site.kind === 'temple' ? TILE.crystalWall : town.wall;
+    const floor = site.kind === 'farm' || site.kind === 'camp' ? town.ground : site.kind === 'temple' ? TILE.templeFloor : town.floor;
+    const b = new MapBuilder(W, H, wall, true);
+    b.rect(1, 1, H - 2, W - 2, floor, false);
+    const door = { row: H - 1, col: Math.floor(W / 2) };
+    b.set(door.row, door.col, floor, false);
+    const exit = exitPointFor(game, site.map);
+    b.warps.push({ name: 'exit', row: door.row, col: door.col, map: exit.map, toRow: exit.row, toCol: exit.col, dir: 'south' });
+    const entry = { row: H - 2, col: door.col };
+    const talks: Record<string, NpcTextGenerator> = {};
+    const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    const rng = seededRng(hashString(`site:${site.id}`));
+    const eq: EquipmentTables = game.assets.get('equipment');
+    const rumours = rumoursFor(site);
+    const npc = (name: string, type: string, row: number, col: number, text: NpcTextGenerator, wanders = false) => {
+        b.npcs.push({ name, type, row, col, wanders, range: `${col - 2}, ${row - 2}, ${col + 2}, ${row + 2}` });
+        talks[name] = text;
+    };
+    const chest = (i: number, row: number, col: number, gearChance: number) => {
+        const gear = rng() < gearChance ? rollLoot(eq, rng, site.level, 0.3) : undefined;
+        b.chests.push(gear ? { name: `chest_${i}`, row, col, contentType: 'gear', contents: gear.key } :
+            rng() < 0.5 ? { name: `chest_${i}`, row, col, contentType: 'item', contents: itemFor(site.level, rng) } :
+                { name: `chest_${i}`, row, col, contentType: 'gold', contents: goldFor(site.level, rng) });
+    };
+    const decor = (tile: number, cells: [number, number][]) => {
+        cells.forEach(([ r, c ]) => placeSolidSafely(b, r, c, tile, entry, [ { row: 4, col: 9 } ]));
+    };
+    switch (site.kind) {
+        case 'fort':
+            decor(TILE.barrels, [ [ 2, 2 ], [ 2, 3 ], [ 2, W - 3 ] ]);
+            decor(TILE.bookshelf, [ [ 2, 8 ], [ 2, 9 ] ]);
+            npc('captain', 'soldier_red', 4, 9, () => say('This garrison holds the road for the crown.', ...rumours.slice(0, 1)));
+            npc('guard_a', 'soldier_gray', 7, 5, () => say('Stay out of trouble, traveller.'), true);
+            npc('guard_b', 'soldier_gray', 7, 13, () => say('We lost two patrols to the dark this month.'), true);
+            chest(0, 2, 12, 0.5);
+            break;
+        case 'ruin':
+            decor(TILE.pillar, [ [ 3, 3 ], [ 3, W - 4 ], [ 8, 3 ], [ 8, W - 4 ] ]);
+            decor(TILE.statue, [ [ 2, 9 ] ]);
+            npc('lore_stone', 'boss_shade', 4, 9, (g) => guardianTalk(g, [ 'A shade rises from the rubble, clutching what was its treasure.', 'MINE...' ],
+                bossBaseForLevel(site.level), { bossName: 'Ruin Shade', scale: 1.4, flag: `site:${site.id}`, loot: { level: site.level, count: 1 } }));
+            npcConditions.lore_stone = (g) => !hasFlag(g.story, `site:${site.id}`);
+            chest(0, 2, 2, 0.4);
+            chest(1, 10, W - 3, 0.2);
+            break;
+        case 'temple':
+            decor(TILE.lanternPost, [ [ 2, 3 ], [ 2, W - 4 ] ]);
+            decor(TILE.altar, [ [ 2, 9 ] ]);
+            npc('lantern_keeper', 'priest', 4, 9, lanternKeeperTalk);
+            npc('healer', 'elder', 6, 5, (g) => [ { text: 'Let the light mend thee.', action: () => {
+                g.hero.replenishHealthAndMagic();
+            }, sound: 'castSpell' } ]);
+            break;
+        case 'watchtower':
+        case 'lighthouse':
+            decor(TILE.stairsUp, [ [ 2, 2 ] ]);
+            decor(TILE.barrels, [ [ 2, W - 3 ] ]);
+            npc('scout', site.kind === 'lighthouse' ? 'sailor' : 'soldier_gray', 5, 9, () => say(
+                site.kind === 'lighthouse' ? 'I keep the light burning so the ships find home. Not many ships, lately.' :
+                    'From up top I can see half the region.', ...rumours.slice(0, 2)));
+            chest(0, 3, 12, 0.3);
+            break;
+        case 'farm':
+            decor(TILE.fence, [ [ 3, 2 ], [ 3, 3 ], [ 3, 4 ], [ 3, 13 ], [ 3, 14 ], [ 3, 15 ] ]);
+            decor(TILE.flowerBed, [ [ 6, 2 ], [ 6, 3 ], [ 6, 14 ], [ 6, 15 ] ]);
+            npc('farmer', 'man_blue', 5, 9, () => ({ conversationType: 'merchant', choices: [ 'Herb', 'Greater Herb', 'Torch' ],
+                introText: 'Fresh herbs from my own fields. Wilt thou buy?' }));
+            npc('farm_child', 'child', 8, 6, () => say(...rumours.slice(0, 1), 'Papa says the crops grow slower without the sun.'), true);
+            break;
+        case 'camp':
+        default:
+            decor(TILE.barrels, [ [ 2, 2 ], [ 2, 3 ] ]);
+            decor(TILE.lanternPost, [ [ 6, 9 ] ]);
+            npc('trader', 'nomad', 4, 9, () => ({ conversationType: 'merchant',
+                choices: [ ...siteItems(site.level), ...shopStock(eq, siteTier(site.level), 'accessories') ], introText: 'Goods from every road!' }));
+            npc('traveller', 'man_blue', 8, 5, () => say(...rumours.slice(0, 2)), true);
+            break;
+    }
+    b.properties.logicFile = site.map;
+    b.properties.music = 'MUSIC_TOWN';
+    b.properties.displayName = site.name;
+    return { name: site.map, data: b.build(), entry, talks, npcConditions };
+};
+
+const siteStairs = new Map<string, { up: Point; down: Point }>();
+
+const siteTheme = (site: SiteDef): string => {
+    if (site.kind === 'tower') {
+        const byBiome: Record<string, string> = { crystal: 'crystal', dusk: 'dusk', tundra: 'ice', volcanic: 'forge', desert: 'sand', jungle: 'temple' };
+        return byBiome[site.biome] ?? 'tower';
+    }
+    const byKind: Record<string, string> = { cave: 'cave', mine: 'stone', crypt: 'crypt', catacomb: 'crypt' };
+    return byKind[site.kind] ?? 'cave';
+};
+
+const carveSiteFloor = (site: SiteDef, floor: number) =>
+    carveFloor(`site:${site.id}:${floor}`, 28 + floor * 2, 24 + floor, DUNGEON_THEMES[siteTheme(site)] ?? DUNGEON_THEMES.cave, 5 + floor);
+
+const siteFloorStairs = (site: SiteDef, floor: number) => {
+    const key = `${site.id}:${floor}`;
+    let st = siteStairs.get(key);
+    if (!st) {
+        const plan = carveSiteFloor(site, floor);
+        st = { up: plan.up, down: plan.down };
+        siteStairs.set(key, st);
+    }
+    return st;
+};
+
+const siteFloorName = (site: SiteDef, floor: number) => `site${site.id}_f${floor}`;
+
+/** Towers (climb up) and underground areas (go down): several floors, a guardian at the end. */
+const buildSiteFloor = (game: DwGame, site: SiteDef, floor: number): GeneratedMap => {
+    const name = siteFloorName(site, floor);
+    const theme = DUNGEON_THEMES[siteTheme(site)] ?? DUNGEON_THEMES.cave;
+    const plan = carveSiteFloor(site, floor);
+    const b = plan.builder;
+    const tower = site.kind === 'tower';
+    const level = site.level + floor - 1;
+    // arrival stairs: down in a tower (back the way you came), up underground
+    b.set(plan.up.row, plan.up.col, tower ? TILE.stairsDown : TILE.stairsUp, false);
+    if (floor === 1) {
+        const exit = exitPointFor(game, name);
+        b.warps.push({ name: 'exit', row: plan.up.row, col: plan.up.col, map: exit.map, toRow: exit.row, toCol: exit.col, dir: 'south' });
+    } else {
+        const prev = siteFloorStairs(site, floor - 1);
+        b.warps.push({ name: 'back', row: plan.up.row, col: plan.up.col, map: siteFloorName(site, floor - 1), toRow: prev.down.row, toCol: prev.down.col });
+    }
+    const talks: Record<string, NpcTextGenerator> = {};
+    const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    const flag = `site:${site.id}`;
+    if (floor < site.floors) {
+        b.set(plan.down.row, plan.down.col, tower ? TILE.stairsUp : TILE.stairsDown, false);
+        const next = siteFloorStairs(site, floor + 1);
+        b.warps.push({ name: 'onward', row: plan.down.row, col: plan.down.col, map: siteFloorName(site, floor + 1), toRow: next.up.row, toCol: next.up.col });
+    } else {
+        for (const [ dr, dc ] of [ [ -1, 0 ], [ 0, -1 ], [ 0, 1 ], [ 1, 0 ] ]) {
+            if (placeSolidSafely(b, plan.down.row + dr, plan.down.col + dc, TILE.altar, plan.up, [ plan.down ])) {
+                break;
+            }
+        }
+        b.npcs.push({ name: 'guardian', type: tower ? 'boss_royal' : 'boss_beast', row: plan.down.row, col: plan.down.col, wanders: false });
+        const bossName = `${site.name.split(' ')[0].charAt(0)}${site.name.split(' ')[0].slice(1).toLowerCase()} ${tower ? 'Warden' : 'Lurker'}`;
+        talks.guardian = (g) => guardianTalk(g, [ `The ${bossName} stirs.`, tower ? 'Who dares climb my tower?' : 'It lunges from the dark!' ],
+            bossBaseForLevel(level), { bossName, scale: 1.5, flag, loot: { level, setBias: 0.3, count: 1 } });
+        npcConditions.guardian = (g) => !hasFlag(g.story, flag);
+    }
+    const rng = seededRng(hashString(`loot:${name}`));
+    const eq: EquipmentTables = game.assets.get('equipment');
+    for (let i = 0; i < 1 + floor; i++) {
+        const spot = freeSpotInRooms(plan);
+        if (!spot) {
+            continue;
+        }
+        const gear = rng() < 0.3 ? rollLoot(eq, rng, level, 0.2) : undefined;
+        b.chests.push(gear ? { name: `chest_${i}`, row: spot.row, col: spot.col, contentType: 'gear', contents: gear.key } :
+            rng() < 0.5 ? { name: `chest_${i}`, row: spot.row, col: spot.col, contentType: 'item', contents: itemFor(level, rng) } :
+                { name: `chest_${i}`, row: spot.row, col: spot.col, contentType: 'gold', contents: goldFor(level, rng) });
+    }
+    b.properties.logicFile = name;
+    b.properties.music = 'MUSIC_DUNGEON_FLOOR_1';
+    b.properties.displayName = `${site.name} ${tower ? `${floor}F` : `B${floor}`}`;
+    b.properties.encounterPool = poolForLevel(game, level).join(',');
+    b.properties.battleBg = theme.backdrop;
+    if (theme.dark) {
+        b.properties.requiresTorch = 'true';
+    }
+    return { name, data: b.build(), entry: plan.up, talks, npcConditions };
+};
+
+const buildSite = (game: DwGame, mapName: string): GeneratedMap | undefined => {
+    const found = siteForMap(mapName);
+    if (!found) {
+        return undefined;
+    }
+    const { site, floor } = found;
+    if (site.floors > 0) {
+        return floor >= 1 && floor <= site.floors ? buildSiteFloor(game, site, floor) : undefined;
+    }
+    return site.kind === 'village' || site.kind === 'town' ? buildSettlementSite(game, site) : buildBuildingSite(game, site);
+};
+
 // ---------------------------------------------------------------------------------- registry
 
 /** Whether a map name is generated rather than loaded from a JSON file. */
 export const isGeneratedMap = (name: string): boolean =>
-    !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined;
+    /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined;
 
 export const buildGeneratedMap = (game: DwGame, name: string): GeneratedMap | undefined => {
     const gen = buildUnpadded(game, name);
@@ -564,6 +843,9 @@ export const buildGeneratedMap = (game: DwGame, name: string): GeneratedMap | un
 };
 
 const buildUnpadded = (game: DwGame, name: string): GeneratedMap | undefined => {
+    if (name.startsWith('site')) {
+        return buildSite(game, name);
+    }
     const town = getTown(name);
     if (town) {
         return buildTownMap(game, town);
@@ -636,6 +918,7 @@ export const allGeneratedMapNames = (): string[] => [
     'gatehall',
     ...GATES.flatMap((g) => Array.from({ length: g.floors }, (u, i) => gateMapName(g, i + 1))),
     ...Array.from({ length: TOWER_FLOORS }, (u, i) => towerMapName(i + 1)),
+    ...SITES.flatMap((site) => site.floors ? Array.from({ length: site.floors }, (u, i) => siteFloorName(site, i + 1)) : [ site.map ]),
 ];
 
 export { GATES, gateUnlockLevel, getRegion };

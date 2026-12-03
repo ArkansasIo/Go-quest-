@@ -75,7 +75,17 @@ export const TOWN_THEMES: Record<string, TownTheme> = {
     crystal: { ground: TILE.meadow, border: TILE.crystals, wall: TILE.crystalWall, floor: TILE.crystalFloor, plaza: TILE.cobble, feature: TILE.fountain },
     dusk: { ground: TILE.duskGround, border: TILE.duskForest, wall: TILE.duskWall, floor: TILE.duskFloor, plaza: TILE.cobble, feature: TILE.lanternPost },
     stone: { ground: TILE.stoneFloor, border: TILE.wall, wall: TILE.cryptWall, floor: TILE.redCarpet, plaza: TILE.carpet, feature: TILE.lanternPost },
+    meadow: { ground: TILE.grass, border: TILE.forest, wall: TILE.wall, floor: TILE.woodFloor, plaza: TILE.path, feature: TILE.well },
+    desert: { ground: TILE.desert, border: TILE.sandstoneWall, wall: TILE.sandstoneWall, floor: TILE.sandFloor, plaza: TILE.cobble, feature: TILE.fountain },
 };
+
+/** Town look for a biome. */
+const TOWN_THEME_BY_BIOME: Record<string, string> = {
+    grassland: 'meadow', forest: 'meadow', hills: 'meadow', mountain: 'mountain', desert: 'desert', badlands: 'desert', swamp: 'swamp',
+    coast: 'coast', volcanic: 'volcanic', tundra: 'tundra', jungle: 'jungle', blight: 'blight', crystal: 'crystal', dusk: 'dusk',
+};
+
+export const townThemeForBiome = (biome: string): TownTheme => TOWN_THEMES[TOWN_THEME_BY_BIOME[biome] ?? 'meadow'];
 
 export interface Point {
     row: number;

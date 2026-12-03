@@ -8,7 +8,20 @@ export type NpcType =
     | 'WOMAN_BLUE'
     | 'MERCHANT_GREEN'
     | 'OLD_MAN_GRAY'
-    | 'KING';
+    | 'KING'
+    | 'ELDER'
+    | 'PRIEST'
+    | 'CHILD'
+    | 'SMITH'
+    | 'SAILOR'
+    | 'NOMAD'
+    | 'STONEKIN'
+    | 'FENFOLK'
+    | 'GATEKEEPER'
+    | 'NOBLE'
+    | 'BOSS_SHADE'
+    | 'BOSS_BEAST'
+    | 'BOSS_ROYAL';
 
 /**
  * A mapping of NPC type to the row in the sprite sheet containing their graphics.
@@ -21,6 +34,20 @@ const npcSpriteRows: Record<NpcType, number> = {
     MERCHANT_GREEN: 4,
     OLD_MAN_GRAY: 5,
     KING: 6,
+    // Aelmoor characters (rows 7+ of npcs.png, see tools/art/gen_sprites.py)
+    ELDER: 7,
+    PRIEST: 8,
+    CHILD: 9,
+    SMITH: 10,
+    SAILOR: 11,
+    NOMAD: 12,
+    STONEKIN: 13,
+    FENFOLK: 14,
+    GATEKEEPER: 15,
+    NOBLE: 16,
+    BOSS_SHADE: 17,
+    BOSS_BEAST: 18,
+    BOSS_ROYAL: 19,
 };
 
 /**

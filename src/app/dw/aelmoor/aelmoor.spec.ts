@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { seededRng } from '../systems/rng';
 import { spellsForLevel, spellsLearned } from '../Spell';
+import { getNpcSpriteRow, getNpcType } from '../NpcType';
 import worldJson from '../../../../public/res/world.json';
 import equipmentJson from '../../../../public/res/equipment.json';
 import enemiesJson from '../../../../public/res/enemies.json';
@@ -14,7 +15,7 @@ import {
 import { CODEX_PAGES, addPage, createStoryState, duskmoorOpen, migrateStoryState, nextObjective, roman } from './story';
 import { DUNGEONS, TOWNS } from './regions';
 
-import { REGIONS, WorldData, describeLocation, landmarkForMap, setWorldData } from '@/app/dw/systems/world';
+import { KINGDOMS, REGIONS, SITES, WorldData, ZONES, describeLocation, landmarkForMap, setWorldData, siteForMap } from '@/app/dw/systems/world';
 import { DwGame } from '@/app/dw/DwGame';
 
 const world = worldJson as unknown as WorldData & { regions: { id: string }[] };
@@ -158,6 +159,66 @@ describe('generated maps', () => {
     });
 });
 
+describe('zones, kingdoms and sites', () => {
+    beforeAll(() => {
+        setWorldData(world);
+    });
+
+    it('divides the world into 6 kingdoms, 90 zones and 270 sub-zones', () => {
+        expect(KINGDOMS).toHaveLength(6);
+        expect(KINGDOMS.flatMap((k) => k.regions).sort()).toEqual(REGIONS.map((r) => r.id).sort());
+        expect(ZONES).toHaveLength(90);
+        expect(ZONES.flatMap((z) => z.subZones)).toHaveLength(270);
+        expect(new Set(ZONES.map((z) => z.name)).size).toBe(90);
+        for (const region of REGIONS) {
+            expect(ZONES.filter((z) => z.country === region.id).length).toBeGreaterThanOrEqual(4);
+        }
+    });
+
+    it('names overworld spots by sub-zone', () => {
+        const loc = describeLocation('overworld', 0, 26, undefined, 0);
+        expect(loc.zone?.index).toBe(0);
+        expect(loc.subZone?.name).toContain(ZONES[0].name);
+    });
+
+    it('places villages, towns, towers, underground areas and buildings', () => {
+        const kinds = new Set(SITES.map((x) => x.kind));
+        for (const k of [ 'village', 'town', 'tower', 'cave', 'mine', 'crypt', 'catacomb', 'ruin', 'temple', 'farm', 'camp' ]) {
+            expect(kinds.has(k as never)).toBe(true);
+        }
+        expect(SITES.length).toBeGreaterThan(150);
+        expect(siteForMap(SITES[0].map)?.site.id).toBe(SITES[0].id);
+        expect(landmarkForMap(SITES[0].map)?.row).toBe(SITES[0].row);
+    });
+
+    it('builds every site map with everything reachable', () => {
+        const unreachable: string[] = [];
+        for (const site of SITES) {
+            const names = site.floors ? Array.from({ length: site.floors }, (u, i) => `site${site.id}_f${i + 1}`) : [ site.map ];
+            for (const name of names) {
+                const gen = buildGeneratedMap(fakeGame(), name);
+                if (!gen) {
+                    unreachable.push(`${name}: not built`);
+                    continue;
+                }
+                const reach = reachable(gen.data, gen.entry);
+                const near = (row: number, col: number) => [ [ 0, 0 ], [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ] ]
+                    .some(([ dr, dc ]) => reach.has(`${row + dr},${col + dc}`));
+                for (const layer of layersOf(gen.data).layers) {
+                    for (const o of layer.objects ?? []) {
+                        const row = o.y / 16;
+                        const col = o.x / 16;
+                        if (o.type !== 'talkAcross' && !(near(row, col) || near(row + 2, col) || near(row - 2, col))) {
+                            unreachable.push(`${name}: ${o.type} ${o.name}`);
+                        }
+                    }
+                }
+            }
+        }
+        expect(unreachable).toEqual([]);
+    });
+});
+
 describe('gates and the tower', () => {
     it('has 90 instances: 30 dungeons, 30 raids and 30 trials', () => {
         expect(GATES).toHaveLength(90);
@@ -202,6 +263,14 @@ describe('gear', () => {
         expect(shopStock(equipment, 5, 'weapons').length).toBeGreaterThan(0);
         const loot = rollLoot(equipment, seededRng(7), 12, 0, undefined);
         expect(loot).toBeDefined();
+    });
+});
+
+describe('characters', () => {
+    it('maps every Aelmoor character type to its own sprite row', () => {
+        const types = [ 'elder', 'priest', 'child', 'smith', 'sailor', 'nomad', 'stonekin', 'fenfolk', 'gatekeeper', 'noble',
+            'boss_shade', 'boss_beast', 'boss_royal' ];
+        expect(types.map((t) => getNpcSpriteRow(getNpcType(t)))).toEqual([ 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 ]);
     });
 });
 
