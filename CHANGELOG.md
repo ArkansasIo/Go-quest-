@@ -2,6 +2,25 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.4.0
+
+* **Boss mechanics:** every boss has 2-6 mechanics chosen from its name: PHASES, ENRAGE,
+  CRUSHING BLOW (GUARD to take 35%, or stun it while it charges), BARRIER, LIFE DRAIN and
+  FRENZY. Their state shows above the boss in battle.
+* **World events:** invasions, rift storms, caravans, treasure rushes and blood moons come to
+  one region at a time on the in-game clock. Each has a shared goal, with gold, XP and Valor
+  paid by contribution tier.
+* **WANTED board:** three named elites a day, each hiding in a region's fights, with bounties.
+* **Faction services:** reputation from fighting in a faction's region, tabards to champion a
+  faction anywhere, quartermasters with standing-gated gear and titles, and vendor discounts
+  in the faction's towns.
+* **Guild:** found a guild, recruit and rank members, level it to 25 for 12 perks, keep a
+  guild bank, and finish weekly goals; guildmates earn XP while thou art away.
+* **Housing:** a house in any town with a bedroom (rest and WELL RESTED), a garden and a
+  workshop (daily materials) and a trophy hall (damage from bosses slain).
+* **Mailbox** for rewards, and an **adventure journal** with every instance boss's mechanics,
+  role tips, loot and lockouts.
+
 ## 1.3.0
 
 * **Open-world party:** travel with up to three allies. They follow thee on the map with

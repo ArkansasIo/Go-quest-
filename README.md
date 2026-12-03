@@ -43,6 +43,11 @@ What's in the game, and how the world and content are generated, is described in
 * Party and group play: an open-world party of 4 that follows thee on the map, a Group Finder,
   friends, and 4-player dungeons, 6-player trials and towers, and 12-player raids with tanks,
   healers, loot rolls and wipes ([docs](docs/PARTY_AND_GROUPS.md))
+* Boss mechanics (phases, enrage, crushing blows to guard against, barriers, life drain,
+  frenzy), regional world events on the in-game clock, a daily WANTED board, faction
+  quartermasters, tabards and discounts, a guild with ranks, levels, perks, a bank and weekly
+  goals, a house with four rooms, a mailbox and an adventure journal
+  ([docs](docs/WORLD_SYSTEMS.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace

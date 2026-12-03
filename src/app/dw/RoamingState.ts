@@ -577,6 +577,11 @@ export class RoamingState extends BaseState {
             // region, nightfall and riding all change the field theme
             this.game.director.music(this.game.musicForHere());
         }
+        const news = this.game.worldEvents.announce();
+        if (news) {
+            this.game.setStatusMessage(news.substring(0, 33));
+            this.game.director.sfx('readyCheck');
+        }
         if (regionId && regionId !== RoamingState.lastRegionId) {
             const firstTime = setFlag(this.game.story, `visit:${regionId}`);
             const prevKingdom = RoamingState.lastRegionId ? kingdomForRegion(RoamingState.lastRegionId) : undefined;
