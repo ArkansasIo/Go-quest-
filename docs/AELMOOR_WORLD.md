@@ -126,6 +126,9 @@ sheet. Shops equip what you buy and put the old piece in the armory.
 
 ## Progression and the living world
 
+* **Rifts, forge, professions, boonstones and world bosses:** see
+  [RIFTS_FORGE_PROFESSIONS.md](RIFTS_FORGE_PROFESSIONS.md). The Gatehall's Riftkeeper opens
+  rifts and its Forgemaster runs the forge.
 * **Levels 1-720:** the classic Dragon Warrior table to 30, then paragon levels with steady stat
   growth, 12 named tiers, mastery points and titles. Monsters in the Gatehall and the Tower scale
   by the same curve. Shown in ADVENTURER (H) > CHARACTER > LEVEL. Details:

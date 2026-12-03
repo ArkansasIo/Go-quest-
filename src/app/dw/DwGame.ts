@@ -62,6 +62,7 @@ import { deleteAdventureLog, getMapState } from '@/app/dw/AdventureLog';
 import { StoryState, createStoryState, duskmoorOpen, migrateStoryState, MapPoint } from '@/app/dw/aelmoor/story';
 import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@/app/dw/aelmoor/maps';
 import { ascensionCheck, parseTowerMap } from '@/app/dw/aelmoor/gates';
+import { Workshop } from '@/app/dw/Workshop';
 import {
     EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
 } from '@/app/dw/aelmoor/gearSystem';
@@ -111,6 +112,8 @@ export class DwGame extends Game {
     story: StoryState = createStoryState();
     /** Gear owned but not worn. */
     armory: OwnedGear[] = [];
+    /** Professions, forge, boonstones, rifts and world bosses. */
+    readonly workshop: Workshop;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -133,13 +136,14 @@ export class DwGame extends Game {
         this.party = new Party(this);
         this.party.addMember(this.hero);
         this.ext = new Extended(createExtSave());
+        this.workshop = new Workshop(this);
     }
 
     /**
      * Returns every passive modifier from the extended systems for the hero.
      */
     getExtMods(): StatMods {
-        return addMods(this.ext.derivedMods(this.hero), this.gearMods(), this.progressionMods());
+        return addMods(this.ext.derivedMods(this.hero), this.gearMods(), this.progressionMods(), this.workshop.mods());
     }
 
     // ------------------------------------------------------------------------------ living world
@@ -379,6 +383,11 @@ export class DwGame extends Game {
         (this.state as unknown as { openGateMenu?: (k: string) => void }).openGateMenu?.(kind);
     }
 
+    /** The Riftkeeper's and Forgemaster's menus. */
+    openWorkshopMenu(kind: 'rift' | 'forge') {
+        (this.state as unknown as { openWorkshopMenu?: (k: string) => void }).openWorkshopMenu?.(kind);
+    }
+
     enterShrine(region: string, name: string) {
         (this.state as unknown as { onShrine?: (r: string, n: string) => void }).onShrine?.(region, name);
     }
@@ -405,6 +414,7 @@ export class DwGame extends Game {
 
     /** Called after every step: lantern effects wear off, hazards hurt. */
     onHeroStep() {
+        this.workshop.onStep();
         if (this.wardSteps > 0) {
             this.wardSteps--;
             if (this.wardSteps === 0) {
@@ -547,7 +557,7 @@ export class DwGame extends Game {
         }
         const talks: Record<string, NpcTextGenerator> = {};
         const conditions: Record<string, (game: DwGame) => boolean> = {};
-        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? this.fieldBossNpcs() : [] ];
+        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldBossNpcs() ] : [] ];
         for (const extra of extras) {
             const spot = extra.place.kind === 'far' ? this.findFarTile(map) : this.findFreeTile(map, extra.place.row, extra.place.col);
             if (!spot) {

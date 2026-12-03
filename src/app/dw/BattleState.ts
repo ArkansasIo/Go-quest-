@@ -63,6 +63,13 @@ export interface BattleOptions {
     loot?: { level: number; setBias?: number; set?: string; count?: number };
     /** Tower of Trials floor whose sentinel this is. */
     towerFloor?: number;
+    /** The guardian of the open rift. */
+    riftGuardian?: boolean;
+    /** Replaces the base monster's stats (world bosses and rift guardians borrow only the art). */
+    baseStats?: { hp: number; str: number; agility: number; xp: number; gp: number };
+    /** A zone boss (id) or a biome's arch-boss (biome id). */
+    zoneBoss?: string;
+    archBoss?: string;
     /** Guarantees a skill core on victory (field bosses). */
     core?: boolean;
 }
@@ -147,6 +154,16 @@ export class BattleState extends BaseState {
             const tier = worldTierScaling(ext.save.worldTier);
             this.enemy.hp = this.enemy.maxHp = Math.max(1, Math.round(this.enemy.maxHp * tier.hpMult));
             this.enemy.str = Math.round(this.enemy.str * tier.strMult);
+        }
+
+        if (options.baseStats) {
+            const e = this.enemy;
+            const b = options.baseStats;
+            e.hp = e.maxHp = b.hp;
+            e.str = b.str;
+            e.agility = b.agility;
+            e.xp = b.xp;
+            e.gp = b.gp;
         }
 
         // Paragon content: the foe grows exactly as a hero of that level does
@@ -445,6 +462,13 @@ Thy gold increases by ${result.gold}.`;
                 if (name) {
                     lines.push(`Thou foundest ${name}!`);
                 }
+            }
+        }
+        if (typeof game.workshop?.onVictory === 'function') {
+            const extra = game.workshop.onVictory(o);
+            lines.push(...extra.lines);
+            if (extra.next) {
+                this.nextFight = extra.next;
             }
         }
         if (o.finalBoss) {

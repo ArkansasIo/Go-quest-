@@ -1,0 +1,122 @@
+# Rifts, the forge, boonstones, professions and world bosses
+
+The rules are in `src/app/dw/aelmoor/`:
+* `crafting.ts`: professions and recipes
+* `forge.ts`: tempering, masterworking and salvage
+* `boonstones.ts`
+* `rifts.ts`
+* `worldBosses.ts`
+
+`src/app/dw/Workshop.ts` connects them to the game, and `src/app/dw/WorkshopMenus.ts` holds
+the menus. Everything is saved on the story as `workshop`. Professions keep using the
+existing skill, perk and material data, so skill earned earlier carries over.
+
+Where to find things:
+* **ADVENTURER (H) > CRAFTING:** PROFESSIONS, FORGE, RUNE FORGE, BOONSTONES, MATERIALS and SUPPLIES.
+* **ADVENTURER > WORLD & TRAVEL > INSTANCES & BOSSES:** RIFTS and WORLD BOSSES.
+* **The Gatehall:** the **Riftkeeper** (south-west) opens rifts. The **Forgemaster** (south-east)
+  offers every forge service and teaches professions.
+
+## Professions: 8 primary, 3 gathering
+
+A hero may know **two primary professions** at a time. Learn them from a trainer in any town,
+in a village or at the Gatehall. Unlearning one loses its skill. The three gathering
+professions are open to everyone. Skill runs from 1 to 720 and rises through crafting and
+lessons. Each profession keeps its perk tree.
+
+| Primary profession | Makes |
+|---|---|
+| Weaponsmithing | Weapons in tiers I-X, and Starsteel Ingots |
+| Armorsmithing | Plate and chain helms, body armour, gauntlets, greaves and shields; Starsteel Ingots |
+| Leatherworking | Leather armour, armour kits |
+| Tailoring | Cloth armour, cloaks and belts, bandages, ward shawls |
+| Alchemy | Elixirs, rune oil, feasts |
+| Enchanting | Enchants the worn weapon, armour or jewellery. Disenchants spare gear into relic dust |
+| Jewelcrafting | Cut gems, rings and amulets |
+| Runecarving | Runes, boonstones (from rift shards), lucky charms |
+
+| Gathering profession | Yields |
+|---|---|
+| Mining | Ore, sometimes relic shards |
+| Herbalism | Herbs, sometimes flax (cloth) |
+| Skinning | Hides, sometimes monster parts |
+
+**Recipe tiers:** each recipe comes in tiers I-X, one per material tier. Tier I starts at
+skill 1 and tier X at skill 670. Crafted gear is gear tier 1-12, picked at random from the
+matching pieces.
+
+**Where materials come from:**
+* Gathering works in the wilds and needs a few steps' walk between attempts.
+* Ordinary battles also drop cloth, wood and relic dust.
+* Salvaging gear gives materials back.
+* Rift shards come from rifts.
+* Arch embers come from arch-bosses and rift guardians.
+
+## The forge
+
+* **Temper:** adds an affix to a worn piece.
+  * Slots: weapons have 2 temper slots; every other piece has 1.
+  * Tries: each piece allows 5 tempers in total. A new temper and a reroll each use one.
+  * Cost: 3 ore of the chosen tier (I-X) plus gold. The ore tier sets how strong the affix can roll.
+  * Weapon tempers: Brutality, Precision, Ruin, Bloodthirst, Alacrity, and five elements.
+  * Armour tempers: Bulwark, Vigor, Evasion, Bastion, Spikes, Warding.
+  * Jewellery tempers: Fortune, Prosperity, Insight, Mending, Keenness, Vitality.
+* **Masterwork:** raises a piece from rank 0 to 12.
+  * Each rank adds 5% of the piece's base power or defense, and makes its tempers and enchant
+    5% stronger.
+  * Ranks 4, 8 and 12 add a further 25%. Affixes are 2.35x as strong at rank 12.
+  * Every rank costs rift shards and gold. Ranks 5-12 also need Starsteel Ingots, and ranks
+    9-12 also need an Arch Ember.
+* **Salvage:** breaks spare armory gear into materials of its tier. Set and legendary pieces
+  also give rift shards. Enchanters can **disenchant** instead, for relic dust.
+
+## Rune Forge and boonstones
+
+The Rune Forge offers rune carving (runecarvers only), the existing gem and rune sockets and
+fusing, and **boonstones**.
+
+* **The stones:** there are 12 boons, each at ranks I-V:
+  * Hearth (HP), Ember (damage), Hawk (crit), Ruin (crit damage), Bulwark (resist), Leech, Gale (haste)
+  * Shade (dodge), Aegis (block), Thorn, Fortune (magic find), Sage (XP)
+* **Slots:** a hero has 3 boonstone slots, opening at levels 30, 150 and 400.
+* **Fusing:** three identical stones fuse into one of the next rank.
+* **Sources:** rift guardians, zone bosses and arch-bosses drop boonstones. Runecarvers inscribe them.
+
+## Rifts
+
+The Riftkeeper opens a **rift** at the hero's level.
+* **Floors and theme:** a rift has three floors, themed by one of the 14 biomes.
+* **Progress:** every monster beaten adds 8-14% progress.
+* **Guardian:** at 100% the rift guardian attacks. It is the biome's arch-boss, or an echo of it.
+* **Rewards:** beating the guardian pays rift shards, gear and a **keystone**. It may also drop
+  a boonstone or an arch ember. The hero then returns to the Gatehall.
+
+A **greater rift** costs a keystone and runs at a chosen tier from 1 to 150.
+* **Level:** tier 1 is content level 15, and each tier adds 5, so tier 142 is level 720.
+  Tiers past that make monsters stronger again.
+* **Time:** greater rifts are timed at 700 steps. The time left when the guardian falls raises
+  the highest tier the hero can open:
+  * more than half left: +3
+  * more than a quarter left: +2
+  * otherwise: +1
+* **Failure:** if time runs out, the rift collapses with no reward. Every guardian also drops a
+  new keystone.
+
+## World bosses
+
+* **Zone bosses:** each of the 90 overworld zones has a zone boss, made from a biome monster's
+  art and named for its zone.
+  * It stands in the zone until beaten and returns each in-game day.
+  * After the first kill it fights at the hero's level (when that is higher), with paragon
+    scaling, so every zone stays worth a visit.
+  * Drops: ore, hides, rift shards, sometimes a boonstone, and gear.
+* **Arch-bosses:** each of the 14 biomes has an arch-boss, for example the Greenwood Ancient,
+  the Rime Sovereign and the Gloom Herald.
+  * It wakes in the biome's highest zone once every zone boss of that biome has fallen.
+  * The badlands, coast and crystal biomes have no overworld zones. Their arch-bosses are the
+    guardians of rifts of their biome.
+  * Drops: arch embers, a boonstone and two pieces of gear.
+
+Bosses borrow only a monster's art. Their stats come from their level (`bossBaseStats`),
+plus a boss multiplier and the paragon factor. Players can check progress in
+ADVENTURE > WORLD BOSSES.

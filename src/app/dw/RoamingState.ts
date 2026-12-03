@@ -908,6 +908,13 @@ export class RoamingState extends BaseState {
         this.setSubstate('EXT_MENU');
     }
 
+    /** The Riftkeeper's and Forgemaster's menus. */
+    openWorkshopMenu(kind: 'rift' | 'forge') {
+        const menus = this.extMenus.workshopMenus;
+        this.extMenu = new ExtMenu(this.game, kind === 'rift' ? menus.riftRoot() : menus.forgeRoot());
+        this.setSubstate('EXT_MENU');
+    }
+
     /** A lantern shrine on the overworld: heal, light it, record progress. */
     onShrine(region: string, name: string) {
         const game = this.game;

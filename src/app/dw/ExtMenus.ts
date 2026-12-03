@@ -4,6 +4,7 @@
  */
 import { DwGame } from './DwGame';
 import { HERB } from './Item';
+import { WorkshopMenus } from './WorkshopMenus';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
 import { BOSSES, BOSS_CATEGORIES, bossCompletion, bossRank } from './systems/bosses';
@@ -19,8 +20,8 @@ import {
     AFFIX_COUNT, QUALITIES } from './systems/gear';
 import { JOBS, RACES, availableAbilities, getJob, getRace, isTown, supportLevel, SUPPORT_UNLOCK_LEVEL } from './systems/jobs';
 import {
-    PROFESSIONS, SUPPLIES, SupplyId, canBuyPerk, getMaterial, lessonCost, perkPointsForSkill, perkTree,
-    pointsSpent, recipesFor, resetPerks, buyPerk, hasMaterials,
+    PROFESSIONS, SUPPLIES, SupplyId, canBuyPerk, perkPointsForSkill, perkTree,
+    pointsSpent, resetPerks, buyPerk,
 } from './systems/professions';
 import {
     LEVEL_TIERS, MAX_LEVEL, MasteryStat, levelProgress, masteryPointsForLevel, paragonGrowth, paragonRank, statsForLevel, tierForLevel, xpForLevel,
@@ -60,7 +61,12 @@ const pad = (text: string, width: number): string => text.length >= width ? text
 
 export class ExtMenus {
 
-    constructor(private readonly game: DwGame) {}
+    /** Professions, forge, rune forge, boonstones, rifts and world bosses. */
+    readonly workshopMenus: WorkshopMenus;
+
+    constructor(private readonly game: DwGame) {
+        this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
+    }
 
     private get ext(): Extended {
         return this.game.ext;
@@ -96,10 +102,7 @@ export class ExtMenus {
                 item('QUESTS & JOURNAL', () => this.journalMenu()),
                 item('CRAFTING', () => () => ({
                     title: 'CRAFTING',
-                    items: [
-                        item('PROFESSIONS', () => this.professionsMenu()),
-                        item('SUPPLIES', () => this.suppliesMenu()),
-                    ],
+                    items: [ ...this.workshopMenus.craftingRoot()().items, item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
                 item('SOCIAL & COMPANIONS', () => this.companionMenu()),
                 item('SEASON & EVENTS', () => this.seasonMenu()),
@@ -318,10 +321,7 @@ export class ExtMenus {
                 item('ADVENTURE', () => this.adventureMenu()),
                 item('CRAFT', () => () => ({
                     title: 'CRAFT',
-                    items: [
-                        item('PROFESSIONS', () => this.professionsMenu()),
-                        item('SUPPLIES', () => this.suppliesMenu()),
-                    ],
+                    items: [ ...this.workshopMenus.craftingRoot()().items, item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
                 item('SOCIAL', () => this.companionMenu()),
                 item('JOURNAL', () => this.journalMenu()),
@@ -479,6 +479,8 @@ export class ExtMenus {
                 items.push(item(`CONTINUE: ${enc?.label ?? ''}`.substring(0, 30), () => this.startRunFight()));
                 items.push(item('ABANDON RUN', () => info(undefined, this.ext.abandonRun())));
             }
+            items.push(item('RIFTS', () => this.workshopMenus.riftRoot()));
+            items.push(item('WORLD BOSSES', () => this.workshopMenus.bossesRoot()));
             (Object.keys(INSTANCE_COUNTS) as InstanceKind[]).forEach((kind) => {
                 items.push(item(`${kind.toUpperCase()}S (${INSTANCE_COUNTS[kind]})`, () => this.instanceList(kind)));
             });
@@ -721,76 +723,7 @@ export class ExtMenus {
 
     // ---- Professions ----
 
-    private professionsMenu(): MenuNodeFactory {
-        return () => ({
-            title: 'PROFESSIONS',
-            items: PROFESSIONS.map((p) => item(`${pad(p.name, 15)}${this.ext.profession(p.id).skill}`, () => this.professionMenu(p.id))),
-        });
-    }
-
-    private professionMenu(profId: string): MenuNodeFactory {
-        return () => {
-            const prof = PROFESSIONS.find((p) => p.id === profId)!;
-            const state = this.ext.profession(profId);
-            const items: MenuItem[] = [];
-            if (prof.kind === 'gathering') {
-                items.push(item('GATHER HERE', () => this.gather(profId)));
-            } else {
-                items.push(item('CRAFT', () => this.craftMenu(profId)));
-            }
-            items.push(item(`LESSON (${lessonCost(state.skill)}G)`, () => {
-                if (!isTown(this.mapName())) {
-                    return info(undefined, 'Trainers teach only in towns.');
-                }
-                return info(undefined, this.ext.buyLesson(profId, this.game.hero, this.game.party).message);
-            }));
-            items.push(item(`PERKS ${pointsSpent(state.perks)}/${perkPointsForSkill(state.skill)}`, () => this.perkMenu(profId)));
-            items.push(item('MATERIALS', () => this.materialsInfo()));
-            return { title: `${prof.name} ${state.skill}`, items };
-        };
-    }
-
-    private gather(profId: string): MenuInfo {
-        const map = this.mapName();
-        if (isTown(map)) {
-            return info(undefined, 'There is nothing to gather in town.');
-        }
-        if (this.ext.save.stepsSinceGather < GATHER_STEP_COOLDOWN) {
-            return info(undefined, `Thou hast picked this area clean. Walk ${GATHER_STEP_COOLDOWN - this.ext.save.stepsSinceGather} more steps.`);
-        }
-        this.ext.save.stepsSinceGather = 0;
-        return info(undefined, ...this.ext.gatherHere(profId, this.game.hero).lines);
-    }
-
-    private materialsInfo(): MenuInfo {
-        const mats = this.ext.save.materials;
-        const lines = Object.keys(mats).filter((id) => mats[id] > 0).sort().map((id) => {
-            const m = getMaterial(id);
-            return `${m ? m.name : id} x${mats[id]}${m ? ` (${m.family} T${m.tier})` : ''}`;
-        });
-        return info('MATERIALS', ...lines.length ? lines : [ 'Thou hast no materials.' ]);
-    }
-
-    private craftMenu(profId: string): MenuNodeFactory {
-        return () => {
-            const state = this.ext.profession(profId);
-            return {
-                title: 'CRAFT',
-                items: recipesFor(profId).filter((r) => r.skill <= Math.max(1, state.skill) + 60).map((recipe) => item(
-                    `${pad(recipe.name, 20)}${hasMaterials(this.ext.save.materials, recipe) ? 'OK' : '--'}`,
-                    () => {
-                        const mats = recipe.materials.map((m) => `${getMaterial(m.id)?.name ?? m.id} ${this.ext.save.materials[m.id] ?? 0}/${m.count}`);
-                        if (!hasMaterials(this.ext.save.materials, recipe) || state.skill < recipe.skill && recipe.skill > 1) {
-                            return info(recipe.name, `Skill ${recipe.skill}`, ...mats);
-                        }
-                        return info(undefined, ...this.ext.craftRecipe(recipe, this.game.hero).lines);
-                    },
-                    hasMaterials(this.ext.save.materials, recipe) ? 'blue' : undefined)),
-            };
-        };
-    }
-
-    private perkMenu(profId: string): MenuNodeFactory {
+    perkMenu(profId: string): MenuNodeFactory {
         return () => {
             const prof = PROFESSIONS.find((p) => p.id === profId)!;
             const state = this.ext.profession(profId);

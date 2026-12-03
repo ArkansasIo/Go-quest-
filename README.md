@@ -16,6 +16,9 @@ What's in the game, and how the world and content are generated, is described in
   catacombs, forts, ruins, temples, watchtowers, farms and camps
 * 13 towns, 12 region dungeons with a tyrant and Codex page each, 12 lantern shrines, an ending
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace
+* Rifts and timed greater rifts (tiers 1-150), 90 zone bosses and 14 biome arch-bosses
+* WoW-style professions (8 primary, 3 gathering), a forge for tempering, masterworking and
+  salvage, a rune forge, and boonstones ([docs](docs/RIFTS_FORGE_PROFESSIONS.md))
 * The Gatehall's 90 instances (30 dungeons, 30 raids, 30 trials) and a 100-floor Tower of Trials
   with 7 ascensions that reach level 720
 * 296 weapons in 23 classes, cloth/leather/chain/plate armour, 15 armour sets, accessories,
