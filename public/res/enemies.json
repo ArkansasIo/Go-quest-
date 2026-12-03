@@ -1501,7 +1501,7 @@
   "name": "Snow Wraith",
   "image": "SnowWraith",
   "damagedImage": "SnowWraith_damaged",
-  "ai": "stopSpellAi",
+  "ai": "frostStalkerAi",
   "dodge": 2,
   "resist": {
    "sleep": 6,
