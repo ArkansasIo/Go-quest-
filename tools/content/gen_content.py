@@ -169,7 +169,7 @@ NEW = [
     ('FrostTroll', 'Frost Troll', 'Golem', 190, 0.6, 1.2, 19, 'tank', 'attackOnly', None),
     ('IceWarden', 'Ice Warden', 'ArmoredKnight', 180, 0.8, 1.2, 20, 'normal', 'riftWardenAi', None),
     ('WinterWyrm', 'Winter Wyrm', 'BlueDragon', 10, 0.4, 1.3, 20, 'normal', 'stormDrakeAi', None),
-    ('SnowWraith', 'Snow Wraith', 'Drollmagi', 190, 0.5, 1.1, 18, 'caster', 'stopSpellAi', None),
+    ('SnowWraith', 'Snow Wraith', 'Drollmagi', 190, 0.5, 1.1, 18, 'caster', 'frostStalkerAi', None),
     ('FrostWolf', 'Frostfang', 'Werewolf', 190, 0.6, 1.25, 18, 'swift', 'attackOnly', None),
     # Verdant Deep (18-22)
     ('JungleOoze', 'Jungle Ooze', 'Slime', 120, 1.3, 0.9, 18, 'tank', 'attackOnly', None),
