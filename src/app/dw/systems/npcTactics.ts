@@ -50,8 +50,11 @@ export const chooseNpcDirection = (input: NpcTacticInput): number | undefined =>
     const { behavior, npc, hero, home, detectionRadius, mapWidth, mapHeight } = input;
     const distance = wrappedDistance(npc, hero, mapWidth, mapHeight);
     if (behavior === 'guard') {
-        return distance <= detectionRadius
-            ? directionToward(npc, hero, mapWidth, mapHeight)
+        if (distance <= detectionRadius) {
+            return distance === 0 ? undefined : directionToward(npc, hero, mapWidth, mapHeight);
+        }
+        return npc.row === home.row && npc.col === home.col
+            ? undefined
             : directionToward(npc, home, mapWidth, mapHeight);
     }
     if (behavior === 'flee' && distance <= detectionRadius) {
