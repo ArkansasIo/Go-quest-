@@ -4,6 +4,11 @@ Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
 ## 1.2.0
 
+* **Gear on the hero:** the map sprite now shows the worn weapon (shaped by weapon family:
+  blades, heavy blades, axes and hammers, polearms, claws, bows, staves), the armour (metal
+  by tier, shoulder plates from tier 6, a crest from tier 10, rarity trim) and the shield.
+* **Menus:** every menu and submenu sizes itself to its longest entry. ENTER opens the
+  ADVENTURER menu while walking and confirms in menus and dialogs, alongside Z.
 * **Combat modes:** turn-based or real-time (active time battle), with gauges driven by
   agility and haste, three speeds and auto-battle.
 * **Stances:** Balanced, Aggressive and Defensive.

@@ -1,4 +1,5 @@
 import { SpriteSheet, TiledLayer, TiledObject, Utils } from 'gtp';
+import { Facing, WornLook, paintGear } from './heroGear';
 import { RoamingEntity,RoamingEntityArgs } from './RoamingEntity';
 import { Hero } from './Hero';
 import { Direction } from './Direction';
@@ -157,8 +158,28 @@ export class PartyMember extends RoamingEntity {
         const x: number = (this.game.canvas.width - tileSize) / 2;
         const y: number = (this.game.canvas.height - tileSize) / 2;
         const spriteSheet: SpriteSheet = this.game.assets.get('hero');
+        // weapon, armour and shield drawn over (or behind) the hero sprite
+        const facing: Facing = this.direction === Direction.NORTH ? 'north' : this.direction === Direction.EAST ? 'east' :
+            this.direction === Direction.WEST ? 'west' : 'south';
+        const look = this.wornLook();
+        paintGear(ctx, x, y, tileSize, look, facing, Hero.stepInc, true);
         spriteSheet.drawSprite(ctx, x, y, ssRow, ssCol);
+        paintGear(ctx, x, y, tileSize, look, facing, Hero.stepInc, false);
 
+    }
+
+    /** What the hero visibly wears, for the paper-doll overlay. */
+    wornLook(): WornLook {
+        const rarity = (slot: 'weapon' | 'armor' | 'shield') =>
+            typeof this.game.wornRarityOf === 'function' ? this.game.wornRarityOf(slot) : 2;
+        return {
+            weaponClass: this.weapon?.weaponClass,
+            weaponRarity: this.weapon ? rarity('weapon') : undefined,
+            armorTier: this.armor ? Math.max(1, this.armor.tier) : undefined,
+            armorRarity: this.armor ? rarity('armor') : undefined,
+            shield: !!this.shield,
+            shieldRarity: this.shield ? rarity('shield') : undefined,
+        };
     }
 
     override handlePostMove() {
