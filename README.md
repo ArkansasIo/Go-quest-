@@ -1,5 +1,36 @@
 
-# DragonWarriorJS - A recreation of Dragon Warrior for the NES in TypeScript
+# Lanterns of Aelmoor
+
+An original fantasy RPG in TypeScript, built on DragonWarriorJS (a recreation of Dragon
+Warrior for the NES). Recover the twelve pages of the Ember Codex across twelve regions,
+then end the long night in Duskmoor.
+
+**Play:** https://arkansasio.github.io/Go-quest-/
+
+What's in the game, and how the world and content are generated, is described in
+[docs/AELMOOR_WORLD.md](docs/AELMOOR_WORLD.md). Highlights:
+
+* A 200x160 overworld: 6 kingdoms, 12 regions, 90 zones, 270 sub-zones, 14 biomes, and a world
+  map (M) with region, kingdom and zone views
+* 178 enterable places across the zones: villages, towns, towers, caves, mines, crypts,
+  catacombs, forts, ruins, temples, watchtowers, farms and camps
+* 13 towns, 12 region dungeons with a tyrant and Codex page each, 12 lantern shrines, an ending
+* Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace
+* The Gatehall's 90 instances (30 dungeons, 30 raids, 30 trials) and a 100-floor Tower of Trials
+  with 7 ascensions that reach level 720
+* 296 weapons in 23 classes, cloth/leather/chain/plate armour, 15 armour sets, accessories,
+  and a 12-slot equipment screen
+* 104 monsters, 12 spells learned by level, battle backdrops per biome
+* 60 skill cores with fusion, weapon mastery for all 23 classes, a day/night cycle with weather,
+  6 nightly field bosses, daily contracts and a bestiary with collection bonuses
+* Original tiles, character sprites, backdrops, chiptune soundtrack and sound effects, all
+  regenerable from `tools/`
+* Character creation (name, 15 races, 16 starting classes, 8 looks), 5 save slots, and a title
+  menu with Continue / New Game / Load Game / Delete Game
+* Rebindable hotkeys (K)
+
+## The original DragonWarriorJS
+
 ![Build](https://github.com/bobbylight/DragonWarriorJS/actions/workflows/build.yml/badge.svg)
 ![CodeQL](https://github.com/bobbylight/DragonWarriorJS/actions/workflows/codeql-analysis.yml/badge.svg)
 

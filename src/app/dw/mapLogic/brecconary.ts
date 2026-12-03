@@ -5,7 +5,7 @@ import { NpcText } from './MapLogic';
 const talks: NpcTextGeneratorMap = {
 
     greeter: (game: DwGame): NpcText => {
-        return 'Thou art most welcome in Brecconary.';
+        return 'Thou art most welcome in Elderwood.';
     },
 
     oldman1: (game: DwGame): NpcText => {

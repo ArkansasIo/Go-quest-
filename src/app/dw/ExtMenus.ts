@@ -22,7 +22,10 @@ import {
     PROFESSIONS, SUPPLIES, SupplyId, canBuyPerk, getMaterial, lessonCost, perkPointsForSkill, perkTree,
     pointsSpent, recipesFor, resetPerks, buyPerk, hasMaterials,
 } from './systems/professions';
-import { MasteryStat, paragonRank, xpToNextLevel } from './systems/progression';
+import {
+    LEVEL_TIERS, MAX_LEVEL, MasteryStat, levelProgress, masteryPointsForLevel, paragonGrowth, paragonRank, statsForLevel, tierForLevel, xpForLevel,
+    xpToNextLevel,
+} from './systems/progression';
 import {
     JOURNEY, PASS_TIERS, chapterComplete, claimChapter, claimEventCache, claimWeekly, monthlyEvent, passTier,
     passTierReward, refreshSeason, seasonFor, seasonRank, weeklyProgress, weeklyQuests,
@@ -44,6 +47,12 @@ import { EFFECTS } from './systems/effects';
 export const GATHER_STEP_COOLDOWN = 12;
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
+
+/** A 16-cell text bar for 0-1 progress. */
+const progressBar = (fraction: number): string => {
+    const filled = Math.round(Math.max(0, Math.min(1, fraction)) * 16);
+    return `[${'#'.repeat(filled)}${'.'.repeat(16 - filled)}] ${Math.floor(fraction * 100)}%`;
+};
 
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
 
@@ -95,6 +104,10 @@ export class ExtMenus {
                 item('SOCIAL & COMPANIONS', () => this.companionMenu()),
                 item('SEASON & EVENTS', () => this.seasonMenu()),
                 item('MORE SYSTEMS', () => this.moreRoot()),
+                item('CONTROLS & KEYS', () => {
+                    (this.game.state as unknown as { showControls?: () => void }).showControls?.();
+                    return 'close';
+                }),
             ],
         });
     }
@@ -325,6 +338,7 @@ export class ExtMenus {
             title: 'CHARACTER',
             items: [
                 item('PROFILE', () => this.heroInfo()),
+                item(`LEVEL ${this.game.hero.level}/${MAX_LEVEL}`, () => this.levelMenu()),
                 item('ATTRIBUTES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
                 item('SUBCLASS', () => this.subclassMenu()),
@@ -397,7 +411,7 @@ export class ExtMenus {
                 item(`GEAR TIERS (${GEAR_TIERS.length})`, () => info('GEAR TIERS', GEAR_TIERS.map((t, i) => `${i + 1}.${t}`).join('  '))),
                 item('RARITY (1-9)', () => info('RARITY', ...QUALITIES.map((q, i) => `${i + 1}. ${q}: ${AFFIX_COUNT[q]} affixes`))),
                 item('ITEMS', () => info('ITEMS', ...ITEM_CATEGORIES.map((c) => `${c.name}: ${c.description}`))),
-                item('SKILL CORES (36)', () => info('SKILL CORES', ...SKILL_CORES.map((c) => `${c.name} (${c.school} T${c.tier}) ${c.skill ? 'SKILL' : describeMods(c.mods ?? {})}`))),
+                item(`SKILL CORES (${SKILL_CORES.length})`, () => info('SKILL CORES', ...SKILL_CORES.map((c) => `${c.name} (${c.school} T${c.tier}) ${c.skill ? 'SKILL' : describeMods(c.mods ?? {})}`))),
                 item('BUFFS & DEBUFFS', () => info('EFFECTS', ...Object.values(EFFECTS).map((e) => `${e.name} (${e.kind}): ${e.description}`))),
                 item('SUBSTATS', () => info('SUBSTATS', ...(Object.keys(SUBSTATS) as (keyof typeof SUBSTATS)[]).map((k) => `${SUBSTATS[k].name}: cap ${SUBSTATS[k].cap}${SUBSTATS[k].unit === '%' ? '%' : ''}`))),
             ],
@@ -533,13 +547,48 @@ export class ExtMenus {
         };
     }
 
+    /** Level 1-720: current tier and progress, then every tier. */
+    private levelMenu(): MenuNodeFactory {
+        return () => {
+            const hero = this.game.hero;
+            const tier = tierForLevel(hero.level);
+            const next = LEVEL_TIERS[tier.tier];
+            const overview = (): MenuInfo => info(`LEVEL ${hero.level}`,
+                `TIER ${tier.tier}/12 ${tier.name.toUpperCase()}`,
+                `LEVELS ${tier.from}-${tier.to}`,
+                tier.text,
+                `EXP ${hero.exp}`,
+                hero.level >= MAX_LEVEL ? 'The highest level in Aelmoor.' : `TO NEXT LEVEL ${xpToNextLevel(hero.level, hero.exp)}`,
+                progressBar(levelProgress(hero.level, hero.exp)),
+                next ? `NEXT TIER AT LV ${next.from}` : 'Every tier is thine.',
+                `GROWTH x${paragonGrowth(hero.level).toFixed(2)}  MASTERY ${masteryPointsForLevel(hero.level)}`);
+            return {
+                title: `LEVEL ${hero.level}/${MAX_LEVEL}`,
+                items: [
+                    item('PROGRESS', overview),
+                    ...LEVEL_TIERS.map((t) => {
+                        const s = statsForLevel(t.to);
+                        const name = t.tier === LEVEL_TIERS.length ? 'LEGEND' : t.name.toUpperCase();
+                        return item(`${hero.level >= t.from ? '*' : ' '}${t.tier} ${name}`,
+                            () => info(`TIER ${t.tier} ${t.name.toUpperCase()}`, `LEVELS ${t.from}-${t.to}`, t.text,
+                                `EXP TO REACH ${xpForLevel(t.from)}`,
+                                `BASE STATS AT LV ${t.to}:`, `STR ${s.strength} AGI ${s.agility}`, `HP ${s.maxHp} MP ${s.maxMp}`,
+                                'Reaching it earns its name as a title.'),
+                            tier.tier === t.tier ? 'blue' : hero.level >= t.from ? 'statIncrease' : undefined);
+                    }),
+                ],
+            };
+        };
+    }
+
     private heroInfo(): MenuInfo {
         const hero = this.game.hero;
         const s = this.ext.save;
         const lines = [
             `${hero.name}${s.title ? ` ${s.title}` : ''}`,
-            `LEVEL ${hero.level}${paragonRank(hero.level) ? ` (PARAGON ${paragonRank(hero.level)})` : ''}`,
+            `LEVEL ${hero.level}/${MAX_LEVEL} ${tierForLevel(hero.level).name.toUpperCase()}${paragonRank(hero.level) ? ` (PARAGON ${paragonRank(hero.level)})` : ''}`,
             `EXP ${hero.exp}  NEXT ${xpToNextLevel(hero.level, hero.exp)}`,
+            progressBar(levelProgress(hero.level, hero.exp)),
             `RACE ${getRace(s.race).name}: ${getRace(s.race).trait}`,
             `JOB ${getJob(s.job).name} LV ${this.ext.jobLevel(s.job)}`,
         ];

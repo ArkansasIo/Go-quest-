@@ -7,7 +7,7 @@ import { Weapon } from './Weapon';
 import { Armor } from './Armor';
 import { Enemy } from './Enemy';
 import { DwGame } from './DwGame';
-import { healSpell, hurtSpell, Spell } from '@/app/dw/Spell';
+import { Spell, spellsForLevel } from '@/app/dw/Spell';
 import { StatMods } from '@/app/dw/systems/stats';
 
 export interface PartyMemberArgs extends RoamingEntityArgs {
@@ -30,7 +30,6 @@ export class PartyMember extends RoamingEntity {
     weapon?: Weapon;
     armor?: Armor;
     shield?: Shield;
-    readonly spells: Spell[];
 
     constructor(game: DwGame, args: PartyMemberArgs) {
 
@@ -47,12 +46,16 @@ export class PartyMember extends RoamingEntity {
         this.mp = args.mp ?? args.maxMp ?? 0;
         this.maxMp = this.mp;
 
-        this.spells = [ healSpell, hurtSpell ];
 
         //BattleEntity.call(this, args); // TODO: Better way to do a mixin?
         //Utils.mixin(RoamingEntityMixin.prototype, this);
         //BattleEntityMixin.call(this);
 
+    }
+
+    /** Spells known at the current level. */
+    get spells(): Spell[] {
+        return spellsForLevel(this.level);
     }
 
     computePhysicalAttackDamage(enemy: Enemy) {
@@ -84,6 +87,9 @@ export class PartyMember extends RoamingEntity {
         }
         if (this.shield) {
             defense += this.shield.defense;
+        }
+        if (typeof this.game.getExtraGearDefense === 'function') {
+            defense += this.game.getExtraGearDefense();
         }
         return defense + Math.round(this.getExtMods().acb ?? 0);
     }
@@ -130,7 +136,7 @@ export class PartyMember extends RoamingEntity {
 
         const tileSize: number = this.game.getTileSize();
 
-        const ssRow = 0;
+        const ssRow = Math.max(0, Math.min(7, this.game.heroLook ?? 0));
         let ssCol = 0;
         switch (this.direction) {
             case Direction.NORTH:
@@ -158,6 +164,9 @@ export class PartyMember extends RoamingEntity {
     override handlePostMove() {
         if (this.game.ext) {
             this.game.ext.save.stepsSinceGather++;
+        }
+        if (typeof this.game.onHeroStep === 'function') {
+            this.game.onHeroStep();
         }
         // If we didn't e.g. move to another map, see if we should fight a monster
         if (!this.possiblyHandleIntersectedObject()) {
@@ -216,7 +225,7 @@ export class PartyMember extends RoamingEntity {
     }
 
     private possiblyStartRandomEncounter() {
-        if (this.game.randomInt(20) === 0) {
+        if (this.game.randomInt(this.game.getEncounterRate?.() ?? 20) === 0) {
             // Riding a mount makes encounters rarer
             const mult = this.game.ext ? this.game.ext.encounterMultiplier() : 1;
             if (mult >= 1 || Math.random() < mult) {

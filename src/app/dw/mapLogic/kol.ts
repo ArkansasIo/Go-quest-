@@ -6,18 +6,18 @@ import { Conversation } from '@/app/dw/Conversation';
 const talks: NpcTextGeneratorMap = {
 
     blue_man_descendant_of_erdrick: (game: DwGame): NpcText => {
-        return 'Art thou the descendant of Erdrick?\nHast thou any proof?';
+        return 'Art thou the heir of the First Bearer?\nHast thou any proof?';
     },
 
     blue_man_middle: (game: DwGame): NpcText => {
         return [
-            'Dreadful is the South Island.',
+            'Dreadful is Duskmoor.',
             'Great strength and skill and wit only will bring thee back from that place.',
         ];
     },
 
     blue_woman_middle: (game: DwGame): NpcText => {
-        return 'Please, save us from the minions of the Dragonlord.';
+        return 'Please, save us from the minions of the Dusk King.';
     },
 
     blue_woman_near_fountain: (game: DwGame): NpcText => {
@@ -36,7 +36,7 @@ const talks: NpcTextGeneratorMap = {
     },
 
     old_man_entrance: (game: DwGame): NpcText => {
-        return 'This is the village of Kol.';
+        return 'This is the village of Kolvane.';
     },
 
     old_man_locked_away: (game: DwGame): NpcText => {
@@ -51,10 +51,10 @@ const talks: NpcTextGeneratorMap = {
                 ],
             },
             {
-                id: 'yesResponse', text: 'Go to the town of Cantlin.', next: Conversation.DONE,
+                id: 'yesResponse', text: 'Go to the town of Silverhaven.', next: Conversation.DONE,
             },
             {
-                id: 'noResponse', text: 'Howard had it, but he went to Rimuldar and never returned.',
+                id: 'noResponse', text: 'Howard had it, but he went to Saltreach and never returned.',
                 next: Conversation.DONE,
             },
         ];
@@ -73,7 +73,7 @@ const talks: NpcTextGeneratorMap = {
         }
 
         return [
-            'Thou thou art as brave as thy ancestor, \\w{hero.name}, thou cannot defeat the great Dragonlord with such weapons.',
+            'Thou thou art as brave as thy ancestor, \\w{hero.name}, thou cannot defeat the great Dusk King with such weapons.',
             'Thou shouldst come here again.',
         ];
     },
@@ -83,11 +83,11 @@ const talks: NpcTextGeneratorMap = {
     },
 
     red_soldier_shop: (game: DwGame): NpcText => {
-        return "East of Hauksness there is a town, 'tis said, where one may purchase weapons of extraordinary quality.";
+        return "East of Barrowgate there is a town, 'tis said, where one may purchase weapons of extraordinary quality.";
     },
 
     southwest_soldier: (game: DwGame): NpcText => {
-        return 'Rimuldar is the place to buy keys.';
+        return 'Saltreach is the place to buy keys.';
     },
 
     tools_merchant: (game: DwGame): NpcText => {
@@ -104,7 +104,7 @@ const talks: NpcTextGeneratorMap = {
             {
                 id: 'makeUserChoose',
                 clear: false,
-                text: 'Hast thou been to the southern island?',
+                text: 'Hast thou been to the Saltreach Coast?',
                 choices: [
                     { text: 'YES', next: 'yesResponse' },
                     { text: 'NO', next: 'noResponse' },
@@ -114,7 +114,7 @@ const talks: NpcTextGeneratorMap = {
                 id: 'yesResponse', text: 'I have heard that powerful enemies live there.', next: Conversation.DONE,
             },
             {
-                id: 'noResponse', text: 'To the south, I believe, there is a town called Rimuldar.',
+                id: 'noResponse', text: 'To the south, I believe, there is a town called Saltreach.',
                 next: Conversation.DONE,
             },
         ];

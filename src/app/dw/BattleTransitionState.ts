@@ -31,7 +31,9 @@ export class BattleTransitionState extends BaseState {
 
         this.state = 0;
         this.tick = 0;
-        this.game.audio.playMusic('MUSIC_BATTLE');
+        // Tyrants, guardians and field bosses get the boss theme
+        const guardian = (this.enteringState as unknown as { isGuardianBattle?: () => boolean }).isGuardianBattle?.() ?? false;
+        this.game.audio.playMusic(guardian ? 'MUSIC_BOSS' : 'MUSIC_BATTLE');
 
     }
 

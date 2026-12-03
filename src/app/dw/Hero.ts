@@ -18,7 +18,15 @@ export class Hero extends PartyMember {
             const newRow: number = parseInt(getProperty(obj, 'row'), 10);
             const newCol: number = parseInt(getProperty(obj, 'col'), 10);
             const newDir: number = Direction.fromString(getProperty(obj, 'dir', 'SOUTH'));
-            this.game.loadMap(getProperty(obj, 'map'), newRow, newCol, newDir);
+            const target: string = getProperty(obj, 'map');
+            if (this.game.getMap().name === 'overworld' && this.game.isGeneratedMap(target)) {
+                // Overworld entrances to generated maps arrive at the map's own entry point
+                this.game.loadMapAtEntry(target);
+            } else {
+                this.game.loadMap(target, newRow, newCol, newDir);
+            }
+        } else if ('shrine' === obj.type) {
+            this.game.enterShrine(getProperty(obj, 'region', ''), obj.name);
         } else if ('insideOutside' === obj.type) {
             this.game.setInsideOutside(getProperty(obj, 'inside') === 'true');
         }

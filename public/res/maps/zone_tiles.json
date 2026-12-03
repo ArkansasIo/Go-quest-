@@ -1,0 +1,15 @@
+{
+ "columns": 4,
+ "image": "../zone_colors.png",
+ "imageheight": 50,
+ "imagewidth": 67,
+ "margin": 0,
+ "name": "zones",
+ "spacing": 1,
+ "tilecount": 12,
+ "tiledversion": "1.11.2",
+ "tileheight": 16,
+ "tilewidth": 16,
+ "type": "tileset",
+ "version": "1.11"
+}

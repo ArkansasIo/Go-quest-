@@ -1,0 +1,330 @@
+"""
+Generates the original Lanterns of Aelmoor soundtrack and sound effects (chiptune style):
+two pulse channels, a triangle bass and a noise drum channel, rendered with numpy and
+encoded to OGG with ffmpeg into public/res/audio/.
+
+Every track is composed from seeded motifs over a chord progression (A A' B A form), so
+re-running the script gives the same music.
+
+Run:  python3 tools/audio/gen_audio.py
+"""
+import os
+import random
+import subprocess
+import tempfile
+import wave
+
+import numpy as np
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+OUT = os.path.join(ROOT, 'public', 'res', 'audio')
+SR = 22050
+
+# ------------------------------------------------------------------ synthesis
+
+
+def note_freq(midi):
+    return 440.0 * 2 ** ((midi - 69) / 12)
+
+
+def pulse(freq, dur, duty=0.5, vol=0.25):
+    n = int(SR * dur)
+    if freq <= 0 or n <= 0:
+        return np.zeros(n)
+    t = np.arange(n) / SR
+    phase = (t * freq) % 1.0
+    wave_ = np.where(phase < duty, 1.0, -1.0)
+    return wave_ * vol * envelope(n, attack=0.005, release=min(0.06, dur * 0.4), sustain=0.75)
+
+
+def triangle(freq, dur, vol=0.35):
+    n = int(SR * dur)
+    if freq <= 0 or n <= 0:
+        return np.zeros(n)
+    t = np.arange(n) / SR
+    phase = (t * freq) % 1.0
+    wave_ = 4 * np.abs(phase - 0.5) - 1
+    # quantise like a 4-bit triangle
+    wave_ = np.round(wave_ * 8) / 8
+    return wave_ * vol * envelope(n, attack=0.002, release=min(0.03, dur * 0.3), sustain=1.0)
+
+
+def noise(dur, vol=0.2, decay=30.0, seed=0):
+    n = int(SR * dur)
+    rng = np.random.default_rng(seed)
+    t = np.arange(n) / SR
+    return rng.uniform(-1, 1, n) * vol * np.exp(-t * decay)
+
+
+def envelope(n, attack=0.01, release=0.05, sustain=0.8):
+    env = np.full(n, sustain)
+    a = max(1, int(SR * attack))
+    r = max(1, int(SR * release))
+    env[:a] = np.linspace(0, 1, a) if a < n else 1
+    if a < n:
+        decay_len = min(n - a, int(SR * 0.05))
+        env[a:a + decay_len] = np.linspace(1, sustain, decay_len)
+    if r < n:
+        env[-r:] *= np.linspace(1, 0, r)
+    return env
+
+
+def mix_into(buf, sig, start):
+    end = min(len(buf), start + len(sig))
+    if start < len(buf):
+        buf[start:end] += sig[:end - start]
+
+
+# ------------------------------------------------------------------ composition
+
+SCALES = {
+    'major': [0, 2, 4, 5, 7, 9, 11],
+    'minor': [0, 2, 3, 5, 7, 8, 10],
+    'dorian': [0, 2, 3, 5, 7, 9, 10],
+    'mixolydian': [0, 2, 4, 5, 7, 9, 10],
+    'phrygian': [0, 1, 3, 5, 7, 8, 10],
+    'harmonic': [0, 2, 3, 5, 7, 8, 11],
+    'lydian': [0, 2, 4, 6, 7, 9, 11],
+}
+
+
+def degree_to_midi(root, scale, degree):
+    steps = SCALES[scale]
+    octave, idx = divmod(degree, len(steps))
+    return root + 12 * octave + steps[idx]
+
+
+RHYTHMS = {
+    'march': [[1, 0.5, 0.5, 1, 1], [0.5, 0.5, 0.5, 0.5, 1, 1], [1.5, 0.5, 1, 1], [2, 1, 1]],
+    'flow': [[1, 1, 1, 1], [1.5, 0.5, 1, 1], [2, 1, 1], [1, 1, 2]],
+    'lively': [[0.5, 0.5, 1, 0.5, 0.5, 1], [0.5, 0.5, 0.5, 0.5, 1, 1], [1, 0.5, 0.5, 1, 1]],
+    'slow': [[2, 2], [3, 1], [1, 1, 2], [4]],
+    'battle': [[0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1], [0.25, 0.25, 0.5, 0.5, 0.5, 1, 1], [0.5, 0.5, 1, 0.5, 0.5, 1]],
+}
+
+
+def make_motif(rng, rhythm_set, chord_degree, length_beats=4):
+    """A one-bar motif: (beats, degree offset) pairs walking around chord tones."""
+    rhythm = rng.choice(RHYTHMS[rhythm_set])
+    notes = []
+    deg = chord_degree + rng.choice([0, 2, 4])
+    for beats in rhythm:
+        notes.append((beats, deg))
+        step = rng.choice([-2, -1, -1, 1, 1, 2, 0, 3, -3])
+        deg = max(chord_degree - 3, min(chord_degree + 9, deg + step))
+    return notes
+
+
+def compose(spec):
+    """Renders one track from a spec dict. Returns a float numpy array."""
+    rng = random.Random(spec['name'])
+    bpm = spec['bpm']
+    beat = 60 / bpm
+    root = spec['root']
+    scale = spec['scale']
+    prog = spec['progression']  # chord degrees per bar
+    bars_per_section = len(prog)
+    form = spec.get('form', ['A', 'A2', 'B', 'A'])
+    rhythm_set = spec['rhythm']
+    motifs = {
+        'A': [make_motif(rng, rhythm_set, d) for d in prog],
+        'B': [make_motif(rng, rhythm_set, d + 2) for d in prog],
+    }
+    motifs['A2'] = [m if i % 2 == 0 else make_motif(rng, rhythm_set, prog[i]) for i, m in enumerate(motifs['A'])]
+    total_bars = bars_per_section * len(form)
+    total = int(SR * beat * 4 * total_bars) + SR // 4
+    lead = np.zeros(total)
+    harm = np.zeros(total)
+    bass = np.zeros(total)
+    drums = np.zeros(total)
+    duty = spec.get('duty', 0.25)
+    lead_vol = spec.get('lead_vol', 0.16)
+    t = 0.0
+    for section in form:
+        section_motifs = motifs[section]
+        for bar, chord in enumerate(prog):
+            bar_start = t
+            # melody
+            pos = bar_start
+            for beats, deg in section_motifs[bar]:
+                midi = degree_to_midi(root + 12, scale, deg)
+                dur = beats * beat
+                mix_into(lead, pulse(note_freq(midi), dur * 0.92, duty, lead_vol), int(pos * SR))
+                pos += dur
+            # harmony: chord pads (arpeggio or sustained)
+            chord_notes = [degree_to_midi(root, scale, chord + k) for k in (0, 2, 4)]
+            if spec.get('arp', True):
+                step = beat / 2
+                for i in range(8):
+                    n = chord_notes[i % 3] + (12 if i % 6 >= 3 else 0)
+                    mix_into(harm, pulse(note_freq(n), step * 0.8, 0.5, spec.get('harm_vol', 0.06)), int((bar_start + i * step) * SR))
+            else:
+                for n in chord_notes:
+                    mix_into(harm, pulse(note_freq(n), beat * 4 * 0.95, 0.5, spec.get('harm_vol', 0.035)), int(bar_start * SR))
+            # bass
+            bass_root = degree_to_midi(root - 12, scale, chord)
+            pattern = spec.get('bass', 'root')
+            if pattern == 'walk':
+                for i, off in enumerate((0, 2, 4, 2)):
+                    mix_into(bass, triangle(note_freq(degree_to_midi(root - 12, scale, chord + off)), beat * 0.9), int((bar_start + i * beat) * SR))
+            elif pattern == 'pulse':
+                for i in range(8):
+                    n = bass_root + (12 if i % 2 else 0)
+                    mix_into(bass, triangle(note_freq(n), beat / 2 * 0.85), int((bar_start + i * beat / 2) * SR))
+            else:
+                mix_into(bass, triangle(note_freq(bass_root), beat * 2 * 0.95), int(bar_start * SR))
+                mix_into(bass, triangle(note_freq(bass_root + 7), beat * 2 * 0.95), int((bar_start + 2 * beat) * SR))
+            # drums
+            drum = spec.get('drums')
+            if drum:
+                for i in range(8):
+                    at = int((bar_start + i * beat / 2) * SR)
+                    if drum == 'battle':
+                        mix_into(drums, noise(0.06, 0.12, 60, i), at)
+                        if i % 4 == 0:
+                            mix_into(drums, noise(0.12, 0.2, 18, 100 + i), at)
+                    elif drum == 'march':
+                        if i % 2 == 0:
+                            mix_into(drums, noise(0.08, 0.13 if i % 4 == 0 else 0.07, 40, i), at)
+                    elif drum == 'soft' and i % 4 == 2:
+                        mix_into(drums, noise(0.05, 0.05, 70, i), at)
+            t += beat * 4
+    out = lead + harm + bass + drums
+    peak = np.max(np.abs(out)) or 1
+    return out / peak * 0.85
+
+
+TRACKS = [
+    dict(name='title', file='title', bpm=84, root=57, scale='dorian', progression=[0, 5, 3, 4, 0, 5, 6, 4],
+         rhythm='slow', arp=False, bass='root', duty=0.5, lead_vol=0.2, form=['A', 'B', 'A']),
+    dict(name='lanternhold', file='castle', bpm=96, root=60, scale='major', progression=[0, 3, 4, 0, 5, 3, 1, 4],
+         rhythm='march', bass='walk', drums='march'),
+    dict(name='lanternhold_lower', file='castle_lower', bpm=88, root=55, scale='mixolydian', progression=[0, 6, 3, 4],
+         rhythm='flow', bass='root'),
+    dict(name='village', file='town', bpm=108, root=62, scale='major', progression=[0, 4, 5, 3, 0, 4, 3, 4],
+         rhythm='lively', bass='walk', drums='soft'),
+    dict(name='heartland', file='overworld', bpm=112, root=60, scale='major', progression=[0, 5, 3, 4, 0, 5, 1, 4],
+         rhythm='march', bass='pulse', drums='march'),
+    dict(name='southreach', file='overworld_south', bpm=100, root=62, scale='dorian', progression=[0, 3, 6, 4, 0, 3, 4, 4],
+         rhythm='flow', bass='walk', drums='soft'),
+    dict(name='eastmarch', file='overworld_east', bpm=104, root=57, scale='minor', progression=[0, 5, 2, 6, 0, 3, 4, 4],
+         rhythm='march', bass='pulse', drums='march'),
+    dict(name='duskmoor', file='overworld_dusk', bpm=76, root=52, scale='phrygian', progression=[0, 1, 0, 6, 0, 1, 4, 0],
+         rhythm='slow', arp=False, bass='root', duty=0.125),
+    dict(name='dungeon', file='dungeon', bpm=80, root=50, scale='harmonic', progression=[0, 5, 0, 4, 0, 5, 6, 4],
+         rhythm='slow', bass='root', arp=True, harm_vol=0.04, duty=0.125),
+    dict(name='battle', file='battle', bpm=152, root=57, scale='harmonic', progression=[0, 0, 5, 4, 0, 0, 6, 4],
+         rhythm='battle', bass='pulse', drums='battle', lead_vol=0.15, form=['A', 'A2', 'B', 'A']),
+    dict(name='boss', file='boss', bpm=160, root=52, scale='phrygian', progression=[0, 1, 0, 6, 5, 1, 4, 4],
+         rhythm='battle', bass='pulse', drums='battle', lead_vol=0.15, duty=0.5),
+]
+
+
+def jingle(notes, bpm, duty=0.25, bass=True):
+    """notes: list of (beats, midi or None)."""
+    beat = 60 / bpm
+    total = int(SR * beat * sum(b for b, _ in notes)) + SR // 2
+    buf = np.zeros(total)
+    pos = 0.0
+    for beats, midi in notes:
+        if midi:
+            mix_into(buf, pulse(note_freq(midi), beats * beat * 0.95, duty, 0.22), int(pos * SR))
+            mix_into(buf, pulse(note_freq(midi - 12 + 7), beats * beat * 0.95, 0.5, 0.06), int(pos * SR))
+            if bass:
+                mix_into(buf, triangle(note_freq(midi - 24), beats * beat * 0.95, 0.3), int(pos * SR))
+        pos += beats * beat
+    peak = np.max(np.abs(buf)) or 1
+    return buf / peak * 0.85
+
+
+JINGLES = {
+    'victory': jingle([(0.5, 72), (0.5, 76), (0.5, 79), (1, 84), (0.5, 79), (2, 84)], 140),
+    'dead': jingle([(1, 64), (1, 63), (1, 62), (1, 61), (3, 57)], 72, duty=0.5),
+    'overnight': jingle([(1, 67), (1, 72), (1, 71), (1, 67), (1, 69), (1, 65), (3, 67)], 96, duty=0.5),
+    'special_item': jingle([(0.25, 72), (0.25, 74), (0.25, 76), (0.25, 77), (0.25, 79), (0.25, 81), (0.25, 83), (1.5, 84)], 150),
+}
+
+# ------------------------------------------------------------------ sound effects
+
+
+def sweep(f0, f1, dur, duty=0.5, vol=0.3, kind='pulse'):
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    freq = np.linspace(f0, f1, n)
+    phase = np.cumsum(freq) / SR % 1.0
+    if kind == 'tri':
+        w = 4 * np.abs(phase - 0.5) - 1
+    else:
+        w = np.where(phase < duty, 1.0, -1.0)
+    return w * vol * np.linspace(1, 0.1, n)
+
+
+def seq(*parts):
+    return np.concatenate(parts)
+
+
+SFX = {
+    'menu': pulse(note_freq(84), 0.05, 0.5, 0.3),
+    'confirmation': seq(pulse(note_freq(79), 0.06, 0.5, 0.3), pulse(note_freq(86), 0.1, 0.5, 0.3)),
+    'talk': pulse(note_freq(76), 0.03, 0.25, 0.2),
+    'bump': sweep(140, 90, 0.08, 0.5, 0.35),
+    'stairs': seq(*[pulse(note_freq(60 + i * 3), 0.05, 0.5, 0.25) for i in range(6)]),
+    'run': seq(*[pulse(note_freq(80 - i * 3), 0.04, 0.5, 0.25) for i in range(8)]),
+    'door': seq(noise(0.08, 0.3, 25, 1), sweep(200, 120, 0.15, 0.5, 0.25)),
+    'openChest': seq(pulse(note_freq(72), 0.08, 0.5, 0.3), pulse(note_freq(76), 0.08, 0.5, 0.3),
+                     pulse(note_freq(79), 0.08, 0.5, 0.3), pulse(note_freq(84), 0.25, 0.5, 0.3)),
+    'attack': seq(noise(0.05, 0.25, 50, 2), sweep(900, 300, 0.1, 0.25, 0.2)),
+    'hit': seq(noise(0.12, 0.45, 25, 3)),
+    'excellentMove': seq(sweep(400, 1400, 0.12, 0.25, 0.3), noise(0.15, 0.4, 20, 4)),
+    'receiveDamage': seq(sweep(300, 80, 0.18, 0.5, 0.4), noise(0.1, 0.3, 30, 5)),
+    'prepareToAttack': sweep(220, 520, 0.12, 0.5, 0.25),
+    'missed1': sweep(700, 200, 0.12, 0.25, 0.22, 'tri'),
+    'missed2': sweep(500, 150, 0.14, 0.25, 0.22, 'tri'),
+    'castSpell': seq(*[pulse(note_freq(n), 0.04, 0.125, 0.22) for n in (72, 79, 76, 84, 79, 88, 84, 91)]),
+    'breatheFire': seq(noise(0.6, 0.45, 3, 6)),
+}
+
+# asset id -> (kind, name)
+MANIFEST = {
+    'MUSIC_TITLE_SCREEN': 'title', 'MUSIC_TANTEGEL': 'castle', 'MUSIC_TANTEGEL_LOWER': 'castle_lower', 'MUSIC_TOWN': 'town',
+    'MUSIC_OVERWORLD': 'overworld', 'MUSIC_OVERWORLD_SOUTH': 'overworld_south', 'MUSIC_OVERWORLD_EAST': 'overworld_east',
+    'MUSIC_OVERWORLD_DUSK': 'overworld_dusk', 'MUSIC_BATTLE': 'battle', 'MUSIC_BOSS': 'boss',
+    'MUSIC_DUNGEON_FLOOR_1': 'dungeon', 'dead': 'dead', 'overnight': 'overnight', 'victory': 'victory', 'special': 'special_item',
+    **{k: f'sfx_{k}' for k in SFX},
+}
+
+
+def write_ogg(name, data):
+    os.makedirs(OUT, exist_ok=True)
+    pcm = np.clip(data * 32767, -32768, 32767).astype(np.int16)
+    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp:
+        path = tmp.name
+    with wave.open(path, 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(pcm.tobytes())
+    out = os.path.join(OUT, name + '.ogg')
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-c:a', 'libvorbis', '-q:a', '2', out], check=True)
+    os.unlink(path)
+    return out
+
+
+def main():
+    for spec in TRACKS:
+        data = compose(spec)
+        write_ogg(spec['file'], data)
+        print(f"{spec['file']:16s} {len(data) / SR:5.1f}s")
+    for name, data in JINGLES.items():
+        write_ogg(name, data)
+    for name, data in SFX.items():
+        write_ogg(f'sfx_{name}', data / (np.max(np.abs(data)) or 1) * 0.8)
+    with open(os.path.join(OUT, 'manifest.txt'), 'w') as f:
+        for asset, name in MANIFEST.items():
+            f.write(f'{asset} {name}.ogg\n')
+    total = sum(os.path.getsize(os.path.join(OUT, x)) for x in os.listdir(OUT))
+    print(f'{len(os.listdir(OUT))} files, {total / 1024:.0f} KB')
+
+
+if __name__ == '__main__':
+    main()

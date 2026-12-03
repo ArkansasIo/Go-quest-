@@ -8,24 +8,24 @@ import { NpcText } from './MapLogic';
 const talks: NpcTextGeneratorMap = {
 
     south_soldier_left: (game: DwGame) => {
-        return 'Welcome to Tantegel Castle.';
+        return 'Welcome to Lanternhold Keep.';
     },
 
     south_soldier_right: (game: DwGame): NpcText => {
-        return 'Welcome to Tantegel Castle.';
+        return 'Welcome to Lanternhold Keep.';
     },
 
     bottom_left_merchant_1: (game: DwGame): NpcText => {
         return 'We are merchants who have traveled much in this land.\n' +
-           'Many of our colleagues have been killed by servants of the Dragonlord.';
+           'Many of our colleagues have been killed by servants of the Dusk King.';
     },
 
     bottom_left_merchant_2: (game: DwGame): NpcText => {
-        return "Rumor has it that entire towns have been destroyed by the Dragonlord's servants.";
+        return "Rumor has it that entire towns have been destroyed by the Dusk King's servants.";
     },
 
     bottom_right_soldier: (game: DwGame): NpcText => {
-        return 'Where oh where can I find Princess Gwaelin?';
+        return 'Where oh where can I find the Elder\'s lost apprentice?';
     },
 
     bottom_right_soldier_2: (game: DwGame): NpcText => {
@@ -37,20 +37,20 @@ const talks: NpcTextGeneratorMap = {
     },
 
     stairs_soldier_north: (game: DwGame): NpcText => {
-        return 'King Lorik will record thy deeds in his Imperial Scroll so thou may return to thy quest later.';
+        return 'Warden Aldric will record thy deeds in his Lantern Ledger so thou may return to thy quest later.';
     },
 
     stairs_soldier_south: (game: DwGame): NpcText => {
-        return 'If thou art planning to take a rest, first see King Lorik.';
+        return 'If thou art planning to take a rest, first see Warden Aldric.';
     },
 
     woman_near_stairs: (game: DwGame): NpcText => {
-        return 'Where oh where can I find Princess Gwaelin?';
+        return 'Where oh where can I find the Elder\'s lost apprentice?';
     },
 
     man_near_stairs: (game: DwGame): NpcText => {
-        return 'There was a time when Brecconary was a paradise.\n' +
-           "Then the Dragonlord's minions came.";
+        return 'There was a time when Elderwood was a paradise.\n' +
+           "Then the Dusk King's minions came.";
     },
 
     treasure_room_soldier: (game: DwGame): NpcText => {
@@ -135,7 +135,11 @@ const talks: NpcTextGeneratorMap = {
             },
             {
                 id: 'tell',
-                text: 'Thy deeds have been recorded on the Imperial Scrolls of Honor.',
+                text: 'Thy deeds have been recorded on the Lantern Ledger.',
+                action: () => {
+                    game.setHomeward({ map: 'tantegelCastleUpstairs', row: game.hero.mapRow, col: game.hero.mapCol });
+                    game.saveAdventureLog();
+                },
             },
             {
                 id: 'dontTell',

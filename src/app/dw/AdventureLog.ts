@@ -1,5 +1,7 @@
 import { Direction } from './Direction';
 import { ExtSave } from './systems/ExtSave';
+import { StoryState, createStoryState } from './aelmoor/story';
+import { OwnedGear } from './aelmoor/gearSystem';
 
 /**
  * Part of an adventure log that logs the status of a specific map.
@@ -30,6 +32,11 @@ export interface AdventureLogSummary {
     level: number;
     createdAt: string;
     modifiedAt: string;
+    /** Save slot 1-5 (older saves may not have one). */
+    slot?: number;
+    /** Class and where the hero was, for the load screen. */
+    job?: string;
+    map?: string;
 }
 
 /**
@@ -39,6 +46,8 @@ export interface AdventureLogSummary {
 export interface AdventureLog {
     id: string;
     version: number;
+    /** Save slot 1-5. */
+    slot?: number;
     createdAt: string;
     modifiedAt: string;
     hero: {
@@ -54,17 +63,25 @@ export interface AdventureLog {
         sword: string;
         shield: string;
         armor: string;
+        /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
+        gear?: Partial<Record<string, string>>;
         map: string;
         row: number;
         col: number;
         direction: number;
+        /** Appearance (row of hero.png). */
+        look?: number;
     };
     party: {
         gold: number;
         inventory: string[];
+        /** Gear owned but not worn. Absent in older saves. */
+        armory?: OwnedGear[];
     };
     mapStates: MapStateMap;
     savedGwaelin: boolean;
+    /** Lanterns of Aelmoor campaign progress. Absent in older saves. */
+    story?: StoryState;
     /** State of the extended systems (jobs, gear, gems, bosses, etc.). Absent in older saves. */
     ext?: ExtSave;
 }
@@ -115,7 +132,14 @@ export const createNewAdventureLog = (): AdventureLog => {
             tantegelCastle: createEmptyMapState(),
         },
         savedGwaelin: false,
+        story: createStoryState(),
     };
+};
+
+/** Returns a map's state record, creating it for maps added after the save was made. */
+export const getMapState = (log: AdventureLog, mapName: string): MapState => {
+    log.mapStates[mapName] ??= createEmptyMapState();
+    return log.mapStates[mapName];
 };
 
 const KEY_PREFIX = 'dw:adventureLog:';
@@ -154,6 +178,9 @@ const updateIndex = (log: AdventureLog): void => {
         level: log.hero.level,
         createdAt: log.createdAt,
         modifiedAt: log.modifiedAt,
+        slot: log.slot,
+        job: log.ext?.job,
+        map: log.hero.map,
     };
     const existingIndex = summaries.findIndex((s) => s.id === log.id);
     if (existingIndex >= 0) {
@@ -172,3 +199,41 @@ export const getAdventureLogSummaries = (): AdventureLogSummary[] => {
     const json = localStorage.getItem(INDEX_KEY);
     return json ? JSON.parse(json) as AdventureLogSummary[] : [];
 };
+
+/**
+ * Deletes a saved adventure log and its summary.
+ */
+export const deleteAdventureLog = (id: string): void => {
+    localStorage.removeItem(KEY_PREFIX + id);
+    const summaries = getAdventureLogSummaries().filter((s) => s.id !== id);
+    localStorage.setItem(INDEX_KEY, JSON.stringify(summaries));
+};
+
+/**
+ * The five save slots: the saved quest in each, or undefined. Older saves without a slot fill
+ * the free slots in order.
+ */
+export const getSaveSlots = (count = 5): (AdventureLogSummary | undefined)[] => {
+    const slots: (AdventureLogSummary | undefined)[] = new Array<AdventureLogSummary | undefined>(count).fill(undefined);
+    const summaries = getAdventureLogSummaries();
+    const loose: AdventureLogSummary[] = [];
+    for (const s of summaries) {
+        if (s.slot && s.slot >= 1 && s.slot <= count && !slots[s.slot - 1]) {
+            slots[s.slot - 1] = s;
+        } else {
+            loose.push(s);
+        }
+    }
+    for (const s of loose.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))) {
+        const free = slots.findIndex((x) => !x);
+        if (free < 0) {
+            break;
+        }
+        slots[free] = { ...s, slot: free + 1 };
+    }
+    return slots;
+};
+
+/** The most recently saved quest, for CONTINUE. */
+export const getLatestSave = (): AdventureLogSummary | undefined =>
+    [ ...getAdventureLogSummaries() ].sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))[0];

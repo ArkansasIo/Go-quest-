@@ -25,7 +25,7 @@ import {
     MaterialFamily, PROFESSIONS, RecipeDef, SUPPLIES, SupplyId, contentLevel, craft, createProfessionState,
     gather, getMaterial, getProfession, lessonCap, lessonCost, perkValue, MATERIALS,
 } from './professions';
-import { MASTERY_GAIN, MasteryStat, checkLevelUp, masteryPointsForLevel } from './progression';
+import { CLASSIC_MAX_LEVEL, MASTERY_GAIN, MasteryStat, checkLevelUp, masteryPointsForLevel, statsForLevel, tierForLevel } from './progression';
 import { Rng, chance, defaultRng, pick } from './rng';
 import { SeasonObjective, recordSeasonProgress, refreshSeason , weekKey } from './seasons';
 import {
@@ -346,6 +346,23 @@ export class Extended {
         return this.save.jobs[jobId]?.level ?? 1;
     }
 
+    /**
+     * Gives a hero from an older save the paragon stat growth for levels they reached
+     * before it existed (those levels gave no base stats past 30).
+     */
+    catchUpParagonStats(hero: HeroLike): void {
+        const applied = Math.max(CLASSIC_MAX_LEVEL, this.save.paragonStatsLevel ?? CLASSIC_MAX_LEVEL);
+        if (hero.level > applied) {
+            const before = statsForLevel(applied);
+            const after = statsForLevel(hero.level);
+            hero.strength += after.strength - before.strength;
+            hero.agility += after.agility - before.agility;
+            hero.maxHp += after.maxHp - before.maxHp;
+            hero.maxMp += after.maxMp - before.maxMp;
+        }
+        this.save.paragonStatsLevel = Math.max(applied, hero.level);
+    }
+
     /** Adds XP to the hero (and job), handling level ups. Returns text lines. */
     gainExperience(hero: HeroLike, xp: number): string[] {
         const lines: string[] = [];
@@ -375,10 +392,13 @@ export class Extended {
             }
             for (const m of result.milestones) {
                 lines.push(m.text);
-                if (m.type === 'title' || m.type === 'prestige') {
-                    this.save.extraTitles.push(m.type === 'prestige' ? 'Legend of Alefgard' : `Paragon ${m.level - 30}`);
+                const title = m.type === 'prestige' ? 'The Undimmed Lantern' : m.type === 'tier' ? tierForLevel(m.level).name :
+                    m.type === 'title' ? `Paragon ${m.level - CLASSIC_MAX_LEVEL}` : undefined;
+                if (title && !this.save.extraTitles.includes(title)) {
+                    this.save.extraTitles.push(title);
                 }
             }
+            this.save.paragonStatsLevel = result.newLevel;
             bump(this.save.counters, 'levelUps', result.newLevel - result.oldLevel);
         }
         const job = this.save.jobs[this.save.job] ??= { level: 1, xp: 0 };

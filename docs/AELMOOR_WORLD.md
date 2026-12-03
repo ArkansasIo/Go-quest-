@@ -1,0 +1,201 @@
+# Lanterns of Aelmoor: world, content and generators
+
+This is the guide to what is actually in the game today: the overworld and its 12 regions,
+the campaign, the generated maps, the gear and monster catalogues, and the scripts that
+produce them. (Most other files in `docs/` were carried over from the GB-Quest project and
+describe a different, much larger design.)
+
+## The world
+
+The overworld (`public/res/maps/overworld.json`, 200x160) keeps the original continent as the
+heartland and adds eight regions around it. Every land tile belongs to a region (a hidden
+`zoneLayer`), and the terrain under the hero decides the biome.
+
+| # | Region | Biome | Levels | Town | Dungeon (tyrant, page) |
+|---|---|---|---|---|---|
+| 1 | Elderwood | forest | 1-5 | Elderwood Village, Lanternhold Keep | Goblin Warren (King Gruk, I) |
+| 2 | Hollowmere | swamp | 3-8 | Fenwick | Drowned Shrine (Grandma Silt, II) |
+| 3 | Thornwood | forest | 6-10 | Briarwick | Briar Hollow (the Briarqueen, III) |
+| 4 | Greypeak Pass | mountain | 8-12 | Stonekin Hold | Stonekin Deep (Khalvorn, IV) |
+| 5 | Sandspire | desert | 10-14 | Kolvane Oasis | Bone Crypt (the Dune Devourer, V) |
+| 6 | Saltreach Coast | coast | 12-16 | Saltreach Port | Wreckers' Cove (Captain Verra, VI) |
+| 7 | Emberwaste | volcanic | 14-18 | Cinderhold | Molten Forge (Pyrrhax, VII) |
+| 8 | Frostmarch | tundra | 16-20 | Rimehollow | Rime Palace (Isvara, VIII) |
+| 9 | Verdant Deep | jungle | 18-22 | Tangleroot | Idol Temple (the Old Idol, IX) |
+| 10 | Ashen Barrows | blight | 20-24 | Barrowgate | Kings' Barrow (Vael Morrow, X) |
+| 11 | Silverhaven | crystal | 22-26 | Silverhaven City | Crystal Vault (Lady Serrin, XI) |
+| 12 | Duskmoor | dusk | 25-30 | Last Light Camp | Dusk Citadel (the Dusk King, XII) |
+
+### Kingdoms, zones and sub-zones
+
+The 12 regions are grouped into **6 kingdoms**: Lanternhold (Elderwood, Thornwood), the
+Stonekin Dominion (Greypeak, Sandspire), Fenmarch (Hollowmere, Ashen Barrows), the Free Ports
+of Saltreach (Saltreach, Verdant Deep), the Ember-Rime Concord (Emberwaste, Frostmarch) and the
+Crystal Throne (Silverhaven, Duskmoor). Each region is split into named **zones**, 90 in all
+(4-14 per region by size), and every zone into 3 **sub-zones** (270), named by their compass
+position ("NORTHERN AMBERTHICKET"). A zone takes its biome from its terrain, and its level
+range rises with distance from the region's town. The status line names the sub-zone, biome
+and level range as you walk; the world map's Z key cycles between region, kingdom and zone
+views. Sub-zones are stored in the overworld's hidden `areaLayer` (value - 446 = sub-zone
+index; zone = index / 3).
+
+### Places in every zone
+
+Each zone holds one or two of **178 generated places**, all of which can be entered:
+
+* **Villages (28) and towns (12):** inn, item shop and Lantern Keeper (towns add weapon and
+  armour shops); villagers who name nearby places and their direction.
+* **Towers (20, 3-5 floors)** and **underground areas (48: caves, mines, crypts, catacombs,
+  2-3 floors):** monsters at the zone's level, chests, and a guardian at the top or bottom.
+* **Buildings (70):** forts (garrison, armoury chest), ruins (a shade guarding treasure),
+  temples (save and a free heal), watchtowers (a scout with rumours), farms (herb seller) and
+  camps (a travelling trader).
+
+Every region also has a **Lantern Shrine** on the overworld: step on it to heal, save, and
+make it your Homeward point. The **Dusk Bridge** to Duskmoor is sealed until the hero holds
+11 pages. The **Gatehall** (Elderwood) and the **Tower of Trials** (an island between
+Hollowmere and Saltreach) hold the endgame.
+
+Entering a region shows its banner (name, level range, act). Press **M** (or choose MAP) for
+the world map: regions the hero hasn't visited stay dark.
+
+## Starting a game
+
+The title menu offers:
+* **CONTINUE**: loads the most recently saved game.
+* **NEW GAME**: pick one of 5 slots. If the slot is already used, the game asks before overwriting it.
+* **LOAD GAME**: pick a used slot to load.
+* **DELETE GAME**: pick a slot to erase, then confirm.
+
+Saves sit in browser `localStorage`. Each one records its slot (`slot` on the adventure log).
+Saves made before slots existed fill the first free slots.
+
+New Game opens character creation (`CharacterCreationState`, data in `aelmoor/creation.ts`).
+Pick each of these, then BEGIN THE QUEST:
+* a name (Z opens the name-entry screen)
+* a race (from `RACES`)
+* a starting class (the first 16 of `JOBS`)
+* one of 8 looks
+
+On the class and race rows, the description panel shows their stat modifiers. A preview of the
+hero turns and walks while you choose. The look picks a row of `public/res/hero.png`;
+`tools/art/gen_sprites.py` draws them from `HERO_LOOKS`.
+
+## Campaign
+
+Talk to the Elder in Elderwood Village to begin. Each tyrant waits on the last floor of its
+region's dungeon; beating it recovers a Codex page and drops a legendary weapon. Pages,
+flags, shrines and tower progress are saved on the adventure log (`story`). Beating the Dusk
+King starts his last form; beating that plays the ending. CODEX in the menu shows the journal.
+
+## Generated maps
+
+Towns, region dungeons (all but the Goblin Warren), the Gatehall, the 90 instances and the
+100 tower floors are built in the game from their names (`src/app/dw/aelmoor/procgen.ts` and
+`maps.ts`) the first time the hero goes there. They are ordinary Tiled-format maps, so they
+use the same rendering, collision, warps, NPCs and chests as the hand-made ones. A test walks
+every generated map to make sure each exit, staircase, chest and person can be reached.
+
+* **Gatehall:** four wardens open the dungeon, raid and trial lists and the tower checkpoints.
+* **30 dungeons** (2-4 floors), **30 raids** (3-5 floors, elite champions, set loot) and
+  **30 trials** (an arena: three champions, then the master). Instance levels run past 30;
+  monsters scale up for paragon heroes.
+* **Tower of Trials:** 100 floors; every 10th floor has a sentinel on the stairs. Each sentinel
+  beaten becomes a checkpoint the tower guide can send you to. After floor 100 the guide offers
+  **ascensions** 1-7: the same floors, 90 content levels harder each time, so the top of
+  Ascension 7 is level 720 (see [LEVEL_1_TO_720.md](LEVEL_1_TO_720.md)).
+
+## Gear
+
+`public/res/equipment.json` (generated) holds:
+
+* **296 weapons in 23 classes** (dagger, straight/thrusting/curved swords, katana, twinblade,
+  greatsword, colossal sword, axe, greataxe, hammer, flail, great hammer, spear, halberd, reaper,
+  whip, fist, claw, bow, crossbow, staff, sacred seal). Each has a subclass, type
+  (one-/two-handed/dual), damage subtype, speed, crit rate, attribute requirements and scaling
+  grades, an affinity (Heavy, Keen, Flame, Frost, Storm, Sacred, Blood, Venom, Dusk) with an
+  on-hit effect, and rolled substats. Twelve legendary weapons drop from the tyrants.
+* **Armour in four classes** (cloth +MP, leather +dodge, chain +resist, plate +defence) for
+  body, helm, gauntlets and greaves in every tier, with weight, elemental resistances,
+  requirements and substats; shields; and **15 named armour sets** with 2- and 4-piece bonuses.
+* **Accessories:** cloaks, belts, amulets and rings with stat bonuses.
+
+The **EQUIP** screen has 12 slots: weapon, off-hand, helm, body, gauntlets, greaves, cloak,
+belt, amulet, ring, relic, artifact. Z swaps in anything from the armory, I shows the full stat
+sheet. Shops equip what you buy and put the old piece in the armory.
+
+## Progression and the living world
+
+* **Levels 1-720:** the classic Dragon Warrior table to 30, then paragon levels with steady stat
+  growth, 12 named tiers, mastery points and titles. Monsters in the Gatehall and the Tower scale
+  by the same curve. Shown in ADVENTURER (H) > CHARACTER > LEVEL. Details:
+  [LEVEL_1_TO_720.md](LEVEL_1_TO_720.md).
+* **Skill cores:** 60 cores in 12 schools (Might, Guard, Swift, Flame, Frost, Storm, Life, Shadow,
+  Fortune, Earth, Blood, Dawn) and 5 tiers (Lesser to Mythic). Odd tiers are battle skills (used
+  from SKILL), even tiers are passives. Slots open at levels 1, 10, 20, 30 and 45. Tyrants and
+  field bosses always drop a core, instance/site/tower guardians half the time; three of a kind
+  fuse into the next tier (CODEX > CORES).
+* **Weapon mastery:** each of the 23 weapon classes levels 1-30 as you win with it: +1% damage
+  per level, +1 attack every 3, and a perk every 5 levels (crit, haste, crit damage, leech...).
+* **Day and night:** a day lasts 24 real minutes; the clock and weather show top-right on the
+  overworld. Nights are dark (the lantern glows around the hero), overworld monsters are 15-20%
+  fiercer and give 30% more experience and gold.
+* **Weather:** each biome rolls rain, storms, snow, blizzards, sandstorms, ashfall or mist every
+  3 in-game hours.
+* **Field bosses:** one per kingdom (Old Thornback, the Cairn Colossus, Mother of Eels, the
+  Tidecaller, Cinderjaw, the Prism Behemoth) stands in its region's wildest zone at night and
+  returns each in-game day. Each drops two pieces of gear and a skill core.
+* **Daily contracts:** a slay, an explore and a guardian contract each real day, tracked and
+  claimed in CODEX > CONTRACTS for gold and experience.
+* **Bestiary:** every kind of monster defeated is recorded; 10, 25, 40, 60, 80 and 100 kinds
+  each grant a permanent bonus.
+
+## Controls
+
+Arrows move, **Z** confirms (and opens the command menu), **X** cancels. Field hotkeys, all
+rebindable from the CONTROLS screen (**K**, or ADVENTURER MENU > CONTROLS & KEYS) and saved in
+the browser: **M** world map, **E** equipment, **J** codex journal, **C** status, **Q** spells,
+**I** items, **T** talk, **F** search, **G** stairs, **D** door, **V** take, **H** adventurer
+menu, **K** controls. Debug keys need Shift (Shift+R fights now, Shift+O skips the night).
+
+The title menu works fully: BEGIN A NEW QUEST asks for the hero's name (type it, or pick
+letters with the arrows), CONTINUE A QUEST lists every saved quest, ERASE A QUEST deletes one.
+
+## Music and sound
+
+The soundtrack and sound effects are original chiptune, generated by
+`python3 tools/audio/gen_audio.py` into `public/res/audio/` (OGG): title, castle, town, four
+overworld themes (heartland, southreach, eastmarch, Duskmoor; the music changes as you cross
+regions), dungeon, battle and a boss theme for tyrants, guardians and field bosses, jingles and
+18 effects. The old Dragon Quest recordings in `public/res/sound/` are no longer loaded and can
+be deleted.
+
+## Magic and items
+
+Spells are learned by level: HEAL, HURT (1), SLEEP (5), GLOW (7), SILENCE (9), ESCAPE (10),
+HOMEWARD (12), WARD (14), HEALMORE (16), HURTMORE (18), EMBER NOVA (24), DAWNLIGHT (30).
+Items include the Greater Herb, Elixir, Homeward Feather, Ward Oil and Lantern Oil. Lava,
+swamp and dusk-glow floors hurt to cross.
+
+## Regenerating content
+
+All generators are deterministic; run them from the repository root.
+
+| Script | Writes |
+|---|---|
+| `python3 tools/art/gen_tiles.py` | `public/res/tiles.png` (360 original tiles; names in `tools/art/tile_index.json`) |
+| `python3 tools/art/gen_sprites.py` | `hero.png`, `npcs.png` (20 character types), `backdrops/*.png` (17 battle backdrops) |
+| `python3 tools/content/gen_content.py` | `enemies.json`, `enemyTerritories.json`, `monsters.png`, `enemyAtlas.json`, `equipment.json` |
+| `python3 tools/world/gen_world.py` | `maps/overworld.json`, `maps/zone_tiles.json`, `maps/area_tiles.json`, `world.json` (kingdoms, 90 zones, sites) |
+| `python3 tools/audio/gen_audio.py` | `public/res/audio/*.ogg` (needs ffmpeg) |
+| `python3 tools/world/preview_map.py <map.json> <out.png>` | a PNG preview of any map |
+
+`tools/content/source/` and `tools/world/heartland_source.json` keep the original inputs, so
+the generators can be re-run without compounding changes. The overworld can still be edited
+in Tiled afterwards, but re-running `gen_world.py` overwrites those edits.
+
+## Testing aids
+
+Add `?skipTitle` to the URL to start a new game straight away, and `?debug` to expose the
+game as `window.aelmoorGame`. The WARP cheat lists every town, dungeon, the Gatehall and the
+tower.

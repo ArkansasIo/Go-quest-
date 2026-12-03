@@ -53,10 +53,34 @@ import { ColoredTextSpan } from '@/app/dw/Bubble';
 import { BattleOptions } from '@/app/dw/BattleState';
 import { Extended } from '@/app/dw/systems/Extended';
 import { createExtSave, migrateExtSave } from '@/app/dw/systems/ExtSave';
-import { StatMods } from '@/app/dw/systems/stats';
+import { StatMods , addMods } from '@/app/dw/systems/stats';
 import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { TileLocation, placeDiscoveries } from '@/app/dw/systems/discoveries';
 import { defaultRng } from '@/app/dw/systems/rng';
+import { AbstractMapLogic, NpcTextGenerator } from '@/app/dw/mapLogic/AbstractMapLogic';
+import { deleteAdventureLog, getMapState } from '@/app/dw/AdventureLog';
+import { StoryState, createStoryState, duskmoorOpen, migrateStoryState, MapPoint } from '@/app/dw/aelmoor/story';
+import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@/app/dw/aelmoor/maps';
+import { ascensionCheck, parseTowerMap } from '@/app/dw/aelmoor/gates';
+import {
+    EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
+} from '@/app/dw/aelmoor/gearSystem';
+import { getWorldData, regionForMap } from '@/app/dw/systems/world';
+import { Bindings, loadBindings } from '@/app/dw/aelmoor/keybinds';
+import {
+    Contract, FIELD_BOSSES, MS_PER_GAME_MINUTE, advanceContracts, collectionMods, dayKey, fieldBossFlag, fieldBossZone,
+    generateContracts, isNight, masteryLevel, masteryMods,
+} from '@/app/dw/aelmoor/features';
+
+/** Logic for a generated map: its NPC conversations come with the map. */
+class GeneratedMapLogic extends AbstractMapLogic {
+    static of(talks: Record<string, NpcTextGenerator>): GeneratedMapLogic {
+        return new GeneratedMapLogic(talks);
+    }
+}
+
+/** Tiles that hurt to walk on (0-based tile index -> damage). */
+const HAZARD_TILES = new Map<number, number>([ [ 80, 3 ], [ 20, 2 ], [ 33, 1 ], [ 45, 1 ], [ 109, 1 ] ]);
 
 /** Chance that a random encounter is a rare roaming boss instead. */
 export const RARE_BOSS_CHANCE = 1 / 40;
@@ -83,6 +107,23 @@ export class DwGame extends Game {
     /** Extended systems (jobs, gear, gems, runes, bosses, professions, ...). */
     ext: Extended;
     private readonly discoveryPlacements = new Map<string, Map<string, TileLocation>>();
+    /** Lanterns of Aelmoor campaign progress. */
+    story: StoryState = createStoryState();
+    /** Gear owned but not worn. */
+    armory: OwnedGear[] = [];
+    /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
+    gear: Partial<Record<ExtraSlot, string>> = {};
+    private wardSteps = 0;
+    private glowSteps = 0;
+    private afterTalk?: () => void;
+    private readonly generated = new Map<string, GeneratedMap>();
+    private readonly extraTalks = new Map<string, Record<string, NpcTextGenerator>>();
+    private readonly npcConditions = new Map<string, Record<string, (game: DwGame) => boolean>>();
+    private readonly allNpcs = new Map<string, Npc[]>();
+    /** Hero appearance (row of hero.png). */
+    heroLook = 0;
+    /** Field hotkeys (remappable from the CONTROLS screen). */
+    keybinds: Bindings = loadBindings();
 
     constructor(args?: GameArgs) {
         super(args);
@@ -98,7 +139,522 @@ export class DwGame extends Game {
      * Returns every passive modifier from the extended systems for the hero.
      */
     getExtMods(): StatMods {
-        return this.ext.derivedMods(this.hero);
+        return addMods(this.ext.derivedMods(this.hero), this.gearMods(), this.progressionMods());
+    }
+
+    // ------------------------------------------------------------------------------ living world
+
+    private clockCarry = 0;
+
+    /** Advances the in-game clock (24 real minutes per day). */
+    advanceClock(deltaMs: number) {
+        this.clockCarry += deltaMs;
+        if (this.clockCarry >= MS_PER_GAME_MINUTE) {
+            const minutes = Math.floor(this.clockCarry / MS_PER_GAME_MINUTE);
+            this.clockCarry -= minutes * MS_PER_GAME_MINUTE;
+            const wasNight = isNight(this.story.clock);
+            this.story.clock += minutes;
+            if (wasNight !== isNight(this.story.clock) && this.map) {
+                this.refreshMapState(this.map); // field bosses come and go
+                this.setStatusMessage(wasNight ? 'Dawn breaks over Aelmoor.' : 'Night falls. Monsters grow bolder.');
+            }
+        }
+    }
+
+    isNight(): boolean {
+        return isNight(this.story.clock);
+    }
+
+    /** Weapon class of the current weapon (for mastery). */
+    weaponClass(): string {
+        return this.hero.weapon?.weaponClass ?? 'Straight Sword';
+    }
+
+    masteryLevelOf(weaponClass: string): number {
+        return masteryLevel(this.story.mastery[weaponClass] ?? 0);
+    }
+
+    /** Weapon mastery of the current weapon plus the monster collection. */
+    progressionMods(): StatMods {
+        const story = this.story;
+        if (!story?.mastery) {
+            return {};
+        }
+        const unique = Object.keys(story.kills ?? {}).length;
+        return addMods(masteryMods(this.masteryLevelOf(this.weaponClass())), collectionMods(unique));
+    }
+
+    /** Today's contracts (regenerated each real day). */
+    contracts(): Contract[] {
+        const key = dayKey();
+        if (this.story.contracts?.day !== key) {
+            this.story.contracts = { day: key, list: generateContracts(key, this.hero.level) };
+        }
+        return this.story.contracts.list;
+    }
+
+    /** Records progress on contracts; returns completion lines. */
+    advanceContracts(event: { kind: 'slay' | 'explore' | 'guardian'; target?: string }): string[] {
+        return advanceContracts(this.contracts(), event).map((c) => `Contract complete: ${c.title}! Claim it in the CODEX.`);
+    }
+
+    /** Region id the hero is in now (for slay contracts). */
+    currentRegion(): string | undefined {
+        const map = this.map;
+        if (!map) {
+            return undefined;
+        }
+        if (map.name === 'overworld') {
+            const z = map.getLayerIfExists('zoneLayer')?.getData(this.hero.mapRow, this.hero.mapCol) ?? 0;
+            const regionIds = [ 'elderwood', 'hollowmere', 'thornwood', 'greypeak', 'sandspire', 'saltreach', 'emberwaste',
+                'frostmarch', 'verdantdeep', 'ashenbarrows', 'silverhaven', 'duskmoor' ];
+            return z > 0 ? regionIds[z - 434] : undefined;
+        }
+        return regionForMap(map.name);
+    }
+
+    /** Music for where the hero is: the map's own, or the region's theme on the overworld. */
+    musicForHere(): string {
+        const map = this.map;
+        const base: string = map?.getProperty('music', 'MUSIC_OVERWORLD') ?? 'MUSIC_OVERWORLD';
+        if (map?.name !== 'overworld') {
+            return base;
+        }
+        const region = this.currentRegion();
+        if (region === 'duskmoor') {
+            return 'MUSIC_OVERWORLD_DUSK';
+        }
+        if (region && [ 'emberwaste', 'frostmarch', 'silverhaven' ].includes(region)) {
+            return 'MUSIC_OVERWORLD_EAST';
+        }
+        if (region && [ 'hollowmere', 'saltreach', 'verdantdeep', 'ashenbarrows' ].includes(region)) {
+            return 'MUSIC_OVERWORLD_SOUTH';
+        }
+        return base;
+    }
+
+    /** Re-checks which NPCs are present (field bosses at night). */
+    refreshCurrentMap() {
+        if (this.map) {
+            this.refreshMapState(this.map);
+        }
+    }
+
+    // ------------------------------------------------------------------------------ gear
+
+    getEquipment(): EquipmentTables {
+        return this.assets.get('equipment');
+    }
+
+    /** Every worn piece from equipment.json (weapon, armor, shield and the extra slots). */
+    equippedGear(): OwnedGear[] {
+        const out: OwnedGear[] = [];
+        if (this.hero?.weapon) {
+            out.push({ slot: 'weapon', key: this.hero.weapon.name });
+        }
+        if (this.hero?.armor) {
+            out.push({ slot: 'armor', key: this.hero.armor.name });
+        }
+        if (this.hero?.shield) {
+            out.push({ slot: 'shield', key: this.hero.shield.name });
+        }
+        for (const slot of EXTRA_SLOTS) {
+            const key = this.gear[slot];
+            if (key) {
+                out.push({ slot, key });
+            }
+        }
+        return out;
+    }
+
+    /** Set bonuses and accessory stats. */
+    gearMods(): StatMods {
+        try {
+            return equippedMods(this.getEquipment(), this.equippedGear());
+        } catch {
+            return {}; // equipment not loaded (tests)
+        }
+    }
+
+    getExtraGearDefense(): number {
+        try {
+            return extraDefense(this.getEquipment(), this.gear);
+        } catch {
+            return 0;
+        }
+    }
+
+    /** Key of what is worn in a slot. */
+    getWorn(slot: GearSlot): string | undefined {
+        switch (slot) {
+            case 'weapon':
+                return this.hero.weapon?.name;
+            case 'armor':
+                return this.hero.armor?.name;
+            case 'shield':
+                return this.hero.shield?.name;
+            default:
+                return this.gear[slot];
+        }
+    }
+
+    /** Puts a piece into the armory (gear found or replaced). */
+    addToArmory(owned: OwnedGear) {
+        this.armory.push(owned);
+    }
+
+    /** Gives the hero a piece by key: it goes to the armory. Returns its display name. */
+    grantGear(key: string): string | undefined {
+        const owned = findGear(this.getEquipment(), key);
+        if (!owned) {
+            return undefined;
+        }
+        this.addToArmory(owned);
+        return gearTable(this.getEquipment(), owned.slot)[key]?.displayName ?? key;
+    }
+
+    /** Wears a piece; whatever was in its slot goes to the armory. */
+    equipGear(owned: OwnedGear) {
+        const idx = this.armory.findIndex((g) => g.slot === owned.slot && g.key === owned.key);
+        if (idx >= 0) {
+            this.armory.splice(idx, 1);
+        }
+        const previous = this.getWorn(owned.slot);
+        if (previous) {
+            this.armory.push({ slot: owned.slot, key: previous });
+        }
+        switch (owned.slot) {
+            case 'weapon':
+                this.hero.weapon = this.getWeapon(owned.key);
+                break;
+            case 'armor':
+                this.hero.armor = this.getArmor(owned.key);
+                break;
+            case 'shield':
+                this.hero.shield = this.getShield(owned.key);
+                break;
+            default:
+                this.gear[owned.slot] = owned.key;
+                break;
+        }
+    }
+
+    /** Takes off an extra-slot piece (weapon/armor/shield can only be swapped). */
+    unequipGear(slot: GearSlot): boolean {
+        if (slot === 'weapon' || slot === 'armor' || slot === 'shield') {
+            return false;
+        }
+        const key = this.gear[slot];
+        if (!key) {
+            return false;
+        }
+        this.gear = Object.fromEntries(Object.entries(this.gear).filter(([ k ]) => k !== slot));
+        this.armory.push({ slot, key });
+        return true;
+    }
+
+    // ------------------------------------------------------------------------------ story hooks
+
+    setHomeward(point: MapPoint) {
+        this.story.homeward = point;
+    }
+
+    /** Runs a callback once the current conversation closes (battles, menus). */
+    queueAfterTalk(fn: () => void) {
+        this.afterTalk = fn;
+    }
+
+    /** Called by RoamingState when a conversation closes. Returns whether a callback ran. */
+    runAfterTalk(): boolean {
+        const fn = this.afterTalk;
+        delete this.afterTalk;
+        if (fn) {
+            fn();
+            return true;
+        }
+        return false;
+    }
+
+    openGateMenu(kind: 'dungeon' | 'raid' | 'trial' | 'tower') {
+        (this.state as unknown as { openGateMenu?: (k: string) => void }).openGateMenu?.(kind);
+    }
+
+    enterShrine(region: string, name: string) {
+        (this.state as unknown as { onShrine?: (r: string, n: string) => void }).onShrine?.(region, name);
+    }
+
+    setWardSteps(steps: number) {
+        this.wardSteps = steps;
+    }
+
+    getWardSteps(): number {
+        return this.wardSteps;
+    }
+
+    setGlowSteps(steps: number) {
+        this.glowSteps = steps;
+    }
+
+    getGlowSteps(): number {
+        return this.glowSteps;
+    }
+
+    getEncounterRate(): number {
+        return 20;
+    }
+
+    /** Called after every step: lantern effects wear off, hazards hurt. */
+    onHeroStep() {
+        if (this.wardSteps > 0) {
+            this.wardSteps--;
+            if (this.wardSteps === 0) {
+                this.setStatusMessage('The ward has faded.');
+            }
+        }
+        if (this.glowSteps > 0) {
+            this.glowSteps--;
+        }
+        const map = this.map;
+        if (!map) {
+            return;
+        }
+        const tile = map.getLayer('tileLayer').getData(this.hero.mapRow, this.hero.mapCol) - 1;
+        const damage = HAZARD_TILES.get(tile);
+        if (damage && this.hero.hp > 1) {
+            this.hero.hp = Math.max(1, this.hero.hp - damage);
+            this.audio.playSound('receiveDamage');
+        }
+    }
+
+    // ------------------------------------------------------------------------------ generated maps
+
+    isGeneratedMap(name: string): boolean {
+        return isGeneratedMap(name);
+    }
+
+    /** Makes sure a map exists, building generated maps on first use. */
+    ensureMap(name: string): boolean {
+        if (this.maps[`${name}.json`]) {
+            return true;
+        }
+        if (!isGeneratedMap(name)) {
+            return false;
+        }
+        const gen = buildGeneratedMap(this, name);
+        if (!gen) {
+            return false;
+        }
+        this.generated.set(name, gen);
+        this.npcConditions.set(name, gen.npcConditions);
+        this.assets.set(`${name}.json`, gen.data);
+        this.initLoadedMap(`${name}.json`);
+        return true;
+    }
+
+    /** Goes to a generated map's entry point (overworld entrances, gates, the tower guide). */
+    loadMapAtEntry(name: string) {
+        if (!this.ensureMap(name)) {
+            this.setStatusMessage(`Unknown map: ${name}`);
+            return;
+        }
+        const gen = this.generated.get(name);
+        const entry = gen?.entry ?? { row: 1, col: 1 };
+        this.loadMap(name, entry.row, entry.col, Direction.SOUTH);
+    }
+
+    /** Drops cached generated maps so they are rebuilt (e.g. Tower floors after an ascension). */
+    forgetGeneratedMaps(matches: (name: string) => boolean) {
+        for (const name of [ ...this.generated.keys() ]) {
+            if (matches(name)) {
+                this.generated.delete(name);
+                this.npcConditions.delete(name);
+                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+                delete this.maps[`${name}.json`];
+            }
+        }
+    }
+
+    /** Begins the next Tower ascension and returns to its first floor. */
+    ascendTower(): string {
+        const asc = this.story.ascension ?? 0;
+        const check = ascensionCheck(this.story.flags, asc, this.hero.level);
+        if (!check.ok) {
+            return check.reason;
+        }
+        this.story.ascension = asc + 1;
+        this.story.towerFloor = 0;
+        // every floor is rebuilt at the new level (the current map object stays alive until the fade ends)
+        this.forgetGeneratedMaps((name) => parseTowerMap(name) !== undefined);
+        this.loadMapAtEntry('tower1');
+        return check.reason;
+    }
+
+    getGeneratedMap(name: string): GeneratedMap | undefined {
+        return this.generated.get(name);
+    }
+
+    /** Free walkable tile nearest to a point (for placing NPCs on hand-made maps). */
+    private findFreeTile(map: DwMap, row: number, col: number): { row: number; col: number } | undefined {
+        const coll = map.getLayer('collisionLayer');
+        for (let r = 0; r < 12; r++) {
+            for (let dr = -r; dr <= r; dr++) {
+                for (let dc = -r; dc <= r; dc++) {
+                    const rr = row + dr;
+                    const cc = col + dc;
+                    if (Math.max(Math.abs(dr), Math.abs(dc)) !== r || rr < 1 || cc < 1 || rr >= map.height - 1 || cc >= map.width - 1) {
+                        continue;
+                    }
+                    if (coll.getData(rr, cc) === 0 && !map.npcs.some((n) => n.isAt(rr, cc)) &&
+                        !map.getLayer('warpLayer').getObjectIntersecting(cc * this.getTileSize(), rr * this.getTileSize(), this.getTileSize(), this.getTileSize())) {
+                        return { row: rr, col: cc };
+                    }
+                }
+            }
+        }
+        return undefined;
+    }
+
+    /** Walkable tile farthest (by walking) from the map's first warp. */
+    private findFarTile(map: DwMap): { row: number; col: number } | undefined {
+        const coll = map.getLayer('collisionLayer');
+        const warp = map.getLayer('warpLayer').objects[0];
+        const ts = this.getTileSize();
+        const start = warp ? { row: Math.floor(warp.y / ts), col: Math.floor(warp.x / ts) } : { row: 1, col: 1 };
+        const seen = new Set<string>([ `${start.row},${start.col}` ]);
+        const queue = [ start ];
+        let last = start;
+        while (queue.length) {
+            const cur = queue.shift()!;
+            last = cur;
+            for (const [ dr, dc ] of [ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ] ]) {
+                const r = cur.row + dr;
+                const c = cur.col + dc;
+                const k = `${r},${c}`;
+                if (r < 0 || c < 0 || r >= map.height || c >= map.width || seen.has(k) || coll.getData(r, c) !== 0) {
+                    continue;
+                }
+                seen.add(k);
+                queue.push({ row: r, col: c });
+            }
+        }
+        return last;
+    }
+
+    /** Adds story NPCs to hand-made maps (once per map). */
+    private addExtraNpcs(map: DwMap) {
+        if (this.extraTalks.has(map.name)) {
+            return;
+        }
+        const talks: Record<string, NpcTextGenerator> = {};
+        const conditions: Record<string, (game: DwGame) => boolean> = {};
+        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? this.fieldBossNpcs() : [] ];
+        for (const extra of extras) {
+            const spot = extra.place.kind === 'far' ? this.findFarTile(map) : this.findFreeTile(map, extra.place.row, extra.place.col);
+            if (!spot) {
+                continue;
+            }
+            const npc = new Npc(this, {
+                name: extra.spec.name, type: getNpcType(extra.spec.type), direction: Direction.SOUTH,
+                wanders: !!extra.spec.wanders, mapRow: spot.row, mapCol: spot.col,
+            });
+            map.npcs.push(npc);
+            map.getLayer('collisionLayer').setData(spot.row, spot.col, 1);
+            talks[extra.spec.name] = extra.talk;
+            if (extra.visible) {
+                conditions[extra.spec.name] = extra.visible;
+            }
+        }
+        this.extraTalks.set(map.name, talks);
+        this.npcConditions.set(map.name, { ...this.npcConditions.get(map.name) ?? {}, ...conditions });
+    }
+
+    /** Field bosses stand in their region's wildest zone at night, once per in-game day. */
+    private fieldBossNpcs() {
+        return FIELD_BOSSES.flatMap((boss) => {
+            const zone = fieldBossZone(boss);
+            if (zone?.row === undefined || zone.col === undefined) {
+                return [];
+            }
+            return [ {
+                spec: { name: boss.id, type: 'boss_beast', wanders: false },
+                place: { kind: 'near' as const, row: zone.row, col: zone.col },
+                talk: (game: DwGame) => [
+                    { text: `${boss.name}, terror of ${zone.name}, rises from the dark!` },
+                    {
+                        text: 'Its roar shakes the ground!',
+                        action: () => {
+                            game.queueAfterTalk(() => {
+                                game.startEncounter(boss.base, {
+                                    bossName: boss.name, scale: boss.scale, flag: fieldBossFlag(boss, game.story.clock),
+                                    loot: { level: boss.level + 2, setBias: 0.5, count: 2 }, core: true,
+                                });
+                            });
+                        },
+                    },
+                ],
+                visible: (game: DwGame) => game.isNight() && !game.story.flags.includes(fieldBossFlag(boss, game.story.clock)),
+            } ];
+        });
+    }
+
+    /** Brings a map in line with the story: present NPCs, opened chests, the Dusk Bridge. */
+    private refreshMapState(map: DwMap) {
+        if (typeof map.getLayer !== 'function') {
+            return; // partial maps in unit tests
+        }
+        this.addExtraNpcs(map);
+        if (!this.allNpcs.has(map.name)) {
+            this.allNpcs.set(map.name, [ ...map.npcs ]);
+        }
+        const conditions = this.npcConditions.get(map.name) ?? {};
+        const coll = map.getLayer('collisionLayer');
+        map.npcs.length = 0;
+        for (const npc of this.allNpcs.get(map.name)!) {
+            const cond = conditions[npc.name];
+            const visible = !cond || cond(this);
+            if (visible) {
+                map.npcs.push(npc);
+                coll.setData(npc.mapRow, npc.mapCol, 1);
+            } else {
+                coll.setData(npc.mapRow, npc.mapCol, 0);
+            }
+        }
+        const state = getMapState(this.adventureLog, map.name);
+        for (const [ loc, chest ] of [ ...map.chests ]) {
+            if (state.openedChests.includes(chest.id)) {
+                map.chests.delete(loc);
+            }
+        }
+        const barrier = getWorldData().duskBarrier;
+        if (map.name === 'overworld' && barrier && duskmoorOpen(this.story)) {
+            const bridgeGid = 35; // tile 34 + 1
+            map.getLayer('tileLayer').setData(barrier.row, barrier.col, bridgeGid);
+            coll.setData(barrier.row, barrier.col, 0);
+        }
+    }
+
+    /** Whether the tile the hero faces is the sealed Dusk Bridge. */
+    isFacingDuskBarrier(): boolean {
+        const barrier = getWorldData().duskBarrier;
+        if (!barrier || this.getMap().name !== 'overworld' || duskmoorOpen(this.story)) {
+            return false;
+        }
+        let { mapRow: row, mapCol: col } = this.hero;
+        switch (this.hero.direction) {
+            case Direction.NORTH:
+                row--;
+                break;
+            case Direction.SOUTH:
+                row++;
+                break;
+            case Direction.EAST:
+                col++;
+                break;
+            default:
+                col--;
+                break;
+        }
+        return row === barrier.row && col === barrier.col;
     }
 
     /**
@@ -132,8 +688,8 @@ export class DwGame extends Game {
         this.torch = false;
 
         this.mapLogics.set('Brecconary', new Brecconary());
-        this.mapLogics.set('erdricksCave1', new ErdricksCave1());
-        this.mapLogics.set('erdricksCave2', new ErdricksCave2());
+        this.mapLogics.set('ErdricksCave1', new ErdricksCave1());
+        this.mapLogics.set('ErdricksCave2', new ErdricksCave2());
         this.mapLogics.set('Garinham', new Garinham());
         this.mapLogics.set('Kol', new Kol());
         this.mapLogics.set('Overworld', new Overworld());
@@ -296,10 +852,22 @@ export class DwGame extends Game {
     }
 
     getMapLogic(): MapLogic | undefined {
-        let logicFile: string = this.getMap().getProperty('logicFile');
+        const map = this.getMap();
+        const gen = this.generated.get(map.name);
+        if (gen) {
+            return GeneratedMapLogic.of(gen.talks);
+        }
+        let logicFile: string = map.getProperty('logicFile');
         logicFile = logicFile.charAt(0).toUpperCase() + logicFile.substring(1);
-        console.log(logicFile);
-        return this.mapLogics.get(logicFile);
+        const base = this.mapLogics.get(logicFile);
+        const extra = this.extraTalks.get(map.name);
+        if (!extra || !Object.keys(extra).length) {
+            return base;
+        }
+        return {
+            init: () => base?.init(),
+            npcText: (npc, game) => extra[npc.name] ? extra[npc.name](game) : base?.npcText(npc, game) ?? 'I have nothing to say...',
+        };
     }
 
     getMapXOffs(): number {
@@ -335,6 +903,8 @@ export class DwGame extends Game {
     private initHeroFromAdventureLog() {
         const hero: Hero = this.hero;
         const log = this.adventureLog.hero;
+        hero.name = log.name;
+        this.heroLook = log.look ?? 0;
         hero.hp = log.hp;
         hero.maxHp = log.maxHp;
         hero.mp = log.mp;
@@ -350,6 +920,7 @@ export class DwGame extends Game {
         hero.armor = armorMap[log.armor];
         const shieldMap: EquipmentMap<Shield> = this.assets.get('shields');
         hero.shield = shieldMap[log.shield];
+        this.gear = { ...log.gear ?? {} } as Partial<Record<ExtraSlot, string>>;
     }
 
     private initPartyFromAdventureLog() {
@@ -362,12 +933,19 @@ export class DwGame extends Game {
                 party.addInventoryItem(item);
             }
         }
+        this.armory = [ ...this.adventureLog.party.armory ?? [] ];
+        this.story = migrateStoryState(this.adventureLog.story);
+        this.allNpcs.clear();
     }
 
     /**
      * Starts loading a new map.  Fades out of the old one and into the new one.
      */
     loadMap(mapName: string, newRow: number, newCol: number, dir?: number) {
+        if (!this.ensureMap(mapName)) {
+            this.setStatusMessage(`Map not found: ${mapName}`);
+            return;
+        }
         this.audio.playSound('stairs');
         const updatePlayer: () => void = () => {
             this.hero.setMapLocation(-1, -1); // Free the location he was in the map
@@ -388,16 +966,17 @@ export class DwGame extends Game {
 
     setMap(assetName: string) {
         const prevMap: DwMap | undefined = this.map;
-        console.log('Setting map to: ' + assetName);
+        this.ensureMap(assetName.replace(/\.json$/, ''));
         this.map = this.maps[ assetName ];
         this.resetMap(this.map);
+        this.refreshMapState(this.map);
         if (prevMap && prevMap.getProperty('requiresTorch', false) !==
             this.getMap().getProperty('requiresTorch', false)) {
             // You blow your torch out leaving a dungeon, but it stays lit
             // when going into another map in the same dungeon that is also dark
             this.setUsingTorch(false);
         }
-        const newMusic: string | undefined = this.map.getProperty('music');
+        const newMusic: string = this.musicForHere();
         if (newMusic !== this.audio.getCurrentMusic()) {
             this.audio.fadeOutMusic(newMusic);
         }
@@ -429,6 +1008,7 @@ export class DwGame extends Game {
         this.initHeroFromAdventureLog();
         this.initPartyFromAdventureLog();
         this.ext = new Extended(migrateExtSave(this.adventureLog.ext));
+        this.ext.catchUpParagonStats(this.hero);
         this.ext.applyDerived(this.hero);
     }
 
@@ -456,6 +1036,10 @@ export class DwGame extends Game {
 
         log.party.gold = this.party.gold;
         log.party.inventory = this.party.getInventory().getItems().map((item) => item.name);
+        log.party.armory = [ ...this.armory ];
+        log.hero.gear = { ...this.gear };
+        log.hero.look = this.heroLook;
+        log.story = this.story;
         log.ext = this.ext.save;
 
         saveAdventureLog(log);
@@ -542,9 +1126,15 @@ export class DwGame extends Game {
         let value: number;
 
         const contentType: ChestContentType = getProperty(chest, 'contentType');
+        let text: string | undefined;
         switch (contentType) {
             case 'gold':
                 value = getProperty(chest, 'contents');
+                break;
+            case 'item':
+            case 'gear':
+                text = String(getProperty(chest, 'contents'));
+                value = 0;
                 break;
             default:
                 console.error(`Invalid contentType for chest ${chest.name}: ${contentType}`);
@@ -559,7 +1149,7 @@ export class DwGame extends Game {
         return {
             id,
             contentType,
-            contents: value,
+            contents: text ?? value,
             location: toLocationString(row, col),
         };
     }
@@ -654,9 +1244,35 @@ export class DwGame extends Game {
         this.cameraDy = dy;
     }
 
-    startNewGame() {
+    startNewGame(heroName?: string, choice?: { race?: string; job?: string; look?: number; slot?: number }) {
         this.loadAdventureLog();
+        const name = heroName?.trim();
+        if (name) {
+            this.adventureLog.hero.name = name;
+            this.hero.name = name;
+        }
+        if (choice) {
+            const log = this.adventureLog;
+            log.slot = choice.slot;
+            log.hero.look = choice.look ?? 0;
+            this.heroLook = log.hero.look;
+            if (choice.race) {
+                this.ext.save.race = choice.race;
+            }
+            if (choice.job) {
+                this.ext.save.job = choice.job;
+                this.ext.save.jobs[choice.job] ??= { level: 1, xp: 0 };
+            }
+            this.ext.applyDerived(this.hero);
+            // the first record is made right away so the slot is taken
+            this.saveAdventureLog();
+        }
         this.transitionToGame();
+    }
+
+    /** Overwrites a slot: deletes the quest saved there. */
+    clearSlot(id: string) {
+        deleteAdventureLog(id);
     }
 
     private transitionToGame() {
@@ -760,7 +1376,11 @@ export class DwGame extends Game {
         return this.getMap().getLayer('collisionLayer');
     }
 
+    /** Set by RoamingState to react to walking into things (the Dusk Bridge barrier). */
+    bumpListener?: () => void;
+
     bump() {
+        this.bumpListener?.();
         if (this.playTime > this.bumpSoundDelay) {
             this.audio.playSound('bump');
             this.bumpSoundDelay = this.playTime + 300;
@@ -768,12 +1388,12 @@ export class DwGame extends Game {
     }
 
     removeChest(chest: Chest) {
-        this.adventureLog.mapStates[this.getMap().name].openedChests.push(chest.id);
+        getMapState(this.adventureLog, this.getMap().name).openedChests.push(chest.id);
         this.getMap().removeChest(chest);
     }
 
     removeHiddenItem(hiddenItem: HiddenItem) {
-        this.adventureLog.mapStates[this.getMap().name].obtainedHiddenItems.push(hiddenItem.id);
+        getMapState(this.adventureLog, this.getMap().name).obtainedHiddenItems.push(hiddenItem.id);
         this.getMap().removeHiddenItem(hiddenItem);
     }
 
@@ -849,7 +1469,43 @@ export class DwGame extends Game {
         return true;
     }
 
+    /** Encounter pool and scaling from a generated map's properties, if any. */
+    private mapEncounter(): { pool: string[]; scale: number; paragon: number } | undefined {
+        const map = this.getMap();
+        const poolStr = map.getProperty<string | null>('encounterPool', null);
+        if (poolStr === null) {
+            return undefined;
+        }
+        const scale = parseFloat(map.getProperty<string>('enemyScale', '1')) || 1;
+        const paragon = parseFloat(map.getProperty<string>('paragonScale', '1')) || 1;
+        return { pool: poolStr ? poolStr.split(',') : [], scale, paragon };
+    }
+
+    /** Ward keeps away monsters that are no real threat to the hero. */
+    private wardRepels(enemyName: string): boolean {
+        if (this.wardSteps <= 0) {
+            return false;
+        }
+        const e = this.getEnemy(enemyName);
+        return !!e && e.str < this.hero.getDefense() * 1.3;
+    }
+
     startRandomEncounter(): boolean {
+        const custom = this.randomEncounters ? this.mapEncounter() : undefined;
+        if (custom) {
+            if (!custom.pool.length) {
+                return false;
+            }
+            const enemyName = custom.pool[Utils.randomInt(0, custom.pool.length)];
+            if (!this.getEnemy(enemyName) || this.wardRepels(enemyName)) {
+                return false;
+            }
+            this.startEncounter(enemyName, {
+                ...custom.scale !== 1 ? { scale: custom.scale } : {},
+                ...custom.paragon > 1 ? { paragon: custom.paragon } : {},
+            });
+            return true;
+        }
         if (this.randomEncounters) {
             const enemyTerritoryLayer: TiledLayer | undefined = this.getMap().layersByName.get('enemyTerritoryLayer');
             if (enemyTerritoryLayer) {
@@ -866,6 +1522,9 @@ export class DwGame extends Game {
                         const territories: string[][] = this.assets.get('enemyTerritories');
                         const possibleEnemies: string[] = territories[territory];
                         const enemyName: string = possibleEnemies[Utils.randomInt(0, possibleEnemies.length)];
+                        if (this.wardRepels(enemyName)) {
+                            return false;
+                        }
                         this.startEncounter(enemyName);
                         return true;
                     }
