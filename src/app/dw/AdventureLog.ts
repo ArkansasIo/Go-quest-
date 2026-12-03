@@ -187,3 +187,12 @@ export const getAdventureLogSummaries = (): AdventureLogSummary[] => {
     const json = localStorage.getItem(INDEX_KEY);
     return json ? JSON.parse(json) as AdventureLogSummary[] : [];
 };
+
+/**
+ * Deletes a saved adventure log and its summary.
+ */
+export const deleteAdventureLog = (id: string): void => {
+    localStorage.removeItem(KEY_PREFIX + id);
+    const summaries = getAdventureLogSummaries().filter((s) => s.id !== id);
+    localStorage.setItem(INDEX_KEY, JSON.stringify(summaries));
+};

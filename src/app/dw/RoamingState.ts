@@ -39,6 +39,8 @@ import {
     fieldBossZone, masteryLevel, masteryXpFor, timeOfDay, weatherFor,
 } from '@/app/dw/aelmoor/features';
 import { WEAPON_CLASS_LIST } from '@/app/dw/aelmoor/gearSystem';
+import { HotkeyAction, keyName } from '@/app/dw/aelmoor/keybinds';
+import { ControlsState } from '@/app/dw/ControlsState';
 import { coreSlotsFor, fusionResult, getCore } from '@/app/dw/systems/characters';
 import { CODEX_PAGES, PAGES_TO_OPEN_DUSKMOOR, hasFlag, nextObjective, regionDisplayName, roman, setFlag } from '@/app/dw/aelmoor/story';
 
@@ -91,6 +93,8 @@ export class RoamingState extends BaseState {
 
     private static totalTime = 0;
 
+    private static hintShown = false;
+
     constructor(game: DwGame) {
 
         super(game);
@@ -118,6 +122,10 @@ export class RoamingState extends BaseState {
         this.showTextBubble = false;
         this.substate = 'ROAMING'; // Can't call setState to appease tsc
         this.showStats = false;
+        if (!RoamingState.hintShown) {
+            RoamingState.hintShown = true;
+            game.setStatusMessage(`${'[' + keyName(game.keybinds.controls) + ']'} CONTROLS  ${'[' + keyName(game.keybinds.map) + ']'} MAP`);
+        }
         game.bumpListener = () => {
             if (this.substate === 'ROAMING' && game.isFacingDuskBarrier()) {
                 this.showOneLineConversation(false, 'A wall of living night seals the Dusk Bridge.',
@@ -154,13 +162,13 @@ export class RoamingState extends BaseState {
         const game: DwGame = this.game;
 
         this.handleDefaultKeys();
-        if (game.inputManager.isKeyDown(Keys.KEY_R, true)) {
+        const shift = game.inputManager.shift();
+        if (shift && game.inputManager.isKeyDown(Keys.KEY_R, true)) { // debug: fight now
             game.startRandomEncounter();
             return;
-        } else if (game.inputManager.isKeyDown(Keys.KEY_O, true)) {
+        } else if (shift && game.inputManager.isKeyDown(Keys.KEY_O, true)) { // debug: skip the night
             this.setSubstate('OVERNIGHT');
-        } else if (this.substate === 'ROAMING' && game.inputManager.isKeyDown(Keys.KEY_M, true)) {
-            this.showWorldMap();
+        } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && this.handleHotkeys()) {
             return;
         }
 
@@ -441,6 +449,88 @@ export class RoamingState extends BaseState {
         }
     }
 
+    /** Field hotkeys. Returns whether one fired. */
+    private handleHotkeys(): boolean {
+        const game = this.game;
+        const im = game.inputManager;
+        const binds = game.keybinds;
+        const pressed = (Object.keys(binds) as HotkeyAction[]).find((a) => im.isKeyDown(binds[a], true));
+        if (!pressed) {
+            return false;
+        }
+        this.game.audio.playSound('menu');
+        const openMenuThen = (fn: () => void) => {
+            game.setNpcsPaused(true);
+            this.commandBubble.reset();
+            this.setSubstate('MENU');
+            this.showStats = true;
+            fn();
+        };
+        switch (pressed) {
+            case 'map':
+                this.showWorldMap();
+                break;
+            case 'equip':
+                this.showEquipment();
+                break;
+            case 'codex':
+                this.showJournal();
+                break;
+            case 'controls':
+                this.showControls();
+                break;
+            case 'hub':
+                this.showMoreMenu();
+                break;
+            case 'status':
+                openMenuThen(() => {
+                    this.showStatus();
+                });
+                break;
+            case 'spells':
+                openMenuThen(() => {
+                    this.showSpellList();
+                });
+                break;
+            case 'items':
+                openMenuThen(() => {
+                    this.showInventory();
+                });
+                break;
+            case 'talk':
+                game.setNpcsPaused(true);
+                this.talkToNpc();
+                break;
+            case 'search':
+                game.setNpcsPaused(true);
+                this.search();
+                break;
+            case 'stairs':
+                this.takeStairs();
+                break;
+            case 'door':
+                this.openDoor();
+                break;
+            case 'take':
+                game.setNpcsPaused(true);
+                this.take();
+                break;
+            default:
+                return false;
+        }
+        return true;
+    }
+
+    showControls() {
+        this.startRoaming();
+        this.game.setState(new ControlsState(this.game, this));
+    }
+
+    /** Short hint of a hotkey's current key, e.g. "[M]". */
+    hotkeyHint(action: HotkeyAction): string {
+        return `[${keyName(this.game.keybinds[action])}]`;
+    }
+
     /** Describes where the hero is standing. */
     private currentLocation(): LocationInfo {
         const map = this.game.getMap();
@@ -475,6 +565,12 @@ export class RoamingState extends BaseState {
             this.game.setStatusMessage(isNew ? `${loc.label} *NEW*` : `${loc.label}${levels}`.substring(0, 33));
         }
         const regionId = loc.region?.id ?? regionForMap(this.game.getMap().name);
+        if (regionId && regionId !== RoamingState.lastRegionId && this.game.getMap().name === 'overworld') {
+            const music = this.game.musicForHere();
+            if (music !== this.game.audio.getCurrentMusic()) {
+                this.game.audio.fadeOutMusic(music);
+            }
+        }
         if (regionId && regionId !== RoamingState.lastRegionId) {
             const firstTime = setFlag(this.game.story, `visit:${regionId}`);
             const prevKingdom = RoamingState.lastRegionId ? kingdomForRegion(RoamingState.lastRegionId) : undefined;

@@ -95,6 +95,10 @@ export class ExtMenus {
                 item('SOCIAL & COMPANIONS', () => this.companionMenu()),
                 item('SEASON & EVENTS', () => this.seasonMenu()),
                 item('MORE SYSTEMS', () => this.moreRoot()),
+                item('CONTROLS & KEYS', () => {
+                    (this.game.state as unknown as { showControls?: () => void }).showControls?.();
+                    return 'close';
+                }),
             ],
         });
     }

@@ -180,7 +180,7 @@ export class BattleState extends BaseState {
         if (this.options.instance && !this.enemiesDead) {
             this.game.ext.abandonRun(); // Fled from an instance
         }
-        this.game.audio.fadeOutMusic(this.game.getMap().getProperty('music', 'MUSIC_OVERWORLD'));
+        this.game.audio.fadeOutMusic(this.game.musicForHere());
         this.game.setState(new RoamingState(this.game));
         const back = this.enemiesDead ? this.options.returnTo : undefined;
         if (back) {
@@ -650,6 +650,12 @@ Thy gold increases by ${result.gold}.`;
         }
         conversation.addSegment({ text: intro + '  Command?' });
         this.textBubble.setConversation(conversation);
+    }
+
+    /** Whether this is a tyrant, guardian, field boss or other named foe (boss music). */
+    isGuardianBattle(): boolean {
+        const o = this.options;
+        return o.pageId !== undefined || !!o.finalBoss || !!o.finalForm || !!o.bossName || !!o.bossId;
     }
 
     getEnemy(): Enemy {

@@ -21,7 +21,9 @@ What's in the game, and how the world and content are generated, is described in
 * 104 monsters, 12 spells learned by level, battle backdrops per biome
 * 60 skill cores with fusion, weapon mastery for all 23 classes, a day/night cycle with weather,
   6 nightly field bosses, daily contracts and a bestiary with collection bonuses
-* Original tiles, character sprites and backdrops, all regenerable from `tools/`
+* Original tiles, character sprites, backdrops, chiptune soundtrack and sound effects, all
+  regenerable from `tools/`
+* Rebindable hotkeys (K), hero naming, and a working save list (continue / erase)
 
 ## The original DragonWarriorJS
 

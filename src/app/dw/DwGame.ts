@@ -65,6 +65,7 @@ import {
     EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
 } from '@/app/dw/aelmoor/gearSystem';
 import { getWorldData, regionForMap } from '@/app/dw/systems/world';
+import { Bindings, loadBindings } from '@/app/dw/aelmoor/keybinds';
 import {
     Contract, FIELD_BOSSES, MS_PER_GAME_MINUTE, advanceContracts, collectionMods, dayKey, fieldBossFlag, fieldBossZone,
     generateContracts, isNight, masteryLevel, masteryMods,
@@ -118,6 +119,8 @@ export class DwGame extends Game {
     private readonly extraTalks = new Map<string, Record<string, NpcTextGenerator>>();
     private readonly npcConditions = new Map<string, Record<string, (game: DwGame) => boolean>>();
     private readonly allNpcs = new Map<string, Npc[]>();
+    /** Field hotkeys (remappable from the CONTROLS screen). */
+    keybinds: Bindings = loadBindings();
 
     constructor(args?: GameArgs) {
         super(args);
@@ -205,6 +208,26 @@ export class DwGame extends Game {
             return z > 0 ? regionIds[z - 434] : undefined;
         }
         return regionForMap(map.name);
+    }
+
+    /** Music for where the hero is: the map's own, or the region's theme on the overworld. */
+    musicForHere(): string {
+        const map = this.map;
+        const base: string = map?.getProperty('music', 'MUSIC_OVERWORLD') ?? 'MUSIC_OVERWORLD';
+        if (map?.name !== 'overworld') {
+            return base;
+        }
+        const region = this.currentRegion();
+        if (region === 'duskmoor') {
+            return 'MUSIC_OVERWORLD_DUSK';
+        }
+        if (region && [ 'emberwaste', 'frostmarch', 'silverhaven' ].includes(region)) {
+            return 'MUSIC_OVERWORLD_EAST';
+        }
+        if (region && [ 'hollowmere', 'saltreach', 'verdantdeep', 'ashenbarrows' ].includes(region)) {
+            return 'MUSIC_OVERWORLD_SOUTH';
+        }
+        return base;
     }
 
     /** Re-checks which NPCs are present (field bosses at night). */
@@ -922,7 +945,7 @@ export class DwGame extends Game {
             // when going into another map in the same dungeon that is also dark
             this.setUsingTorch(false);
         }
-        const newMusic: string | undefined = this.map.getProperty('music');
+        const newMusic: string = this.musicForHere();
         if (newMusic !== this.audio.getCurrentMusic()) {
             this.audio.fadeOutMusic(newMusic);
         }
@@ -1188,8 +1211,13 @@ export class DwGame extends Game {
         this.cameraDy = dy;
     }
 
-    startNewGame() {
+    startNewGame(heroName?: string) {
         this.loadAdventureLog();
+        const name = heroName?.trim();
+        if (name) {
+            this.adventureLog.hero.name = name;
+            this.hero.name = name;
+        }
         this.transitionToGame();
     }
 
