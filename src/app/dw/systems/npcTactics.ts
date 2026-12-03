@@ -1,6 +1,6 @@
 import { Direction } from '../Direction';
 
-export type NpcBehavior = 'wander' | 'guard' | 'patrol' | 'flee';
+export type NpcBehavior = 'stationary' | 'wander' | 'guard' | 'patrol' | 'flee';
 
 export interface NpcPosition {
     row: number;
@@ -49,6 +49,9 @@ export const directionToward = (from: NpcPosition, to: NpcPosition, width: numbe
 export const chooseNpcDirection = (input: NpcTacticInput): number | undefined => {
     const { behavior, npc, hero, home, detectionRadius, mapWidth, mapHeight } = input;
     const distance = wrappedDistance(npc, hero, mapWidth, mapHeight);
+    if (behavior === 'stationary') {
+        return undefined;
+    }
     if (behavior === 'guard') {
         if (distance <= detectionRadius) {
             return distance === 0 ? undefined : directionToward(npc, hero, mapWidth, mapHeight);
