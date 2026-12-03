@@ -240,6 +240,12 @@ const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
             talks[p.name] = () => say(...p.lines);
         }
     });
+    const guardSpot = plan.plaza[town.people.length + 1];
+    if (guardSpot && b.isFree(guardSpot.row, guardSpot.col)) {
+        b.npcs.push({ name: 'town_guard', type: 'soldier_red', row: guardSpot.row, col: guardSpot.col,
+            wanders: false, behavior: 'guard', detectionRadius: 5, dir: 'south' });
+        talks.town_guard = () => say('The town watch keeps the roads safe.', 'Stay within the lantern light, traveller.');
+    }
     placeBanker(b, plan.plaza[town.people.length] ?? freeNeighbour(b, plan.entry), talks);
     b.properties.logicFile = town.map;
     b.properties.music = town.music;
