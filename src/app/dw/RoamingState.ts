@@ -34,6 +34,12 @@ import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionFo
 import { WorldMapState } from '@/app/dw/WorldMapState';
 import { EquipmentState } from '@/app/dw/EquipmentState';
 import { GATES, GateKind, TOWER_FLOORS, gateMapName, gateUnlockLevel, towerMapName } from '@/app/dw/aelmoor/gates';
+import {
+    COLLECTION_TIERS, FIELD_BOSSES, MASTERY_PERKS, WEATHER_LABEL, Weather, clockLabel, contractLine, darkness, fieldBossFlag,
+    fieldBossZone, masteryLevel, masteryXpFor, timeOfDay, weatherFor,
+} from '@/app/dw/aelmoor/features';
+import { WEAPON_CLASS_LIST } from '@/app/dw/aelmoor/gearSystem';
+import { coreSlotsFor, fusionResult, getCore } from '@/app/dw/systems/characters';
 import { CODEX_PAGES, PAGES_TO_OPEN_DUSKMOOR, hasFlag, nextObjective, regionDisplayName, roman, setFlag } from '@/app/dw/aelmoor/story';
 
 type RoamingSubState = 'ROAMING' | 'MENU' | 'TALKING' | 'OVERNIGHT' | 'WARP_SELECTION' | 'CHEAT_SELECTION' | 'BATTLE_SELECTION' | 'WEAPON_SELECTION' | 'ARMOR_SELECTION' | 'SHIELD_SELECTION' | 'GOLD_SELECTION' | 'EXT_MENU';
@@ -72,6 +78,7 @@ export class RoamingState extends BaseState {
     private readonly eggRecognizer = new SequenceRecognizer();
     private readonly eggKeysDown = new Set<number>();
     private glimmerMillis = 0;
+    private weatherMillis = 0;
     private lastLocationId?: string;
     /** Shared across RoamingState instances (each battle creates a new one). */
     private static lastRegionId?: string;
@@ -158,6 +165,10 @@ export class RoamingState extends BaseState {
         }
 
         game.hero.update(delta);
+        if (typeof game.advanceClock === 'function') {
+            game.advanceClock(delta);
+        }
+        this.weatherMillis += delta;
 
         RoamingState.totalTime += delta;
         if (RoamingState.totalTime >= 1000) {
@@ -453,6 +464,12 @@ export class RoamingState extends BaseState {
             const isNew = this.game.ext.visit(loc.id);
             if (loc.zone) {
                 setFlag(this.game.story, `zone:${loc.zone.index}`);
+                const done = this.game.advanceContracts({ kind: 'explore', target: String(loc.zone.index) });
+                if (done.length) {
+                    this.game.audio.playSound('confirmation');
+                    this.game.setStatusMessage(done[0].substring(0, 33));
+                    return;
+                }
             }
             const levels = loc.zone ? ` LV${loc.zone.minLevel}-${loc.zone.maxLevel}` : '';
             this.game.setStatusMessage(isNew ? `${loc.label} *NEW*` : `${loc.label}${levels}`.substring(0, 33));
@@ -513,9 +530,10 @@ export class RoamingState extends BaseState {
         this.game.setState(new EquipmentState(this.game, this));
     }
 
-    /** The Codex journal: pages recovered, what to do next, instance and tower progress. */
+    /** The Codex journal: story, contracts, mastery, collection, skill cores and the world. */
     showJournal() {
-        const story = this.game.story;
+        const game = this.game;
+        const story = game.story;
         const cleared = GATES.filter((g) => hasFlag(story, `inst:${g.id}`)).length;
         const root: MenuNodeFactory = () => ({
             title: 'CODEX JOURNAL',
@@ -523,6 +541,14 @@ export class RoamingState extends BaseState {
                 this.menuInfo('NEXT', [ nextObjective(story) ]),
                 this.menuInfo(`PAGES ${story.pages.length}/12`, CODEX_PAGES.map((p) =>
                     `${roman(p.number).padEnd(4)} ${story.pages.includes(p.number) ? p.title.replace('The Page of ', '') : '???'} - ${regionDisplayName(p.region)}`.substring(0, 34))),
+                { label: 'CONTRACTS', run: () => this.contractsMenu() },
+                { label: `CORES ${game.ext.save.equippedCores.length}/${coreSlotsFor(game.hero.level)}`, run: () => this.coresMenu() },
+                { label: 'MASTERY', run: () => this.masteryMenu() },
+                this.menuInfo(`BESTIARY ${Object.keys(story.kills).length}`, [
+                    `Kinds of monster defeated: ${Object.keys(story.kills).length}`,
+                    ...COLLECTION_TIERS.map((t) => `${Object.keys(story.kills).length >= t.count ? '*' : ' '}${t.count} ${t.name}`),
+                ]),
+                this.menuInfo('WORLD', this.worldLines()),
                 this.menuInfo(`GATES ${cleared}/${GATES.length}`, [
                     `Dungeons cleared: ${GATES.filter((g) => g.kind === 'dungeon' && hasFlag(story, `inst:${g.id}`)).length}/30`,
                     `Raids cleared: ${GATES.filter((g) => g.kind === 'raid' && hasFlag(story, `inst:${g.id}`)).length}/30`,
@@ -535,6 +561,191 @@ export class RoamingState extends BaseState {
         });
         this.extMenu = new ExtMenu(this.game, root);
         this.setSubstate('EXT_MENU');
+    }
+
+    private worldLines(): string[] {
+        const game = this.game;
+        const t = timeOfDay(game.story.clock);
+        const lines = [ `${clockLabel(game.story.clock)}  ${t.phase.toUpperCase()}`, 'Field bosses (abroad at night):' ];
+        for (const boss of FIELD_BOSSES) {
+            const zone = fieldBossZone(boss);
+            const down = game.story.flags.includes(fieldBossFlag(boss, game.story.clock));
+            lines.push(`${down ? '*' : ' '}${boss.name.substring(0, 18)} ${zone?.name.substring(0, 12) ?? ''}`);
+        }
+        return lines;
+    }
+
+    private contractsMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'DAILY CONTRACTS',
+            items: this.game.contracts().map((c) => ({
+                label: contractLine(c).substring(0, 16),
+                color: c.claimed ? 'statIncrease' : undefined,
+                run: () => {
+                    if (c.claimed) {
+                        return { title: c.title, lines: [ 'Already claimed. New contracts arrive tomorrow.' ] };
+                    }
+                    if (c.progress < c.goal) {
+                        return { title: c.title, lines: [ `Progress ${c.progress}/${c.goal}.`, `Reward: ${c.rewardGold} gold, ${c.rewardXp} XP.` ] };
+                    }
+                    c.claimed = true;
+                    this.game.party.gold += c.rewardGold;
+                    const lines = this.game.ext.gainExperience(this.game.hero, c.rewardXp);
+                    this.game.audio.playSound('confirmation');
+                    return { title: 'CONTRACT CLAIMED', lines: [ `+${c.rewardGold} gold, +${c.rewardXp} XP.`, ...lines ] };
+                },
+            })),
+        });
+    }
+
+    private masteryMenu(): MenuNodeFactory {
+        return () => {
+            const story = this.game.story;
+            const current = this.game.weaponClass();
+            return {
+                title: 'MASTERY',
+                items: WEAPON_CLASS_LIST.map((cls) => {
+                    const xp = story.mastery[cls] ?? 0;
+                    const level = masteryLevel(xp);
+                    return {
+                        label: `${cls === current ? '>' : ''}${cls.substring(0, 11)} ${level}`,
+                        color: level >= 30 ? 'statIncrease' : undefined,
+                        run: () => ({ title: cls.toUpperCase(), lines: [
+                            `Level ${level}/30  XP ${xp}/${masteryXpFor(level + 1)}`,
+                            `+${level}% damage, +${Math.floor(level / 3)} attack`,
+                            ...MASTERY_PERKS.map((p) => `${level >= p.level ? '*' : ' '}${p.level} ${p.name}`),
+                        ] }),
+                    };
+                }),
+            };
+        };
+    }
+
+    private coresMenu(): MenuNodeFactory {
+        return () => {
+            const ext = this.game.ext;
+            const owned = [ ...new Set(ext.save.cores) ];
+            const items: MenuItem[] = ext.save.equippedCores.map((id, i) => ({
+                label: `-${getCore(id)?.name ?? id}`.substring(0, 15), color: 'blue',
+                run: () => ({ title: 'CORE', lines: [ ext.unequipCore(i, this.game.hero) ] }),
+            }));
+            for (const id of owned) {
+                const count = ext.save.cores.filter((c) => c === id).length;
+                const core = getCore(id);
+                items.push({
+                    label: `${(core?.name ?? id).replace('LESSER ', 'L.').replace('GREATER ', 'G.').replace('GRAND ', 'GR.').replace('PRIME ', 'P.').replace('MYTHIC ', 'M.').substring(0, 13)} x${count}`,
+                    run: () => {
+                        const fused = fusionResult(id);
+                        if (count >= 3 && fused) {
+                            for (let n = 0; n < 3; n++) {
+                                ext.save.cores.splice(ext.save.cores.indexOf(id), 1);
+                            }
+                            ext.save.cores.push(fused.id);
+                            this.game.audio.playSound('castSpell');
+                            return { title: 'CORE FUSION', lines: [ `Three ${core?.name ?? id} fused into ${fused.name}!` ] };
+                        }
+                        const r = ext.equipCore(id, this.game.hero);
+                        return { title: 'CORE', lines: [ r.message ] };
+                    },
+                });
+            }
+            if (!items.length) {
+                items.push({ label: 'NO CORES YET', run: () => ({ title: 'SKILL CORES', lines: [
+                    'Tyrants, field bosses and guardians drop skill cores.',
+                    'Slotted cores grant passives or battle skills (SKILL).', 'Three of a kind fuse into the next tier.' ] }) });
+            }
+            return { title: `CORES ${ext.save.equippedCores.length}/${coreSlotsFor(this.game.hero.level)}`, items };
+        };
+    }
+
+    /** Night tint, clock and weather on the overworld. */
+    private renderSkyAndWeather(ctx: CanvasRenderingContext2D) {
+        const game = this.game;
+        const map = game.getMap();
+        if (map.name !== 'overworld' || !game.story) {
+            return;
+        }
+        const w = game.getWidth();
+        const h = game.getHeight();
+        const dark = darkness(game.story.clock);
+        if (dark > 0) {
+            ctx.fillStyle = `rgba(10, 12, 40, ${dark})`;
+            ctx.fillRect(0, 0, w, h);
+            // the lantern's glow around the hero
+            const ts = game.getTileSize();
+            const g = ctx.createRadialGradient(w / 2, h / 2, ts / 2, w / 2, h / 2, ts * 3);
+            g.addColorStop(0, `rgba(255, 210, 120, ${dark * 0.45})`);
+            g.addColorStop(1, 'rgba(255, 210, 120, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(w / 2 - ts * 3, h / 2 - ts * 3, ts * 6, ts * 6);
+        }
+        const tile = map.getLayer('tileLayer').getData(game.hero.mapRow, game.hero.mapCol) - 1;
+        const loc = describeLocation('overworld', 0, tile);
+        const weather: Weather = weatherFor(loc.biome?.id, game.story.clock);
+        const t = this.weatherMillis;
+        const sc = game.scale;
+        const particles = (n: number, color: string, dx: number, dy: number, len: number, size: number) => {
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = sc;
+            for (let i = 0; i < n; i++) {
+                const seed = i * 7919 % 1000 / 1000;
+                const seed2 = i * 104729 % 1000 / 1000;
+                const x = (seed * w + t * dx * 0.06) % w;
+                const y = (seed2 * h + t * dy * 0.06) % h;
+                if (len > 0) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - dx * len, y - dy * len);
+                    ctx.stroke();
+                } else {
+                    ctx.fillRect(x, y, size * sc, size * sc);
+                }
+            }
+        };
+        switch (weather) {
+            case 'rain':
+                particles(70, 'rgba(160, 190, 255, 0.55)', 0.6, 4, 2, 0);
+                break;
+            case 'storm':
+                particles(110, 'rgba(160, 190, 255, 0.6)', 1.4, 5, 2, 0);
+                if (Math.floor(t / 97) % 53 === 0) {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                    ctx.fillRect(0, 0, w, h);
+                }
+                break;
+            case 'snow':
+                particles(60, 'rgba(255, 255, 255, 0.85)', 0.4, 1.2, 0, 2);
+                break;
+            case 'blizzard':
+                particles(140, 'rgba(255, 255, 255, 0.85)', 3, 1.5, 0, 2);
+                ctx.fillStyle = 'rgba(230, 240, 255, 0.18)';
+                ctx.fillRect(0, 0, w, h);
+                break;
+            case 'sandstorm':
+                ctx.fillStyle = 'rgba(210, 170, 100, 0.25)';
+                ctx.fillRect(0, 0, w, h);
+                particles(90, 'rgba(230, 200, 140, 0.7)', 5, 0.5, 2, 0);
+                break;
+            case 'ashfall':
+                ctx.fillStyle = 'rgba(80, 40, 30, 0.15)';
+                ctx.fillRect(0, 0, w, h);
+                particles(60, 'rgba(120, 110, 110, 0.8)', 0.3, 1, 0, 2);
+                particles(12, 'rgba(255, 140, 60, 0.9)', 0.5, -0.6, 0, 1);
+                break;
+            case 'mist':
+                ctx.fillStyle = 'rgba(220, 225, 235, 0.22)';
+                ctx.fillRect(0, 0, w, h);
+                break;
+            default:
+                break;
+        }
+        // clock and weather, top right
+        const label = `${clockLabel(game.story.clock).replace('DAY ', 'D')} ${WEATHER_LABEL[weather]}`;
+        const x = w - game.stringWidth(label) - 6 * sc;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.fillRect(x - 3 * sc, 3 * sc, game.stringWidth(label) + 6 * sc, game.stringHeight() + 4 * sc);
+        game.drawString(label, x, 5 * sc);
     }
 
     private menuInfo(label: string, lines: string[]): MenuItem {
@@ -973,6 +1184,8 @@ export class RoamingState extends BaseState {
         if (this.game.getMap().propertiesByName.get('requiresTorch')) {
             ctx.restore();
         }
+
+        this.renderSkyAndWeather(ctx);
 
         if (this.substate !== 'ROAMING') {
             this.commandBubble.paint(ctx);

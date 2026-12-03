@@ -100,6 +100,28 @@ The **EQUIP** screen has 12 slots: weapon, off-hand, helm, body, gauntlets, grea
 belt, amulet, ring, relic, artifact. Z swaps in anything from the armory, I shows the full stat
 sheet. Shops equip what you buy and put the old piece in the armory.
 
+## Progression and the living world
+
+* **Skill cores:** 60 cores in 12 schools (Might, Guard, Swift, Flame, Frost, Storm, Life, Shadow,
+  Fortune, Earth, Blood, Dawn) and 5 tiers (Lesser to Mythic). Odd tiers are battle skills (used
+  from SKILL), even tiers are passives. Slots open at levels 1, 10, 20, 30 and 45. Tyrants and
+  field bosses always drop a core, instance/site/tower guardians half the time; three of a kind
+  fuse into the next tier (CODEX > CORES).
+* **Weapon mastery:** each of the 23 weapon classes levels 1-30 as you win with it: +1% damage
+  per level, +1 attack every 3, and a perk every 5 levels (crit, haste, crit damage, leech...).
+* **Day and night:** a day lasts 24 real minutes; the clock and weather show top-right on the
+  overworld. Nights are dark (the lantern glows around the hero), overworld monsters are 15-20%
+  fiercer and give 30% more experience and gold.
+* **Weather:** each biome rolls rain, storms, snow, blizzards, sandstorms, ashfall or mist every
+  3 in-game hours.
+* **Field bosses:** one per kingdom (Old Thornback, the Cairn Colossus, Mother of Eels, the
+  Tidecaller, Cinderjaw, the Prism Behemoth) stands in its region's wildest zone at night and
+  returns each in-game day. Each drops two pieces of gear and a skill core.
+* **Daily contracts:** a slay, an explore and a guardian contract each real day, tracked and
+  claimed in CODEX > CONTRACTS for gold and experience.
+* **Bestiary:** every kind of monster defeated is recorded; 10, 25, 40, 60, 80 and 100 kinds
+  each grant a permanent bonus.
+
 ## Magic and items
 
 Spells are learned by level: HEAL, HURT (1), SLEEP (5), GLOW (7), SILENCE (9), ESCAPE (10),

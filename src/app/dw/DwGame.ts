@@ -64,7 +64,11 @@ import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@
 import {
     EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
 } from '@/app/dw/aelmoor/gearSystem';
-import { getWorldData } from '@/app/dw/systems/world';
+import { getWorldData, regionForMap } from '@/app/dw/systems/world';
+import {
+    Contract, FIELD_BOSSES, MS_PER_GAME_MINUTE, advanceContracts, collectionMods, dayKey, fieldBossFlag, fieldBossZone,
+    generateContracts, isNight, masteryLevel, masteryMods,
+} from '@/app/dw/aelmoor/features';
 
 /** Logic for a generated map: its NPC conversations come with the map. */
 class GeneratedMapLogic extends AbstractMapLogic {
@@ -129,7 +133,85 @@ export class DwGame extends Game {
      * Returns every passive modifier from the extended systems for the hero.
      */
     getExtMods(): StatMods {
-        return addMods(this.ext.derivedMods(this.hero), this.gearMods());
+        return addMods(this.ext.derivedMods(this.hero), this.gearMods(), this.progressionMods());
+    }
+
+    // ------------------------------------------------------------------------------ living world
+
+    private clockCarry = 0;
+
+    /** Advances the in-game clock (24 real minutes per day). */
+    advanceClock(deltaMs: number) {
+        this.clockCarry += deltaMs;
+        if (this.clockCarry >= MS_PER_GAME_MINUTE) {
+            const minutes = Math.floor(this.clockCarry / MS_PER_GAME_MINUTE);
+            this.clockCarry -= minutes * MS_PER_GAME_MINUTE;
+            const wasNight = isNight(this.story.clock);
+            this.story.clock += minutes;
+            if (wasNight !== isNight(this.story.clock) && this.map) {
+                this.refreshMapState(this.map); // field bosses come and go
+                this.setStatusMessage(wasNight ? 'Dawn breaks over Aelmoor.' : 'Night falls. Monsters grow bolder.');
+            }
+        }
+    }
+
+    isNight(): boolean {
+        return isNight(this.story.clock);
+    }
+
+    /** Weapon class of the current weapon (for mastery). */
+    weaponClass(): string {
+        return this.hero.weapon?.weaponClass ?? 'Straight Sword';
+    }
+
+    masteryLevelOf(weaponClass: string): number {
+        return masteryLevel(this.story.mastery[weaponClass] ?? 0);
+    }
+
+    /** Weapon mastery of the current weapon plus the monster collection. */
+    progressionMods(): StatMods {
+        const story = this.story;
+        if (!story?.mastery) {
+            return {};
+        }
+        const unique = Object.keys(story.kills ?? {}).length;
+        return addMods(masteryMods(this.masteryLevelOf(this.weaponClass())), collectionMods(unique));
+    }
+
+    /** Today's contracts (regenerated each real day). */
+    contracts(): Contract[] {
+        const key = dayKey();
+        if (this.story.contracts?.day !== key) {
+            this.story.contracts = { day: key, list: generateContracts(key, this.hero.level) };
+        }
+        return this.story.contracts.list;
+    }
+
+    /** Records progress on contracts; returns completion lines. */
+    advanceContracts(event: { kind: 'slay' | 'explore' | 'guardian'; target?: string }): string[] {
+        return advanceContracts(this.contracts(), event).map((c) => `Contract complete: ${c.title}! Claim it in the CODEX.`);
+    }
+
+    /** Region id the hero is in now (for slay contracts). */
+    currentRegion(): string | undefined {
+        const map = this.map;
+        if (!map) {
+            return undefined;
+        }
+        if (map.name === 'overworld') {
+            const z = map.getLayerIfExists('zoneLayer')?.getData(this.hero.mapRow, this.hero.mapCol) ?? 0;
+            const regionIds = [ 'elderwood', 'hollowmere', 'thornwood', 'greypeak', 'sandspire', 'saltreach', 'emberwaste',
+                'frostmarch', 'verdantdeep', 'ashenbarrows', 'silverhaven', 'duskmoor' ];
+            return z > 0 ? regionIds[z - 434] : undefined;
+        }
+        return regionForMap(map.name);
+    }
+
+    /** Re-checks which NPCs are present (field bosses at night). */
+    refreshCurrentMap() {
+        if (this.map) {
+            this.refreshMapState(this.map);
+        }
     }
 
     // ------------------------------------------------------------------------------ gear
@@ -412,7 +494,8 @@ export class DwGame extends Game {
         }
         const talks: Record<string, NpcTextGenerator> = {};
         const conditions: Record<string, (game: DwGame) => boolean> = {};
-        for (const extra of extraNpcsFor(map.name)) {
+        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? this.fieldBossNpcs() : [] ];
+        for (const extra of extras) {
             const spot = extra.place.kind === 'far' ? this.findFarTile(map) : this.findFreeTile(map, extra.place.row, extra.place.col);
             if (!spot) {
                 continue;
@@ -430,6 +513,35 @@ export class DwGame extends Game {
         }
         this.extraTalks.set(map.name, talks);
         this.npcConditions.set(map.name, { ...this.npcConditions.get(map.name) ?? {}, ...conditions });
+    }
+
+    /** Field bosses stand in their region's wildest zone at night, once per in-game day. */
+    private fieldBossNpcs() {
+        return FIELD_BOSSES.flatMap((boss) => {
+            const zone = fieldBossZone(boss);
+            if (zone?.row === undefined || zone.col === undefined) {
+                return [];
+            }
+            return [ {
+                spec: { name: boss.id, type: 'boss_beast', wanders: false },
+                place: { kind: 'near' as const, row: zone.row, col: zone.col },
+                talk: (game: DwGame) => [
+                    { text: `${boss.name}, terror of ${zone.name}, rises from the dark!` },
+                    {
+                        text: 'Its roar shakes the ground!',
+                        action: () => {
+                            game.queueAfterTalk(() => {
+                                game.startEncounter(boss.base, {
+                                    bossName: boss.name, scale: boss.scale, flag: fieldBossFlag(boss, game.story.clock),
+                                    loot: { level: boss.level + 2, setBias: 0.5, count: 2 }, core: true,
+                                });
+                            });
+                        },
+                    },
+                ],
+                visible: (game: DwGame) => game.isNight() && !game.story.flags.includes(fieldBossFlag(boss, game.story.clock)),
+            } ];
+        });
     }
 
     /** Brings a map in line with the story: present NPCs, opened chests, the Dusk Bridge. */

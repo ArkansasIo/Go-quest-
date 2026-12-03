@@ -19,6 +19,8 @@ What's in the game, and how the world and content are generated, is described in
 * 296 weapons in 23 classes, cloth/leather/chain/plate armour, 15 armour sets, accessories,
   and a 12-slot equipment screen
 * 104 monsters, 12 spells learned by level, battle backdrops per biome
+* 60 skill cores with fusion, weapon mastery for all 23 classes, a day/night cycle with weather,
+  6 nightly field bosses, daily contracts and a bestiary with collection bonuses
 * Original tiles, character sprites and backdrops, all regenerable from `tools/`
 
 ## The original DragonWarriorJS

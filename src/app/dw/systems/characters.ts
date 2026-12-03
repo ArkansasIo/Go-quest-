@@ -245,7 +245,7 @@ export const ITEM_CATEGORIES: { id: ItemCategory; name: string; description: str
 // ---------------------------------------------------------------------------
 // Skill cores
 
-export type CoreSchool = 'MIGHT' | 'GUARD' | 'SWIFT' | 'FLAME' | 'FROST' | 'STORM' | 'LIFE' | 'SHADOW' | 'FORTUNE';
+export type CoreSchool = 'MIGHT' | 'GUARD' | 'SWIFT' | 'FLAME' | 'FROST' | 'STORM' | 'LIFE' | 'SHADOW' | 'FORTUNE' | 'EARTH' | 'BLOOD' | 'DAWN';
 
 export interface SkillCoreDef {
     id: string;
@@ -273,18 +273,24 @@ const SCHOOL_DATA: Record<CoreSchool, { passive: StatMods; skillName: string; sk
     LIFE: { passive: { heal: 8, hp: 5 }, skillName: 'RENEW', skill: { healPct: 30, selfEffect: { id: 'regen', turns: 3 } } },
     SHADOW: { passive: { crit: 2, leech: 1 }, skillName: 'SHADOWSTEP', skill: { selfEffect: { id: 'trueveil', turns: 2 }, strike: 1.2 } },
     FORTUNE: { passive: { mf: 10, gf: 10 }, skillName: 'LUCKY STRIKE', skill: { selfEffect: { id: 'focus', turns: 3 } } },
+    EARTH: { passive: { hp: 12, resist: 2 }, skillName: 'STONESKIN', skill: { selfEffect: { id: 'fortify', turns: 4 }, healPct: 10 } },
+    BLOOD: { passive: { leech: 2, dmg: 2 }, skillName: 'HEMORRHAGE', skill: { strike: 1.5, enemyEffect: { id: 'bleeding', turns: 3, stacks: 2 } } },
+    DAWN: { passive: { radiant: 8, heal: 4 }, skillName: 'DAWNBREAK', skill: { strike: 1.6, healPct: 15 } },
 };
 
-const CORE_TIERS = [ 'LESSER', 'GREATER', 'GRAND', 'PRIME' ];
+const CORE_TIERS = [ 'LESSER', 'GREATER', 'GRAND', 'PRIME', 'MYTHIC' ];
 
-/** 9 schools x 4 tiers = 36 cores. Odd tiers grant a skill, even tiers a passive. */
+/** 12 schools x 5 tiers = 60 cores. Odd tiers grant a skill (stronger each tier), even tiers a passive. */
 export const SKILL_CORES: SkillCoreDef[] = (Object.keys(SCHOOL_DATA) as CoreSchool[]).flatMap((school) =>
     CORE_TIERS.map((tierName, i) => {
         const data = SCHOOL_DATA[school];
         const tier = i + 1;
         const id = `core_${school.toLowerCase()}_${tier}`;
         if (tier % 2 === 1) {
-            return { id, name: `${tierName} ${data.skillName}`, school, tier, skill: data.skill };
+            const power = 1 + (tier - 1) * 0.25;
+            const skill = { ...data.skill, strike: data.skill.strike ? Math.round(data.skill.strike * power * 100) / 100 : undefined,
+                healPct: data.skill.healPct ? Math.round(data.skill.healPct * power) : undefined };
+            return { id, name: `${tierName} ${data.skillName}`, school, tier, skill };
         }
         const mods: StatMods = {};
         for (const [ key, value ] of Object.entries(data.passive)) {
@@ -295,12 +301,18 @@ export const SKILL_CORES: SkillCoreDef[] = (Object.keys(SCHOOL_DATA) as CoreScho
 
 export const getCore = (id: string): SkillCoreDef | undefined => SKILL_CORES.find((c) => c.id === id);
 
-/** Core slots unlock at hero levels 1, 10 and 20. */
-export const coreSlotsFor = (level: number): number => level >= 20 ? 3 : level >= 10 ? 2 : 1;
+/** Core slots unlock at hero levels 1, 10, 20, 30 and 45 (paragon). */
+export const coreSlotsFor = (level: number): number => level >= 45 ? 5 : level >= 30 ? 4 : level >= 20 ? 3 : level >= 10 ? 2 : 1;
+
+/** The core three copies of `id` fuse into (same school, next tier), if any. */
+export const fusionResult = (id: string): SkillCoreDef | undefined => {
+    const core = getCore(id);
+    return core ? SKILL_CORES.find((c) => c.school === core.school && c.tier === core.tier + 1) : undefined;
+};
 
 /** Cores drop from bosses; better tiers from stronger bosses. */
 export const rollCore = (rng: Rng, contentLevel: number): SkillCoreDef => {
-    const maxTier = Math.min(4, 1 + Math.floor(contentLevel / 150));
+    const maxTier = Math.min(5, 1 + Math.floor(contentLevel / 120));
     const options = SKILL_CORES.filter((c) => c.tier <= maxTier);
     return pick(rng, options);
 };

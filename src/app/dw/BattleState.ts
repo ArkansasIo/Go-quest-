@@ -10,7 +10,7 @@ import { TextBubble } from './TextBubble';
 import { Conversation } from './Conversation';
 import { EnemyAiResult } from './EnemyAI';
 import { ChoiceBubble } from './ChoiceBubble';
-import { BossDef, FIXED_BOSS_BY_ENEMY, getBoss } from './systems/bosses';
+import { BossDef, FIXED_BOSS_BY_ENEMY, getBoss , toBossScale } from './systems/bosses';
 import { EffectSet, EFFECTS } from './systems/effects';
 import { JobAbility, MonsterJob, RACE_ABILITIES, availableAbilities, getJob, rollMonsterJob, supportLevel } from './systems/jobs';
 import { heroHit, incomingHit } from './systems/battleMath';
@@ -25,6 +25,8 @@ import { EquipmentTables, legendaryFor, rollLoot, rollWeaponProc } from './aelmo
 import { addPage, getPage, roman, setFlag } from './aelmoor/story';
 import { biomeForTile, getBiome } from './systems/world';
 import { EndingState } from './EndingState';
+import { NIGHT_SCALE, masteryLevel } from './aelmoor/features';
+import { fusionResult, getCore, rollCore } from './systems/characters';
 
 /**
  * Options for a battle beyond the enemy type.
@@ -56,6 +58,8 @@ export interface BattleOptions {
     loot?: { level: number; setBias?: number; set?: string; count?: number };
     /** Tower of Trials floor whose sentinel this is. */
     towerFloor?: number;
+    /** Guarantees a skill core on victory (field bosses). */
+    core?: boolean;
 }
 
 /** Foes that holy weapons sear (undead and the shadows of the long night). */
@@ -101,6 +105,7 @@ export class BattleState extends BaseState {
     private nextInstanceFight?: { enemy: string; bossId?: string };
     private nextFight?: { enemy: string; options: BattleOptions };
     private endGame = false;
+    private readonly night: boolean;
 
     constructor(game: DwGame, enemyName: string, options: BattleOptions = {}) {
         super(game);
@@ -150,6 +155,15 @@ export class BattleState extends BaseState {
         }
         if (options.bossName) {
             this.enemy.name = options.bossName;
+        }
+        // Night: fiercer monsters, richer rewards (overworld only)
+        this.night = typeof game.isNight === 'function' && game.isNight() && game.getMap().name === 'overworld' && !options.finalForm;
+        if (this.night) {
+            const e = this.enemy;
+            e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * NIGHT_SCALE.hp));
+            e.str = Math.round(e.str * NIGHT_SCALE.str);
+            e.xp = Math.round(e.xp * NIGHT_SCALE.rewards);
+            e.gp = Math.round(e.gp * NIGHT_SCALE.rewards);
         }
 
         // Supplies used before battle, and racial starts
@@ -350,6 +364,38 @@ Thy gold increases by ${result.gold}.`;
         const o = this.options;
         if (o.flag) {
             setFlag(story, o.flag);
+        }
+        // weapon mastery, the monster collection and contracts
+        if (story.mastery) {
+            const cls = game.weaponClass();
+            const before = masteryLevel(story.mastery[cls] ?? 0);
+            story.mastery[cls] = (story.mastery[cls] ?? 0) + Math.max(1, Math.round(this.enemy.xp / 2));
+            const after = masteryLevel(story.mastery[cls]);
+            if (after > before) {
+                lines.push(`${cls} mastery rises to ${after}!`);
+            }
+            const firstKill = !story.kills[this.enemyName];
+            story.kills[this.enemyName] = (story.kills[this.enemyName] ?? 0) + 1;
+            if (firstKill) {
+                lines.push(`New monster recorded in thy collection (${Object.keys(story.kills).length}).`);
+            }
+            lines.push(...game.advanceContracts({ kind: 'slay', target: game.currentRegion() }));
+            const guardian = !!o.flag && /^(boss|inst|site|tower|fieldboss):/.test(o.flag) && !/:c\d$/.test(o.flag);
+            if (guardian) {
+                lines.push(...game.advanceContracts({ kind: 'guardian' }));
+            }
+            // skill cores: tyrants, field bosses and instance guardians
+            const coreChance = o.pageId || o.core ? 1 : guardian ? 0.5 : 0;
+            if (coreChance && this.rng() < coreChance) {
+                const level = o.loot?.level ?? this.game.hero.level;
+                const core = rollCore(this.rng, toBossScale(level));
+                game.ext.save.cores.push(core.id);
+                lines.push(`Thou hast obtained a skill core: ${core.name}!`);
+                const fused = fusionResult(core.id);
+                if (fused && game.ext.save.cores.filter((c) => c === core.id).length >= 3) {
+                    lines.push(`Three ${core.name} cores can fuse into ${getCore(fused.id)?.name ?? fused.name}. (CODEX)`);
+                }
+            }
         }
         if (o.towerFloor) {
             story.towerFloor = Math.max(story.towerFloor, o.towerFloor);
@@ -595,6 +641,9 @@ Thy gold increases by ${result.gold}.`;
         }
         if (this.options.pageId || this.options.bossName || this.options.finalBoss || this.options.finalForm) {
             intro = `${this.enemy.name} blocks thy path!`;
+        }
+        if (this.night) {
+            intro += ' The night makes it fierce.';
         }
         if (this.monsterJob) {
             intro += ` It is a ${this.monsterJob.id}.`;

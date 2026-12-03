@@ -397,7 +397,7 @@ export class ExtMenus {
                 item(`GEAR TIERS (${GEAR_TIERS.length})`, () => info('GEAR TIERS', GEAR_TIERS.map((t, i) => `${i + 1}.${t}`).join('  '))),
                 item('RARITY (1-9)', () => info('RARITY', ...QUALITIES.map((q, i) => `${i + 1}. ${q}: ${AFFIX_COUNT[q]} affixes`))),
                 item('ITEMS', () => info('ITEMS', ...ITEM_CATEGORIES.map((c) => `${c.name}: ${c.description}`))),
-                item('SKILL CORES (36)', () => info('SKILL CORES', ...SKILL_CORES.map((c) => `${c.name} (${c.school} T${c.tier}) ${c.skill ? 'SKILL' : describeMods(c.mods ?? {})}`))),
+                item(`SKILL CORES (${SKILL_CORES.length})`, () => info('SKILL CORES', ...SKILL_CORES.map((c) => `${c.name} (${c.school} T${c.tier}) ${c.skill ? 'SKILL' : describeMods(c.mods ?? {})}`))),
                 item('BUFFS & DEBUFFS', () => info('EFFECTS', ...Object.values(EFFECTS).map((e) => `${e.name} (${e.kind}): ${e.description}`))),
                 item('SUBSTATS', () => info('SUBSTATS', ...(Object.keys(SUBSTATS) as (keyof typeof SUBSTATS)[]).map((k) => `${SUBSTATS[k].name}: cap ${SUBSTATS[k].cap}${SUBSTATS[k].unit === '%' ? '%' : ''}`))),
             ],

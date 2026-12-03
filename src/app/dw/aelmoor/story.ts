@@ -1,3 +1,5 @@
+import type { Contract } from './features';
+
 /**
  * Campaign progress for Lanterns of Aelmoor: the twelve pages of the Ember Codex, story
  * flags (defeated guardians, cleared instances, tower checkpoints), lit lantern shrines and
@@ -50,6 +52,14 @@ export interface StoryState {
     towerFloor: number;
     /** Set once the Dusk King has fallen. */
     complete: boolean;
+    /** Weapon mastery experience by weapon class. */
+    mastery: Record<string, number>;
+    /** Monsters defeated by kind (enemy key). */
+    kills: Record<string, number>;
+    /** Today's contracts. */
+    contracts?: { day: string; list: Contract[] };
+    /** In-game clock in minutes since the adventure began. */
+    clock: number;
 }
 
 export const createStoryState = (): StoryState => ({
@@ -58,6 +68,9 @@ export const createStoryState = (): StoryState => ({
     shrines: [],
     towerFloor: 0,
     complete: false,
+    mastery: {},
+    kills: {},
+    clock: 8 * 60,
 });
 
 /** Fills in fields missing from older saves. */
