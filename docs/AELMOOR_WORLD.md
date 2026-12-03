@@ -101,7 +101,9 @@ every generated map to make sure each exit, staircase, chest and person can be r
   **30 trials** (an arena: three champions, then the master). Instance levels run past 30;
   monsters scale up for paragon heroes.
 * **Tower of Trials:** 100 floors; every 10th floor has a sentinel on the stairs. Each sentinel
-  beaten becomes a checkpoint the tower guide can send you to.
+  beaten becomes a checkpoint the tower guide can send you to. After floor 100 the guide offers
+  **ascensions** 1-7: the same floors, 90 content levels harder each time, so the top of
+  Ascension 7 is level 720 (see [LEVEL_1_TO_720.md](LEVEL_1_TO_720.md)).
 
 ## Gear
 
@@ -124,6 +126,10 @@ sheet. Shops equip what you buy and put the old piece in the armory.
 
 ## Progression and the living world
 
+* **Levels 1-720:** the classic Dragon Warrior table to 30, then paragon levels with steady stat
+  growth, 12 named tiers, mastery points and titles. Monsters in the Gatehall and the Tower scale
+  by the same curve. Shown in ADVENTURER (H) > CHARACTER > LEVEL. Details:
+  [LEVEL_1_TO_720.md](LEVEL_1_TO_720.md).
 * **Skill cores:** 60 cores in 12 schools (Might, Guard, Swift, Flame, Frost, Storm, Life, Shadow,
   Fortune, Earth, Blood, Dawn) and 5 tiers (Lesser to Mythic). Odd tiers are battle skills (used
   from SKILL), even tiers are passives. Slots open at levels 1, 10, 20, 30 and 45. Tyrants and

@@ -61,6 +61,7 @@ import { AbstractMapLogic, NpcTextGenerator } from '@/app/dw/mapLogic/AbstractMa
 import { deleteAdventureLog, getMapState } from '@/app/dw/AdventureLog';
 import { StoryState, createStoryState, duskmoorOpen, migrateStoryState, MapPoint } from '@/app/dw/aelmoor/story';
 import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@/app/dw/aelmoor/maps';
+import { ascensionCheck, parseTowerMap } from '@/app/dw/aelmoor/gates';
 import {
     EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
 } from '@/app/dw/aelmoor/gearSystem';
@@ -459,6 +460,33 @@ export class DwGame extends Game {
         const gen = this.generated.get(name);
         const entry = gen?.entry ?? { row: 1, col: 1 };
         this.loadMap(name, entry.row, entry.col, Direction.SOUTH);
+    }
+
+    /** Drops cached generated maps so they are rebuilt (e.g. Tower floors after an ascension). */
+    forgetGeneratedMaps(matches: (name: string) => boolean) {
+        for (const name of [ ...this.generated.keys() ]) {
+            if (matches(name)) {
+                this.generated.delete(name);
+                this.npcConditions.delete(name);
+                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+                delete this.maps[`${name}.json`];
+            }
+        }
+    }
+
+    /** Begins the next Tower ascension and returns to its first floor. */
+    ascendTower(): string {
+        const asc = this.story.ascension ?? 0;
+        const check = ascensionCheck(this.story.flags, asc, this.hero.level);
+        if (!check.ok) {
+            return check.reason;
+        }
+        this.story.ascension = asc + 1;
+        this.story.towerFloor = 0;
+        // every floor is rebuilt at the new level (the current map object stays alive until the fade ends)
+        this.forgetGeneratedMaps((name) => parseTowerMap(name) !== undefined);
+        this.loadMapAtEntry('tower1');
+        return check.reason;
     }
 
     getGeneratedMap(name: string): GeneratedMap | undefined {
@@ -980,6 +1008,7 @@ export class DwGame extends Game {
         this.initHeroFromAdventureLog();
         this.initPartyFromAdventureLog();
         this.ext = new Extended(migrateExtSave(this.adventureLog.ext));
+        this.ext.catchUpParagonStats(this.hero);
         this.ext.applyDerived(this.hero);
     }
 
@@ -1441,14 +1470,15 @@ export class DwGame extends Game {
     }
 
     /** Encounter pool and scaling from a generated map's properties, if any. */
-    private mapEncounter(): { pool: string[]; scale: number } | undefined {
+    private mapEncounter(): { pool: string[]; scale: number; paragon: number } | undefined {
         const map = this.getMap();
         const poolStr = map.getProperty<string | null>('encounterPool', null);
         if (poolStr === null) {
             return undefined;
         }
         const scale = parseFloat(map.getProperty<string>('enemyScale', '1')) || 1;
-        return { pool: poolStr ? poolStr.split(',') : [], scale };
+        const paragon = parseFloat(map.getProperty<string>('paragonScale', '1')) || 1;
+        return { pool: poolStr ? poolStr.split(',') : [], scale, paragon };
     }
 
     /** Ward keeps away monsters that are no real threat to the hero. */
@@ -1470,7 +1500,10 @@ export class DwGame extends Game {
             if (!this.getEnemy(enemyName) || this.wardRepels(enemyName)) {
                 return false;
             }
-            this.startEncounter(enemyName, custom.scale !== 1 ? { scale: custom.scale } : {});
+            this.startEncounter(enemyName, {
+                ...custom.scale !== 1 ? { scale: custom.scale } : {},
+                ...custom.paragon > 1 ? { paragon: custom.paragon } : {},
+            });
             return true;
         }
         if (this.randomEncounters) {

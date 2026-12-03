@@ -40,8 +40,13 @@ export interface BattleOptions {
     name?: string;
     /** Part of a dungeon / raid / trial / tower run. */
     instance?: boolean;
-    /** Multiplies the foe's HP, strength, experience and gold (instances, tower, paragon content). */
+    /** Multiplies the foe's HP, strength, experience and gold (instances, bosses, guardians). */
     scale?: number;
+    /**
+     * Paragon content (levels past 30): HP, strength, agility, experience and gold all grow
+     * by this factor, the same curve hero stats follow (`paragonGrowth`).
+     */
+    paragon?: number;
     /** Display name for a guardian built on another monster's art. */
     bossName?: string;
     /** Story flag set when the foe is defeated. */
@@ -142,6 +147,17 @@ export class BattleState extends BaseState {
             const tier = worldTierScaling(ext.save.worldTier);
             this.enemy.hp = this.enemy.maxHp = Math.max(1, Math.round(this.enemy.maxHp * tier.hpMult));
             this.enemy.str = Math.round(this.enemy.str * tier.strMult);
+        }
+
+        // Paragon content: the foe grows exactly as a hero of that level does
+        if (options.paragon && options.paragon > 1) {
+            const e = this.enemy;
+            const p = options.paragon;
+            e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * p));
+            e.str = Math.round(e.str * p);
+            e.agility = Math.round(e.agility * p);
+            e.xp = Math.round(e.xp * p);
+            e.gp = Math.round(e.gp * p);
         }
 
         // Instance / tower / guardian scaling

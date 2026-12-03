@@ -33,7 +33,10 @@ import { seededRng, hashString } from '@/app/dw/systems/rng';
 import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
 import { WorldMapState } from '@/app/dw/WorldMapState';
 import { EquipmentState } from '@/app/dw/EquipmentState';
-import { GATES, GateKind, TOWER_FLOORS, gateMapName, gateUnlockLevel, towerMapName } from '@/app/dw/aelmoor/gates';
+import {
+    GATES, GateKind, MAX_ASCENSION, TOWER_FLOORS, ascensionCheck, ascensionUnlockLevel, gateMapName, gateUnlockLevel, towerLevel,
+    towerMapName,
+} from '@/app/dw/aelmoor/gates';
 import {
     COLLECTION_TIERS, FIELD_BOSSES, MASTERY_PERKS, WEATHER_LABEL, Weather, clockLabel, contractLine, darkness, fieldBossFlag,
     fieldBossZone, masteryLevel, masteryXpFor, timeOfDay, weatherFor,
@@ -649,7 +652,7 @@ export class RoamingState extends BaseState {
                     `Dungeons cleared: ${GATES.filter((g) => g.kind === 'dungeon' && hasFlag(story, `inst:${g.id}`)).length}/30`,
                     `Raids cleared: ${GATES.filter((g) => g.kind === 'raid' && hasFlag(story, `inst:${g.id}`)).length}/30`,
                     `Trials cleared: ${GATES.filter((g) => g.kind === 'trial' && hasFlag(story, `inst:${g.id}`)).length}/30`,
-                    `Tower of Trials: floor ${story.towerFloor}/${TOWER_FLOORS}`,
+                    `Tower of Trials: floor ${story.towerFloor}/${TOWER_FLOORS}${story.ascension ? ` (ascension ${story.ascension})` : ''}`,
                 ]),
                 this.menuInfo(`SHRINES ${story.shrines.length}/12`, story.shrines.length ?
                     story.shrines.map((r) => regionDisplayName(r)) : [ 'No lantern shrines lit yet.' ]),
@@ -855,15 +858,30 @@ export class RoamingState extends BaseState {
         if (kind === 'tower') {
             const floors = [ 1, ...Array.from({ length: TOWER_FLOORS / 10 }, (u, i) => (i + 1) * 10) ]
                 .filter((f) => f === 1 || game.story.towerFloor >= f);
+            const asc = game.story.ascension ?? 0;
+            const check = ascensionCheck(game.story.flags, asc, game.hero.level);
             root = () => ({
-                title: 'TOWER OF TRIALS',
-                items: floors.map((f) => ({
-                    label: f === 1 ? 'FLOOR 1 (ENTRANCE)' : `FLOOR ${f} LANTERN`,
-                    run: () => {
-                        game.loadMapAtEntry(towerMapName(f === 1 ? 1 : Math.min(TOWER_FLOORS, f + 1 > TOWER_FLOORS ? f : f)));
-                        return 'close' as const;
-                    },
-                })),
+                title: asc ? `TOWER A${asc}` : 'TOWER OF TRIALS',
+                items: [
+                    ...floors.map((f) => ({
+                        label: `${f === 1 ? 'FLOOR 1 (ENTRANCE)' : `FLOOR ${f} LANTERN`} L${towerLevel(f, asc)}`,
+                        run: () => {
+                            game.loadMapAtEntry(towerMapName(f));
+                            return 'close' as const;
+                        },
+                    })),
+                    ...asc < MAX_ASCENSION ? [ {
+                        label: `${check.ok ? ' ' : '-'}ASCEND TO ${asc + 1} (LV${ascensionUnlockLevel(asc + 1)})`,
+                        color: check.ok ? 'statIncrease' as const : 'statDecrease' as const,
+                        run: () => {
+                            if (!check.ok) {
+                                return { title: 'ASCENSION', lines: [ check.reason ] };
+                            }
+                            game.setStatusMessage(game.ascendTower());
+                            return 'close' as const;
+                        },
+                    } ] : [],
+                ],
             });
         } else {
             const gates = GATES.filter((g) => g.kind === kind);

@@ -65,6 +65,11 @@ export interface ExtSave {
     zonesVisited: string[];
     /** World tier 1-9. */
     worldTier: number;
+    /**
+     * Highest level whose paragon stat growth is already in the hero's base stats. Saves
+     * from before paragon growth existed stopped growing at 30 and catch up on load.
+     */
+    paragonStatsLevel?: number;
     instances: Record<string, InstanceRecord>;
     /** Raid id -> week key of the last clear. */
     lockouts: Record<string, string>;

@@ -48,8 +48,10 @@ export interface StoryState {
     shrines: string[];
     /** Where HOMEWARD and the Homeward Feather return the hero. */
     homeward?: MapPoint;
-    /** Highest Tower of Trials floor reached. */
+    /** Highest Tower of Trials floor reached on the current ascension. */
     towerFloor: number;
+    /** Current Tower ascension (0 = first climb, up to 7; each adds 90 content levels). */
+    ascension?: number;
     /** Set once the Dusk King has fallen. */
     complete: boolean;
     /** Weapon mastery experience by weapon class. */

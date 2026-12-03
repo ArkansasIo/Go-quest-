@@ -20,10 +20,10 @@ import {
 import { DUNGEONS, DungeonDef, TOWNS, TownDef, dungeonForMap, getTown } from './regions';
 import {
     bossBaseForLevel, GATES, GateDef, TOWER_FLOORS, gateMapName, gateUnlockLevel, isTowerBossFloor, paragonScale, parseGateMap, parseTowerMap,
-    towerBoss, towerLevel, towerMapName, towerTheme,
+    towerBoss, towerFlag, towerLevel, towerMapName, towerTheme,
 } from './gates';
 import { EquipmentTables, rollLoot, shopStock } from './gearSystem';
-import { getPage, hasFlag, nextObjective, roman } from './story';
+import { StoryState, getPage, hasFlag, nextObjective, roman } from './story';
 
 export interface GeneratedMap {
     name: string;
@@ -389,7 +389,7 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
     const b = plan.builder;
     const last = floor === gate.floors;
     const level = gate.level + (floor - 1) * 2;
-    const scale = paragonScale(level);
+    const paragon = paragonScale(level);
     b.set(plan.up.row, plan.up.col, TILE.stairsUp, false);
     if (floor === 1) {
         b.warps.push({ name: 'exit', row: plan.up.row, col: plan.up.col, map: GATEHALL_RETURN.map, toRow: GATEHALL_RETURN.row, toCol: GATEHALL_RETURN.col, dir: 'north' });
@@ -401,7 +401,7 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
     const flag = `inst:${gate.id}`;
     const bossOpts = {
-        bossName: gate.bossName, scale: scale * (gate.kind === 'raid' ? 2.6 : gate.kind === 'trial' ? 2.0 : 1.8),
+        bossName: gate.bossName, scale: gate.kind === 'raid' ? 2.6 : gate.kind === 'trial' ? 2.0 : 1.8, paragon,
         flag, returnTo: GATEHALL_RETURN, loot: { level, setBias: gate.kind === 'raid' ? 0.8 : 0.4, set: gate.rewardSet, count: gate.kind === 'raid' ? 2 : 1 },
     };
     if (!last) {
@@ -431,7 +431,7 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
         const npc = `champion_${i}`;
         b.npcs.push({ name: npc, type: i % 2 ? 'soldier_red' : 'gatekeeper', row: spot.row, col: spot.col, wanders: false });
         talks[npc] = (g) => guardianTalk(g, [ `Champion ${roman(i + 1)} of the ${gate.name.toLowerCase()} stands ready.`, 'En garde!' ], enemy,
-            { bossName: `Champion ${roman(i + 1)}`, scale: scale * 1.6, flag: `${flag}:c${i}`, loot: { level, setBias: 0.2, count: 1 } });
+            { bossName: `Champion ${roman(i + 1)}`, scale: 1.6, paragon, flag: `${flag}:c${i}`, loot: { level, setBias: 0.2, count: 1 } });
         npcConditions[npc] = (g) => !hasFlag(g.story, `${flag}:c${i}`) || hasFlag(g.story, flag);
     }
     if (gate.kind === 'trial') {
@@ -458,7 +458,7 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
     b.properties.music = gate.kind === 'raid' ? 'MUSIC_BATTLE' : 'MUSIC_DUNGEON_FLOOR_1';
     b.properties.displayName = `${gate.name} ${gate.kind === 'trial' ? '' : `F${floor}`}`.trim();
     b.properties.encounterPool = gate.kind === 'trial' ? '' : pool.join(',');
-    b.properties.enemyScale = String(scale);
+    b.properties.paragonScale = String(paragon);
     b.properties.battleBg = theme.backdrop;
     if (theme.dark) {
         b.properties.requiresTorch = 'true';
@@ -492,8 +492,10 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
     const name = towerMapName(floor);
     const plan = carveTowerFloor(floor);
     const b = plan.builder;
-    const level = towerLevel(floor);
-    const scale = paragonScale(level);
+    // story is absent while maps are built for tests without a running game
+    const ascension = (game.story as StoryState | undefined)?.ascension ?? 0;
+    const level = towerLevel(floor, ascension);
+    const paragon = paragonScale(level);
     // In the tower, "up" stairs lead to the next floor; arrival is on the down stairs.
     b.set(plan.up.row, plan.up.col, TILE.stairsDown, false);
     if (floor === 1) {
@@ -512,12 +514,12 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
     }
     if (isTowerBossFloor(floor)) {
         // the floor's sentinel stands on the stairs up until defeated
-        const boss = towerBoss(floor);
+        const boss = towerBoss(floor, ascension);
         b.npcs.push({ name: 'sentinel', type: floor === 100 ? 'boss_royal' : 'boss_shade', row: plan.down.row, col: plan.down.col, wanders: false });
-        const flag = `tower:${floor}`;
+        const flag = towerFlag(floor, ascension);
         talks.sentinel = (g) => guardianTalk(g, [ `FLOOR ${floor}. ${boss.name.toUpperCase()} awaits.`,
             floor === 100 ? 'I was the first shadow the lantern ever cast. Let us see whose light remains.' : 'Climb no further, lantern-bearer!' ],
-        boss.base, { bossName: boss.name, scale: scale * 2.2, flag, towerFloor: floor,
+        boss.base, { bossName: boss.name, scale: 2.2, paragon, flag, towerFloor: floor,
             loot: { level, setBias: 0.7, set: 'towerclimber', count: floor === 100 ? 3 : 1 } });
         npcConditions.sentinel = (g) => !hasFlag(g.story, flag);
     }
@@ -525,12 +527,13 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
     if (guideSpot) {
         b.npcs.push({ name: 'tower_guide', type: 'elder', row: guideSpot.row, col: guideSpot.col, wanders: false });
         talks.tower_guide = (g) => [
-            { text: 'A hundred floors, and a sentinel every tenth. Each sentinel thou besteth becomes a lantern I can send thee to.',
-                action: () => {
-                    g.queueAfterTalk(() => {
-                        g.openGateMenu('tower');
-                    });
-                }, next: Conversation.DONE },
+            { text: g.story.ascension ? `Ascension ${g.story.ascension}: the same hundred floors, ${g.story.ascension * 90} levels fiercer. Each sentinel thou besteth becomes a lantern I can send thee to.` :
+                'A hundred floors, and a sentinel every tenth. Each sentinel thou besteth becomes a lantern I can send thee to. Best the hundredth and the Tower can be climbed again, fiercer.',
+            action: () => {
+                g.queueAfterTalk(() => {
+                    g.openGateMenu('tower');
+                });
+            }, next: Conversation.DONE },
         ];
     }
     const rng = seededRng(hashString(`loot:${name}`));
@@ -545,9 +548,9 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
     }
     b.properties.logicFile = name;
     b.properties.music = isTowerBossFloor(floor) ? 'MUSIC_BATTLE' : 'MUSIC_DUNGEON_FLOOR_1';
-    b.properties.displayName = `TOWER OF TRIALS ${floor}F`;
+    b.properties.displayName = `TOWER OF TRIALS ${floor}F${ascension ? ` A${ascension}` : ''}`;
     b.properties.encounterPool = isTowerBossFloor(floor) ? '' : poolForLevel(game, level).join(',');
-    b.properties.enemyScale = String(scale);
+    b.properties.paragonScale = String(paragon);
     b.properties.battleBg = 'tower';
     return { name, data: b.build(), entry: plan.up, talks, npcConditions };
 };
