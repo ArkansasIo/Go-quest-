@@ -56,8 +56,10 @@ What's in the game, and how the world and content are generated, is described in
 * 104 monsters, 12 spells learned by level, battle backdrops per biome
 * 60 skill cores with fusion, weapon mastery for all 23 classes, a day/night cycle with weather,
   6 nightly field bosses, daily contracts and a bestiary with collection bonuses
-* Original tiles, character sprites, backdrops, chiptune soundtrack and sound effects, all
-  regenerable from `tools/`
+* A 42-track chiptune soundtrack (themes per region, town type, dungeon type, instance and
+  battle tier, plus night and riding), 41 sound effects and 7 jingles, with master, music and
+  effects volume, a Music Room and a sound test ([docs](docs/MUSIC_AND_AUDIO.md))
+* Original tiles, character sprites, backdrops, music and sound, all regenerable from `tools/`
 * Character creation (name, 15 races, 16 starting classes, 8 looks), 5 save slots, and a title
   menu with Continue / New Game / Load Game / Delete Game
 * Rebindable hotkeys (K)

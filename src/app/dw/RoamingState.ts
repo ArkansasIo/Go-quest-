@@ -2,6 +2,7 @@ import { Delay, InputManager, Keys, TiledLayerData } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { PartyTrail } from './PartyTrail';
+import { isTownMusic } from './aelmoor/soundtrack';
 import { CommandBubble } from './CommandBubble';
 import { StatBubble } from './StatBubble';
 import { TextBubble } from './TextBubble';
@@ -572,11 +573,9 @@ export class RoamingState extends BaseState {
             this.game.setStatusMessage(isNew ? `${loc.label} *NEW*` : `${loc.label}${levels}`.substring(0, 33));
         }
         const regionId = loc.region?.id ?? regionForMap(this.game.getMap().name);
-        if (regionId && regionId !== RoamingState.lastRegionId && this.game.getMap().name === 'overworld') {
-            const music = this.game.musicForHere();
-            if (music !== this.game.audio.getCurrentMusic()) {
-                this.game.audio.fadeOutMusic(music);
-            }
+        if (this.game.getMap().name === 'overworld') {
+            // region, nightfall and riding all change the field theme
+            this.game.director.music(this.game.musicForHere());
         }
         if (regionId && regionId !== RoamingState.lastRegionId) {
             const firstTime = setFlag(this.game.story, `visit:${regionId}`);
@@ -962,7 +961,7 @@ export class RoamingState extends BaseState {
                 return;
             case 'ESCAPE': {
                 const lm = landmarkForMap(map.name);
-                if (map.name === 'overworld' || !lm || map.getProperty<string>('music', '') === 'MUSIC_TOWN') {
+                if (map.name === 'overworld' || !lm || isTownMusic(map.getProperty<string>('music', ''))) {
                     this.showOneLineConversation(false, `${hero.name} chanted the spell of ESCAPE.`, 'But nothing happened.');
                     return;
                 }

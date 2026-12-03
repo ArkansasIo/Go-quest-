@@ -3,6 +3,7 @@
  * game: their effect on hero stats, the bosses standing in the overworld, the rift timer,
  * victory rewards, and every crafting/forge action the menus offer.
  */
+import { playSfx } from './AudioDirector';
 import type { DwGame } from './DwGame';
 import type { BattleOptions } from './BattleState';
 import { StatMods, addMods } from './systems/stats';
@@ -236,6 +237,7 @@ export class Workshop {
     /** Gathering: the shared engine, plus the profession's bonus material family. */
     gather(prof: CraftProfession): string[] {
         const lines = this.game.ext.gatherHere(prof.stateId, this.game.hero).lines;
+        playSfx(this.game, 'gather');
         if (prof.bonusFamily && chance(this.rng, 0.35)) {
             const slot = materialSlotForLevel(Math.min(contentLevel(this.game.hero.level), Math.max(1, this.skill(prof)) + 40));
             lines.push(`Also: ${this.give(materialId(prof.bonusFamily, slot), 1)}.`);
@@ -443,6 +445,7 @@ export class Workshop {
             }
             s.keystones--;
         }
+        playSfx(this.game, 'riftOpen');
         s.rift = createRift(kind, this.game.hero.level, tier, Date.now() ^ this.game.story.clock);
         this.riftStepCounter = 0;
         this.game.forgetGeneratedMaps((name) => parseRiftMap(name) !== undefined);

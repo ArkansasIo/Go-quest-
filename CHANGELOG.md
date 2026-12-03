@@ -19,6 +19,15 @@ Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 * **Rewards:** Valor for each clear, a need/greed roll on the boss's drop with better rarity
   in bigger groups, and adventurers who may become friends to invite again.
 * The other adventurers are simulated: the game runs in the browser with no server.
+* **Soundtrack:** 42 music tracks (31 new): a theme for each region, night and riding themes,
+  port, mountain, desert and village towns, cave, crypt, ruin, ice, fire and sunken dungeons,
+  the Gatehall, group dungeons, raids, trials, the tower and rifts, and battle themes for
+  night, the arena, raid bosses, arch-bosses and the Dusk King. New tracks stream in after the
+  title screen; a similar track plays until one has loaded.
+* **Sound:** 24 new sound effects and 3 new jingles (level up, quest complete, achievement),
+  cued by events and by menu messages.
+* **Audio settings:** master, music and effects volume, mute, a Music Room of every track
+  heard, and a sound test (ADVENTURER > AUDIO & MUSIC). Settings are kept in the browser.
 
 ## 1.2.0
 

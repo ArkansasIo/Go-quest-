@@ -13,6 +13,7 @@ import { NpcText } from '../mapLogic/MapLogic';
 import { NpcTextGenerator } from '../mapLogic/AbstractMapLogic';
 import { REGIONS, SITES, SiteDef, ZONES, getBiome, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
+import { dungeonTrack, townTrack } from './soundtrack';
 import { RIFT_FLOORS, RIFT_THEMES, parseRiftMap, riftLabel, riftMapName, riftParagon } from './rifts';
 import {
     DUNGEON_THEMES, MapBuilder, NpcSpec, Point, TOWN_THEMES, TILE, buildArena, buildTown, carveFloor, freeNeighbour, freeSpotInRooms,
@@ -242,7 +243,7 @@ const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
     });
     placeBanker(b, plan.plaza[town.people.length] ?? freeNeighbour(b, plan.entry), talks);
     b.properties.logicFile = town.map;
-    b.properties.music = town.music;
+    b.properties.music = town.music === 'MUSIC_TOWN' ? townTrack(town.theme) : town.music;
     b.properties.displayName = town.name;
     return { name: town.map, data: b.build(), entry: plan.entry, talks, npcConditions: {} };
 };
@@ -307,7 +308,7 @@ const buildDungeonFloor = (game: DwGame, def: DungeonDef, floor: number): Genera
         }
     }
     b.properties.logicFile = name;
-    b.properties.music = 'MUSIC_DUNGEON_FLOOR_1';
+    b.properties.music = dungeonTrack(def.theme);
     b.properties.displayName = `${def.name} B${floor}`;
     b.properties.encounterPool = territoryPool(game, def.region, floor === 1 ? 1 : 2).join(',');
     b.properties.battleBg = theme.backdrop;
@@ -409,7 +410,7 @@ const buildGatehall = (game: DwGame): GeneratedMap => {
         ];
     }
     b.properties.logicFile = 'gatehall';
-    b.properties.music = 'MUSIC_TANTEGEL_LOWER';
+    b.properties.music = 'MUSIC_GATEHALL';
     b.properties.displayName = 'THE GATEHALL';
     return { name: 'gatehall', data: b.build(), entry: { row: H - 2, col: 14 }, talks, npcConditions: {} };
 };
@@ -513,7 +514,7 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
                 { name: `chest_${i}`, row: spot.row, col: spot.col, contentType: 'gold', contents: goldFor(level, rng) });
     }
     b.properties.logicFile = name;
-    b.properties.music = gate.kind === 'raid' ? 'MUSIC_BATTLE' : 'MUSIC_DUNGEON_FLOOR_1';
+    b.properties.music = gate.kind === 'raid' ? 'MUSIC_RAID' : gate.kind === 'trial' ? 'MUSIC_TRIAL' : 'MUSIC_GROUP_DUNGEON';
     b.properties.displayName = `${gate.name} ${gate.kind === 'trial' ? '' : `F${floor}`}`.trim();
     b.properties.encounterPool = gate.kind === 'trial' ? '' : pool.join(',');
     b.properties.paragonScale = String(paragon);
@@ -605,7 +606,7 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
         }
     }
     b.properties.logicFile = name;
-    b.properties.music = isTowerBossFloor(floor) ? 'MUSIC_BATTLE' : 'MUSIC_DUNGEON_FLOOR_1';
+    b.properties.music = 'MUSIC_TOWER';
     b.properties.displayName = `TOWER OF TRIALS ${floor}F${ascension ? ` A${ascension}` : ''}`;
     b.properties.encounterPool = isTowerBossFloor(floor) ? '' : poolForLevel(game, level).join(',');
     b.properties.paragonScale = String(paragon);
@@ -641,7 +642,7 @@ const buildRiftFloor = (game: DwGame, floor: number): GeneratedMap => {
         b.warps.push({ name: 'down', row: plan.down.row, col: plan.down.col, map: riftMapName(floor + 1), toRow: next.up.row, toCol: next.up.col });
     }
     b.properties.logicFile = name;
-    b.properties.music = 'MUSIC_DUNGEON_FLOOR_1';
+    b.properties.music = 'MUSIC_RIFT';
     b.properties.displayName = `${run ? riftLabel(run) : 'RIFT'} ${floor}F`;
     b.properties.encounterPool = poolForLevel(game, level).join(',');
     b.properties.paragonScale = String(run ? riftParagon(run) : 1);
@@ -734,7 +735,7 @@ const buildSettlementSite = (game: DwGame, site: SiteDef): GeneratedMap => {
     }
     placeBanker(b, plan.plaza[count] ?? freeNeighbour(b, plan.entry), talks);
     b.properties.logicFile = site.map;
-    b.properties.music = 'MUSIC_TOWN';
+    b.properties.music = townTrack(site.kind);
     b.properties.displayName = site.name;
     return { name: site.map, data: b.build(), entry: plan.entry, talks, npcConditions: {} };
 };
@@ -823,7 +824,7 @@ const buildBuildingSite = (game: DwGame, site: SiteDef): GeneratedMap => {
             break;
     }
     b.properties.logicFile = site.map;
-    b.properties.music = 'MUSIC_TOWN';
+    b.properties.music = townTrack(site.kind);
     b.properties.displayName = site.name;
     return { name: site.map, data: b.build(), entry, talks, npcConditions };
 };
@@ -904,7 +905,7 @@ const buildSiteFloor = (game: DwGame, site: SiteDef, floor: number): GeneratedMa
                 { name: `chest_${i}`, row: spot.row, col: spot.col, contentType: 'gold', contents: goldFor(level, rng) });
     }
     b.properties.logicFile = name;
-    b.properties.music = 'MUSIC_DUNGEON_FLOOR_1';
+    b.properties.music = dungeonTrack(site.kind);
     b.properties.displayName = `${site.name} ${tower ? `${floor}F` : `B${floor}`}`;
     b.properties.encounterPool = poolForLevel(game, level).join(',');
     b.properties.battleBg = theme.backdrop;

@@ -10,6 +10,8 @@ import { QuestMenus } from './QuestMenus';
 import { TradeMenus } from './TradeMenus';
 import { InventoryMenus } from './InventoryMenus';
 import { GroupMenus } from './GroupMenus';
+import { AudioMenus } from './AudioMenus';
+import { playSfx } from './AudioDirector';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
 import { BOSSES, BOSS_CATEGORIES, bossCompletion, bossRank } from './systems/bosses';
@@ -76,6 +78,8 @@ export class ExtMenus {
     readonly inventoryMenus: InventoryMenus;
     /** The open-world party, Group Finder and 4/6/12-player content. */
     readonly groupMenus: GroupMenus;
+    /** Volumes, the Music Room and the sound test. */
+    readonly audioMenus: AudioMenus;
 
     constructor(private readonly game: DwGame) {
         this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
@@ -83,6 +87,7 @@ export class ExtMenus {
         this.tradeMenus = new TradeMenus(game);
         this.inventoryMenus = new InventoryMenus(game);
         this.groupMenus = new GroupMenus(game, () => this.startRunFight());
+        this.audioMenus = new AudioMenus(game);
     }
 
     private get ext(): Extended {
@@ -125,6 +130,7 @@ export class ExtMenus {
                 item('SOCIAL & COMPANIONS', () => this.companionMenu()),
                 item('SEASON & EVENTS', () => this.seasonMenu()),
                 item('MORE SYSTEMS', () => this.moreRoot()),
+                item('AUDIO & MUSIC', () => this.audioMenus.root()),
                 item('CONTROLS & KEYS', () => {
                     (this.game.state as unknown as { showControls?: () => void }).showControls?.();
                     return 'close';
@@ -865,6 +871,10 @@ export class ExtMenus {
                 items: [
                     item(s.riding ? 'DISMOUNT' : `RIDE${active ? ` ${active.name}` : ''}`.substring(0, 28), () => {
                         const r = this.ext.toggleRide(this.mapName());
+                        if (r.ok) {
+                            playSfx(this.game, 'mount');
+                            this.game.director.music(this.game.musicForHere()); // the riding theme
+                        }
                         return info(undefined, r.message, ...r.ok ? this.ext.achievementLines(this.game.hero) : []);
                     }),
                     item(`COLLECTION ${s.mounts.length}/${MOUNTS.length}`, () => () => ({

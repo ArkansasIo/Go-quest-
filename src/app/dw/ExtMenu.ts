@@ -1,3 +1,5 @@
+import { playSfx } from './AudioDirector';
+import { cueFor } from './aelmoor/soundtrack';
 import { ChoiceBubble } from './ChoiceBubble';
 import { DwGame } from './DwGame';
 import { InfoBubble } from './InfoBubble';
@@ -166,6 +168,10 @@ export class ExtMenu {
             this.push(result);
         } else if (isMenuInfo(result)) {
             this.info = new InfoBubble(this.game, result.title, result.lines);
+            const cue = cueFor(result.lines);
+            if (cue) {
+                playSfx(this.game, cue);
+            }
             this.closeAfterInfo = false;
         } else {
             this.rebuild(top);

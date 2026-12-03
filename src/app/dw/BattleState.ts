@@ -17,6 +17,7 @@ import { heroHit, incomingHit } from './systems/battleMath';
 import { Rng, defaultRng } from './systems/rng';
 import { StatMods, addMods, capMods } from './systems/stats';
 import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
+import { battleTrack, cueFor, isTownMusic } from './aelmoor/soundtrack';
 import { companionAssist, getCompanion } from './systems/companions';
 import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
@@ -268,7 +269,7 @@ export class BattleState extends BaseState {
         const before = this.fury;
         this.fury = Math.min(FURY_MAX, this.fury + furyGain(dealt, this.enemy.maxHp, taken, this.game.hero.maxHp));
         if (before < FURY_MAX && this.fury >= FURY_MAX) {
-            this.textBubble.addToConversation({ text: 'Thy fury is full! EMBER BURST is ready (SKILL).' }, true);
+            this.textBubble.addToConversation({ text: 'Thy fury is full! EMBER BURST is ready (SKILL).', sound: 'buff' }, true);
         }
     }
 
@@ -468,7 +469,7 @@ export class BattleState extends BaseState {
             lines.push(`A healer mends thee for ${hero.hp - before}.`);
         }
         lines.push(...res.lines);
-        this.textBubble.addToConversation({ text: lines.join('\n') }, true);
+        this.textBubble.addToConversation({ text: lines.join('\n'), sound: res.heroHeal > 0 ? 'heal' : 'attack' }, true);
         return this.enemy.takeDamage(res.damage);
     }
 
@@ -514,10 +515,10 @@ Thy gold increases by ${result.gold}.`;
 
         this.textBubble.addToConversation({ text: text, music: 'victory' });
         result.lines.forEach((line) => {
-            this.textBubble.addToConversation({ text: line });
+            this.textBubble.addToConversation({ text: line, sound: cueFor([ line ]) });
         });
         storyLines.forEach((line) => {
-            this.textBubble.addToConversation({ text: line });
+            this.textBubble.addToConversation({ text: line, sound: cueFor([ line ]) });
         });
 
         // Open-world party: shared XP bonus
@@ -538,7 +539,7 @@ Thy gold increases by ${result.gold}.`;
             });
             if (members.length) {
                 this.game.groups.afterVictory(members, run.done, this.rng).forEach((text) => {
-                    this.textBubble.addToConversation({ text });
+                    this.textBubble.addToConversation({ text, sound: cueFor([ text ]) });
                 });
             }
             const next = run.done ? undefined : ext.currentRunEncounter();
@@ -923,6 +924,19 @@ Thy gold increases by ${result.gold}.`;
         this.textBubble.setConversation(conversation);
     }
 
+    /** The battle theme for this fight. */
+    musicId(): string {
+        const o = this.options;
+        return battleTrack({
+            finalBoss: !!o.finalBoss || !!o.finalForm,
+            archBoss: !!o.archBoss,
+            raidBoss: !!o.instance && !!o.bossId && this.game.ext.save.activeRun?.instanceId.startsWith('raid') === true,
+            boss: this.isGuardianBattle() || !!o.zoneBoss || !!o.riftGuardian,
+            arena: !!o.arena,
+            night: this.night,
+        });
+    }
+
     /** Whether this is a tyrant, guardian, field boss or other named foe (boss music). */
     isGuardianBattle(): boolean {
         const o = this.options;
@@ -1184,7 +1198,7 @@ Thy gold increases by ${result.gold}.`;
                 id = getBiome(biomeForTile(tile) ?? 'grassland')?.backdrop ?? 'grassland';
             } else if (!id) {
                 id = map.getProperty('requiresTorch', false) ? 'cave' : 'dungeon';
-                if (map.getProperty<string>('music', '') === 'MUSIC_TOWN') {
+                if (isTownMusic(map.getProperty<string>('music', ''))) {
                     id = 'grassland';
                 }
             }

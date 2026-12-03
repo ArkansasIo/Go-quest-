@@ -3,6 +3,7 @@
  * instance runs (dungeons, trials, towers and raids). See aelmoor/groups.ts.
  */
 import type { DwGame } from './DwGame';
+import { playSfx } from './AudioDirector';
 import { getJob, Role } from './systems/jobs';
 import { defaultRng, Rng, seededRng } from './systems/rng';
 import { getInstance } from './systems/instances';
@@ -77,6 +78,7 @@ export class Groups {
             return `${member.name} is already in thy party.`;
         }
         this.party.push({ ...member, hp: member.maxHp });
+        playSfx(this.game, 'partyJoin');
         return `${member.name} the ${getJob(member.job).name} joins thy party!`;
     }
 
@@ -161,6 +163,7 @@ export class Groups {
             return started;
         }
         this.state.runGroup = group;
+        playSfx(this.game, 'readyCheck');
         this.state.runSize = size;
         const format = GROUP_FORMATS[size];
         const lines = [

@@ -47,6 +47,8 @@ import { BaseState } from './BaseState';
 import { EnemyData } from './Enemy';
 import { RoamingEntityRange } from './RoamingEntity';
 import { Groups } from './Groups';
+import { AudioDirector, playSfx } from './AudioDirector';
+import { fieldTrack } from './aelmoor/soundtrack';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
 import { HiddenItem, HiddenItemType } from '@/app/dw/HiddenItem';
 import { Kol } from '@/app/dw/mapLogic/kol';
@@ -127,6 +129,8 @@ export class DwGame extends Game {
     /** Valor, Honor, the market, trade codes and the arena. */
     readonly trading: Trading;
     readonly groups: Groups;
+    /** Volumes, streamed music and the Music Room. */
+    readonly director: AudioDirector;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -153,6 +157,7 @@ export class DwGame extends Game {
         this.quests = new QuestTracker(this);
         this.trading = new Trading(this);
         this.groups = new Groups(this);
+        this.director = new AudioDirector(this.audio);
     }
 
     /**
@@ -299,17 +304,11 @@ export class DwGame extends Game {
         if (map?.name !== 'overworld') {
             return base;
         }
-        const region = this.currentRegion();
-        if (region === 'duskmoor') {
-            return 'MUSIC_OVERWORLD_DUSK';
-        }
-        if (region && [ 'emberwaste', 'frostmarch', 'silverhaven' ].includes(region)) {
-            return 'MUSIC_OVERWORLD_EAST';
-        }
-        if (region && [ 'hollowmere', 'saltreach', 'verdantdeep', 'ashenbarrows' ].includes(region)) {
-            return 'MUSIC_OVERWORLD_SOUTH';
-        }
-        return base;
+        return fieldTrack({
+            region: this.currentRegion(),
+            night: typeof this.isNight === 'function' && this.isNight(),
+            riding: this.ext.save.riding,
+        });
     }
 
     /** Re-checks which NPCs are present (field bosses at night). */
@@ -435,6 +434,7 @@ export class DwGame extends Game {
 
     /** Wears a piece; whatever was in its slot goes to the armory (rarity travels with it). */
     equipGear(owned: OwnedGear) {
+        playSfx(this, 'equip');
         let idx = this.armory.findIndex((g) => g.slot === owned.slot && g.key === owned.key && (owned.rarity === undefined || g.rarity === owned.rarity));
         if (idx < 0) {
             idx = this.armory.findIndex((g) => g.slot === owned.slot && g.key === owned.key);
@@ -1137,10 +1137,7 @@ export class DwGame extends Game {
             // when going into another map in the same dungeon that is also dark
             this.setUsingTorch(false);
         }
-        const newMusic: string = this.musicForHere();
-        if (newMusic !== this.audio.getCurrentMusic()) {
-            this.audio.fadeOutMusic(newMusic);
-        }
+        this.director.music(this.musicForHere());
     }
 
     initLoadedMap(asset: string): DwMap {
@@ -1697,6 +1694,7 @@ export class DwGame extends Game {
 
     override toggleMuted(): boolean {
         const muted: boolean = this.audio.toggleMuted();
+        this.director.syncMuted(muted);
         this.setStatusMessage(muted ? 'Audio muted' : 'Audio enabled');
         return muted;
     }
