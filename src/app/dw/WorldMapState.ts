@@ -1,4 +1,5 @@
 import { ImageUtils, InputManager, TiledLayer } from 'gtp';
+import { playSfx } from './AudioDirector';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { KINGDOMS, REGIONS, ZONES, biomeForTile, getBiome, getRegion, kingdomForRegion, landmarkForMap } from './systems/world';
@@ -74,6 +75,7 @@ export class WorldMapState extends BaseState {
     constructor(game: DwGame, returnTo: BaseState) {
         super(game);
         this.returnTo = returnTo;
+        playSfx(game, 'mapOpen');
         const story = game.story;
         this.ctx = { flags: story.flags, shrines: story.shrines, towerFloor: story.towerFloor, heroLevel: game.hero.level };
         this.pois = atlasPois().filter((p) => poiDiscovered(p, this.ctx));

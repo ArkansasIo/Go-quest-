@@ -1,4 +1,5 @@
 import type { CombatSettings } from '../systems/combat';
+import type { GroupState } from './groups';
 import type { Contract } from './features';
 import type { ItemForge } from './forge';
 import type { RiftRun } from './rifts';
@@ -85,6 +86,8 @@ export interface StoryState {
     bank?: BankState;
     /** Battle mode (turn-based / real-time), speed, auto-battle and stance. */
     combat?: CombatSettings;
+    /** The open-world party, friends and the group for the active instance run. */
+    groups?: GroupState;
 }
 
 export interface WorkshopState {

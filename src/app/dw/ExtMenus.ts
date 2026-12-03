@@ -9,6 +9,9 @@ import { aboutLines } from './version';
 import { QuestMenus } from './QuestMenus';
 import { TradeMenus } from './TradeMenus';
 import { InventoryMenus } from './InventoryMenus';
+import { GroupMenus } from './GroupMenus';
+import { AudioMenus } from './AudioMenus';
+import { playSfx } from './AudioDirector';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
 import { BOSSES, BOSS_CATEGORIES, bossCompletion, bossRank } from './systems/bosses';
@@ -73,12 +76,18 @@ export class ExtMenus {
     readonly tradeMenus: TradeMenus;
     /** Inventory, bank and vault, and town vendors. */
     readonly inventoryMenus: InventoryMenus;
+    /** The open-world party, Group Finder and 4/6/12-player content. */
+    readonly groupMenus: GroupMenus;
+    /** Volumes, the Music Room and the sound test. */
+    readonly audioMenus: AudioMenus;
 
     constructor(private readonly game: DwGame) {
         this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
         this.questMenus = new QuestMenus(game);
         this.tradeMenus = new TradeMenus(game);
         this.inventoryMenus = new InventoryMenus(game);
+        this.groupMenus = new GroupMenus(game, () => this.startRunFight());
+        this.audioMenus = new AudioMenus(game);
     }
 
     private get ext(): Extended {
@@ -117,9 +126,11 @@ export class ExtMenus {
                     title: 'CRAFTING',
                     items: [ ...this.workshopMenus.craftingRoot()().items, item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
+                item('PARTY & GROUPS', () => this.groupMenus.root()),
                 item('SOCIAL & COMPANIONS', () => this.companionMenu()),
                 item('SEASON & EVENTS', () => this.seasonMenu()),
                 item('MORE SYSTEMS', () => this.moreRoot()),
+                item('AUDIO & MUSIC', () => this.audioMenus.root()),
                 item('CONTROLS & KEYS', () => {
                     (this.game.state as unknown as { showControls?: () => void }).showControls?.();
                     return 'close';
@@ -529,6 +540,7 @@ export class ExtMenus {
                                 const r = this.ext.startRun(inst.id, this.game.hero);
                                 return r.ok ? this.startRunFight() : info(undefined, r.message);
                             }),
+                            item('ENTER WITH GROUP', () => this.groupMenus.sizeMenu(inst)),
                             item('DETAILS', () => info(inst.name,
                                 `${kind.toUpperCase()} level ${inst.level}, ${getCountry(inst.country)?.name ?? ''}`,
                                 `${inst.stages} fights, then ${boss.name} (${bossRank(boss.level)})`,
@@ -859,6 +871,10 @@ export class ExtMenus {
                 items: [
                     item(s.riding ? 'DISMOUNT' : `RIDE${active ? ` ${active.name}` : ''}`.substring(0, 28), () => {
                         const r = this.ext.toggleRide(this.mapName());
+                        if (r.ok) {
+                            playSfx(this.game, 'mount');
+                            this.game.director.music(this.game.musicForHere()); // the riding theme
+                        }
                         return info(undefined, r.message, ...r.ok ? this.ext.achievementLines(this.game.hero) : []);
                     }),
                     item(`COLLECTION ${s.mounts.length}/${MOUNTS.length}`, () => () => ({
