@@ -46,7 +46,7 @@ export const factionById = (id: string): FactionDef | undefined => FACTIONS.find
 export const factionStanding = (reputation: number): FactionStanding => {
     const value = Math.max(FACTION_REPUTATION_MIN, Math.min(FACTION_REPUTATION_MAX,
         Number.isFinite(reputation) ? Math.trunc(reputation) : 0));
-    return BANDS.filter((band) => value >= band.min).at(-1)?.standing ?? 'HATED';
+    return BANDS.filter((band) => value >= band.min).pop()?.standing ?? 'HATED';
 };
 
 export const changeFactionReputation = (current: number, delta: number): number => {
