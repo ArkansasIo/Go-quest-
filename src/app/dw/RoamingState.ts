@@ -38,10 +38,9 @@ import {
     towerMapName,
 } from '@/app/dw/aelmoor/gates';
 import {
-    COLLECTION_TIERS, FIELD_BOSSES, MASTERY_PERKS, WEATHER_LABEL, Weather, clockLabel, contractLine, darkness, fieldBossFlag,
-    fieldBossZone, masteryLevel, masteryXpFor, timeOfDay, weatherFor,
+    COLLECTION_TIERS, FIELD_BOSSES, WEATHER_LABEL, Weather, clockLabel, contractLine, darkness, fieldBossFlag,
+    fieldBossZone, timeOfDay, weatherFor,
 } from '@/app/dw/aelmoor/features';
-import { WEAPON_CLASS_LIST } from '@/app/dw/aelmoor/gearSystem';
 import { HotkeyAction, keyName } from '@/app/dw/aelmoor/keybinds';
 import { ControlsState } from '@/app/dw/ControlsState';
 import { coreSlotsFor, fusionResult, getCore } from '@/app/dw/systems/characters';
@@ -642,7 +641,7 @@ export class RoamingState extends BaseState {
                     `${roman(p.number).padEnd(4)} ${story.pages.includes(p.number) ? p.title.replace('The Page of ', '') : '???'} - ${regionDisplayName(p.region)}`.substring(0, 34))),
                 { label: 'CONTRACTS', run: () => this.contractsMenu() },
                 { label: `CORES ${game.ext.save.equippedCores.length}/${coreSlotsFor(game.hero.level)}`, run: () => this.coresMenu() },
-                { label: 'MASTERY', run: () => this.masteryMenu() },
+                { label: 'MASTERY', run: () => this.extMenus.tradeMenus.masteryRoot() },
                 this.menuInfo(`BESTIARY ${Object.keys(story.kills).length}`, [
                     `Kinds of monster defeated: ${Object.keys(story.kills).length}`,
                     ...COLLECTION_TIERS.map((t) => `${Object.keys(story.kills).length >= t.count ? '*' : ' '}${t.count} ${t.name}`),
@@ -695,29 +694,6 @@ export class RoamingState extends BaseState {
                 },
             })),
         });
-    }
-
-    private masteryMenu(): MenuNodeFactory {
-        return () => {
-            const story = this.game.story;
-            const current = this.game.weaponClass();
-            return {
-                title: 'MASTERY',
-                items: WEAPON_CLASS_LIST.map((cls) => {
-                    const xp = story.mastery[cls] ?? 0;
-                    const level = masteryLevel(xp);
-                    return {
-                        label: `${cls === current ? '>' : ''}${cls.substring(0, 11)} ${level}`,
-                        color: level >= 30 ? 'statIncrease' : undefined,
-                        run: () => ({ title: cls.toUpperCase(), lines: [
-                            `Level ${level}/30  XP ${xp}/${masteryXpFor(level + 1)}`,
-                            `+${level}% damage, +${Math.floor(level / 3)} attack`,
-                            ...MASTERY_PERKS.map((p) => `${level >= p.level ? '*' : ' '}${p.level} ${p.name}`),
-                        ] }),
-                    };
-                }),
-            };
-        };
     }
 
     private coresMenu(): MenuNodeFactory {
@@ -905,6 +881,15 @@ export class RoamingState extends BaseState {
             });
         }
         this.extMenu = new ExtMenu(game, root);
+        this.setSubstate('EXT_MENU');
+    }
+
+    /** The Riftkeeper's and Forgemaster's menus. */
+    openWorkshopMenu(kind: 'rift' | 'forge' | 'arena' | 'market') {
+        const menus = this.extMenus.workshopMenus;
+        const trade = this.extMenus.tradeMenus;
+        const root = kind === 'rift' ? menus.riftRoot() : kind === 'forge' ? menus.forgeRoot() : kind === 'arena' ? trade.arenaRoot() : trade.tradeRoot();
+        this.extMenu = new ExtMenu(this.game, root);
         this.setSubstate('EXT_MENU');
     }
 

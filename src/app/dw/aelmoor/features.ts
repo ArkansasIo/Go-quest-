@@ -1,7 +1,7 @@
 /**
  * Living-world and progression systems inspired by modern MMORPGs and ARPGs:
  *
- * - Weapon mastery: every weapon class levels up as you fight with it (1-30), with passive
+ * - Weapon mastery: every weapon class levels up as you fight with it (1-200), with passive
  *   bonuses and a perk every 5 levels.
  * - Day and night: a 24-minute day. Nights are dark, monsters are fiercer, rewards are richer,
  *   and field bosses walk the land.
@@ -18,7 +18,7 @@ import { REGIONS, ZONES, getRegion } from '../systems/world';
 
 // ------------------------------------------------------------------ weapon mastery
 
-export const MASTERY_MAX = 30;
+export const MASTERY_MAX = 200;
 
 /** Mastery experience needed to reach a level. */
 export const masteryXpFor = (level: number): number => Math.round(30 * level * level);
@@ -41,9 +41,14 @@ export const MASTERY_PERKS: { level: number; name: string; mods: StatMods }[] = 
     { level: 30, name: 'GRANDMASTER', mods: { crit: 4, critdmg: 25 } },
 ];
 
-/** Bonuses for a mastery level: +1% damage per level plus earned perks. */
+/**
+ * Bonuses for a mastery level: +1% damage per level to 30 and +0.5% per level after, +1
+ * attack every 3 levels, plus the perks earned. Mastery points for the weapon's tree come on
+ * top (mastery.ts).
+ */
 export const masteryMods = (level: number): StatMods =>
-    addMods({ dmg: level, hit: Math.floor(level / 3) }, ...MASTERY_PERKS.filter((p) => p.level <= level).map((p) => p.mods));
+    addMods({ dmg: Math.min(level, 30) + Math.max(0, level - 30) * 0.5, hit: Math.floor(level / 3) },
+        ...MASTERY_PERKS.filter((p) => p.level <= level).map((p) => p.mods));
 
 // ------------------------------------------------------------------ day and night
 

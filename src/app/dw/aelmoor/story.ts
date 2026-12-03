@@ -1,4 +1,9 @@
 import type { Contract } from './features';
+import type { ItemForge } from './forge';
+import type { RiftRun } from './rifts';
+import type { QuestLog } from './quests';
+import type { WeaponTree } from './mastery';
+import type { TradeState } from './trading';
 
 /**
  * Campaign progress for Lanterns of Aelmoor: the twelve pages of the Ember Codex, story
@@ -62,7 +67,43 @@ export interface StoryState {
     contracts?: { day: string; list: Contract[] };
     /** In-game clock in minutes since the adventure began. */
     clock: number;
+    /** Professions known, the forge, boonstones and rifts (created on first use). */
+    workshop?: WorkshopState;
+    /** The campaign quest log (created on first use). */
+    quests?: QuestLog;
+    /** Battle rules: the classic Dragon Warrior math, or D20 mode. */
+    rules?: 'classic' | 'd20';
+    /** Weapon mastery trees by weapon class. */
+    weaponTrees?: Record<string, WeaponTree>;
+    /** Valor, Honor, the market, trade codes and the arena. */
+    trade?: TradeState;
 }
+
+export interface WorkshopState {
+    /** Primary professions known (up to two). */
+    primaries: string[];
+    /** Tempers, masterwork ranks and enchants by gear key. */
+    items: Record<string, ItemForge>;
+    /** Boonstones carried ("boonId:rank") and slotted. */
+    boonstones: string[];
+    boonSlots: (string | null)[];
+    keystones: number;
+    /** Highest greater rift tier the hero can open (0 before the first keystone). */
+    greaterTier: number;
+    greaterBest: number;
+    riftsCleared: number;
+    rift?: RiftRun;
+}
+
+export const createWorkshop = (): WorkshopState => ({
+    primaries: [], items: {}, boonstones: [], boonSlots: [ null, null, null ], keystones: 0, greaterTier: 0, greaterBest: 0, riftsCleared: 0,
+});
+
+/** The story's workshop, created on first use. */
+export const workshopOf = (s: StoryState): WorkshopState => {
+    s.workshop ??= createWorkshop();
+    return s.workshop;
+};
 
 export const createStoryState = (): StoryState => ({
     pages: [],

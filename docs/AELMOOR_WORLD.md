@@ -57,7 +57,21 @@ make it your Homeward point. The **Dusk Bridge** to Duskmoor is sealed until the
 Hollowmere and Saltreach) hold the endgame.
 
 Entering a region shows its banner (name, level range, act). Press **M** (or choose MAP) for
-the world map: regions the hero hasn't visited stay dark.
+the world map. It has four views: regions, kingdoms, zones (with borders) and biomes. Regions
+the hero hasn't visited stay dark.
+
+* **Markers:** places the hero has found are marked by type, with a legend. The types are
+  towns, dungeons, raids, trials, towers, bosses (zone, arch and field), shrines, other sites
+  and the Gatehall.
+* **Controls:** LEFT/RIGHT filters by type and UP/DOWN steps through the places shown, listed
+  by level. Z changes the view.
+* **Details panel:** shows each place's type, level, zone and status, for example CLEARED,
+  LOCKED LV12, AWAKE, LIT or FLOOR 30/100. Finished places get a green outline. The summary
+  line counts what has been found and done.
+* **Instance gates:** each of the Gatehall's 90 instances also has a gate in the world, one
+  per zone, matched by level. The gate's warden sends the hero in once they are strong
+  enough. Leaving an instance returns the hero to the Gatehall. The data behind the map is
+  in `src/app/dw/aelmoor/atlas.ts`.
 
 ## Starting a game
 
@@ -126,6 +140,9 @@ sheet. Shops equip what you buy and put the old piece in the armory.
 
 ## Progression and the living world
 
+* **Rifts, forge, professions, boonstones and world bosses:** see
+  [RIFTS_FORGE_PROFESSIONS.md](RIFTS_FORGE_PROFESSIONS.md). The Gatehall's Riftkeeper opens
+  rifts and its Forgemaster runs the forge.
 * **Levels 1-720:** the classic Dragon Warrior table to 30, then paragon levels with steady stat
   growth, 12 named tiers, mastery points and titles. Monsters in the Gatehall and the Tower scale
   by the same curve. Shown in ADVENTURER (H) > CHARACTER > LEVEL. Details:

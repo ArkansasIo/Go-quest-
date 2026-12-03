@@ -11,11 +11,12 @@ import type { DwGame } from '../DwGame';
 import { Conversation } from '../Conversation';
 import { NpcText } from '../mapLogic/MapLogic';
 import { NpcTextGenerator } from '../mapLogic/AbstractMapLogic';
-import { REGIONS, SITES, SiteDef, ZONES, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
+import { REGIONS, SITES, SiteDef, ZONES, getBiome, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
+import { RIFT_FLOORS, RIFT_THEMES, parseRiftMap, riftLabel, riftMapName, riftParagon } from './rifts';
 import {
     DUNGEON_THEMES, MapBuilder, NpcSpec, Point, TOWN_THEMES, TILE, buildArena, buildTown, carveFloor, freeNeighbour, freeSpotInRooms,
-    placeSolidSafely, townThemeForBiome, BuildingSpec,
+    placeSolidSafely, townThemeForBiome, BuildingSpec, Theme,
 } from './procgen';
 import { DUNGEONS, DungeonDef, TOWNS, TownDef, dungeonForMap, getTown } from './regions';
 import {
@@ -334,9 +335,46 @@ const buildGatehall = (game: DwGame): GeneratedMap => {
         b.npcs.push({ name, type, row: 6, col: 6 + i * 6, wanders: false });
     });
     b.npcs.push({ name: 'gate_keeper', type: 'priest', row: 12, col: 10, wanders: false });
+    b.npcs.push({ name: 'riftkeeper', type: 'noble', row: 16, col: 6, wanders: false });
+    b.npcs.push({ name: 'forgemaster', type: 'smith', row: 16, col: 23, wanders: false });
+    b.npcs.push({ name: 'arena_master', type: 'soldier_gray', row: 9, col: 4, wanders: false });
+    b.npcs.push({ name: 'quartermaster', type: 'merchant_green', row: 9, col: 25, wanders: false });
     b.npcs.push({ name: 'gate_scholar', type: 'man_blue', row: 12, col: 19, wanders: true, range: '16, 10, 23, 14' });
     const talks: Record<string, NpcTextGenerator> = {};
     talks.gate_keeper = lanternKeeperTalk;
+    talks.riftkeeper = (g) => [
+        { text: g.story.workshop?.rift ? 'Thy rift still hangs open. Shall I send thee back, or seal it?' :
+            'Rifts tear open between the gates: three floors of a far biome, and a guardian waiting at the end. Clear one for a keystone; keystones open greater rifts, and greater rifts are timed.',
+        action: () => {
+            g.queueAfterTalk(() => {
+                g.openWorkshopMenu('rift');
+            });
+        }, next: Conversation.DONE },
+    ];
+    talks.arena_master = (g) => [
+        { text: 'The arena pits adventurer against adventurer. Win duels for Honor and climb from Bronze to Champion. Lose, and thou only yieldest.',
+            action: () => {
+                g.queueAfterTalk(() => {
+                    g.openWorkshopMenu('arena');
+                });
+            }, next: Conversation.DONE },
+    ];
+    talks.quartermaster = (g) => [
+        { text: 'The market, the Valor and Honor vendors, the exchange, and trade codes for dealing with other players. What will it be?',
+            action: () => {
+                g.queueAfterTalk(() => {
+                    g.openWorkshopMenu('market');
+                });
+            }, next: Conversation.DONE },
+    ];
+    talks.forgemaster = (g) => [
+        { text: 'Hammer, anvil and rune-stone. Here thou canst temper, masterwork and salvage gear, carve runes, fuse boonstones, and learn a profession.',
+            action: () => {
+                g.queueAfterTalk(() => {
+                    g.openWorkshopMenu('forge');
+                });
+            }, next: Conversation.DONE },
+    ];
     talks.gate_scholar = () => say('Ninety gates, each a world folded into a room. Thirty dungeons, thirty raids, thirty trials.',
         'Clear one and its warden marks it in thy record. The tower to the south-west climbs a hundred floors.');
     for (const [ name, , kind ] of wardens) {
@@ -555,6 +593,41 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
     return { name, data: b.build(), entry: plan.up, talks, npcConditions };
 };
 
+
+// ---------------------------------------------------------------------------------- rifts
+
+const riftPlan = (seed: number, floor: number, theme: Theme) => carveFloor(`rift:${seed}:${floor}`, 34, 28, theme, 7);
+
+/** A floor of the open rift, themed by its biome. Built fresh for every rift. */
+const buildRiftFloor = (game: DwGame, floor: number): GeneratedMap => {
+    const run = (game.story as StoryState | undefined)?.workshop?.rift;
+    const name = riftMapName(floor);
+    const biome = run?.biome ?? 'grassland';
+    const seed = run?.seed ?? 1;
+    const level = run?.level ?? 1;
+    const theme = DUNGEON_THEMES[RIFT_THEMES[biome] ?? 'stone'] ?? DUNGEON_THEMES.stone;
+    const plan = riftPlan(seed, floor, theme);
+    const b = plan.builder;
+    b.set(plan.up.row, plan.up.col, TILE.stairsUp, false);
+    if (floor === 1) {
+        b.warps.push({ name: 'exit', row: plan.up.row, col: plan.up.col, map: GATEHALL_RETURN.map, toRow: GATEHALL_RETURN.row, toCol: GATEHALL_RETURN.col, dir: 'north' });
+    } else {
+        const prev = riftPlan(seed, floor - 1, theme);
+        b.warps.push({ name: 'up', row: plan.up.row, col: plan.up.col, map: riftMapName(floor - 1), toRow: prev.down.row, toCol: prev.down.col });
+    }
+    if (floor < RIFT_FLOORS) {
+        const next = riftPlan(seed, floor + 1, theme);
+        b.set(plan.down.row, plan.down.col, TILE.stairsDown, false);
+        b.warps.push({ name: 'down', row: plan.down.row, col: plan.down.col, map: riftMapName(floor + 1), toRow: next.up.row, toCol: next.up.col });
+    }
+    b.properties.logicFile = name;
+    b.properties.music = 'MUSIC_DUNGEON_FLOOR_1';
+    b.properties.displayName = `${run ? riftLabel(run) : 'RIFT'} ${floor}F`;
+    b.properties.encounterPool = poolForLevel(game, level).join(',');
+    b.properties.paragonScale = String(run ? riftParagon(run) : 1);
+    b.properties.battleBg = getBiome(biome)?.backdrop ?? theme.backdrop;
+    return { name, data: b.build(), entry: plan.up, talks: {}, npcConditions: {} };
+};
 
 // ---------------------------------------------------------------------------------- zone sites
 
@@ -838,7 +911,7 @@ const buildSite = (game: DwGame, mapName: string): GeneratedMap | undefined => {
 
 /** Whether a map name is generated rather than loaded from a JSON file. */
 export const isGeneratedMap = (name: string): boolean =>
-    /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined;
+    /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined || parseRiftMap(name) !== undefined;
 
 export const buildGeneratedMap = (game: DwGame, name: string): GeneratedMap | undefined => {
     const gen = buildUnpadded(game, name);
@@ -867,6 +940,10 @@ const buildUnpadded = (game: DwGame, name: string): GeneratedMap | undefined => 
     const tower = parseTowerMap(name);
     if (tower !== undefined) {
         return buildTowerFloor(game, tower);
+    }
+    const rift = parseRiftMap(name);
+    if (rift !== undefined) {
+        return buildRiftFloor(game, rift);
     }
     return undefined;
 };

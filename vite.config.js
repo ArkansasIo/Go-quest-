@@ -1,7 +1,28 @@
 import { defineConfig } from 'vite';
 import {resolve} from 'path';
+import { execSync } from 'child_process';
+import { readFileSync } from 'fs';
 
-export default defineConfig({
+/** Runs a git command for build info, or returns a fallback outside a git checkout. */
+const git = (args, fallback) => {
+    try {
+        return execSync(`git ${args}`, { stdio: [ 'ignore', 'pipe', 'ignore' ] }).toString().trim() || fallback;
+    } catch {
+        return fallback;
+    }
+};
+
+const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8'));
+
+export default defineConfig(({ mode }) => ({
+    // Game version and build info, read by src/app/dw/version.ts
+    define: {
+        ARKLIGHT_GAME_VERSION: JSON.stringify(pkg.version),
+        ARKLIGHT_BUILD_COMMIT: JSON.stringify(git('rev-parse --short HEAD', 'local')),
+        ARKLIGHT_BUILD_NUMBER: JSON.stringify(git('rev-list --count HEAD', '0')),
+        ARKLIGHT_BUILD_DATE: JSON.stringify(`${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`),
+        ARKLIGHT_BUILD_MODE: JSON.stringify(mode),
+    },
     // Relative base so the build works when served from a sub-path,
     // e.g. https://<user>.github.io/Go-quest-/ on GitHub Pages.
     base: './',
@@ -30,4 +51,4 @@ export default defineConfig({
             reportOnFailure: true,
         },
     },
-});
+}));

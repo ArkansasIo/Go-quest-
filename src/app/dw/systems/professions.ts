@@ -35,6 +35,7 @@ export const PROFESSIONS: ProfessionDef[] = [
     { id: 'leatherwork', name: 'LEATHERWORK', kind: 'crafting' },
     { id: 'jewelcrafting', name: 'JEWELCRAFTING', kind: 'crafting' },
     { id: 'enchanting', name: 'ENCHANTING', kind: 'crafting' },
+    { id: 'runecarving', name: 'RUNECARVING', kind: 'crafting' },
 ];
 
 export const getProfession = (id: string): ProfessionDef | undefined => PROFESSIONS.find((p) => p.id === id);
