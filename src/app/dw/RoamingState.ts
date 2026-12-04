@@ -217,9 +217,20 @@ export class RoamingState extends BaseState {
                     case 'Change Gold...':
                         this.setSubstate('GOLD_SELECTION');
                         break;
-                    case 'Level Up':
-                        this.game.audio.playSound('bump');
+                    case 'Level Up': {
+                        const hero = this.game.hero;
+                        const previousLevel = hero.level;
+                        hero.level = Math.min(30, hero.level + 1);
+                        if (hero.level > previousLevel) {
+                            this.game.setStatusMessage(`Level increased to ${hero.level}.`);
+                            this.game.audio.playSound('levelUp');
+                        } else {
+                            this.game.setStatusMessage('Maximum level reached.');
+                            this.game.audio.playSound('bump');
+                        }
+                        this.setSubstate('ROAMING');
                         break;
+                    }
                     case 'Change Weapon...':
                         this.setSubstate('WEAPON_SELECTION');
                         break;
@@ -1151,7 +1162,7 @@ export class RoamingState extends BaseState {
                 this.game.startEncounter(enemy.name);
                 this.setSubstate('ROAMING');
             } else {
-                this.setSubstate('MENU');
+                this.setSubstate('CHEAT_SELECTION');
             }
         }
     }
