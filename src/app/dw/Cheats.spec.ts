@@ -561,12 +561,9 @@ describe('Cheats', () => {
             vi.spyOn(game, 'actionKeyPressed').mockReturnValue(false);
             vi.spyOn(game.inputManager, 'up').mockReturnValue(false);
             vi.spyOn(game.inputManager, 'left').mockReturnValue(false);
-            vi.spyOn(game.inputManager, 'right').mockReturnValue(false);
-            vi.spyOn(game.inputManager, 'down').mockReturnValue(true);
-            bubble.handleInput(); // → 'Level Up'
-            bubble.handleInput(); // → 'Change Weapon...'
-            bubble.handleInput(); // → 'Change Armor...'
-            bubble.handleInput(); // → 'Change Shield...'
+            vi.spyOn(game.inputManager, 'right').mockReturnValue(true);
+            vi.spyOn(game.inputManager, 'down').mockReturnValue(false);
+            bubble.handleInput(); // Move from the left column to 'Change Shield...'
             expect(bubble.getSelectedItem()).toEqual('Change Shield...');
         });
     });
