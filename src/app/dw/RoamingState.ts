@@ -30,7 +30,7 @@ import { SpellBubble } from '@/app/dw/SpellBubble';
 import { Spell } from '@/app/dw/Spell';
 import { ExtMenu , MenuNodeFactory, MenuItem } from '@/app/dw/ExtMenu';
 import { ExtMenus } from '@/app/dw/ExtMenus';
-import { EASTER_EGGS, InputKey, SequenceRecognizer, discover, discoverEgg, getDiscovery, withinGlimmer } from '@/app/dw/systems/discoveries';
+import { EASTER_EGGS, EasterEgg, InputKey, SequenceRecognizer, discover, discoverEgg, getDiscovery, withinGlimmer } from '@/app/dw/systems/discoveries';
 import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { seededRng, hashString } from '@/app/dw/systems/rng';
 import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
@@ -58,6 +58,12 @@ const EGG_KEYS: [number, InputKey][] = [
     [ Keys.KEY_RIGHT_ARROW, 'R' ], [ Keys.KEY_Z, 'A' ], [ Keys.KEY_X, 'B' ], [ Keys.KEY_ENTER, 'S' ],
 ];
 
+/** Separate developer-menu code; intentionally not listed in the normal secret archive. */
+const DEVELOPER_MENU_CODE: EasterEgg[] = [{
+    id: 'developer_menu', name: 'DEVELOPER MENU', hint: 'A hidden sequence.',
+    sequence: [ 'U', 'D', 'L', 'R', 'U', 'D', 'L', 'R', 'A', 'S' ], reward: {},
+}];
+
 type UpdateFunction = (delta: number) => void;
 
 export class RoamingState extends BaseState {
@@ -84,6 +90,7 @@ export class RoamingState extends BaseState {
     private extMenu?: ExtMenu;
     private readonly extMenus: ExtMenus;
     private readonly eggRecognizer = new SequenceRecognizer();
+    private readonly developerRecognizer = new SequenceRecognizer(DEVELOPER_MENU_CODE);
     private readonly eggKeysDown = new Set<number>();
     private glimmerMillis = 0;
     private weatherMillis = 0;
@@ -390,6 +397,15 @@ export class RoamingState extends BaseState {
             const down = im.isKeyDown(key, false);
             if (down && !this.eggKeysDown.has(key)) {
                 this.eggKeysDown.add(key);
+                const developerCode = this.developerRecognizer.push(symbol);
+                if (developerCode && !this.game.cheatsUnlocked) {
+                    this.developerRecognizer.clear();
+                    this.game.cheatsUnlocked = true;
+                    this.game.audio.playSound('openChest');
+                    this.game.setStatusMessage('A hidden developer menu has been unlocked.');
+                    this.game.setNpcsPaused(false);
+                    return true;
+                }
                 const egg = this.eggRecognizer.push(symbol);
                 if (egg) {
                     this.eggRecognizer.clear();
