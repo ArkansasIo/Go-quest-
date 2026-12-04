@@ -30,6 +30,11 @@ describe('world atlas', () => {
         expect(totals.raid.found).toBe(0);
     });
 
+    it('places the fortress atlas marker at its current roaming position', () => {
+        const poi = atlasPois({ row: 74, col: 121 }).find((p) => p.id === 'sky:fortress');
+        expect(poi).toMatchObject({ row: 74, col: 121, kind: 'FLOATING FORTRESS' });
+    });
+
     it('discovers places by zone or region and reports status', () => {
         const raid = atlasPois().find((p) => p.category === 'raid')!;
         const ctx = { flags: [ `zone:${raid.zone!.index}` ], shrines: [] as string[], towerFloor: 0, heroLevel: 1 };
