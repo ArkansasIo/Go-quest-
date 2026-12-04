@@ -2,6 +2,21 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.10.0
+
+* **Accounts:** create an account, log in, or play as a guest from the title screen. Passwords
+  are salted and hashed. Account settings cover renaming, changing the password, claiming
+  guest saves and deleting the account. Account-wide progress is kept per account.
+* **Realms, like an MMO's realm list:** six realms (Normal, PvP, RP, Hardcore and Seasonal) with
+  their own rules, plus private realms by name. Each row shows live population and how many of
+  thy characters are there. Characters belong to an account on a realm, and entering a realm
+  joins its players.
+* **The systems in the world:** an auctioneer, flight master, battlemaster, keystone warden, pet
+  tamer, mercenary captain, mission steward, artisan, lorekeeper, barber and holiday herald in
+  every town (some in villages too). Stronghold gates and the day's elite stand on the
+  overworld.
+* Placeholder NPCs now work: real lines, and merchants that sell supplies.
+
 ## 1.9.0
 
 Every item of the feature backlog is in the game (docs/BACKLOG_SYSTEMS.md):

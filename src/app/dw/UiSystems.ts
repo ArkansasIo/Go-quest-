@@ -637,7 +637,7 @@ export class UiSystems {
         };
     }
 
-    private trackerMenu(): MenuNodeFactory {
+    trackerMenu(): MenuNodeFactory {
         return () => {
             const s = this.state;
             const log = this.game.quests.log;
@@ -657,7 +657,7 @@ export class UiSystems {
         };
     }
 
-    private controlsMenu(): MenuNodeFactory {
+    controlsMenu(): MenuNodeFactory {
         return () => ({
             title: 'CONTROLS',
             items: [
@@ -681,7 +681,7 @@ export class UiSystems {
         });
     }
 
-    private saveMenu(): MenuNodeFactory {
+    saveMenu(): MenuNodeFactory {
         return () => ({
             title: 'SAVE EXPORT & IMPORT',
             items: [
@@ -725,7 +725,7 @@ export class UiSystems {
         });
     }
 
-    private tutorialMenu(): MenuNodeFactory {
+    tutorialMenu(): MenuNodeFactory {
         return () => {
             const s = this.state;
             return {
@@ -745,7 +745,7 @@ export class UiSystems {
         };
     }
 
-    private dialogueMenu(): MenuNodeFactory {
+    dialogueMenu(): MenuNodeFactory {
         return () => {
             const s = this.state;
             return {
@@ -797,7 +797,7 @@ export class UiSystems {
         };
     }
 
-    private appearanceMenu(): MenuNodeFactory {
+    appearanceMenu(): MenuNodeFactory {
         return () => ({
             title: 'APPEARANCE',
             items: [
@@ -825,7 +825,7 @@ export class UiSystems {
         });
     }
 
-    private photoMenu(): MenuNodeFactory {
+    photoMenu(): MenuNodeFactory {
         return () => ({
             title: 'PHOTO MODE',
             items: [
@@ -871,7 +871,7 @@ export class UiSystems {
         return LORE.filter((e) => loreUnlocked(e, w)).length;
     }
 
-    private loreMenu(): MenuNodeFactory {
+    loreMenu(): MenuNodeFactory {
         return () => {
             const w = this.loreWorld();
             const cats = [ ...new Set(LORE.map((e) => e.category)) ];

@@ -1,7 +1,7 @@
 import { Delay, Image, InputManager } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
-import { InitialMenuState } from './InitialMenuState';
+import { AccountState } from './AccountState';
 import { DEVELOPER, ENGINE_NAME, versionLabel } from './version';
 
 export class TitleScreenState extends BaseState {
@@ -116,6 +116,6 @@ export class TitleScreenState extends BaseState {
     }
 
     private loadNextState() {
-        this.game.setState(new InitialMenuState(this.game));
+        this.game.setState(new AccountState(this.game));
     }
 }

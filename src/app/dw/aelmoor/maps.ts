@@ -14,6 +14,7 @@ import { NpcTextGenerator } from '../mapLogic/AbstractMapLogic';
 import { REGIONS, SITES, SiteDef, ZONES, getBiome, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
 import { instanceBoss } from '../systems/instances';
+import { serviceTalk, servicesFor } from '../WorldServices';
 import { dungeonTrack, townTrack } from './soundtrack';
 import { RIFT_FLOORS, RIFT_THEMES, parseRiftMap, riftLabel, riftMapName, riftParagon } from './rifts';
 import {
@@ -221,6 +222,22 @@ const placeBanker = (b: MapBuilder, spot: Point | undefined, talks: Record<strin
     }
 };
 
+/** The service NPCs (auctioneer, flight master and the rest) on free plaza spots. */
+const placeServices = (b: MapBuilder, spots: Point[], village: boolean, talks: Record<string, NpcTextGenerator>) => {
+    let k = 0;
+    for (const s of servicesFor(village)) {
+        while (k < spots.length && !b.isFree(spots[k].row, spots[k].col)) {
+            k++;
+        }
+        const spot = spots[k++] as Point | undefined;
+        if (!spot) {
+            return;
+        }
+        b.npcs.push({ name: s.name, type: s.type, row: spot.row, col: spot.col, wanders: false });
+        talks[s.name] = serviceTalk(s);
+    }
+};
+
 const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
     const exit = exitPointFor(game, town.map);
     const plan = buildTown(`town:${town.map}`, TOWN_THEMES[town.theme] ?? TOWN_THEMES.stone, [
@@ -254,6 +271,7 @@ const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
         talks.town_guard = () => say('The town watch keeps the roads safe.', 'Stay within the lantern light, traveller.');
     }
     placeBanker(b, plan.plaza[town.people.length] ?? freeNeighbour(b, plan.entry), talks);
+    placeServices(b, plan.plaza.slice(town.people.length + 2), false, talks);
     b.properties.logicFile = town.map;
     b.properties.music = town.music === 'MUSIC_TOWN' ? townTrack(town.theme) : town.music;
     b.properties.displayName = town.name;
@@ -746,6 +764,7 @@ const buildSettlementSite = (game: DwGame, site: SiteDef): GeneratedMap => {
         talks[name] = () => say(...lines);
     }
     placeBanker(b, plan.plaza[count] ?? freeNeighbour(b, plan.entry), talks);
+    placeServices(b, plan.plaza.slice(count + 1), true, talks);
     b.properties.logicFile = site.map;
     b.properties.music = townTrack(site.kind);
     b.properties.displayName = site.name;

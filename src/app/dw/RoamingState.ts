@@ -918,6 +918,12 @@ export class RoamingState extends BaseState {
         this.setSubstate('EXT_MENU');
     }
 
+    /** Opens any menu from the field (service NPCs). */
+    openMenu(root: MenuNodeFactory) {
+        this.extMenu = new ExtMenu(this.game, root);
+        this.setSubstate('EXT_MENU');
+    }
+
     /** A town shopkeeper's vendor menu. */
     openVendor(kind: 'weapons' | 'armor' | 'items', tier: number, shopId: string, items: string[]) {
         this.extMenu = new ExtMenu(this.game, this.extMenus.inventoryMenus.vendorRoot(kind, tier, shopId, items));

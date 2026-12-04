@@ -9,7 +9,7 @@ export interface PanelOptions {
     /** A code to show with a COPY button. */
     code?: string;
     /** Show a text box: its label and what to do with the text. */
-    input?: { label: string; multiline?: boolean; submit: string; onSubmit: (text: string) => void };
+    input?: { label: string; multiline?: boolean; secret?: boolean; submit: string; onSubmit: (text: string) => void };
     onClose?: () => void;
 }
 
@@ -71,7 +71,11 @@ export const openPanel = (opts: PanelOptions): void => {
         field = opts.input.multiline ? document.createElement('textarea') : document.createElement('input');
         field.style.cssText = `width:100%;${opts.input.multiline ? 'height:90px;' : ''}margin-top:6px;background:#111;color:#fff;border:1px solid #888;font:12px monospace;padding:4px;`;
         if (!opts.input.multiline) {
-            (field as HTMLInputElement).maxLength = 80;
+            (field as HTMLInputElement).maxLength = opts.input.secret ? 128 : 80;
+            if (opts.input.secret) {
+                (field as HTMLInputElement).type = 'password';
+                field.setAttribute('autocomplete', 'current-password');
+            }
         }
         box.appendChild(field);
         const input = opts.input;

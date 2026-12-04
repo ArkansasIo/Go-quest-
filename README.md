@@ -66,6 +66,9 @@ What's in the game, and how the world and content are generated, is described in
   guild sieges, pet battles, follower missions, a quest tracker and minimap, gamepad support,
   save codes, cutscenes, moral choices, photo mode, a lore codex and menus in five languages
   ([docs](docs/BACKLOG_SYSTEMS.md))
+* Accounts and a realm list on the title screen (Normal, PvP, RP, Hardcore, Seasonal and private
+  realms with live population), and service NPCs for every system in towns and villages
+  ([docs](docs/REALMS_AND_ACCOUNTS.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace

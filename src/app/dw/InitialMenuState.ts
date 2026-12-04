@@ -6,11 +6,20 @@ import { CharacterCreationState } from './CharacterCreationState';
 import { SAVE_SLOTS } from './aelmoor/creation';
 import { getJob } from './systems/jobs';
 import { describeLocation } from './systems/world';
+import { GUEST, getRealm, getSession, loadAccounts } from './aelmoor/accounts';
+import { RealmSelectState } from './RealmSelectState';
+import { accountStore } from './AccountState';
+
+/** The account and realm whose characters this menu shows. */
+const currentScope = (): { account: string; realm: string } => {
+    const s = getSession(accountStore());
+    return { account: s?.account ?? GUEST, realm: getRealm(s?.realm).id };
+};
 
 type Substate = 'mainMenu' | 'slots' | 'confirm';
 type SlotMode = 'new' | 'load' | 'delete';
 
-const MENU = [ 'CONTINUE', 'NEW GAME', 'LOAD GAME', 'DELETE GAME' ] as const;
+const MENU = [ 'CONTINUE', 'NEW GAME', 'LOAD GAME', 'DELETE GAME', 'CHANGE REALM' ] as const;
 
 /**
  * The menu after the title screen: CONTINUE the latest quest, start a NEW GAME (choose one of
@@ -36,7 +45,7 @@ export class InitialMenuState extends BaseState {
         const game: DwGame = this.game;
         const tileSize: number = game.getTileSize();
         const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 5 * tileSize;
+        const h: number = 6 * tileSize;
         const x: number = (game.getWidth() - w) / 2;
         const y: number = 2 * tileSize;
         return new ChoiceBubble<string>(this.game, x, y, w, h, [ ...MENU ]);
@@ -58,7 +67,7 @@ export class InitialMenuState extends BaseState {
 
     private openSlots(mode: SlotMode) {
         this.mode = mode;
-        this.slots = getSaveSlots(SAVE_SLOTS);
+        this.slots = getSaveSlots(SAVE_SLOTS, currentScope());
         const game = this.game;
         const ts = game.getTileSize();
         const w = game.getWidth() - 2 * ts;
@@ -114,7 +123,7 @@ export class InitialMenuState extends BaseState {
         }
         switch (MENU[this.menuBubble.getSelectedIndex()]) {
             case 'CONTINUE': {
-                const latest = getLatestSave();
+                const latest = getLatestSave(currentScope());
                 if (latest) {
                     this.game.audio.playSound('confirmation');
                     this.game.continueGame(latest.id);
@@ -135,6 +144,10 @@ export class InitialMenuState extends BaseState {
             case 'DELETE GAME':
                 this.game.audio.playSound('menu');
                 this.openSlots('delete');
+                break;
+            case 'CHANGE REALM':
+                this.game.audio.playSound('menu');
+                this.game.setState(new RealmSelectState(this.game));
                 break;
         }
     }
@@ -213,15 +226,17 @@ export class InitialMenuState extends BaseState {
         const game: DwGame = this.game;
         game.clearScreen();
         const sc = game.scale;
-        const title = 'LANTERNS OF AELMOOR';
+        const scope = currentScope();
+        const acc = loadAccounts(accountStore())[scope.account];
+        const title = `${getRealm(scope.realm).name} - ${acc?.display.toUpperCase() ?? 'GUEST'}`.substring(0, 34);
         game.drawString(title, (game.getWidth() - game.stringWidth(title)) / 2, 10 * sc);
         this.menuBubble.paint(ctx);
-        const latest = getLatestSave();
+        const latest = getLatestSave(scope);
         if (this.substate === 'mainMenu') {
             const lines = latest ? [ `LAST: ${latest.heroName} LV ${latest.level}`,
-                latest.map ? describeLocation(latest.map).label.substring(0, 30) : '' ] : [ 'NO QUESTS YET. BEGIN A NEW GAME.' ];
+                latest.map ? describeLocation(latest.map).label.substring(0, 30) : '' ] : [ 'NO HEROES ON THIS REALM.' ];
             lines.filter(Boolean).forEach((line, i) => {
-                game.drawString(line, 24 * sc, 120 * sc + i * (game.stringHeight() + 4 * sc));
+                game.drawString(line, 24 * sc, 136 * sc + i * (game.stringHeight() + 4 * sc));
             });
         }
         this.slotBubble?.paint(ctx);

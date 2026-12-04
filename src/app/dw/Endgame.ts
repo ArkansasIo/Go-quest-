@@ -462,7 +462,7 @@ export class Endgame {
         return this.worldQuests().filter((q) => !this.state.worldQuests.done.includes(q.id)).length;
     }
 
-    private keysMenu(): MenuNodeFactory {
+    keysMenu(): MenuNodeFactory {
         return () => {
             const s = this.state;
             const affixes = weeklyAffixes(this.week(), s.keyLevel);
@@ -487,7 +487,7 @@ export class Endgame {
         };
     }
 
-    private raidMenu(): MenuNodeFactory {
+    raidMenu(): MenuNodeFactory {
         return () => ({
             title: RAID_NAME.substring(4),
             items: RAID_DIFFICULTIES.map((d) => item(`${pad(d.name, 8)} LV${d.unlockLevel} ${RAID_BOSSES.filter((b) => this.state.lockouts.includes(lockoutKey(this.week(), d.id, b.id))).length}/${RAID_BOSSES.length}`, () => {
@@ -515,7 +515,7 @@ export class Endgame {
         });
     }
 
-    private vaultMenu(): MenuNodeFactory {
+    vaultMenu(): MenuNodeFactory {
         return () => {
             const v = this.state.vault;
             rollVault(v, this.week());
@@ -540,7 +540,7 @@ export class Endgame {
         };
     }
 
-    private tideMenu(): MenuNodeFactory {
+    tideMenu(): MenuNodeFactory {
         return () => ({
             title: `CINDERS ${this.state.cinders}`,
             items: [
@@ -558,7 +558,7 @@ export class Endgame {
         });
     }
 
-    private gauntletMenu(): MenuNodeFactory {
+    gauntletMenu(): MenuNodeFactory {
         return () => ({
             title: 'THE GAUNTLET',
             items: [
@@ -574,7 +574,7 @@ export class Endgame {
         });
     }
 
-    private strongholdMenu(): MenuNodeFactory {
+    strongholdMenu(): MenuNodeFactory {
         return () => ({
             title: 'STRONGHOLDS',
             items: STRONGHOLDS.map((h) => {
@@ -597,7 +597,7 @@ export class Endgame {
         });
     }
 
-    private bgMenu(): MenuNodeFactory {
+    bgMenu(): MenuNodeFactory {
         return () => {
             const s = this.state.bg;
             return {
@@ -627,7 +627,7 @@ export class Endgame {
         };
     }
 
-    private worldQuestMenu(): MenuNodeFactory {
+    worldQuestMenu(): MenuNodeFactory {
         return () => {
             this.refreshWorldQuests();
             const s = this.state.worldQuests;
@@ -650,7 +650,7 @@ export class Endgame {
         };
     }
 
-    private holidayMenu(): MenuNodeFactory {
+    holidayMenu(): MenuNodeFactory {
         return () => {
             const active = activeHolidays(new Date(this.now()));
             const s = this.state.holiday;
@@ -689,7 +689,7 @@ export class Endgame {
         };
     }
 
-    private flightMenu(): MenuNodeFactory {
+    flightMenu(): MenuNodeFactory {
         return () => {
             const visited = this.game.ext.save.zonesVisited;
             const known = SETTLEMENTS.filter((t) => visited.includes(t.id) || this.state.flights.includes(t.id));
@@ -712,7 +712,7 @@ export class Endgame {
         };
     }
 
-    private formsMenu(): MenuNodeFactory {
+    formsMenu(): MenuNodeFactory {
         return () => {
             const owned = this.ownedForms();
             return {

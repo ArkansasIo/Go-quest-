@@ -57,6 +57,10 @@ import { CombatPlus } from './CombatPlus';
 import { Endgame } from './Endgame';
 import { Social } from './Social';
 import { UiSystems } from './UiSystems';
+import { Realms } from './Realms';
+import { overworldServiceNpcs, serviceTalk, servicesFor } from './WorldServices';
+import type { MenuNodeFactory } from './ExtMenu';
+import { getSession } from './aelmoor/accounts';
 import { HeroSystems } from './HeroSystems';
 import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
@@ -159,6 +163,7 @@ export class DwGame extends Game {
     readonly endgame: Endgame;
     readonly social: Social;
     readonly ui: UiSystems;
+    readonly realms: Realms;
     /** Real multiplayer over direct links (no server). */
     readonly multiplayer: Multiplayer;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
@@ -199,6 +204,7 @@ export class DwGame extends Game {
         this.endgame = new Endgame(this);
         this.social = new Social(this);
         this.ui = new UiSystems(this);
+        this.realms = new Realms(this);
         this.ext.externalMods = () => this.externalMods();
     }
 
@@ -733,8 +739,10 @@ export class DwGame extends Game {
         }
         const talks: Record<string, NpcTextGenerator> = {};
         const conditions: Record<string, (game: DwGame) => boolean> = {};
-        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldNpcs(), ...this.skyreach.overworldNpcs() ] : [],
-            ...TOWN_MAPS.includes(map.name) && map.name !== 'tantegelCastleUpstairs' ? [ this.bankerNpc(map) ] : [] ];
+        const town = TOWN_MAPS.includes(map.name) && map.name !== 'tantegelCastleUpstairs';
+        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldNpcs(), ...this.skyreach.overworldNpcs(),
+            ...overworldServiceNpcs(this) ] : [],
+        ...town ? [ this.bankerNpc(map), ...this.serviceNpcs(map) ] : [] ];
         for (const extra of extras) {
             const spot = extra.place.kind === 'far' ? this.findFarTile(map) : this.findFreeTile(map, extra.place.row, extra.place.col);
             if (!spot) {
@@ -755,6 +763,24 @@ export class DwGame extends Game {
         }
         this.extraTalks.set(map.name, talks);
         this.npcConditions.set(map.name, { ...this.npcConditions.get(map.name) ?? {}, ...conditions });
+    }
+
+    /** Service NPCs for the hand-made towns, around the middle (generated towns place their own). */
+    private serviceNpcs(map: DwMap) {
+        const midR = Math.floor(map.height / 2);
+        const midC = Math.floor(map.width / 2);
+        const ring = [ [ -3, -3 ], [ -3, 3 ], [ 3, -3 ], [ 3, 3 ], [ -5, 0 ], [ 5, 0 ], [ 0, -5 ], [ 0, 5 ], [ -5, -5 ], [ 5, 5 ], [ -5, 5 ], [ 5, -5 ] ];
+        return servicesFor(false).map((s, i) => ({
+            spec: { name: s.name, type: s.type, wanders: false },
+            place: { kind: 'near' as const, row: midR + ring[i % ring.length][0], col: midC + ring[i % ring.length][1] },
+            talk: serviceTalk(s),
+            visible: s.visible ?? (() => true),
+        }));
+    }
+
+    /** Opens an Adventurer-style menu from the field (service NPCs). */
+    openMenu(root: MenuNodeFactory) {
+        (this.state as unknown as { openMenu?: (r: MenuNodeFactory) => void }).openMenu?.(root);
     }
 
     /** A Banker for the hand-made towns (generated towns place their own). */
@@ -919,6 +945,18 @@ export class DwGame extends Game {
     continueGame(id: string) {
         this.loadAdventureLog(id);
         this.transitionToGame();
+        this.enterRealm();
+    }
+
+    /** Applies realm rules and joins the realm's players (no-op in tests). */
+    private enterRealm() {
+        if (typeof this.realms === 'object' && typeof window !== 'undefined') {
+            try {
+                this.realms.enter();
+            } catch {
+                // a partial game (tests) has no multiplayer or story yet
+            }
+        }
     }
 
     cycleArmor() {
@@ -1220,7 +1258,7 @@ export class DwGame extends Game {
     /** Passive modifiers from the systems that live outside Extended. */
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
-        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui));
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms));
     }
 
     saveAdventureLog() {
@@ -1470,6 +1508,15 @@ export class DwGame extends Game {
         if (choice) {
             const log = this.adventureLog;
             log.slot = choice.slot;
+            try {
+                const session = typeof localStorage === 'undefined' ? undefined : getSession(localStorage);
+                if (session) {
+                    log.account = session.account;
+                    log.realm = session.realm;
+                }
+            } catch {
+                // no storage
+            }
             log.hero.look = choice.look ?? 0;
             this.heroLook = log.hero.look;
             if (choice.race) {
@@ -1484,6 +1531,7 @@ export class DwGame extends Game {
             this.saveAdventureLog();
         }
         this.transitionToGame();
+        this.enterRealm();
     }
 
     /** Overwrites a slot: deletes the quest saved there. */
