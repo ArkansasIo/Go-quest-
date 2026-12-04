@@ -1624,8 +1624,8 @@ export class DwGame extends Game {
                 this.setStatusMessage('Saved location is unavailable. Returned to Brecconary.');
             }
             this.setMap(mapName + '.json');
-            this.hero.setMapLocation(log.hero.row, log.hero.col);
-            this.hero.direction = log.hero.direction;
+            this.hero.setMapLocation(mapName === log.hero.map ? log.hero.row : 7, mapName === log.hero.map ? log.hero.col : 6);
+            this.hero.direction = mapName === log.hero.map ? log.hero.direction : Direction.SOUTH;
         };
         this.setState(new FadeOutInState(this.state, new RoamingState(this), transitionLogic));
     }
