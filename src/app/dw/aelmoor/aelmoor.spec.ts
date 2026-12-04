@@ -96,6 +96,32 @@ describe('Aelmoor world data', () => {
         expect(startZoneActivity(zone.raid.id, 12, 123).partySize).toBe(12);
     });
 
+    it('gates wing guardians in sequence and removes cleared patrols for the active run', () => {
+        for (const zone of ZONE_INSTANCES) {
+            for (const activity of [ zone.dungeon, zone.raid ]) {
+                let encounterIndex = 0;
+                const game = Object.assign(fakeGame(), {
+                    zoneInstancePartySize: activity.kind === 'raid' ? 12 : 1,
+                    zoneInstanceStartedAt: 123,
+                    currentZoneEncounter: () => activity.encounters[encounterIndex],
+                }) as DwGame;
+                const generated = buildGeneratedMap(game, zoneActivityMapName(activity.id))!;
+                const conditions = generated.npcConditions;
+
+                expect(conditions.zone_boss_0?.(game)).toBe(true);
+                expect(conditions.zone_boss_1?.(game)).toBe(false);
+                expect(conditions.zone_patrol_0?.(game)).toBe(true);
+
+                game.story.flags.push(`zoneTrash:${activity.id}:123:0`);
+                expect(conditions.zone_patrol_0?.(game)).toBe(false);
+
+                encounterIndex = 1;
+                expect(conditions.zone_boss_0?.(game)).toBe(false);
+                expect(conditions.zone_boss_1?.(game)).toBe(true);
+            }
+        }
+    });
+
     it('has a landmark entrance for every town and region dungeon', () => {
         expect(TOWNS.filter((t) => !landmarkForMap(t.map)).map((t) => t.map)).toEqual([]);
         expect(DUNGEONS.filter((d) => !landmarkForMap(`${d.prefix}1`)).map((d) => d.prefix)).toEqual([]);
