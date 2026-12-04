@@ -56,7 +56,7 @@ const SITE_CATEGORY: Record<string, PoiCategory> = {
 };
 
 const LANDMARK_CATEGORY: Record<string, PoiCategory> = {
-    town: 'town', keep: 'town', dungeon: 'dungeon', shrine: 'shrine', tower: 'tower', gatehall: 'hub',
+    town: 'town', keep: 'town', dungeon: 'dungeon', raid: 'raid', shrine: 'shrine', tower: 'tower', gatehall: 'hub',
 };
 
 /** Pairs the 90 instances with zones, lowest level with lowest level. */

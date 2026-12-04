@@ -125,41 +125,41 @@
  ],
  "biomeByTile": {
   "26": "grassland",
-  "38": "grassland",
-  "107": "grassland",
   "27": "forest",
-  "39": "forest",
-  "89": "forest",
   "28": "hills",
-  "40": "hills",
-  "82": "volcanic",
   "29": "mountain",
-  "41": "mountain",
   "32": "desert",
-  "44": "desert",
-  "91": "desert",
-  "90": "badlands",
   "33": "swamp",
-  "109": "swamp",
-  "110": "swamp",
+  "38": "grassland",
+  "39": "forest",
+  "40": "hills",
+  "41": "mountain",
+  "44": "desert",
   "72": "tundra",
   "73": "tundra",
   "74": "tundra",
   "75": "tundra",
   "76": "tundra",
-  "106": "tundra",
   "77": "jungle",
   "78": "jungle",
   "79": "volcanic",
   "80": "volcanic",
   "81": "volcanic",
+  "82": "volcanic",
   "83": "blight",
   "84": "blight",
   "85": "blight",
   "86": "crystal",
   "87": "coast",
+  "89": "forest",
+  "90": "badlands",
+  "91": "desert",
   "92": "dusk",
-  "93": "dusk"
+  "93": "dusk",
+  "106": "tundra",
+  "107": "grassland",
+  "109": "swamp",
+  "110": "swamp"
  },
  "landmarks": [
   {
@@ -500,6 +500,198 @@
    "col": 39,
    "map": "gatehall",
    "zone": 1
+  },
+  {
+   "name": "GOBLIN WARREN INSTANCE",
+   "kind": "dungeon",
+   "region": "elderwood",
+   "row": 21,
+   "col": 30,
+   "map": "zoneactivity_elderwood_dungeon"
+  },
+  {
+   "name": "THE GOBLIN WARCAMP",
+   "kind": "raid",
+   "region": "elderwood",
+   "row": 22,
+   "col": 29,
+   "map": "zoneactivity_elderwood_raid"
+  },
+  {
+   "name": "DROWNED SHRINE INSTANCE",
+   "kind": "dungeon",
+   "region": "hollowmere",
+   "row": 103,
+   "col": 50,
+   "map": "zoneactivity_hollowmere_dungeon"
+  },
+  {
+   "name": "THE DROWNED CATHEDRAL",
+   "kind": "raid",
+   "region": "hollowmere",
+   "row": 104,
+   "col": 49,
+   "map": "zoneactivity_hollowmere_raid"
+  },
+  {
+   "name": "BRIAR HOLLOW INSTANCE",
+   "kind": "dungeon",
+   "region": "thornwood",
+   "row": 19,
+   "col": 18,
+   "map": "zoneactivity_thornwood_dungeon"
+  },
+  {
+   "name": "THE THORN COURT",
+   "kind": "raid",
+   "region": "thornwood",
+   "row": 20,
+   "col": 17,
+   "map": "zoneactivity_thornwood_raid"
+  },
+  {
+   "name": "STONEKIN DEEP INSTANCE",
+   "kind": "dungeon",
+   "region": "greypeak",
+   "row": 19,
+   "col": 80,
+   "map": "zoneactivity_greypeak_dungeon"
+  },
+  {
+   "kind": "raid",
+   "region": "greypeak",
+   "row": 20,
+   "col": 79,
+   "map": "zoneactivity_greypeak_raid",
+   "name": "THE STORM GIANT'S HALL"
+  },
+  {
+   "name": "BONE CRYPT INSTANCE",
+   "kind": "dungeon",
+   "region": "sandspire",
+   "row": 43,
+   "col": 112,
+   "map": "zoneactivity_sandspire_dungeon"
+  },
+  {
+   "name": "THE SAND KINGDOM",
+   "kind": "raid",
+   "region": "sandspire",
+   "row": 44,
+   "col": 111,
+   "map": "zoneactivity_sandspire_raid"
+  },
+  {
+   "name": "WRECKERS' COVE INSTANCE",
+   "kind": "dungeon",
+   "region": "saltreach",
+   "row": 89,
+   "col": 137,
+   "map": "zoneactivity_saltreach_dungeon"
+  },
+  {
+   "kind": "raid",
+   "region": "saltreach",
+   "row": 90,
+   "col": 136,
+   "map": "zoneactivity_saltreach_raid",
+   "name": "THE KRAKEN'S MAW"
+  },
+  {
+   "name": "MOLTEN FORGE INSTANCE",
+   "kind": "dungeon",
+   "region": "emberwaste",
+   "row": 77,
+   "col": 186,
+   "map": "zoneactivity_emberwaste_dungeon"
+  },
+  {
+   "name": "THE CINDERHEART CALDERA",
+   "kind": "raid",
+   "region": "emberwaste",
+   "row": 78,
+   "col": 185,
+   "map": "zoneactivity_emberwaste_raid"
+  },
+  {
+   "name": "RIME PALACE INSTANCE",
+   "kind": "dungeon",
+   "region": "frostmarch",
+   "row": 13,
+   "col": 176,
+   "map": "zoneactivity_frostmarch_dungeon"
+  },
+  {
+   "name": "THE RIME DYNASTY",
+   "kind": "raid",
+   "region": "frostmarch",
+   "row": 14,
+   "col": 175,
+   "map": "zoneactivity_frostmarch_raid"
+  },
+  {
+   "name": "IDOL TEMPLE INSTANCE",
+   "kind": "dungeon",
+   "region": "verdantdeep",
+   "row": 145,
+   "col": 100,
+   "map": "zoneactivity_verdantdeep_dungeon"
+  },
+  {
+   "name": "THE WORLD ROOT",
+   "kind": "raid",
+   "region": "verdantdeep",
+   "row": 146,
+   "col": 99,
+   "map": "zoneactivity_verdantdeep_raid"
+  },
+  {
+   "name": "KINGS' BARROW INSTANCE",
+   "kind": "dungeon",
+   "region": "ashenbarrows",
+   "row": 147,
+   "col": 40,
+   "map": "zoneactivity_ashenbarrows_dungeon"
+  },
+  {
+   "name": "THE BARROW KINGS",
+   "kind": "raid",
+   "region": "ashenbarrows",
+   "row": 148,
+   "col": 39,
+   "map": "zoneactivity_ashenbarrows_raid"
+  },
+  {
+   "name": "CRYSTAL VAULT INSTANCE",
+   "kind": "dungeon",
+   "region": "silverhaven",
+   "row": 148,
+   "col": 155,
+   "map": "zoneactivity_silverhaven_dungeon"
+  },
+  {
+   "name": "THE SILVER CITADEL",
+   "kind": "raid",
+   "region": "silverhaven",
+   "row": 149,
+   "col": 154,
+   "map": "zoneactivity_silverhaven_raid"
+  },
+  {
+   "name": "DUSK CITADEL INSTANCE",
+   "kind": "dungeon",
+   "region": "duskmoor",
+   "row": 137,
+   "col": 194,
+   "map": "zoneactivity_duskmoor_dungeon"
+  },
+  {
+   "name": "THE ETERNAL NIGHT",
+   "kind": "raid",
+   "region": "duskmoor",
+   "row": 138,
+   "col": 195,
+   "map": "zoneactivity_duskmoor_raid"
   }
  ],
  "duskBarrier": {

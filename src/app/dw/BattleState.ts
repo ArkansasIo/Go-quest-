@@ -789,21 +789,13 @@ Thy gold increases by ${result.gold}.`;
             } else {
                 const next = this.game.currentZoneEncounter();
                 if (next) {
-                    this.textBubble.addToConversation({ text: `Next encounter: ${next.name}.` });
-                    this.nextFight = {
-                        enemy: next.enemy,
-                        options: {
-                            name: next.name,
-                            bossName: next.role === 'lieutenant' ? undefined : next.name,
-                            zoneEncounterId: next.id,
-                            groupContent: !!this.options.groupContent,
-                            groupContentFinal: !!this.options.groupContent && next.role === 'finalBoss',
-                            raid: run.kind === 'raid',
-                            raidFinal: run.kind === 'raid' && next.role === 'finalBoss',
-                        },
-                    };
+                    this.textBubble.addToConversation({ text: `The next wing is unlocked: ${next.name}. Explore the halls to find its guardian.` });
                 }
             }
+            this.game.refreshCurrentMap();
+        }
+        if (this.options.flag?.startsWith('zoneTrash:')) {
+            this.game.refreshCurrentMap();
         }
 
         // Instance runs chain into the next fight
@@ -1771,7 +1763,7 @@ Thy gold increases by ${result.gold}.`;
         delete this.fightDelay;
         const temp: number = Utils.randomInt(2);
         // Roaming bosses are harder to escape
-        const guardian = this.options.pageId !== undefined || !!this.options.finalBoss || !!this.options.finalForm;
+        const guardian = this.options.pageId !== undefined || !!this.options.finalBoss || !!this.options.finalForm || !!this.options.zoneEncounterId;
         const success: boolean = !guardian && temp === 1 && !(this.boss && !this.boss.fixed && this.rng() < 0.5);
         if (success) {
             this.commandExecuting = false;
@@ -1845,6 +1837,10 @@ Thy gold increases by ${result.gold}.`;
             }
             if (this.options.instance) {
                 game.ext.abandonRun();
+            }
+            if (this.options.zoneEncounterId) {
+                game.leaveZoneInstance();
+                game.refreshCurrentMap();
             }
             if (this.options.instance || this.options.raid || this.options.groupContent) {
                 game.groups?.runFailed(this.groupMembers.length > 0);

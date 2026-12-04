@@ -97,6 +97,13 @@ export const ZONE_INSTANCES: ZoneInstanceDef[] = DUNGEONS.map(buildZone);
 export const getZoneInstances = (zoneId: string): ZoneInstanceDef | undefined =>
     ZONE_INSTANCES.find((zone) => zone.zoneId === zoneId);
 
+export const zoneActivityMapName = (activityId: string): string =>
+    `zoneactivity_${activityId.replace(/^zone:/, '').replace(/:/g, '_')}`;
+
+export const getZoneActivityForMapName = (mapName: string): ZoneActivityDef | undefined =>
+    ZONE_INSTANCES.flatMap((zone) => [ zone.dungeon, zone.raid ])
+        .find((activity) => zoneActivityMapName(activity.id) === mapName);
+
 export const getZoneActivity = (activityId: string): ZoneActivityDef | undefined => {
     for (const zone of ZONE_INSTANCES) {
         if (zone.dungeon.id === activityId) return zone.dungeon;
@@ -113,6 +120,7 @@ export interface ZoneInstanceRun {
     defeatedEncounterIds: string[];
     completed: boolean;
     startedAt: number;
+    partySize: number;
 }
 
 export const startZoneActivity = (activityId: string, partySize: number, now: number): ZoneInstanceRun => {
@@ -124,7 +132,7 @@ export const startZoneActivity = (activityId: string, partySize: number, now: nu
     if (!Number.isFinite(now) || now < 0) throw new Error('A valid start time is required.');
     return {
         activityId: activity.id, zoneId: activity.zoneId, kind: activity.kind,
-        encounterIndex: 0, defeatedEncounterIds: [], completed: false, startedAt: now,
+        encounterIndex: 0, defeatedEncounterIds: [], completed: false, startedAt: now, partySize,
     };
 };
 

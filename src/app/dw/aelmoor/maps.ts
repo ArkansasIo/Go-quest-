@@ -14,6 +14,7 @@ import { NpcTextGenerator } from '../mapLogic/AbstractMapLogic';
 import { REGIONS, SITES, SiteDef, ZONES, getBiome, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
 import { instanceBoss } from '../systems/instances';
+import { getZoneActivityForMapName, zoneActivityMapName } from '../systems/zoneInstances';
 import { serviceTalk, servicesFor } from '../WorldServices';
 import { dungeonTrack, townTrack } from './soundtrack';
 import { RIFT_FLOORS, RIFT_THEMES, parseRiftMap, riftLabel, riftMapName, riftParagon } from './rifts';
@@ -121,11 +122,18 @@ export const exitPointFor = (game: DwGame, mapName: string): { map: string; row:
     }
     const ow = game.maps['overworld.json'];
     const coll = ow?.getLayerIfExists('collisionLayer');
-    for (const [ dr, dc ] of [ [ 1, 0 ], [ 0, 1 ], [ 0, -1 ], [ -1, 0 ], [ 1, 1 ], [ 1, -1 ] ]) {
-        const r = lm.row + dr;
-        const c = lm.col + dc;
-        if (coll?.getData(r, c) === 0) {
-            return { map: 'overworld', row: r, col: c };
+    const warps = ow?.getLayerIfExists('warpLayer');
+    // Do not return the hero onto another entrance's warp tile (which would chain-warp).
+    for (let radius = 1; radius <= 8; radius++) {
+        for (let dr = -radius; dr <= radius; dr++) {
+            for (let dc = -radius; dc <= radius; dc++) {
+                if (Math.max(Math.abs(dr), Math.abs(dc)) !== radius) continue;
+                const row = lm.row + dr;
+                const col = lm.col + dc;
+                if (coll?.getData(row, col) !== 0) continue;
+                if (warps?.getObjectIntersecting(col * 16, row * 16, 16, 16)) continue;
+                return { map: 'overworld', row, col };
+            }
         }
     }
     return { map: 'overworld', row: lm.row, col: lm.col };
@@ -276,6 +284,90 @@ const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
     b.properties.music = town.music === 'MUSIC_TOWN' ? townTrack(town.theme) : town.music;
     b.properties.displayName = town.name;
     return { name: town.map, data: b.build(), entry: plan.entry, talks, npcConditions: {} };
+};
+
+// ---------------------------------------------------------------------------------- zone-owned dungeon and raid maps
+
+const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneInstances').ZoneActivityDef): GeneratedMap => {
+    const def = activity.sourceDungeon;
+    const name = zoneActivityMapName(activity.id);
+    const theme = DUNGEON_THEMES[def.theme] ?? DUNGEON_THEMES.stone;
+    const roomCount = activity.kind === 'raid' ? 11 : 8;
+    const plan = carveFloor(`zone-activity:${activity.id}`, 54, 44, theme, roomCount, true);
+    const b = plan.builder;
+    const exit = exitPointFor(game, `${def.prefix}1`);
+    b.set(plan.up.row, plan.up.col, TILE.stairsUp, false);
+    b.warps.push({ name: 'exit', row: plan.up.row, col: plan.up.col, map: exit.map, toRow: exit.row, toCol: exit.col, dir: 'south' });
+
+    const talks: Record<string, NpcTextGenerator> = {};
+    const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+
+    activity.encounters.forEach((encounter, index) => {
+        const room = plan.rooms[Math.min(index + 1, plan.rooms.length - 1)];
+        const spot = room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
+        const npcName = `zone_boss_${index}`;
+        b.set(spot.row, spot.col, index === activity.encounters.length - 1 ? TILE.redCarpet : theme.floor, false);
+        b.npcs.push({ name: npcName, type: def.bossType, row: spot.row, col: spot.col, wanders: false });
+        talks[npcName] = (g) => guardianTalk(g, [
+            `${encounter.name} guards this wing.`,
+            `Mechanics: ${encounter.mechanics.join(', ')}.`,
+        ], encounter.enemy, {
+            name: encounter.name,
+            bossName: encounter.role === 'lieutenant' ? undefined : encounter.name,
+            zoneEncounterId: encounter.id,
+            groupContent: g.zoneInstancePartySize > 1,
+            groupContentFinal: g.zoneInstancePartySize > 1 && encounter.role === 'finalBoss',
+            raid: activity.kind === 'raid',
+            raidFinal: activity.kind === 'raid' && encounter.role === 'finalBoss',
+        });
+        npcConditions[npcName] = (g) => g.currentZoneEncounter()?.id === encounter.id;
+    });
+
+    // Optional patrol packs occupy the remaining wings and can be cleared once per run.
+    const mobPool = territoryPool(game, def.region, 0);
+    const mobCount = Math.min(activity.kind === 'raid' ? 4 : 2, Math.max(0, plan.rooms.length - activity.encounters.length - 1), mobPool.length);
+    for (let i = 0; i < mobCount; i++) {
+        const room = plan.rooms[activity.encounters.length + i + 1];
+        if (!room) continue;
+        const spot = { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) };
+        const enemy = mobPool[i];
+        const npcName = `zone_patrol_${i}`;
+        b.npcs.push({ name: npcName, type: def.bossType, row: spot.row, col: spot.col, wanders: false });
+        talks[npcName] = (g) => guardianTalk(g, [ `A patrol of ${enemy} blocks the passage.`, 'The patrol attacks!' ], enemy, {
+            name: `${activity.zoneId} Patrol`,
+            groupContent: g.zoneInstancePartySize > 1,
+            raid: activity.kind === 'raid',
+            flag: `zoneTrash:${activity.id}:${g.zoneInstanceStartedAt}:${i}`,
+        });
+        const unlockAt = Math.min(activity.encounters.length - 1, i + 1);
+        npcConditions[npcName] = (g) => {
+            const activeId = g.currentZoneEncounter()?.id;
+            const activeIndex = activity.encounters.findIndex((encounter) => encounter.id === activeId);
+            return activeIndex >= unlockAt && !hasFlag(g.story, `zoneTrash:${activity.id}:${g.zoneInstanceStartedAt}:${i}`);
+        };
+    }
+
+    // Wing caches provide a tangible reward for exploring each boss chamber.
+    activity.encounters.forEach((encounter, index) => {
+        const room = plan.rooms[Math.min(index + 1, plan.rooms.length - 1)];
+        const bossSpot = room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
+        const cache = freeNeighbour(b, bossSpot);
+        if (cache) {
+            const rng = seededRng(hashString(`zone-cache:${activity.id}:${index}`));
+            b.chests.push({
+                name: `wing_cache_${index}`, row: cache.row, col: cache.col,
+                contentType: 'gold', contents: goldFor(activity.recommendedLevel, rng),
+            });
+        }
+    });
+
+    b.properties.logicFile = name;
+    b.properties.music = dungeonTrack(def.theme);
+    b.properties.displayName = activity.name;
+    b.properties.encounterPool = territoryPool(game, def.region, 1).join(',');
+    b.properties.battleBg = theme.backdrop;
+    if (theme.dark) b.properties.requiresTorch = 'true';
+    return { name, data: b.build(), entry: plan.up, talks, npcConditions };
 };
 
 // ---------------------------------------------------------------------------------- region dungeons
@@ -1147,7 +1239,7 @@ const buildWorldTowerFloor = (game: DwGame, t: WorldTower, floor: number): Gener
 
 /** Whether a map name is generated rather than loaded from a JSON file. */
 export const isGeneratedMap = (name: string): boolean =>
-    /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined || parseRiftMap(name) !== undefined ||
+    !!getZoneActivityForMapName(name) || /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined || parseRiftMap(name) !== undefined ||
     parseSkyMap(name) !== undefined || !!parseWorldTowerMap(name);
 
 export const buildGeneratedMap = (game: DwGame, name: string): GeneratedMap | undefined => {
@@ -1156,6 +1248,10 @@ export const buildGeneratedMap = (game: DwGame, name: string): GeneratedMap | un
 };
 
 const buildUnpadded = (game: DwGame, name: string): GeneratedMap | undefined => {
+    const zoneActivity = getZoneActivityForMapName(name);
+    if (zoneActivity) {
+        return buildZoneActivityMap(game, zoneActivity);
+    }
     if (name.startsWith('site')) {
         return buildSite(game, name);
     }
