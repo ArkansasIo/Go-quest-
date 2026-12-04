@@ -272,7 +272,14 @@ export const loadAdventureLog = (id?: string): AdventureLog => {
     if (!id) return createNewAdventureLog();
     const store = storage();
     const key = KEY_PREFIX + id;
-    const primaryRaw = store.getItem(key);
+    let primaryRaw: string | null;
+    let backupRaw: string | null;
+    try {
+        primaryRaw = store.getItem(key);
+        backupRaw = store.getItem(key + BACKUP_SUFFIX);
+    } catch {
+        throw new SaveLoadError('Browser storage could not be read. Check site storage permissions and try again.', 'storage');
+    }
     const primary = parseStoredLog(primaryRaw, id);
     if (primary) {
         // Persist safe defaults for fields added by later game versions.
@@ -282,12 +289,12 @@ export const loadAdventureLog = (id?: string): AdventureLog => {
         }
         return primary;
     }
-    const backup = parseStoredLog(store.getItem(key + BACKUP_SUFFIX), id);
+    const backup = parseStoredLog(backupRaw, id);
     if (backup) {
         try { store.setItem(key, JSON.stringify(backup)); } catch { /* Keep the in-memory recovery usable. */ }
         return backup;
     }
-    if (primaryRaw === null && store.getItem(key + BACKUP_SUFFIX) === null) {
+    if (primaryRaw === null && backupRaw === null) {
         throw new SaveLoadError('This save could not be found. It may have been moved or deleted.', 'not-found');
     }
     throw new SaveLoadError('This save is damaged and no valid recovery copy was found. Import a backup save code if available.', 'corrupt');
@@ -297,11 +304,12 @@ export const loadAdventureLog = (id?: string): AdventureLog => {
 export const saveAdventureLog = (log: AdventureLog): void => {
     const store = storage();
     const key = KEY_PREFIX + log.id;
-    const previous = store.getItem(key);
+    let previous: string | null;
     const modifiedAt = new Date().toISOString();
     const snapshot = { ...log, modifiedAt };
     const serialized = JSON.stringify(snapshot);
     try {
+        previous = store.getItem(key);
         store.setItem(key, serialized);
     } catch {
         throw new SaveLoadError('The game could not save. Browser storage may be full or disabled; export a save code and free storage space.', 'storage');
