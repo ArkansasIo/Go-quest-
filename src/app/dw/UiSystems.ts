@@ -16,10 +16,12 @@ import { rarityName } from './aelmoor/rarity';
 import { AdventureLog, getSaveSlots, loadAdventureLog, saveAdventureLog } from './AdventureLog';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { keyCodeFromCode } from './aelmoor/keybinds';
+import { controllers } from './input/Controllers';
+import { PAD_LAYOUT, RIGHT_STICK, buttonName } from './input/controllerMaps';
 import {
     AURAS, BIOME_COLORS, BLOCKED_COLOR, CORE_CONTROLS, CORE_KEYCODE, CUTSCENES, CoreControl, Cutscene, DIALOGUES, HERO_LOOKS, LANGUAGES, LOOT_FILTERS,
-    LORE, PAD_BUTTONS, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
-    keyName, loreUnlocked, modsDiff, remapTable, setUiLanguage, stickDirection,
+    LORE, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
+    keyName, loreUnlocked, modsDiff, remapTable, setUiLanguage,
 } from './aelmoor/interfaceKit';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
@@ -56,7 +58,6 @@ export class UiSystems {
     private remap = new Map<number, number>();
     private photo = false;
     private photoFilter = 0;
-    private padDown = new Set<number>();
     private minimapCache?: { map: string; canvas: HTMLCanvasElement };
     private tipCooldown = 0;
     private roamMillis = 0;
@@ -152,37 +153,9 @@ export class UiSystems {
         }
     }
 
-    /** Reads the first gamepad (called every frame). */
+    /** Reads the gamepad. The shared controller layer also polls it every animation frame. */
     pollGamepad() {
-        if (!this.device.gamepad || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
-            return;
-        }
-        const pad = [ ...navigator.getGamepads() ].find((p) => !!p);
-        if (!pad) {
-            return;
-        }
-        const now = new Set<number>();
-        pad.buttons.forEach((b, i) => {
-            const c = PAD_BUTTONS.get(i);
-            if (c && b.pressed) {
-                now.add(CORE_KEYCODE[c]);
-            }
-        });
-        const stick = stickDirection(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
-        if (stick) {
-            now.add(CORE_KEYCODE[stick]);
-        }
-        for (const code of now) {
-            if (!this.padDown.has(code)) {
-                this.inject(code, true);
-            }
-        }
-        for (const code of this.padDown) {
-            if (!now.has(code)) {
-                this.inject(code, false);
-            }
-        }
-        this.padDown = now;
+        controllers.pollPad();
     }
 
     // ------------------------------------------------------------------------------ field
@@ -670,11 +643,34 @@ export class UiSystems {
                     this.saveDevice();
                     return info(undefined, 'Core keys reset.');
                 }),
-                item(`GAMEPAD: ${this.device.gamepad ? 'ON' : 'OFF'}`, () => {
-                    this.device.gamepad = !this.device.gamepad;
+                item(`GAMEPAD / PS5: ${controllers.current.gamepad ? 'ON' : 'OFF'}`, () => {
+                    this.device.gamepad = !controllers.current.gamepad;
+                    controllers.set('gamepad', this.device.gamepad);
                     this.saveDevice();
-                    return info(undefined, 'Gamepad: D-pad or left stick moves, A confirms, B cancels, START or Y opens the menu.');
+                    const pad = controllers.connectedPad;
+                    return info(undefined, `Gamepad ${this.device.gamepad ? 'on' : 'off'}.`,
+                        pad ? `Connected: ${pad.dualSense ? 'PS5 DualSense' : pad.id.split('(')[0].trim()}` : 'No controller connected: press a button on it.');
                 }),
+                item('PS5 CONTROLLER LAYOUT', () => {
+                    const family = controllers.connectedPad?.family === 'xbox' ? 'xbox' : 'playstation';
+                    return info('PS5 CONTROLLER',
+                        'D-PAD / LEFT STICK: MOVE',
+                        ...PAD_LAYOUT.filter((b) => b.index < 12 || b.index > 15).map((b) => `${buttonName(b, family)}: ${b.label}`),
+                        ...(Object.keys(RIGHT_STICK) as (keyof typeof RIGHT_STICK)[]).map((d) => `R-STICK ${d.toUpperCase()}: ${RIGHT_STICK[d].label}`));
+                }),
+                item(`TOUCH CONTROLS: ${controllers.current.touch.toUpperCase()}`, () => {
+                    const next = controllers.current.touch === 'auto' ? 'on' : controllers.current.touch === 'on' ? 'off' : 'auto';
+                    controllers.set('touch', next);
+                    return info(undefined, `Touch controls: ${next.toUpperCase()}.`, 'AUTO shows them on phones and tablets.',
+                        'D-pad moves. CROSS confirms, CIRCLE cancels,', 'TRIANGLE opens the command menu, SQUARE talks.');
+                }),
+                item(`MOUSE: ${controllers.current.mouse ? 'ON' : 'OFF'}`, () => {
+                    controllers.set('mouse', !controllers.current.mouse);
+                    return info('MOUSE', `Mouse ${controllers.current.mouse ? 'on' : 'off'}.`, 'LEFT CLICK: CONFIRM', 'HOLD LEFT: WALK TOWARD POINTER',
+                        'RIGHT CLICK: CANCEL', 'MIDDLE CLICK: COMMAND MENU', 'WHEEL: MENU UP / DOWN', 'BACK / FORWARD: CANCEL / MAP');
+                }),
+                item('KEYBOARD', () => info('KEYBOARD', 'ARROWS or NUMPAD 8/4/6/2: MOVE', 'Z or ENTER: CONFIRM', 'X or ESC: CANCEL',
+                    'Field hotkeys can be rebound on the CONTROLS screen (K).')),
                 item('FIELD HOTKEYS (K)', () => info('HOTKEYS', 'Field hotkeys are rebound on the CONTROLS screen (K).', 'New: N minimap, Y quest tracker, O photo mode.',
                     'In battle: 1-8 skill bar, Q weapon swap, F shapeshift.')),
             ],

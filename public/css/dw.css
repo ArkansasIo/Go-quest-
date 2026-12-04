@@ -159,3 +159,104 @@ kbd {
    .control-list { grid-template-columns: 1fr; gap: 13px; }
    .control-list > div { flex-direction: row; align-items: center; }
 }
+
+/* ---------------------------------------------------------------- touch controls (phones and tablets) */
+.touch-controls {
+   display: flex;
+   flex-direction: column;
+   gap: 10px;
+   padding: 12px 6px 4px;
+   user-select: none;
+   -webkit-user-select: none;
+   -webkit-touch-callout: none;
+   touch-action: none;
+}
+.touch-controls[hidden] { display: none; }
+.touch-shortcuts { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.touch-main { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 6px; }
+.touch-btn {
+   border: 1px solid rgba(216, 179, 107, 0.45);
+   background: rgba(8, 12, 18, 0.82);
+   color: var(--gold-bright, #f0dfbd);
+   font: 600 13px Inter, system-ui, sans-serif;
+   touch-action: none;
+   -webkit-tap-highlight-color: transparent;
+   cursor: pointer;
+}
+.touch-btn.pressed { background: rgba(216, 179, 107, 0.35); transform: scale(0.94); }
+.touch-small { min-width: 54px; min-height: 36px; padding: 6px 10px; border-radius: 6px; font-size: 11px; letter-spacing: 0.04em; }
+.touch-dpad {
+   position: relative;
+   width: 148px;
+   height: 148px;
+   flex: 0 0 auto;
+   border-radius: 50%;
+   border: 1px solid rgba(216, 179, 107, 0.35);
+   background: radial-gradient(circle, rgba(26, 34, 42, 0.9) 0 28%, rgba(8, 12, 18, 0.82) 29%);
+   touch-action: none;
+}
+.touch-dpad span {
+   position: absolute;
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   width: 46px;
+   height: 46px;
+   color: rgba(240, 223, 189, 0.75);
+   font-size: 20px;
+   pointer-events: none;
+}
+.touch-dpad-up { top: 4px; left: 50%; transform: translateX(-50%); }
+.touch-dpad-down { bottom: 4px; left: 50%; transform: translateX(-50%); }
+.touch-dpad-left { left: 4px; top: 50%; transform: translateY(-50%); }
+.touch-dpad-right { right: 4px; top: 50%; transform: translateY(-50%); }
+.touch-dpad[data-dir="up"] .touch-dpad-up,
+.touch-dpad[data-dir="down"] .touch-dpad-down,
+.touch-dpad[data-dir="left"] .touch-dpad-left,
+.touch-dpad[data-dir="right"] .touch-dpad-right { color: #fff; text-shadow: 0 0 8px rgba(216, 179, 107, 0.9); }
+.touch-face { position: relative; width: 156px; height: 156px; flex: 0 0 auto; }
+.touch-face .touch-btn {
+   position: absolute;
+   width: 56px;
+   height: 56px;
+   border-radius: 50%;
+   font-size: 22px;
+   line-height: 1;
+}
+.touch-face-menu { top: 0; left: 50%; transform: translateX(-50%); color: #5ed3b0; }
+.touch-face-confirm { bottom: 0; left: 50%; transform: translateX(-50%); color: #8fb4ff; }
+.touch-face-talk { left: 0; top: 50%; transform: translateY(-50%); color: #f08bd0; }
+.touch-face-cancel { right: 0; top: 50%; transform: translateY(-50%); color: #ff7a7a; }
+.touch-face-menu.pressed, .touch-face-confirm.pressed { transform: translateX(-50%) scale(0.94); }
+.touch-face-talk.pressed, .touch-face-cancel.pressed { transform: translateY(-50%) scale(0.94); }
+
+/* Phones held sideways: put the pads on either side of the screen */
+@media (orientation: landscape) and (max-height: 560px) {
+   .touch-controls { position: fixed; inset: 0; z-index: 900; padding: 0; pointer-events: none; }
+   .touch-controls > * { pointer-events: auto; }
+   .touch-shortcuts { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); }
+   .touch-main { position: absolute; left: 0; right: 0; bottom: 12px; padding: 0 14px; pointer-events: none; }
+   .touch-main > * { pointer-events: auto; }
+   .touch-btn, .touch-dpad { opacity: 0.8; }
+   .touch-dpad { width: 124px; height: 124px; }
+   .touch-face { width: 132px; height: 132px; }
+   .touch-face .touch-btn { width: 48px; height: 48px; font-size: 19px; }
+}
+
+.controller-toast {
+   position: fixed;
+   left: 50%;
+   bottom: 24px;
+   z-index: 1100;
+   padding: 9px 16px;
+   border: 1px solid rgba(216, 179, 107, 0.45);
+   background: rgba(8, 12, 18, 0.94);
+   color: #f0dfbd;
+   font: 600 12px Inter, system-ui, sans-serif;
+   opacity: 0;
+   transform: translate(-50%, 12px);
+   transition: opacity 0.2s, transform 0.2s;
+   pointer-events: none;
+}
+.controller-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.controls-note { margin: 14px 0 0; color: #8e989b; font-size: 12px; line-height: 1.6; }
