@@ -682,7 +682,10 @@ export class UiSystems {
             title: 'SAVE EXPORT & IMPORT',
             items: [
                 item('EXPORT THIS SAVE', () => {
-                    this.game.saveAdventureLog();
+                    if (!this.game.saveAdventureLog()) {
+                        openPanel({ title: 'SAVE FAILED', lines: [ 'The latest changes could not be stored. Check browser storage before exporting or leaving the game.' ] });
+                        return 'close';
+                    }
                     const id = this.game.currentSaveId();
                     const log = loadAdventureLog(id);
                     const code = encodeSave(JSON.stringify(log));
