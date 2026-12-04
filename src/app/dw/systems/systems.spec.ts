@@ -5,8 +5,9 @@ import {
 } from './sockets';
 import { CLASSIC_XP, checkLevelUp, levelForXp, masteryPointsForLevel, milestonesAt, xpForLevel } from './progression';
 import { BOSSES, GENERATED_BOSS_COUNT, bossRank, createBossProgress, firstClearGold, recordBossVictory, rollBossRunes } from './bosses';
-import { EASTER_EGGS, EasterEgg, SequenceRecognizer, WORLD_DISCOVERIES, discover, discoverEgg, placeDiscoveries } from './discoveries';
+import { EASTER_EGGS, SequenceRecognizer, WORLD_DISCOVERIES, discover, discoverEgg, placeDiscoveries } from './discoveries';
 import { aggregateEquipmentStats, createSetPiece, setBonuses, calculateGearValue, createEnhancement } from './gear';
+import type { EasterEgg } from './discoveries';
 import { EffectSet } from './effects';
 import { heroHit, incomingHit } from './battleMath';
 import { MATERIALS, RECIPES, buyPerk, canBuyPerk, createProfessionState, perkPointsForSkill } from './professions';
