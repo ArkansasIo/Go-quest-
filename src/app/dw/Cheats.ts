@@ -1,6 +1,7 @@
 import { Direction } from './Direction';
 import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
+import type { MenuNodeFactory } from './ExtMenu';
 import { EnemyData } from './Enemy';
 import { Armor } from './Armor';
 import { Shield } from './Shield';
@@ -148,6 +149,31 @@ export class Cheats {
         const currentPower = game.hero.weapon?.power ?? 0;
         return new ChoiceBubble(game, x, y, w, h, weapons,
             (weapon, w) => Cheats.weaponStringifier(weapon, w, currentPower), true, 'WEAPON');
+    }
+
+
+    /** Nested, region-aware warp browser used by the hidden developer menu. */
+    static warpMenu(game: DwGame): MenuNodeFactory {
+        const towns = TOWNS.map((town) => town.name);
+        const dungeons = DUNGEONS.filter((dungeon) => dungeon.prefix !== 'erdricksCave').map((dungeon) => dungeon.name);
+        const special = [ 'Elderwood Village', 'Lanternhold (1st floor)', 'Lanternhold (throne)', 'Briarwick',
+            'Goblin Warren', 'Kolvane Oasis', 'The Gatehall', 'Tower of Trials 1F' ];
+        const openDestination = (label: string) => {
+            Cheats.warp(game, label);
+            return 'close' as const;
+        };
+        const destinationMenu = (title: string, labels: string[]): MenuNodeFactory => () => ({
+            title,
+            items: labels.map((label) => ({ label, run: () => openDestination(label) })),
+        });
+        return () => ({
+            title: 'WARP DESTINATIONS',
+            items: [
+                { label: `TOWNS & SETTLEMENTS (${towns.length})`, run: () => destinationMenu('TOWNS & SETTLEMENTS', towns) },
+                { label: `DUNGEONS (${dungeons.length})`, run: () => destinationMenu('DUNGEONS', dungeons) },
+                { label: `SPECIAL LOCATIONS (${special.length})`, run: () => destinationMenu('SPECIAL LOCATIONS', special) },
+            ],
+        });
     }
 
     static createWarpBubble(game: DwGame): ChoiceBubble<WarpLocation> {
