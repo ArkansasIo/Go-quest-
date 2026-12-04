@@ -491,6 +491,7 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
     const flag = `inst:${gate.id}`;
     const bossOpts = {
         bossName: gate.bossName, scale: gate.kind === 'raid' ? 2.6 : gate.kind === 'trial' ? 2.0 : 1.8, paragon,
+        instance: gate.kind === 'raid', raid: gate.kind === 'raid',
         flag, returnTo: GATEHALL_RETURN, loot: { level, setBias: gate.kind === 'raid' ? 0.8 : 0.4, set: gate.rewardSet, count: gate.kind === 'raid' ? 2 : 1 },
     };
     if (!last) {
@@ -507,6 +508,10 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
             row: plan.down.row, col: plan.down.col, wanders: false });
         talks.guardian = (g) => guardianTalk(g, [ `${gate.bossName.toUpperCase()} bars the way.`,
             gate.kind === 'trial' ? 'Prove thyself, challenger!' : 'None leave this place alive!' ], gate.bossBase, bossOpts);
+        if (gate.kind === 'raid') {
+            const championFlags = [ 0, 1 ].map((i) => `${flag}:f${floor}:c${i}`);
+            npcConditions.guardian = (g) => championFlags.every((id) => hasFlag(g.story, id)) && !hasFlag(g.story, flag);
+        }
     }
     // raids: elite champions guard the halls; trials: three champions before the master
     const champions = gate.kind === 'trial' ? 3 : gate.kind === 'raid' ? 2 : 0;
@@ -519,15 +524,28 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
         const enemy = pool[(i * 3 + gate.index) % pool.length];
         const npc = `champion_${i}`;
         b.npcs.push({ name: npc, type: i % 2 ? 'soldier_red' : 'gatekeeper', row: spot.row, col: spot.col, wanders: false });
+        const championFlag = `${flag}:f${floor}:c${i}`;
         talks[npc] = (g) => guardianTalk(g, [ `Champion ${roman(i + 1)} of the ${gate.name.toLowerCase()} stands ready.`, 'En garde!' ], enemy,
-            { bossName: `Champion ${roman(i + 1)}`, scale: 1.6, paragon, flag: `${flag}:c${i}`, loot: { level, setBias: 0.2, count: 1 } });
-        npcConditions[npc] = (g) => !hasFlag(g.story, `${flag}:c${i}`) || hasFlag(g.story, flag);
+            { bossName: `Champion ${roman(i + 1)}`, scale: 1.6, paragon, instance: gate.kind === 'raid', raid: gate.kind === 'raid',
+                flag: championFlag, loot: { level, setBias: 0.2, count: 1 } });
+        npcConditions[npc] = (g) => !hasFlag(g.story, championFlag) && !hasFlag(g.story, flag);
+    }
+    if (gate.kind === 'raid' && !last) {
+        // The exit seal blocks the next wing until both champions on this floor are defeated.
+        const championFlags = [ 0, 1 ].map((i) => `${flag}:f${floor}:c${i}`);
+        b.npcs.push({ name: 'raid_seal', type: 'gatekeeper', row: plan.down.row, col: plan.down.col, wanders: false });
+        talks.raid_seal = (g) => {
+            const remaining = championFlags.filter((id) => !hasFlag(g.story, id)).length;
+            return remaining ? `The wing seal holds. Defeat the ${remaining} remaining champion${remaining === 1 ? '' : 's'} to proceed.` :
+                'The seal is broken. The next wing lies beyond.';
+        };
+        npcConditions.raid_seal = (g) => championFlags.some((id) => !hasFlag(g.story, id));
     }
     if (gate.kind === 'trial') {
         // the master only accepts a challenge once the champions have fallen
         const base = talks.guardian;
         talks.guardian = (g) => {
-            const left = [ 0, 1, 2 ].filter((i) => !hasFlag(g.story, `${flag}:c${i}`)).length;
+            const left = [ 0, 1, 2 ].filter((i) => !hasFlag(g.story, `${flag}:f${floor}:c${i}`)).length;
             return left > 0 ? `Defeat my ${left} remaining champion${left > 1 ? 's' : ''} first.` : base(g);
         };
     }
