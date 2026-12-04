@@ -68,7 +68,7 @@ type UpdateFunction = (delta: number) => void;
 
 export class RoamingState extends BaseState {
 
-    private readonly commandBubble: CommandBubble;
+    private commandBubble: CommandBubble;
     private readonly statBubble: StatBubble;
     private statusBubble?: StatusBubble;
     private itemBubble?: ItemBubble;
@@ -401,6 +401,8 @@ export class RoamingState extends BaseState {
                 if (developerCode && !this.game.cheatsUnlocked) {
                     this.developerRecognizer.clear();
                     this.game.cheatsUnlocked = true;
+                    // Rebuild the command list now that the hidden commands are enabled.
+                    this.commandBubble = new CommandBubble(this.game);
                     this.game.audio.playSound('openChest');
                     this.game.setStatusMessage('A hidden developer menu has been unlocked.');
                     this.game.setNpcsPaused(false);
