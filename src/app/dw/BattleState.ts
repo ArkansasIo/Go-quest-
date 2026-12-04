@@ -1843,8 +1843,12 @@ Thy gold increases by ${result.gold}.`;
             if (!this.options.arena && typeof game.combatPlus === 'object' && game.combatPlus.hardcoreDeath()) {
                 this.textBubble.addToConversation({ text: 'HARDCORE: thy legend ends here. This save is gone.' }, true);
             }
-            game.ext.abandonRun();
-            game.groups?.runFailed(this.groupMembers.length > 0);
+            if (this.options.instance) {
+                game.ext.abandonRun();
+            }
+            if (this.options.instance || this.options.raid || this.options.groupContent) {
+                game.groups?.runFailed(this.groupMembers.length > 0);
+            }
             reviveGroup(this.groupMembers);
             game.setState(new DeadState(game, this));
             return;
