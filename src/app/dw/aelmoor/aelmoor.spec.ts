@@ -14,6 +14,7 @@ import {
 } from './gearSystem';
 import { CODEX_PAGES, addPage, createStoryState, duskmoorOpen, migrateStoryState, nextObjective, roman } from './story';
 import { DUNGEONS, TOWNS } from './regions';
+import { ZONE_INSTANCES } from '../systems/zoneInstances';
 
 import { KINGDOMS, REGIONS, SITES, WorldData, ZONES, describeLocation, landmarkForMap, setWorldData, siteForMap } from '@/app/dw/systems/world';
 import { DwGame } from '@/app/dw/DwGame';
@@ -66,6 +67,12 @@ describe('Aelmoor world data', () => {
 
     it('has the same 12 regions in the game and the generated world', () => {
         expect(world.regions.map((r) => r.id)).toEqual(REGIONS.map((r) => r.id));
+    });
+
+    it('maps every zone dungeon and raid encounter to a shipped enemy asset', () => {
+        const missing = ZONE_INSTANCES.flatMap((zone) => [ ...zone.dungeon.encounters, ...zone.raid.encounters ])
+            .filter((encounter) => !enemies[encounter.enemy]).map((encounter) => encounter.enemy);
+        expect(missing).toEqual([]);
     });
 
     it('has a landmark entrance for every town and region dungeon', () => {
