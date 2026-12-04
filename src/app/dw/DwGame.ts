@@ -1338,9 +1338,6 @@ export class DwGame extends Game {
 
     saveAdventureLog(): boolean {
         const log = this.adventureLog;
-        if (typeof this.social === 'object') {
-            this.social.syncAccount(log.id);
-        }
         const hero = this.hero;
 
         log.hero.hp = hero.hp;
@@ -1370,6 +1367,7 @@ export class DwGame extends Game {
         log.ext = this.ext.save;
 
         try {
+            if (typeof this.social === 'object') this.social.syncAccount(log.id);
             saveAdventureLog(log);
             this.lastAutoSaveAt = Date.now();
             return true;
@@ -1641,6 +1639,7 @@ export class DwGame extends Game {
             this.setMap(mapName + '.json');
             this.hero.setMapLocation(mapName === log.hero.map ? log.hero.row : 7, mapName === log.hero.map ? log.hero.col : 6);
             this.hero.direction = mapName === log.hero.map ? log.hero.direction : Direction.SOUTH;
+            this.saveAdventureLog();
         };
         this.setState(new FadeOutInState(this.state, new RoamingState(this), transitionLogic));
     }
