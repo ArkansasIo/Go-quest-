@@ -213,10 +213,12 @@ export class DwGame extends Game {
         this.realms = new Realms(this);
         this.ext.externalMods = () => this.externalMods();
         if (typeof window !== 'undefined') {
-            window.addEventListener('pagehide', () => this.saveAdventureLog());
+            window.addEventListener('pagehide', () => {
+                if (this.map) this.saveAdventureLog();
+            });
             if (typeof document !== 'undefined') {
                 document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'hidden') this.saveAdventureLog();
+                    if (document.visibilityState === 'hidden' && this.map) this.saveAdventureLog();
                 });
             }
         }
