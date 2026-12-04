@@ -7,6 +7,7 @@ import { Armor } from './Armor';
 import { Shield } from './Shield';
 import { Weapon } from './Weapon';
 import { DUNGEONS, TOWNS } from './aelmoor/regions';
+import { WARP_DESTINATION_CATEGORIES } from './aelmoor/warpCatalog';
 
 export type CheatOption =
     'Change Gold...' |
@@ -154,10 +155,6 @@ export class Cheats {
 
     /** Nested, region-aware warp browser used by the hidden developer menu. */
     static warpMenu(game: DwGame): MenuNodeFactory {
-        const towns = TOWNS.map((town) => town.name);
-        const dungeons = DUNGEONS.filter((dungeon) => dungeon.prefix !== 'erdricksCave').map((dungeon) => dungeon.name);
-        const special = [ 'Elderwood Village', 'Lanternhold (1st floor)', 'Lanternhold (throne)', 'Briarwick',
-            'Goblin Warren', 'Kolvane Oasis', 'The Gatehall', 'Tower of Trials 1F' ];
         const openDestination = (label: string) => {
             Cheats.warp(game, label);
             return 'close' as const;
@@ -168,11 +165,10 @@ export class Cheats {
         });
         return () => ({
             title: 'WARP DESTINATIONS',
-            items: [
-                { label: `TOWNS & SETTLEMENTS (${towns.length})`, run: () => destinationMenu('TOWNS & SETTLEMENTS', towns) },
-                { label: `DUNGEONS (${dungeons.length})`, run: () => destinationMenu('DUNGEONS', dungeons) },
-                { label: `SPECIAL LOCATIONS (${special.length})`, run: () => destinationMenu('SPECIAL LOCATIONS', special) },
-            ],
+            items: WARP_DESTINATION_CATEGORIES.map((category) => ({
+                label: `${category.title} (${category.destinations.length})`,
+                run: () => destinationMenu(category.title, category.destinations),
+            })),
         });
     }
 
