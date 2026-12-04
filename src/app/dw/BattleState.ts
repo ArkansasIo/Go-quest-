@@ -82,6 +82,8 @@ export interface BattleOptions {
     arena?: string;
     /** A spatial raid-wing encounter; enables raid boss mechanics and group scaling. */
     raid?: boolean;
+    /** True only for the final raid boss, so the group receives a clear rather than a wing reset. */
+    raidFinal?: boolean;
     /** Replaces the base monster's stats (world bosses and rift guardians borrow only the art). */
     baseStats?: { hp: number; str: number; agility: number; xp: number; gp: number };
     /** A zone boss (id) or a biome's arch-boss (biome id). */
@@ -253,7 +255,7 @@ export class BattleState extends BaseState {
         }
 
         // Party and group content: allies fight beside the hero, so foes are tougher
-        this.groupMembers = !options.arena && typeof game.groups?.battleMembers === 'function' ? game.groups.battleMembers(!!options.instance) : [];
+        this.groupMembers = !options.arena && typeof game.groups?.battleMembers === 'function' ? game.groups.battleMembers(!!options.instance || !!options.raid) : [];
         if (this.groupMembers.length) {
             const e = this.enemy;
             e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * groupHpScale(this.groupMembers.length, this.isBossFight())));
@@ -278,8 +280,10 @@ export class BattleState extends BaseState {
     }
 
     private backToRoaming() {
-        if (this.options.instance && !this.enemiesDead) {
-            this.game.ext.abandonRun(); // Fled from an instance
+        if ((this.options.instance || this.options.raid) && !this.enemiesDead) {
+            if (this.options.instance) {
+                this.game.ext.abandonRun(); // Fled from a chained instance run
+            }
             this.game.groups?.runFailed(false);
         }
         if (!this.options.instance && this.groupMembers.length) {
@@ -761,7 +765,7 @@ Thy gold increases by ${result.gold}.`;
 
         // Open-world party: shared XP bonus
         const members = this.groupMembers;
-        if (members.length && !this.options.instance) {
+        if (members.length && !this.options.instance && !this.options.raid) {
             const bonus = Math.round(result.xp * partyXpBonus(members.length));
             if (bonus > 0) {
                 this.game.hero.exp += bonus;
@@ -790,7 +794,7 @@ Thy gold increases by ${result.gold}.`;
             }
         }
         if (members.length && !this.options.instance) {
-            this.game.groups.afterVictory(members, false, this.rng);
+            this.game.groups.afterVictory(members, !!this.options.raidFinal, this.rng);
         }
         this.commandExecuting = false;
     }
