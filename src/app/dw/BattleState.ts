@@ -794,6 +794,9 @@ Thy gold increases by ${result.gold}.`;
             }
             this.game.refreshCurrentMap();
         }
+        if (this.options.flag?.startsWith('zoneTrash:')) {
+            this.game.refreshCurrentMap();
+        }
 
         // Instance runs chain into the next fight
         if (this.options.instance && ext.save.activeRun) {
