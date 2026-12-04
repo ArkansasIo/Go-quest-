@@ -13,7 +13,7 @@ import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
 import { currentMainQuests, getQuest, QuestDef } from './aelmoor/quests';
 import { sellPrice } from './aelmoor/vendors';
 import { rarityName } from './aelmoor/rarity';
-import { AdventureLog, getSaveSlots, loadAdventureLog, saveAdventureLog } from './AdventureLog';
+import { AdventureLog, getSaveSlots, saveAdventureLog } from './AdventureLog';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { keyCodeFromCode } from './aelmoor/keybinds';
 import { controllers } from './input/Controllers';
@@ -682,11 +682,10 @@ export class UiSystems {
             title: 'SAVE EXPORT & IMPORT',
             items: [
                 item('EXPORT THIS SAVE', () => {
-                    this.game.saveAdventureLog();
-                    const id = this.game.currentSaveId();
-                    const log = loadAdventureLog(id);
+                    const saved = this.game.saveAdventureLog();
+                    const log = this.game.getCurrentAdventureLogSnapshot();
                     const code = encodeSave(JSON.stringify(log));
-                    openPanel({ title: 'SAVE CODE', lines: [ `${log.hero.name} LV${log.hero.level}. Copy this code to back up or move thy save.` ], code });
+                    openPanel({ title: 'SAVE CODE', lines: [ `${log.hero.name} LV${log.hero.level}. Copy this code to back up or move thy save.`, ...(saved ? [] : [ 'Storage write failed; this export contains the latest in-memory progress.' ]) ], code });
                     try {
                         const a = document.createElement('a');
                         a.href = URL.createObjectURL(new Blob([ code ], { type: 'text/plain' }));
@@ -712,8 +711,12 @@ export class UiSystems {
                             return;
                         }
                         const log = { ...r.save, id: crypto.randomUUID(), slot: free + 1 } as unknown as AdventureLog;
-                        saveAdventureLog(log);
-                        openPanel({ title: 'IMPORTED', lines: [ `${log.hero.name} is in slot ${free + 1}. Load it from the title screen.` ] });
+                        try {
+                            saveAdventureLog(log);
+                            openPanel({ title: 'IMPORTED', lines: [ `${log.hero.name} is in slot ${free + 1}. Load it from the title screen.` ] });
+                        } catch (error) {
+                            openPanel({ title: 'IMPORT FAILED', lines: [ error instanceof Error ? error.message : 'The save could not be written.' ] });
+                        }
                     } } });
                     return 'close';
                 }),

@@ -179,6 +179,8 @@ export class DwGame extends Game {
     private readonly allNpcs = new Map<string, Npc[]>();
     /** Current zone-owned dungeon/raid run, if one is active. */
     private zoneInstanceRun?: ZoneInstanceRun;
+    /** Wall-clock throttle for background and periodic autosaves. */
+    private lastAutoSaveAt = Date.now();
     /** Hero appearance (row of hero.png). */
     heroLook = 0;
     /** Field hotkeys (remappable from the CONTROLS screen). */
@@ -210,6 +212,16 @@ export class DwGame extends Game {
         this.ui = new UiSystems(this);
         this.realms = new Realms(this);
         this.ext.externalMods = () => this.externalMods();
+        if (typeof window !== 'undefined') {
+            window.addEventListener('pagehide', () => {
+                if (this.map) this.saveAdventureLog();
+            });
+            if (typeof document !== 'undefined') {
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'hidden' && this.map) this.saveAdventureLog();
+                });
+            }
+        }
     }
 
     /**
@@ -1222,11 +1234,11 @@ export class DwGame extends Game {
         hero.agility = log.agility;
 
         const weaponMap: EquipmentMap<Weapon> = this.assets.get('weapons');
-        hero.weapon = weaponMap[log.sword];
+        hero.weapon = weaponMap[log.sword] ?? weaponMap.club;
         const armorMap: EquipmentMap<Armor> = this.assets.get('armor');
-        hero.armor = armorMap[log.armor];
+        hero.armor = armorMap[log.armor] ?? armorMap.clothes;
         const shieldMap: EquipmentMap<Shield> = this.assets.get('shields');
-        hero.shield = shieldMap[log.shield];
+        hero.shield = shieldMap[log.shield] ?? shieldMap.smallShield;
         this.gear = { ...log.gear ?? {} } as Partial<Record<ExtraSlot, string>>;
     }
 
@@ -1259,6 +1271,7 @@ export class DwGame extends Game {
             this.setMap(mapName + '.json');
             this.hero.setMapLocation(newRow, newCol);
             this.hero.direction = dir ?? Direction.SOUTH;
+            this.saveAdventureLog();
             this.inputManager.clearKeyStates(); // Prevent keydown from being read in the next screen
         };
         this.setState(new /*FadeOutInState*/MapChangeState(this.state as BaseState, this.state as BaseState,
@@ -1310,6 +1323,7 @@ export class DwGame extends Game {
 
     loadAdventureLog(id?: string) {
         this.adventureLog = loadAdventureLog(id);
+        this.lastAutoSaveAt = Date.now();
         this.initHeroFromAdventureLog();
         this.initPartyFromAdventureLog();
         this.ext = new Extended(migrateExtSave(this.adventureLog.ext));
@@ -1324,10 +1338,12 @@ export class DwGame extends Game {
         return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms));
     }
 
-    saveAdventureLog() {
+    private syncAdventureLog(): AdventureLog {
         const log = this.adventureLog;
-        if (typeof this.social === 'object') {
-            this.social.syncAccount(log.id);
+        try {
+            if (typeof this.social === 'object') this.social.syncAccount(log.id);
+        } catch {
+            // Preserve the playable snapshot even if account metadata storage is unavailable.
         }
         const hero = this.hero;
 
@@ -1356,8 +1372,23 @@ export class DwGame extends Game {
         log.hero.look = this.heroLook;
         log.story = this.story;
         log.ext = this.ext.save;
+        return log;
+    }
 
-        saveAdventureLog(log);
+    /** A detached snapshot for save-code export, including changes not yet written to storage. */
+    getCurrentAdventureLogSnapshot(): AdventureLog {
+        return JSON.parse(JSON.stringify(this.syncAdventureLog())) as AdventureLog;
+    }
+
+    saveAdventureLog(): boolean {
+        try {
+            saveAdventureLog(this.syncAdventureLog());
+            this.lastAutoSaveAt = Date.now();
+            return true;
+        } catch (error) {
+            this.setStatusMessage(error instanceof Error ? error.message : 'SAVE FAILED. Export a backup before continuing.');
+            return false;
+        }
     }
 
     private adjustGameMap(map: DwMap) {
@@ -1615,9 +1646,14 @@ export class DwGame extends Game {
     private transitionToGame() {
         const log = this.adventureLog;
         const transitionLogic: () => void = () => {
-            this.setMap(log.hero.map + '.json');
-            this.hero.setMapLocation(log.hero.row, log.hero.col);
-            this.hero.direction = log.hero.direction;
+            const mapName = this.ensureMap(log.hero.map) ? log.hero.map : 'brecconary';
+            if (mapName !== log.hero.map) {
+                this.setStatusMessage('Saved location is unavailable. Returned to Brecconary.');
+            }
+            this.setMap(mapName + '.json');
+            this.hero.setMapLocation(mapName === log.hero.map ? log.hero.row : 7, mapName === log.hero.map ? log.hero.col : 6);
+            this.hero.direction = mapName === log.hero.map ? log.hero.direction : Direction.SOUTH;
+            this.saveAdventureLog();
         };
         this.setState(new FadeOutInState(this.state, new RoamingState(this), transitionLogic));
     }
@@ -1911,5 +1947,8 @@ export class DwGame extends Game {
 
     override update() {
         super.update();
+        if (this.map && Date.now() - this.lastAutoSaveAt >= 30_000) {
+            this.saveAdventureLog();
+        }
     }
 }

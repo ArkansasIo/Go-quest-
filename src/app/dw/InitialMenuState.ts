@@ -126,7 +126,10 @@ export class InitialMenuState extends BaseState {
                 const latest = getLatestSave(currentScope());
                 if (latest) {
                     this.game.audio.playSound('confirmation');
-                    this.game.continueGame(latest.id);
+                    try { this.game.continueGame(latest.id); } catch (error) {
+                        this.game.audio.playSound('bump');
+                        this.message = error instanceof Error ? error.message : 'Unable to load this save.';
+                    }
                 } else {
                     this.game.audio.playSound('bump');
                     this.message = 'No quest has been recorded yet.';
@@ -176,7 +179,11 @@ export class InitialMenuState extends BaseState {
             case 'load':
                 if (save) {
                     this.game.audio.playSound('confirmation');
-                    this.game.continueGame(save.id);
+                    try { this.game.continueGame(save.id); } catch (error) {
+                        this.game.audio.playSound('bump');
+                        this.openSlots('load');
+                        this.message = error instanceof Error ? error.message : 'Unable to load this save.';
+                    }
                 } else {
                     this.game.audio.playSound('bump');
                     this.message = 'That slot is empty.';
