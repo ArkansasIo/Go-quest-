@@ -6,6 +6,7 @@
  * and dungeon definitions; it does not create detached Activity Finder-only instances.
  */
 import { DUNGEONS, DungeonDef } from '../aelmoor/regions';
+import { bossBaseForLevel } from '../aelmoor/gates';
 
 export type ZoneActivityKind = 'dungeon' | 'raid';
 
@@ -14,6 +15,8 @@ export interface ZoneEncounterDef {
     name: string;
     role: 'lieutenant' | 'wingBoss' | 'finalBoss';
     mechanics: string[];
+    /** Existing enemy asset used by the shared BattleState runtime. */
+    enemy: string;
 }
 
 export interface ZoneActivityDef {
@@ -65,10 +68,10 @@ const buildZone = (dungeon: DungeonDef): ZoneInstanceDef => {
     const base = Math.max(1, dungeon.level);
     const raidTitle = RAID_TITLES[zoneId] ?? `THE ${titleCase(zoneId)} WARHOST`;
     const raidEncounters: ZoneEncounterDef[] = [
-        { id: `${raidId}:wing-1`, name: `${titleCase(zoneId)} Vanguard`, role: 'wingBoss', mechanics: RAID_MECHANICS[0] },
-        { id: `${raidId}:wing-2`, name: `${titleCase(zoneId)} Warden`, role: 'wingBoss', mechanics: RAID_MECHANICS[1] },
-        { id: `${raidId}:wing-3`, name: `${titleCase(zoneId)} Champion`, role: 'wingBoss', mechanics: RAID_MECHANICS[2] },
-        { id: `${raidId}:final`, name: dungeon.boss, role: 'finalBoss', mechanics: RAID_MECHANICS[3] },
+        { id: `${raidId}:wing-1`, name: `${titleCase(zoneId)} Vanguard`, role: 'wingBoss', mechanics: RAID_MECHANICS[0], enemy: bossBaseForLevel(base + 5) },
+        { id: `${raidId}:wing-2`, name: `${titleCase(zoneId)} Warden`, role: 'wingBoss', mechanics: RAID_MECHANICS[1], enemy: bossBaseForLevel(base + 7) },
+        { id: `${raidId}:wing-3`, name: `${titleCase(zoneId)} Champion`, role: 'wingBoss', mechanics: RAID_MECHANICS[2], enemy: bossBaseForLevel(base + 9) },
+        { id: `${raidId}:final`, name: dungeon.boss, role: 'finalBoss', mechanics: RAID_MECHANICS[3], enemy: dungeon.boss },
     ];
     return {
         zoneId,
@@ -76,9 +79,9 @@ const buildZone = (dungeon: DungeonDef): ZoneInstanceDef => {
             id: dungeonId, name: dungeon.name, kind: 'dungeon', zoneId, recommendedLevel: base,
             minPlayers: 1, maxPlayers: 5,
             encounters: [
-                { id: `${dungeonId}:guard`, name: `${titleCase(zoneId)} Gatekeeper`, role: 'lieutenant', mechanics: [ 'front-facing attack', 'reinforcements' ] },
-                { id: `${dungeonId}:champion`, name: `${titleCase(zoneId)} Champion`, role: 'lieutenant', mechanics: [ 'telegraphed strike', 'area hazard' ] },
-                { id: `${dungeonId}:final`, name: dungeon.boss, role: 'finalBoss', mechanics: [ 'boss phases', 'enrage', 'interruptible ability' ] },
+                { id: `${dungeonId}:guard`, name: `${titleCase(zoneId)} Gatekeeper`, role: 'lieutenant', mechanics: [ 'front-facing attack', 'reinforcements' ], enemy: bossBaseForLevel(base) },
+                { id: `${dungeonId}:champion`, name: `${titleCase(zoneId)} Champion`, role: 'lieutenant', mechanics: [ 'telegraphed strike', 'area hazard' ], enemy: bossBaseForLevel(base + 2) },
+                { id: `${dungeonId}:final`, name: dungeon.boss, role: 'finalBoss', mechanics: [ 'boss phases', 'enrage', 'interruptible ability' ], enemy: dungeon.boss },
             ],
             sourceDungeon: dungeon,
         },
