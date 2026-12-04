@@ -332,7 +332,12 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
             raid: activity.kind === 'raid',
             flag: `zoneTrash:${activity.id}:${g.zoneInstanceStartedAt}:${i}`,
         });
-        npcConditions[npcName] = (g) => !!g.currentZoneEncounter() && !hasFlag(g.story, `zoneTrash:${activity.id}:${g.zoneInstanceStartedAt}:${i}`);
+        const unlockAt = Math.min(activity.encounters.length - 1, i + 1);
+        npcConditions[npcName] = (g) => {
+            const activeId = g.currentZoneEncounter()?.id;
+            const activeIndex = activity.encounters.findIndex((encounter) => encounter.id === activeId);
+            return activeIndex >= unlockAt && !hasFlag(g.story, `zoneTrash:${activity.id}:${g.zoneInstanceStartedAt}:${i}`);
+        };
     }
 
     // Wing caches provide a tangible reward for exploring each boss chamber.
