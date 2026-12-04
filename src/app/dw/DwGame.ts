@@ -1338,8 +1338,13 @@ export class DwGame extends Game {
         return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms));
     }
 
-    saveAdventureLog(): boolean {
+    private syncAdventureLog(): AdventureLog {
         const log = this.adventureLog;
+        try {
+            if (typeof this.social === 'object') this.social.syncAccount(log.id);
+        } catch {
+            // Preserve the playable snapshot even if account metadata storage is unavailable.
+        }
         const hero = this.hero;
 
         log.hero.hp = hero.hp;
@@ -1367,10 +1372,17 @@ export class DwGame extends Game {
         log.hero.look = this.heroLook;
         log.story = this.story;
         log.ext = this.ext.save;
+        return log;
+    }
 
+    /** A detached snapshot for save-code export, including changes not yet written to storage. */
+    getCurrentAdventureLogSnapshot(): AdventureLog {
+        return JSON.parse(JSON.stringify(this.syncAdventureLog())) as AdventureLog;
+    }
+
+    saveAdventureLog(): boolean {
         try {
-            if (typeof this.social === 'object') this.social.syncAccount(log.id);
-            saveAdventureLog(log);
+            saveAdventureLog(this.syncAdventureLog());
             this.lastAutoSaveAt = Date.now();
             return true;
         } catch (error) {
