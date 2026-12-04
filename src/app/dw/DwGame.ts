@@ -314,6 +314,11 @@ export class DwGame extends Game {
         return this.zoneInstanceRun?.partySize ?? 1;
     }
 
+    /** Run timestamp scopes one-time patrol rewards to the current attempt. */
+    get zoneInstanceStartedAt(): number {
+        return this.zoneInstanceRun?.startedAt ?? 0;
+    }
+
     /** Current encounter to hand to the battle-state launcher. */
     currentZoneEncounter(): ZoneActivityDef['encounters'][number] | undefined {
         const run = this.zoneInstanceRun;
