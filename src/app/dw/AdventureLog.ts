@@ -327,10 +327,14 @@ const scanSaveSummaries = (store: Storage): AdventureLogSummary[] => {
 
 /** Returns summary metadata for every valid saved character, rebuilding a stale index automatically. */
 export const getAdventureLogSummaries = (): AdventureLogSummary[] => {
-    const store = storage();
-    const summaries = scanSaveSummaries(store);
-    try { store.setItem(INDEX_KEY, JSON.stringify(summaries)); } catch { /* Read-only storage can still list saves. */ }
-    return summaries;
+    try {
+        const store = storage();
+        const summaries = scanSaveSummaries(store);
+        try { store.setItem(INDEX_KEY, JSON.stringify(summaries)); } catch { /* Read-only storage can still list saves. */ }
+        return summaries;
+    } catch {
+        return [];
+    }
 };
 
 /** Deletes a saved adventure log and its recovery copy. */
@@ -389,7 +393,6 @@ export const unclaimedSaves = (): AdventureLogSummary[] => getAdventureLogSummar
 /** Moves guest saves onto an account (keeping their realm). Returns how many moved. */
 export const claimSaves = (account: string, ids: string[]): number => {
     let n = 0;
-    const store = storage();
     for (const id of ids) {
         let log: AdventureLog;
         try { log = loadAdventureLog(id); } catch { continue; }
