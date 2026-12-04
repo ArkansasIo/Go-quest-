@@ -172,12 +172,16 @@ export class PartyMember extends RoamingEntity {
     wornLook(): WornLook {
         const rarity = (slot: 'weapon' | 'armor' | 'shield') =>
             typeof this.game.wornRarityOf === 'function' ? this.game.wornRarityOf(slot) : 2;
+        const hs = typeof this.game.heroSystems === 'object' && (this.game.story as unknown) ? this.game.heroSystems : undefined;
+        const wardrobe = hs?.wardrobe;
         return {
-            weaponClass: this.weapon?.weaponClass,
+            plateColor: hs?.plateColor(),
+            glowColor: hs?.glowColor(),
+            weaponClass: this.weapon ? wardrobe?.weaponLook ?? this.weapon.weaponClass : undefined,
             weaponRarity: this.weapon ? rarity('weapon') : undefined,
             armorTier: this.armor ? Math.max(1, this.armor.tier) : undefined,
             armorRarity: this.armor ? rarity('armor') : undefined,
-            shield: !!this.shield,
+            shield: !!this.shield && !wardrobe?.hideShield,
             shieldRarity: this.shield ? rarity('shield') : undefined,
         };
     }

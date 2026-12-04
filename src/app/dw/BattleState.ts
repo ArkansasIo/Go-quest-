@@ -686,6 +686,9 @@ Thy gold increases by ${result.gold}.`;
                 level: typeof game.currentZoneLevel === 'function' ? game.currentZoneLevel() : game.hero.level * 4,
             }));
         }
+        if (typeof game.heroSystems?.onVictory === 'function' && !o.arena) {
+            lines.push(...game.heroSystems.onVictory(this.isBossFight() || !!o.zoneBoss || !!o.archBoss, this.enemy.xp));
+        }
         if (typeof game.skyreach?.onVictory === 'function') {
             lines.push(...game.skyreach.onVictory(o));
         }

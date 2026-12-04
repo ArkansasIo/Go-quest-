@@ -54,6 +54,9 @@ What's in the game, and how the world and content are generated, is described in
   forging ([docs](docs/MATERIAL_CLASSES.md))
 * 90 spell schools in 9 classes, each with an element, a primary stat, two trained substats
   and three spells (270 in all) across 5 types and 22 subtypes ([docs](docs/SPELL_SCHOOLS.md))
+* Talent trees, 40 collectible pets that follow thee, a wardrobe with dyes and weapon looks,
+  gear loadouts, a daily login calendar with streaks, and leaderboards
+  ([docs](docs/RPG_FEATURES.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace

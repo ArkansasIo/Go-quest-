@@ -18,6 +18,9 @@ export interface WornLook {
     armorRarity?: number;
     shield?: boolean;
     shieldRarity?: number;
+    /** Wardrobe dyes: colour of the armour plate and of the weapon's glow. */
+    plateColor?: string;
+    glowColor?: string;
 }
 
 /** One pixel: [x, y, colour key]. o = outline, m = metal, h = handle/wood, g = rarity glow. */
@@ -80,8 +83,8 @@ export function gearPixels(look: WornLook, facing: Facing, step: number): { x: n
     if (look.armorTier !== undefined) {
         const metal = metalForTier(look.armorTier);
         const trim = RARITY_TINT[clampRarity(look.armorRarity ?? 2) - 1];
-        const plate = rgb(metal);
-        const shade = rgb(metal, 0.7);
+        const plate = look.plateColor ?? rgb(metal);
+        const shade = look.plateColor ?? rgb(metal, 0.7);
         const [ x0, x1 ] = facing === 'east' || facing === 'west' ? [ 6, 9 ] : [ 5, 10 ];
         for (let x = x0; x <= x1; x++) {
             out.push({ x, y: 9, color: plate, behind: false });
@@ -119,7 +122,7 @@ export function gearPixels(look: WornLook, facing: Facing, step: number): { x: n
     // Weapon in the main hand
     const family = weaponShapeFor(look.weaponClass);
     if (family && hands.weapon) {
-        const glow = rgb(RARITY_TINT[clampRarity(look.weaponRarity ?? 2) - 1]);
+        const glow = look.glowColor ?? rgb(RARITY_TINT[clampRarity(look.weaponRarity ?? 2) - 1]);
         const palette = { o: '#1e1e26', m: '#e4e8f0', h: '#7a4a24', g: glow };
         const [ hx, hy ] = hands.weapon;
         for (const [ dx, dy, c ] of WEAPON_SHAPES[family]) {

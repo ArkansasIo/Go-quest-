@@ -94,16 +94,30 @@ export class PartyTrail {
         return out;
     }
 
-    render(ctx: CanvasRenderingContext2D, members: GroupMember[]) {
-        if (!members.length) {
+    render(ctx: CanvasRenderingContext2D, members: GroupMember[], petSprite?: string) {
+        if (!members.length && !petSprite) {
             return;
         }
         const ts = this.game.getTileSize();
         const sheet: SpriteSheet = this.game.assets.get('hero');
         const hero = this.game.hero;
-        const positions = this.positions(members.length);
+        const positions = this.positions(members.length + (petSprite ? 1 : 0));
+        // the pet trots at the back: a small version of its monster
+        const petAt = petSprite ? positions[members.length] as typeof positions[number] | undefined : undefined;
+        if (petSprite && petAt && Math.abs(petAt.row - hero.mapRow) + Math.abs(petAt.col - hero.mapCol) >= 0.05) {
+            const data = this.game.getEnemy(petSprite) as ReturnType<DwGame['getEnemy']> | undefined;
+            const img = data ? this.game.assets.get<{ width: number; height: number; drawScaled: (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => void } | undefined>(data.image) : undefined;
+            if (img) {
+                const size = ts * 0.8;
+                const bob = Hero.stepInc ? 1 * this.game.scale : 0;
+                const scale = size / Math.max(img.width, img.height);
+                const w = img.width * scale;
+                const h = img.height * scale;
+                img.drawScaled(ctx, petAt.col * ts - this.game.getMapXOffs() + (ts - w) / 2, petAt.row * ts - this.game.getMapYOffs() + (ts - h) - bob, w, h);
+            }
+        }
         // draw the furthest back first so nearer followers overlap them
-        for (let i = positions.length - 1; i >= 0; i--) {
+        for (let i = Math.min(positions.length, members.length) - 1; i >= 0; i--) {
             const p = positions[i];
             if (Math.abs(p.row - hero.mapRow) + Math.abs(p.col - hero.mapCol) < 0.05) {
                 continue; // standing under the hero

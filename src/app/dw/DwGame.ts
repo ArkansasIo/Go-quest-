@@ -53,6 +53,7 @@ import { Community } from './Community';
 import { Skyreach } from './Skyreach';
 import { MaterialCodex } from './MaterialCodex';
 import { SpellSchools } from './SpellSchools';
+import { HeroSystems } from './HeroSystems';
 import { AudioDirector, playSfx } from './AudioDirector';
 import { fieldTrack } from './aelmoor/soundtrack';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
@@ -147,6 +148,8 @@ export class DwGame extends Game {
     readonly materials: MaterialCodex;
     /** The 90 spell schools. */
     readonly spellSchools: SpellSchools;
+    /** Talents, pets, wardrobe, loadouts, daily rewards and leaderboards. */
+    readonly heroSystems: HeroSystems;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -179,7 +182,9 @@ export class DwGame extends Game {
         this.skyreach = new Skyreach(this);
         this.materials = new MaterialCodex(this);
         this.spellSchools = new SpellSchools(this);
-        this.ext.externalMods = () => addMods(this.community.mods(), typeof this.spellSchools === 'object' ? this.spellSchools.mods() : {});
+        this.heroSystems = new HeroSystems(this);
+        this.ext.externalMods = () => addMods(this.community.mods(), typeof this.spellSchools === 'object' ? this.spellSchools.mods() : {},
+            typeof this.heroSystems === 'object' ? this.heroSystems.mods() : {});
     }
 
     /**
@@ -1192,7 +1197,8 @@ export class DwGame extends Game {
         this.initHeroFromAdventureLog();
         this.initPartyFromAdventureLog();
         this.ext = new Extended(migrateExtSave(this.adventureLog.ext));
-        this.ext.externalMods = () => addMods(this.community.mods(), typeof this.spellSchools === 'object' ? this.spellSchools.mods() : {});
+        this.ext.externalMods = () => addMods(this.community.mods(), typeof this.spellSchools === 'object' ? this.spellSchools.mods() : {},
+            typeof this.heroSystems === 'object' ? this.heroSystems.mods() : {});
         this.ext.catchUpParagonStats(this.hero);
         this.ext.applyDerived(this.hero);
     }
