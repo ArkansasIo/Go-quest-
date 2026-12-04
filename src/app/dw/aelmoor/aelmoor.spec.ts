@@ -6,7 +6,7 @@ import worldJson from '../../../../public/res/world.json';
 import equipmentJson from '../../../../public/res/equipment.json';
 import enemiesJson from '../../../../public/res/enemies.json';
 import territoriesJson from '../../../../public/res/enemyTerritories.json';
-import { ZONE_INSTANCES, zoneActivityMapName } from '../systems/zoneInstances';
+import { ZONE_INSTANCES, startZoneActivity, zoneActivityMapName } from '../systems/zoneInstances';
 import { GATES, GATE_COUNTS, TOWER_FLOORS, parseGateMap, parseTowerMap, towerMapName } from './gates';
 import { MAP_PAD, allGeneratedMapNames, buildGeneratedMap, isGeneratedMap } from './maps';
 import { carveFloor, DUNGEON_THEMES } from './procgen';
@@ -88,6 +88,12 @@ describe('Aelmoor world data', () => {
             expect(generated?.data.width).toBeGreaterThan(MAP_PAD * 2);
             expect(generated?.data.height).toBeGreaterThan(MAP_PAD * 2);
         }
+    });
+
+    it('stores the selected party size on a zone activity run', () => {
+        const zone = ZONE_INSTANCES[0];
+        expect(startZoneActivity(zone.dungeon.id, 1, 123).partySize).toBe(1);
+        expect(startZoneActivity(zone.raid.id, 12, 123).partySize).toBe(12);
     });
 
     it('has a landmark entrance for every town and region dungeon', () => {
