@@ -53,6 +53,7 @@ import {
 } from './systems/instances';
 import { EFFECTS } from './systems/effects';
 import { FACTIONS, factionStanding, factionVendorDiscount } from './systems/factions';
+import { ZoneActivityDef } from './systems/zoneInstances';
 
 /** Steps the hero must walk between gathering attempts. */
 export const GATHER_STEP_COOLDOWN = 12;
@@ -552,11 +553,52 @@ export class ExtMenus {
             }
             items.push(item('RIFTS', () => this.workshopMenus.riftRoot()));
             items.push(item('WORLD BOSSES', () => this.workshopMenus.bossesRoot()));
+            const zone = this.game.zoneActivities();
+            if (zone) {
+                items.push(item(`ZONE DUNGEON: ${zone.dungeon.name}`.substring(0, 30), () => this.zoneActivityMenu(zone.dungeon)));
+                items.push(item(`ZONE RAID: ${zone.raid.name}`.substring(0, 30), () => this.zoneActivityMenu(zone.raid)));
+            }
             (Object.keys(INSTANCE_COUNTS) as InstanceKind[]).forEach((kind) => {
                 items.push(item(`${kind.toUpperCase()}S (${INSTANCE_COUNTS[kind]})`, () => this.instanceList(kind)));
             });
             return { title: 'ADVENTURE', items };
         };
+    }
+
+    private zoneActivityMenu(activity: ZoneActivityDef): MenuNodeFactory {
+        const sizes: (1 | 4 | 12)[] = activity.kind === 'dungeon' ? [ 1, 4 ] : [ 12 ];
+        return () => ({
+            title: activity.name.substring(0, 22),
+            items: sizes.map((size) => item(size === 1 ? 'ENTER SOLO' : size === 4 ? 'ENTER WITH PARTY OF 4' : 'ENTER WITH RAID OF 12', () => {
+                if (size === 1) {
+                    try {
+                        this.game.startZoneInstance(activity.id, 1);
+                    } catch (error) {
+                        return info(activity.name, error instanceof Error ? error.message : 'Could not enter.');
+                    }
+                } else {
+                    const started = this.game.groups.startZoneGroup(activity.id, size);
+                    if (!started.ok) {
+                        return info(activity.name, started.message);
+                    }
+                }
+                const encounter = this.game.currentZoneEncounter();
+                if (!encounter || !this.game.getEnemy(encounter.enemy)) {
+                    this.game.leaveZoneInstance();
+                    return info(activity.name, 'The encounter could not be loaded.');
+                }
+                this.game.startEncounter(encounter.enemy, {
+                    name: encounter.name,
+                    bossName: encounter.role === 'lieutenant' ? undefined : encounter.name,
+                    zoneEncounterId: encounter.id,
+                    groupContent: size > 1,
+                    groupContentFinal: size > 1 && encounter.role === 'finalBoss',
+                    raid: activity.kind === 'raid',
+                    raidFinal: activity.kind === 'raid' && encounter.role === 'finalBoss',
+                });
+                return 'close';
+            })),
+        });
     }
 
     private instanceList(kind: InstanceKind): MenuNodeFactory {
