@@ -53,7 +53,7 @@ import {
 } from './systems/instances';
 import { EFFECTS } from './systems/effects';
 import { FACTIONS, factionStanding, factionVendorDiscount } from './systems/factions';
-import { ZoneActivityDef } from './systems/zoneInstances';
+import { ZoneActivityDef, zoneActivityMapName } from './systems/zoneInstances';
 
 /** Steps the hero must walk between gathering attempts. */
 export const GATHER_STEP_COOLDOWN = 12;
@@ -582,20 +582,11 @@ export class ExtMenus {
                         return info(activity.name, started.message);
                     }
                 }
-                const encounter = this.game.currentZoneEncounter();
-                if (!encounter || !this.game.getEnemy(encounter.enemy)) {
+                if (!activity.encounters.every((encounter) => this.game.getEnemy(encounter.enemy))) {
                     this.game.leaveZoneInstance();
-                    return info(activity.name, 'The encounter could not be loaded.');
+                    return info(activity.name, 'One or more wing encounters could not be loaded.');
                 }
-                this.game.startEncounter(encounter.enemy, {
-                    name: encounter.name,
-                    bossName: encounter.role === 'lieutenant' ? undefined : encounter.name,
-                    zoneEncounterId: encounter.id,
-                    groupContent: size > 1,
-                    groupContentFinal: size > 1 && encounter.role === 'finalBoss',
-                    raid: activity.kind === 'raid',
-                    raidFinal: activity.kind === 'raid' && encounter.role === 'finalBoss',
-                });
+                this.game.loadMapAtEntry(zoneActivityMapName(activity.id));
                 return 'close';
             })),
         });
