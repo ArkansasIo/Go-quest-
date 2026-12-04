@@ -1,5 +1,6 @@
 import type { CombatSettings } from '../systems/combat';
 import type { CommunityState } from '../Community';
+import type { HeroSystemsState } from '../HeroSystems';
 import type { Spellbook } from './spellSchools';
 import type { GroupState } from './groups';
 import type { WorldState } from './worldEvents';
@@ -97,6 +98,8 @@ export interface StoryState {
     community?: CommunityState;
     /** Attuned spell schools and school experience. */
     spellbook?: Spellbook;
+    /** Talents, pets, wardrobe, gear loadouts and the login calendar. */
+    heroSystems?: HeroSystemsState;
 }
 
 export interface WorkshopState {

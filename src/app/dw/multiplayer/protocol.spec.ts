@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { cleanText, packCode, parseMessage, unpackCode } from './protocol';
+
+const profile = {
+    id: 'abc123', name: 'ark', level: 42, job: 'warden', role: 'tank', look: 3, itemLevel: 120, power: 4000,
+    attack: 80, defense: 60, maxHp: 400, agility: 30,
+};
+
+describe('multiplayer protocol', () => {
+    it('accepts and cleans a hello', () => {
+        const msg = parseMessage(JSON.stringify({ t: 'hello', v: 1, profile }));
+        expect(msg?.t).toEqual('hello');
+        expect(msg?.t === 'hello' && msg.profile.name).toEqual('ARK');
+    });
+
+    it('drops malformed or hostile messages', () => {
+        expect(parseMessage('not json')).toBeUndefined();
+        expect(parseMessage(JSON.stringify({ t: 'hack' }))).toBeUndefined();
+        expect(parseMessage(JSON.stringify({ t: 'hello', profile: { ...profile, role: 'god' } }))).toBeUndefined();
+        expect(parseMessage(JSON.stringify({ t: 'pos', map: 'overworld', row: 'x', col: 2, dir: 'up' }))).toBeUndefined();
+        expect(parseMessage('x'.repeat(5000))).toBeUndefined();
+        expect(parseMessage(JSON.stringify({ t: 'chat', text: '   ' }))).toBeUndefined();
+    });
+
+    it('clamps numbers and strips unprintable text', () => {
+        const gift = parseMessage(JSON.stringify({ t: 'gift', gold: 99999999 }));
+        expect(gift).toEqual({ t: 'gift', gold: 9999 });
+        const pos = parseMessage(JSON.stringify({ t: 'pos', map: 'overworld', row: 5.6, col: -3, dir: 'east' }));
+        expect(pos).toEqual({ t: 'pos', map: 'overworld', row: 6, col: 0, dir: 'east' });
+        expect(cleanText('hi\u0000<b>\u{1F600}', 80)).toEqual('hi<b>');
+        const chat = parseMessage(JSON.stringify({ t: 'chat', text: 'a'.repeat(200) }));
+        expect(chat?.t === 'chat' && chat.text.length).toEqual(80);
+    });
+
+    it('packs signalling data into a code and back', async() => {
+        const data = { k: 'offer', sdp: 'v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\n'.repeat(20) };
+        const code = await packCode(data);
+        expect(code.startsWith('AEL1.')).toBe(true);
+        expect(code.length).toBeLessThan(JSON.stringify(data).length);
+        expect(await unpackCode(code)).toEqual(data);
+        await expect(unpackCode('hello')).rejects.toThrow();
+    });
+});

@@ -3,6 +3,7 @@ import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { PartyTrail } from './PartyTrail';
 import { isTownMusic } from './aelmoor/soundtrack';
+import { canClaim, dateKey } from './aelmoor/loginRewards';
 import { CommandBubble } from './CommandBubble';
 import { StatBubble } from './StatBubble';
 import { TextBubble } from './TextBubble';
@@ -98,6 +99,9 @@ export class RoamingState extends BaseState {
     private static totalTime = 0;
 
     private static hintShown = false;
+
+    /** The daily-reward notice is shown once per session. */
+    private static dailyNoticeShown = false;
 
     /** The open-world party following the hero. */
     private readonly partyTrail: PartyTrail;
@@ -576,6 +580,12 @@ export class RoamingState extends BaseState {
         if (this.game.getMap().name === 'overworld') {
             // region, nightfall and riding all change the field theme
             this.game.director.music(this.game.musicForHere());
+        }
+        if (!RoamingState.dailyNoticeShown && (this.game.story as unknown) && typeof this.game.heroSystems === 'object') {
+            RoamingState.dailyNoticeShown = true;
+            if (canClaim(this.game.heroSystems.state.login, dateKey(new Date()))) {
+                this.game.setStatusMessage('Daily reward ready! ENTER > DAILY');
+            }
         }
         const news = this.game.worldEvents.announce();
         if (news) {
@@ -1302,7 +1312,10 @@ export class RoamingState extends BaseState {
         }
         if ((this.game.story as unknown) && typeof this.game.groups === 'object') {
             this.partyTrail.track();
-            this.partyTrail.render(ctx, this.game.groups.party);
+            // connected players are drawn live by the multiplayer layer, not as followers
+            this.partyTrail.render(ctx, this.game.groups.party.filter((m) => !m.id.startsWith('peer:')), this.game.heroSystems.activePetSprite());
+            this.game.multiplayer.tick(typeof performance === 'undefined' ? 0 : performance.now());
+            this.game.multiplayer.render(ctx);
         }
         this.game.hero.render(ctx);
 

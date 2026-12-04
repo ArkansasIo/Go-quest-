@@ -2,6 +2,25 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.8.0
+
+* **Real multiplayer, no server:** connect browser to browser by swapping an INVITE code and a
+  REPLY code (WebRTC), or open a local room across tabs. Up to four players.
+* See other players on the map with name tags and emotes; chat; party up so each other's
+  heroes fight beside you with their real stats; send gold; duel for arena rating.
+
+## 1.7.0
+
+* **Talent trees:** Offense, Defense and Utility, 5 tiers of 3 talents with 3 ranks each;
+  points from levels; respec in towns.
+* **Pets:** 40 collectible pets (common to legendary) from drops, eggs and the login calendar.
+  The summoned pet follows thee on the map, levels to 25 and grants a growing bonus.
+* **Wardrobe:** change thy hero look, dye armour and weapon glow (12 dyes), show another weapon
+  class, hide the shield.
+* **Gear loadouts:** save and swap four equipment sets.
+* **Daily login calendar:** 28 days of rewards with streak bonuses.
+* **Leaderboards:** six boards against simulated rivals.
+
 ## 1.6.0
 
 * **90 spell schools** in 9 classes (Elemental, Divine, Shadow, Nature, Arcane, Mind, Blood,

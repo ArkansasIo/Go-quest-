@@ -1,0 +1,179 @@
+/**
+ * The multiplayer wire protocol (docs/MULTIPLAYER.md). Peers exchange small JSON messages;
+ * every incoming message is checked and cleaned here before the game sees it, because it
+ * comes from another player's browser.
+ */
+
+export const PROTOCOL_VERSION = 1;
+
+export type Facing = 'north' | 'south' | 'east' | 'west';
+
+export interface PeerProfile {
+    id: string;
+    name: string;
+    level: number;
+    job: string;
+    role: 'tank' | 'healer' | 'dps';
+    look: number;
+    itemLevel: number;
+    power: number;
+    /** For duels: the hero's fighting numbers. */
+    attack: number;
+    defense: number;
+    maxHp: number;
+    agility: number;
+}
+
+export const EMOTES = [ 'WAVE', 'CHEER', 'BOW', 'LAUGH', 'DANCE', 'SALUTE', 'CRY', 'THUMBS UP' ] as const;
+export type Emote = typeof EMOTES[number];
+
+export type Message =
+    | { t: 'hello'; v: number; profile: PeerProfile }
+    | { t: 'pos'; map: string; row: number; col: number; dir: Facing }
+    | { t: 'chat'; text: string }
+    | { t: 'emote'; emote: Emote }
+    | { t: 'party'; op: 'invite' | 'accept' | 'leave' }
+    | { t: 'gift'; gold: number }
+    | { t: 'duel'; op: 'challenge' | 'accept' | 'decline' | 'result'; won?: boolean }
+    | { t: 'bye' };
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const num = (x: unknown, min: number, max: number): number | undefined =>
+    typeof x === 'number' && Number.isFinite(x) ? Math.max(min, Math.min(max, Math.round(x))) : undefined;
+/** Printable text only, trimmed to a length. */
+export const cleanText = (x: unknown, max: number): string | undefined =>
+    typeof x === 'string' ? x.replace(/[^\x20-\x7e]/g, '').trim().substring(0, max) || undefined : undefined;
+const oneOf = <T extends string>(x: unknown, options: readonly T[]): T | undefined =>
+    typeof x === 'string' && (options as readonly string[]).includes(x) ? x as T : undefined;
+
+const FACINGS: Facing[] = [ 'north', 'south', 'east', 'west' ];
+const ROLES = [ 'tank', 'healer', 'dps' ] as const;
+
+const parseProfile = (x: unknown): PeerProfile | undefined => {
+    if (!isObj(x)) {
+        return undefined;
+    }
+    const id = cleanText(x.id, 24);
+    const name = cleanText(x.name, 12);
+    const level = num(x.level, 1, 720);
+    const role = oneOf(x.role, ROLES);
+    if (!id || !name || level === undefined || !role) {
+        return undefined;
+    }
+    return {
+        id, name: name.toUpperCase(), level, role,
+        job: cleanText(x.job, 16) ?? 'hero',
+        look: num(x.look, 0, 7) ?? 0,
+        itemLevel: num(x.itemLevel, 1, 800) ?? 1,
+        power: num(x.power, 0, 10_000_000) ?? 0,
+        attack: num(x.attack, 1, 100_000) ?? 1,
+        defense: num(x.defense, 0, 100_000) ?? 0,
+        maxHp: num(x.maxHp, 1, 1_000_000) ?? 1,
+        agility: num(x.agility, 0, 100_000) ?? 0,
+    };
+};
+
+/** Parses and cleans a message from a peer; anything malformed is dropped (undefined). */
+export const parseMessage = (raw: unknown): Message | undefined => {
+    let x = raw;
+    if (typeof raw === 'string') {
+        if (raw.length > 4000) {
+            return undefined;
+        }
+        try {
+            x = JSON.parse(raw);
+        } catch {
+            return undefined;
+        }
+    }
+    if (!isObj(x)) {
+        return undefined;
+    }
+    switch (x.t) {
+        case 'hello': {
+            const profile = parseProfile(x.profile);
+            return profile ? { t: 'hello', v: num(x.v, 0, 99) ?? 0, profile } : undefined;
+        }
+        case 'pos': {
+            const map = cleanText(x.map, 40);
+            const row = num(x.row, 0, 1000);
+            const col = num(x.col, 0, 1000);
+            const dir = oneOf(x.dir, FACINGS);
+            return map && row !== undefined && col !== undefined && dir ? { t: 'pos', map, row, col, dir } : undefined;
+        }
+        case 'chat': {
+            const text = cleanText(x.text, 80);
+            return text ? { t: 'chat', text } : undefined;
+        }
+        case 'emote': {
+            const emote = oneOf(x.emote, EMOTES);
+            return emote ? { t: 'emote', emote } : undefined;
+        }
+        case 'party': {
+            const op = oneOf(x.op, [ 'invite', 'accept', 'leave' ] as const);
+            return op ? { t: 'party', op } : undefined;
+        }
+        case 'gift': {
+            const gold = num(x.gold, 1, 9999);
+            return gold ? { t: 'gift', gold } : undefined;
+        }
+        case 'duel': {
+            const op = oneOf(x.op, [ 'challenge', 'accept', 'decline', 'result' ] as const);
+            return op ? { t: 'duel', op, ...typeof x.won === 'boolean' ? { won: x.won } : {} } : undefined;
+        }
+        case 'bye':
+            return { t: 'bye' };
+        default:
+            return undefined;
+    }
+};
+
+// ------------------------------------------------------------------------------ invite codes
+
+const toBase64Url = (bytes: Uint8Array): string => {
+    let s = '';
+    bytes.forEach((b) => {
+        s += String.fromCharCode(b);
+    });
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+const fromBase64Url = (code: string): Uint8Array => {
+    const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+};
+
+const pipe = async(data: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> => {
+    const body = new Response(new Uint8Array(data)).body;
+    if (!body) {
+        throw new Error('No stream support.');
+    }
+    const out = new Response(body.pipeThrough(stream));
+    return new Uint8Array(await out.arrayBuffer());
+};
+
+const CODE_PREFIX = 'AEL1.';
+
+/** Packs a signalling object into a short shareable code (deflated where the browser can). */
+export const packCode = async(obj: unknown): Promise<string> => {
+    const raw = new TextEncoder().encode(JSON.stringify(obj));
+    if (typeof CompressionStream === 'function') {
+        return `${CODE_PREFIX}z${toBase64Url(await pipe(raw, new CompressionStream('deflate-raw')))}`;
+    }
+    return `${CODE_PREFIX}p${toBase64Url(raw)}`;
+};
+
+export const unpackCode = async(code: string): Promise<unknown> => {
+    const c = code.trim().replace(/\s+/g, '');
+    if (!c.startsWith(CODE_PREFIX) || c.length > 20000) {
+        throw new Error('That is not an Aelmoor invite code.');
+    }
+    const kind = c[CODE_PREFIX.length];
+    const bytes = fromBase64Url(c.substring(CODE_PREFIX.length + 1));
+    const raw = kind === 'z' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
+    return JSON.parse(new TextDecoder().decode(raw)) as unknown;
+};
+
+/** A short random id for this browser's player. */
+export const randomId = (): string => Math.random().toString(36).substring(2, 10) + Date.now().toString(36).substring(4);

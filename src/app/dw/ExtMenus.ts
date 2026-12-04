@@ -135,6 +135,14 @@ export class ExtMenus {
                     items: [ item('MATERIAL CODEX', () => this.game.materials.root()), ...this.workshopMenus.craftingRoot()().items,
                         item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
+                item(`MULTIPLAYER${this.game.multiplayer.connected ? ` (${this.game.multiplayer.peerList().length})` : ''}`, () => this.game.multiplayer.root()),
+                item('DAILY REWARDS & RANKS', () => () => ({
+                    title: 'DAILY & RANKINGS',
+                    items: [
+                        item('DAILY REWARDS', () => this.game.heroSystems.loginRoot()),
+                        item('LEADERBOARDS', () => this.game.heroSystems.leaderboardsRoot()),
+                    ],
+                })),
                 item('PARTY & GROUPS', () => this.groupMenus.root()),
                 item(`GUILD, HOME & MAIL${unreadCount(this.game.community.mailbox) ? ` (${unreadCount(this.game.community.mailbox)})` : ''}`, () => () => ({
                     title: 'GUILD, HOME & MAIL',
@@ -393,6 +401,10 @@ export class ExtMenus {
                 item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
                 item('WEAPON MASTERY', () => this.tradeMenus.masteryRoot()),
                 item(`SPELL SCHOOLS ${this.game.spellSchools.book.attuned.length}/3`, () => this.game.spellSchools.root()),
+                item('TALENTS', () => this.game.heroSystems.talentsRoot()),
+                item('PETS', () => this.game.heroSystems.petsRoot()),
+                item('WARDROBE & DYES', () => this.game.heroSystems.wardrobeRoot()),
+                item('GEAR LOADOUTS', () => this.game.heroSystems.loadoutsRoot()),
                 item(`COMBAT: ${this.game.story.combat?.mode === 'realtime' ? 'REAL-TIME' : 'TURN'}`, () => this.questMenus.rulesMenu()),
                 item('ATTRIBUTES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
