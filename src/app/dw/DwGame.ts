@@ -304,7 +304,7 @@ export class DwGame extends Game {
 
     /** Starts a local zone activity after validating its party-size requirement. */
     startZoneInstance(activityId: string, playerCount: number, now = Date.now()): ZoneInstanceRun {
-        const run = startZoneActivity(activityId, playerCount, now);
+        const run = startZoneActivity(activityId, playerCount, now, this.zoneInstanceRun);
         this.zoneInstanceRun = run;
         return run;
     }
