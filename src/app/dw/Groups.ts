@@ -7,6 +7,7 @@ import { playSfx } from './AudioDirector';
 import { getJob, Role } from './systems/jobs';
 import { defaultRng, Rng, seededRng } from './systems/rng';
 import { getInstance } from './systems/instances';
+import { getZoneActivity } from './systems/zoneInstances';
 import { getCompanion } from './systems/companions';
 import { timeOfDay } from './aelmoor/features';
 import { gearTable, GEAR_SLOTS, rollLoot } from './aelmoor/gearSystem';
@@ -146,6 +147,26 @@ export class Groups {
             return this.state.runGroup;
         }
         return this.party;
+    }
+
+    /** Builds a Group Finder roster and starts a zone-owned dungeon or raid. */
+    startZoneGroup(activityId: string, size: 4 | 12): { ok: boolean; message: string } {
+        const activity = getZoneActivity(activityId);
+        if (!activity) {
+            return { ok: false, message: 'No such zone activity.' };
+        }
+        const premade = [ ...this.party, ...this.friends ];
+        const seed = finderSeed(this.day(), `zone:${activityId}:${size}:${this.state.clears[size] ?? 0}`);
+        const group = findGroup(size, this.heroRole(), this.game.hero.level, this.heroItemLevel(), premade, seed);
+        try {
+            this.game.startZoneInstance(activityId, size);
+        } catch (error) {
+            return { ok: false, message: error instanceof Error ? error.message : 'Could not form the group.' };
+        }
+        this.state.runGroup = group;
+        this.state.runSize = size;
+        playSfx(this.game, 'readyCheck');
+        return { ok: true, message: `${activity.name}: ${size}-player group ready.` };
     }
 
     /** Builds a group for an instance and starts the run. */
