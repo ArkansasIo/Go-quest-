@@ -61,7 +61,7 @@ const EGG_KEYS: [number, InputKey][] = [
 /** Separate developer-menu code; intentionally not listed in the normal secret archive. */
 const DEVELOPER_MENU_CODE: EasterEgg[] = [{
     id: 'developer_menu', name: 'DEVELOPER MENU', hint: 'A hidden sequence.',
-    sequence: [ 'U', 'D', 'L', 'R', 'U', 'D', 'L', 'R', 'A', 'S' ], reward: {},
+    sequence: [ 'U', 'D', 'L', 'R', 'U', 'D', 'L', 'R', 'B', 'B' ], reward: {},
 }];
 
 type UpdateFunction = (delta: number) => void;
