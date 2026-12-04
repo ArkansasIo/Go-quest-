@@ -682,14 +682,10 @@ export class UiSystems {
             title: 'SAVE EXPORT & IMPORT',
             items: [
                 item('EXPORT THIS SAVE', () => {
-                    if (!this.game.saveAdventureLog()) {
-                        openPanel({ title: 'SAVE FAILED', lines: [ 'The latest changes could not be stored. Check browser storage before exporting or leaving the game.' ] });
-                        return 'close';
-                    }
-                    const id = this.game.currentSaveId();
-                    const log = loadAdventureLog(id);
+                    const saved = this.game.saveAdventureLog();
+                    const log = this.game.getCurrentAdventureLogSnapshot();
                     const code = encodeSave(JSON.stringify(log));
-                    openPanel({ title: 'SAVE CODE', lines: [ `${log.hero.name} LV${log.hero.level}. Copy this code to back up or move thy save.` ], code });
+                    openPanel({ title: 'SAVE CODE', lines: [ `${log.hero.name} LV${log.hero.level}. Copy this code to back up or move thy save.`, ...(saved ? [] : [ 'Storage write failed; this export contains the latest in-memory progress.' ]) ], code });
                     try {
                         const a = document.createElement('a');
                         a.href = URL.createObjectURL(new Blob([ code ], { type: 'text/plain' }));
