@@ -1,4 +1,4 @@
-import { Delay, Image, Utils } from 'gtp';
+import { Delay, Image, Keys, Utils } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { RoamingState } from './RoamingState';
@@ -19,12 +19,13 @@ import { StatMods, addMods, capMods } from './systems/stats';
 import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
 import { battleTrack, cueFor, isTownMusic } from './aelmoor/soundtrack';
 import { BossKind, CRUSH_GUARDED, EncounterState, absorbWithBarrier, createEncounter, drainHeal, encounterStatus, encounterTurn, interruptCharge } from './aelmoor/encounters';
-import { ELEMENT_SUBSTAT, SchoolSpell, getSchool } from './aelmoor/spellSchools';
+import { ELEMENT_SUBSTAT, SchoolSpell, getSchool , castableSpells } from './aelmoor/spellSchools';
 import { companionAssist, getCompanion } from './systems/companions';
 import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
 import { worldTierScaling } from './systems/instances';
 import { Spell } from './Spell';
+import { SWAP_COMBO } from './aelmoor/combatPlus';
 import { EquipmentTables, gearTable, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
 import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
 import { rollRarity } from './aelmoor/rarity';
@@ -146,6 +147,15 @@ export class BattleState extends BaseState {
     private fury = 0;
     private endGame = false;
     private readonly night: boolean;
+    /** Skill-rank power and the weapon-swap combo for the action under way. */
+    private skillBoost = 1;
+    private swapCombo = 1;
+    /** Class mechanic charges this fight. */
+    private charges = 0;
+    /** Floating damage numbers. */
+    private floaters: { text: string; color: string; age: number; foe: boolean; dx: number }[] = [];
+    private lastFoeHp?: number;
+    private lastHeroHp?: number;
 
     constructor(game: DwGame, enemyName: string, options: BattleOptions = {}) {
         super(game);
@@ -213,6 +223,15 @@ export class BattleState extends BaseState {
             e.agility = Math.round(e.agility * Math.min(2, Math.sqrt(options.scale)));
             e.xp = Math.round(e.xp * options.scale * 1.2);
             e.gp = Math.round(e.gp * options.scale);
+        }
+        // Difficulty (world tier): every foe outside duels grows
+        const difficulty = !options.arena && typeof game.combatPlus === 'object' ? game.combatPlus.tier().scale : 1;
+        if (difficulty > 1) {
+            const e = this.enemy;
+            e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * difficulty));
+            e.str = Math.round(e.str * Math.sqrt(difficulty));
+            e.xp = Math.round(e.xp * Math.sqrt(difficulty));
+            e.gp = Math.round(e.gp * Math.sqrt(difficulty));
         }
         if (options.bossName) {
             this.enemy.name = options.bossName;
@@ -362,6 +381,8 @@ export class BattleState extends BaseState {
             lines.push(`Attack ${describeCheck(atk)}: ${atk.critical ? 'CRITICAL HIT!' : 'a hit.'}`);
             mods = { ...mods, crit: 0 };
         }
+        multiplier *= this.swapCombo;
+        this.swapCombo = 1;
         const base = hero.computePhysicalAttackDamage(this.enemy) * multiplier;
         const second = hero.computePhysicalAttackDamage(this.enemy) * multiplier;
         const hit = heroHit(this.rng, base, mods, this.enemyEffects.getTakenPct(),
@@ -420,6 +441,11 @@ export class BattleState extends BaseState {
      * The companion acts, then the enemy takes its turn.
      */
     private afterHeroAction() {
+        this.skillBoost = 1;
+        if (this.classMechanic()) {
+            this.defeatedEnemy();
+            return;
+        }
         if (this.companionTurn() || this.groupTurn()) {
             this.defeatedEnemy();
             return;
@@ -430,6 +456,155 @@ export class BattleState extends BaseState {
             return;
         }
         this.enemyAttack();
+    }
+
+    /** The class mechanic builds a charge; at full it fires. Returns whether the enemy died. */
+    private classMechanic(): boolean {
+        const cp = this.game.combatPlus;
+        if (typeof cp !== 'object' || this.enemy.isDead()) {
+            return false;
+        }
+        const m = cp.mechanic();
+        this.charges++;
+        if (this.charges < m.max) {
+            return false;
+        }
+        this.charges = 0;
+        const hero = this.game.hero;
+        this.textBubble.addToConversation({ text: `${m.name}!` }, true);
+        if (m.burst.self) {
+            const id = m.burst.self;
+            this.heroEffects.apply(id === 'fortify' ? 'barrier' : id, 3, { pool: id === 'fortify' ? Math.round(hero.maxHp * 0.15) : undefined });
+        }
+        if (m.burst.healPct) {
+            const amount = Math.max(1, Math.round(hero.maxHp * m.burst.healPct / 100));
+            hero.incHp(amount);
+            this.textBubble.addToConversation({ text: `Thou recoverest ${amount} HP.` }, true);
+        }
+        if (m.burst.damage) {
+            const { damage, dead } = this.strikeEnemy(m.burst.damage);
+            this.textBubble.addToConversation({ text: `The ${this.enemy.name} takes ${damage} damage.` }, true);
+            return dead;
+        }
+        return false;
+    }
+
+    /** A skill begins: its rank sets its power, and the use counts toward the next rank. */
+    private beginSkill(kind: 'ability' | 'school' | 'classic', ref: string, name: string) {
+        const cp = this.game.combatPlus;
+        if (typeof cp !== 'object') {
+            return;
+        }
+        this.skillBoost = cp.skillPower(kind, ref);
+        const up = cp.useSkill(kind, ref, name);
+        if (up) {
+            this.textBubble.addToConversation({ text: up }, true);
+        }
+    }
+
+    /** Keys 1-8 cast what is on the skill bar; Q swaps weapons. Returns whether a key was used. */
+    private hotkeys(): boolean {
+        const cp = this.game.combatPlus;
+        if (typeof cp !== 'object' || this.realTime() && this.heroGauge < 100) {
+            return false;
+        }
+        const im = this.game.inputManager;
+        if (im.isKeyDown(Keys.KEY_Q, true)) {
+            const line = cp.swapWeapons();
+            this.textBubble.addToConversation({ text: line ? `${line} Thy next blow is empowered!` : 'Set a swap weapon in COMBAT & PROGRESS.' }, true);
+            if (line) {
+                this.swapCombo = SWAP_COMBO;
+            }
+            return true;
+        }
+        for (let i = 0; i < 8; i++) {
+            if (im.isKeyDown(Keys.KEY_1 + i, true)) {
+                this.useBarSlot(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private useBarSlot(i: number) {
+        const slot = this.game.combatPlus.state.bar[i];
+        const nope = (text: string) => {
+            this.textBubble.addToConversation({ text }, true);
+        };
+        if (!slot) {
+            nope(`Nothing on key ${i + 1}. Fill the SKILL BAR in COMBAT & PROGRESS.`);
+        } else if (slot.kind === 'ability') {
+            const choice = this.abilityChoices().find((c) => c.ability.name === slot.ref);
+            if (choice) {
+                this.useAbility(choice.ability);
+            } else {
+                nope(`${slot.ref} is not ready.`);
+            }
+        } else if (slot.kind === 'school') {
+            const sp = castableSpells(this.game.spellSchools.book).find((x) => x.id === slot.ref);
+            if (sp) {
+                this.castSchoolSpell(sp);
+            } else {
+                nope('That spell is not known.');
+            }
+        } else {
+            const sp = this.game.hero.spells.find((x) => x.name === slot.ref);
+            if (sp) {
+                this.castSpell(sp);
+            } else {
+                nope('That spell is not known.');
+            }
+        }
+    }
+
+    /** Spawns floating numbers and log lines for any HP change since last frame. */
+    private trackDamage() {
+        const hero = this.game.hero;
+        const foeHp = this.enemy.hp;
+        const cp = typeof this.game.combatPlus === 'object' ? this.game.combatPlus : undefined;
+        if (this.lastFoeHp !== undefined && foeHp !== this.lastFoeHp) {
+            const d = this.lastFoeHp - foeHp;
+            this.floaters.push({ text: d > 0 ? `${d}` : `+${-d}`, color: d > 0 ? '#ffffff' : '#7dff7d', age: 0, foe: true, dx: (this.rng() - 0.5) * 30 });
+            cp?.log(d > 0 ? `${hero.name} hits ${this.enemy.name} for ${d}.` : `${this.enemy.name} heals ${-d}.`);
+        }
+        if (this.lastHeroHp !== undefined && hero.hp !== this.lastHeroHp) {
+            const d = this.lastHeroHp - hero.hp;
+            this.floaters.push({ text: d > 0 ? `-${d}` : `+${-d}`, color: d > 0 ? '#ff6060' : '#7dff7d', age: 0, foe: false, dx: 0 });
+            cp?.log(d > 0 ? `${this.enemy.name} hits ${hero.name} for ${d}.` : `${hero.name} heals ${-d}.`);
+        }
+        this.lastFoeHp = foeHp;
+        this.lastHeroHp = hero.hp;
+    }
+
+    private paintFloaters(ctx: CanvasRenderingContext2D, enemyBottom: number) {
+        const sc = this.game.scale;
+        const w = this.game.getWidth();
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#000';
+        for (const f of this.floaters) {
+            const rise = f.age / 1000 * 24 * sc;
+            ctx.globalAlpha = Math.max(0, 1 - f.age / 1100);
+            ctx.font = `bold ${(f.foe ? 9 : 7) * sc}px sans-serif`;
+            ctx.fillStyle = f.color;
+            const x = f.foe ? w / 2 + f.dx * sc : 40 * sc;
+            const y = f.foe ? enemyBottom - 30 * sc - rise : 60 * sc - rise;
+            ctx.strokeText(f.text, x, y);
+            ctx.fillText(f.text, x, y);
+        }
+        ctx.globalAlpha = 1;
+        const cp = this.game.combatPlus;
+        if (typeof cp === 'object' && this.enemy && !this.enemiesDead) {
+            const m = cp.mechanic();
+            ctx.font = `bold ${5 * sc}px sans-serif`;
+            ctx.textAlign = 'left';
+            const label = `${m.name} ${'*'.repeat(this.charges)}${'.'.repeat(Math.max(0, m.max - this.charges))}`;
+            ctx.fillStyle = '#ffe080';
+            ctx.strokeText(label, 8 * sc, this.game.getHeight() - 6 * sc);
+            ctx.fillText(label, 8 * sc, this.game.getHeight() - 6 * sc);
+        }
+        ctx.restore();
     }
 
     /**
@@ -492,6 +667,7 @@ export class BattleState extends BaseState {
 
     /** Damage to the foe from the hero's side, soaked by a boss barrier first. */
     private damageEnemy(amount: number): boolean {
+        amount = Math.round(amount * this.skillBoost);
         if (this.encounter && this.encounter.barrier > 0) {
             const r = absorbWithBarrier(this.encounter, amount);
             if (r.absorbed > 0) {
@@ -673,6 +849,9 @@ Thy gold increases by ${result.gold}.`;
             if (extra.next) {
                 this.nextFight = extra.next;
             }
+        }
+        if (typeof game.combatPlus === 'object') {
+            lines.push(...game.combatPlus.onVictory());
         }
         if (typeof game.trading?.onVictory === 'function') {
             lines.push(...game.trading.onVictory(o));
@@ -1146,6 +1325,7 @@ Thy gold increases by ${result.gold}.`;
             this.usedAbilities.add(ability.name);
         }
         this.commandExecuting = true;
+        this.beginSkill('ability', ability.name, ability.name);
         const hero = this.game.hero;
         const effect = ability.effect;
         this.textBubble.addToConversation({ text: `${hero.name} uses ${ability.name}!`, sound: 'castSpell' }, true);
@@ -1227,6 +1407,7 @@ Thy gold increases by ${result.gold}.`;
             this.spellBubble?.paint(ctx);
             this.spellGroupBubble?.paint(ctx);
             this.paintCombatHud(ctx, y);
+            this.paintFloaters(ctx, y);
 
         } else if (this.enemiesDead) {
             if (this.statBubble) {
@@ -1366,6 +1547,7 @@ Thy gold increases by ${result.gold}.`;
             return;
         }
         this.commandExecuting = true;
+        this.beginSkill('school', sp.id, sp.name);
         hero.mp -= sp.cost;
         const e = sp.effect;
         const lines = [ `${hero.name} casts ${sp.name}!` ];
@@ -1436,6 +1618,7 @@ Thy gold increases by ${result.gold}.`;
             return;
         }
         this.commandExecuting = true;
+        this.beginSkill('classic', spell.name, spell.name);
         hero.mp -= spell.cost;
         this.textBubble.addToConversation({ text: `${hero.name} chants the spell of ${spell.name}.`, sound: 'castSpell' }, true);
         const lines: string[] = [];
@@ -1546,7 +1729,16 @@ Thy gold increases by ${result.gold}.`;
 
         const game: DwGame = this.game;
 
+        if (this.enemy) {
+            this.trackDamage();
+            this.floaters.forEach((f) => f.age += delta);
+            this.floaters = this.floaters.filter((f) => f.age < 1100);
+        }
+
         if (this.dead && this.textBubble.isDone()) {
+            if (!this.options.arena && typeof game.combatPlus === 'object' && game.combatPlus.hardcoreDeath()) {
+                this.textBubble.addToConversation({ text: 'HARDCORE: thy legend ends here. This save is gone.' }, true);
+            }
             game.ext.abandonRun();
             game.groups?.runFailed(this.groupMembers.length > 0);
             reviveGroup(this.groupMembers);
@@ -1632,6 +1824,8 @@ Thy gold increases by ${result.gold}.`;
             this.textBubble.update(delta);
         } else if (this.realTime() && !this.enemiesDead && !this.dead) {
             this.updateRealTime(delta);
+        } else if (!this.commandExecuting && !this.enemiesDead && !this.dead && this.hotkeys()) {
+            // a skill-bar key or weapon swap was used
         } else if (!this.commandExecuting && this.commandBubble.handleInput()) {
             this.commandBubble.handleCommandChosen(this);
         }

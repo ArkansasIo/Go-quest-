@@ -413,7 +413,8 @@ export class Workshop {
         }
         this.game.armory.splice(index, 1);
         const yields = disenchant ? disenchantYield(piece, this.rng) : salvageYield(piece, g.slot, this.rng);
-        return `${disenchant ? 'Disenchanted' : 'Salvaged'} ${piece.displayName ?? g.key}: ${yields.map((y) => this.give(y.id, y.count)).join(', ')}.`;
+        const aspect = typeof this.game.combatPlus === 'object' ? this.game.combatPlus.onSalvage(g.slot, g.rarity ?? 2, this.rng) : undefined;
+        return `${disenchant ? 'Disenchanted' : 'Salvaged'} ${piece.displayName ?? g.key}: ${yields.map((y) => this.give(y.id, y.count)).join(', ')}.${aspect ? ` ${aspect}` : ''}`;
     }
 
     temperChoices(slot: GearSlot) {

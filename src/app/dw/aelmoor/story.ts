@@ -100,6 +100,8 @@ export interface StoryState {
     spellbook?: Spellbook;
     /** Talents, pets, wardrobe, gear loadouts and the login calendar. */
     heroSystems?: HeroSystemsState;
+    /** Skill bar, weapon swap, paragon board, aspects, traits, world tier, loadouts, elixirs, hardcore. */
+    combatPlus?: import('../CombatPlus').CombatPlusState;
 }
 
 export interface WorkshopState {
