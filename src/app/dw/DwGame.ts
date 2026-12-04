@@ -1222,11 +1222,11 @@ export class DwGame extends Game {
         hero.agility = log.agility;
 
         const weaponMap: EquipmentMap<Weapon> = this.assets.get('weapons');
-        hero.weapon = weaponMap[log.sword];
+        hero.weapon = weaponMap[log.sword] ?? weaponMap.club;
         const armorMap: EquipmentMap<Armor> = this.assets.get('armor');
-        hero.armor = armorMap[log.armor];
+        hero.armor = armorMap[log.armor] ?? armorMap.clothes;
         const shieldMap: EquipmentMap<Shield> = this.assets.get('shields');
-        hero.shield = shieldMap[log.shield];
+        hero.shield = shieldMap[log.shield] ?? shieldMap.smallShield;
         this.gear = { ...log.gear ?? {} } as Partial<Record<ExtraSlot, string>>;
     }
 
@@ -1619,7 +1619,11 @@ export class DwGame extends Game {
     private transitionToGame() {
         const log = this.adventureLog;
         const transitionLogic: () => void = () => {
-            this.setMap(log.hero.map + '.json');
+            const mapName = this.ensureMap(log.hero.map) ? log.hero.map : 'brecconary';
+            if (mapName !== log.hero.map) {
+                this.setStatusMessage('Saved location is unavailable. Returned to Brecconary.');
+            }
+            this.setMap(mapName + '.json');
             this.hero.setMapLocation(log.hero.row, log.hero.col);
             this.hero.direction = log.hero.direction;
         };
