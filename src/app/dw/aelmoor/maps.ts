@@ -33,6 +33,7 @@ import {
 } from './skyreach';
 import { WorldTower, parseWorldTowerMap, towerMapNameFor, worldTowerFlag, worldTowerFloorLevel, worldTowers } from './worldTowers';
 import { StoryState, getPage, hasFlag, nextObjective, roman } from './story';
+import { getZoneActivityForMapName, zoneActivityMapName } from '../systems/zoneInstances';
 
 export interface GeneratedMap {
     name: string;
@@ -276,6 +277,72 @@ const buildTownMap = (game: DwGame, town: TownDef): GeneratedMap => {
     b.properties.music = town.music === 'MUSIC_TOWN' ? townTrack(town.theme) : town.music;
     b.properties.displayName = town.name;
     return { name: town.map, data: b.build(), entry: plan.entry, talks, npcConditions: {} };
+};
+
+// ---------------------------------------------------------------------------------- zone-owned dungeon and raid maps
+
+const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneInstances').ZoneActivityDef): GeneratedMap => {
+    const def = activity.sourceDungeon;
+    const name = zoneActivityMapName(activity.id);
+    const theme = DUNGEON_THEMES[def.theme] ?? DUNGEON_THEMES.stone;
+    const roomCount = activity.kind === 'raid' ? 11 : 8;
+    const plan = carveFloor(`zone-activity:${activity.id}`, 54, 44, theme, roomCount, true);
+    const b = plan.builder;
+    const exit = exitPointFor(game, `${def.prefix}1`);
+    b.set(plan.up.row, plan.up.col, TILE.stairsUp, false);
+    b.warps.push({ name: 'exit', row: plan.up.row, col: plan.up.col, map: exit.map, toRow: exit.row, toCol: exit.col, dir: 'south' });
+
+    const talks: Record<string, NpcTextGenerator> = {};
+    const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+
+    activity.encounters.forEach((encounter, index) => {
+        const room = plan.rooms[Math.min(index + 1, plan.rooms.length - 1)];
+        const spot = room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
+        const npcName = `zone_boss_${index}`;
+        b.set(spot.row, spot.col, index === activity.encounters.length - 1 ? TILE.redCarpet : TILE.floor, false);
+        b.npcs.push({ name: npcName, type: def.bossType, row: spot.row, col: spot.col, wanders: false });
+        talks[npcName] = (g) => guardianTalk(g, [
+            `${encounter.name} guards this wing.`,
+            `Mechanics: ${encounter.mechanics.join(', ')}.`,
+        ], encounter.enemy, {
+            name: encounter.name,
+            bossName: encounter.role === 'lieutenant' ? undefined : encounter.name,
+            zoneEncounterId: encounter.id,
+            groupContent: g.zoneInstancePartySize > 1,
+            groupContentFinal: g.zoneInstancePartySize > 1 && encounter.role === 'finalBoss',
+            raid: activity.kind === 'raid',
+            raidFinal: activity.kind === 'raid' && encounter.role === 'finalBoss',
+        });
+        npcConditions[npcName] = (g) => g.currentZoneEncounter()?.id === encounter.id;
+    });
+
+    // Optional patrol packs occupy the remaining wings and can be cleared once per run.
+    const mobPool = territoryPool(game, def.region, 0);
+    const mobCount = Math.min(activity.kind === 'raid' ? 4 : 2, Math.max(0, plan.rooms.length - activity.encounters.length - 1), mobPool.length);
+    for (let i = 0; i < mobCount; i++) {
+        const room = plan.rooms[activity.encounters.length + i + 1];
+        if (!room) continue;
+        const spot = { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) };
+        const enemy = mobPool[i];
+        const npcName = `zone_patrol_${i}`;
+        const flag = `zoneTrash:${activity.id}:${i}`;
+        b.npcs.push({ name: npcName, type: def.bossType, row: spot.row, col: spot.col, wanders: false });
+        talks[npcName] = (g) => guardianTalk(g, [ `A patrol of ${enemy} blocks the passage.`, 'The patrol attacks!' ], enemy, {
+            name: `${activity.zoneId} Patrol`,
+            groupContent: g.zoneInstancePartySize > 1,
+            raid: activity.kind === 'raid',
+            flag,
+        });
+        npcConditions[npcName] = (g) => !hasFlag(g.story, flag);
+    }
+
+    b.properties.logicFile = name;
+    b.properties.music = dungeonTrack(def.theme);
+    b.properties.displayName = activity.name;
+    b.properties.encounterPool = territoryPool(game, def.region, 1).join(',');
+    b.properties.battleBg = theme.backdrop;
+    if (theme.dark) b.properties.requiresTorch = 'true';
+    return { name, data: b.build(), entry: plan.up, talks, npcConditions };
 };
 
 // ---------------------------------------------------------------------------------- region dungeons
@@ -1147,7 +1214,7 @@ const buildWorldTowerFloor = (game: DwGame, t: WorldTower, floor: number): Gener
 
 /** Whether a map name is generated rather than loaded from a JSON file. */
 export const isGeneratedMap = (name: string): boolean =>
-    /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined || parseRiftMap(name) !== undefined ||
+    !!getZoneActivityForMapName(name) || /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined || parseRiftMap(name) !== undefined ||
     parseSkyMap(name) !== undefined || !!parseWorldTowerMap(name);
 
 export const buildGeneratedMap = (game: DwGame, name: string): GeneratedMap | undefined => {
@@ -1156,6 +1223,10 @@ export const buildGeneratedMap = (game: DwGame, name: string): GeneratedMap | un
 };
 
 const buildUnpadded = (game: DwGame, name: string): GeneratedMap | undefined => {
+    const zoneActivity = getZoneActivityForMapName(name);
+    if (zoneActivity) {
+        return buildZoneActivityMap(game, zoneActivity);
+    }
     if (name.startsWith('site')) {
         return buildSite(game, name);
     }
