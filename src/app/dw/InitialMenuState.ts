@@ -181,8 +181,8 @@ export class InitialMenuState extends BaseState {
                     this.game.audio.playSound('confirmation');
                     try { this.game.continueGame(save.id); } catch (error) {
                         this.game.audio.playSound('bump');
-                        this.message = error instanceof Error ? error.message : 'Unable to load this save.';
                         this.openSlots('load');
+                        this.message = error instanceof Error ? error.message : 'Unable to load this save.';
                     }
                 } else {
                     this.game.audio.playSound('bump');
