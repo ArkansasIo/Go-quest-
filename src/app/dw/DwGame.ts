@@ -1357,7 +1357,11 @@ export class DwGame extends Game {
         log.story = this.story;
         log.ext = this.ext.save;
 
-        saveAdventureLog(log);
+        try {
+            saveAdventureLog(log);
+        } catch (error) {
+            this.setStatusMessage(error instanceof Error ? error.message : 'SAVE FAILED. Export a backup before continuing.');
+        }
     }
 
     private adjustGameMap(map: DwMap) {
