@@ -6,7 +6,7 @@ import worldJson from '../../../../public/res/world.json';
 import equipmentJson from '../../../../public/res/equipment.json';
 import enemiesJson from '../../../../public/res/enemies.json';
 import territoriesJson from '../../../../public/res/enemyTerritories.json';
-import { ZONE_INSTANCES } from '../systems/zoneInstances';
+import { ZONE_INSTANCES, zoneActivityMapName } from '../systems/zoneInstances';
 import { GATES, GATE_COUNTS, TOWER_FLOORS, parseGateMap, parseTowerMap, towerMapName } from './gates';
 import { MAP_PAD, allGeneratedMapNames, buildGeneratedMap, isGeneratedMap } from './maps';
 import { carveFloor, DUNGEON_THEMES } from './procgen';
@@ -73,6 +73,21 @@ describe('Aelmoor world data', () => {
         const missing = ZONE_INSTANCES.flatMap((zone) => [ ...zone.dungeon.encounters, ...zone.raid.encounters ])
             .filter((encounter) => !enemies[encounter.enemy]).map((encounter) => encounter.enemy);
         expect(missing).toEqual([]);
+    });
+
+    it('builds explorable multi-room maps for every zone dungeon and raid', () => {
+        const activities = ZONE_INSTANCES.flatMap((zone) => [ zone.dungeon, zone.raid ]);
+        for (const activity of activities) {
+            const mapName = zoneActivityMapName(activity.id);
+            expect(isGeneratedMap(mapName)).toBe(true);
+            const generated = buildGeneratedMap(fakeGame(), mapName);
+            expect(generated).toBeDefined();
+            expect(generated?.talks.zone_boss_0).toBeDefined();
+            expect(generated?.talks[`zone_boss_${activity.encounters.length - 1}`]).toBeDefined();
+            expect(generated?.npcConditions.zone_boss_0).toBeDefined();
+            expect(generated?.data.width).toBeGreaterThan(MAP_PAD * 2);
+            expect(generated?.data.height).toBeGreaterThan(MAP_PAD * 2);
+        }
     });
 
     it('has a landmark entrance for every town and region dungeon', () => {
