@@ -491,7 +491,7 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
     const flag = `inst:${gate.id}`;
     const bossOpts = {
         bossName: gate.bossName, scale: gate.kind === 'raid' ? 2.6 : gate.kind === 'trial' ? 2.0 : 1.8, paragon,
-        instance: gate.kind === 'raid', raid: gate.kind === 'raid',
+        raid: gate.kind === 'raid', raidFinal: gate.kind === 'raid',
         flag, returnTo: GATEHALL_RETURN, loot: { level, setBias: gate.kind === 'raid' ? 0.8 : 0.4, set: gate.rewardSet, count: gate.kind === 'raid' ? 2 : 1 },
     };
     if (!last) {
@@ -526,7 +526,7 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
         b.npcs.push({ name: npc, type: i % 2 ? 'soldier_red' : 'gatekeeper', row: spot.row, col: spot.col, wanders: false });
         const championFlag = `${flag}:f${floor}:c${i}`;
         talks[npc] = (g) => guardianTalk(g, [ `Champion ${roman(i + 1)} of the ${gate.name.toLowerCase()} stands ready.`, 'En garde!' ], enemy,
-            { bossName: `Champion ${roman(i + 1)}`, scale: 1.6, paragon, instance: gate.kind === 'raid', raid: gate.kind === 'raid',
+            { bossName: `Champion ${roman(i + 1)}`, scale: 1.6, paragon, raid: gate.kind === 'raid', raidFinal: gate.kind === 'raid',
                 flag: championFlag, loot: { level, setBias: 0.2, count: 1 } });
         npcConditions[npc] = (g) => !hasFlag(g.story, championFlag) && !hasFlag(g.story, flag);
     }
