@@ -3,6 +3,7 @@
  */
 import { DwGame } from './dw/DwGame';
 import { LoadingState } from './dw/LoadingState';
+import { controllers } from './dw/input/Controllers';
 import { BUILD_DATE, DEVELOPER, ENGINE_NAME, ENGINE_VERSION, GAME_TITLE, versionLabel } from './dw/version';
 
 const SCALE = 2;
@@ -13,6 +14,8 @@ const CANVAS_HEIGHT: number = tileSize * 15;
 const game = new DwGame({ parent: 'parent', scale: SCALE, width: CANVAS_WIDTH, height: CANVAS_HEIGHT,
     keyRefreshMillis: 300, targetFps: 60 });
 game.setState(new LoadingState(game));
+// PS5 / gamepad, touch, mouse and extra keyboard controls
+controllers.install(game);
 const buildInfo = document.getElementById('build-info');
 if (buildInfo) {
     buildInfo.textContent = versionLabel();

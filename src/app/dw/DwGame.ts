@@ -92,6 +92,7 @@ import { Trading } from '@/app/dw/Trading';
 import {
     EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
 } from '@/app/dw/aelmoor/gearSystem';
+import { armorClassMods } from '@/app/dw/systems/characters';
 import { REGIONS, ZONES, getWorldData, regionForMap } from '@/app/dw/systems/world';
 import { Bindings, loadBindings } from '@/app/dw/aelmoor/keybinds';
 import {
@@ -212,7 +213,7 @@ export class DwGame extends Game {
      * Returns every passive modifier from the extended systems for the hero.
      */
     getExtMods(): StatMods {
-        return addMods(this.ext.derivedMods(this.hero), this.gearMods(), this.progressionMods(), this.workshop.mods());
+        return addMods(this.ext.derivedMods(this.hero), this.gearMods(), armorClassMods(this.bodyArmorClass()), this.progressionMods(), this.workshop.mods());
     }
 
     // ------------------------------------------------------------------------------ living world
@@ -399,6 +400,15 @@ export class DwGame extends Game {
             return equippedMods(this.getEquipment(), this.equippedGear());
         } catch {
             return {}; // equipment not loaded (tests)
+        }
+    }
+
+    /** Armour class ('cloth', 'leather', 'chain', 'plate') of the worn body armour, if any. */
+    bodyArmorClass(): string | undefined {
+        try {
+            return this.hero.armor ? gearTable(this.getEquipment(), 'armor')[this.hero.armor.name]?.armorClass : undefined;
+        } catch {
+            return undefined; // equipment not loaded (tests)
         }
     }
 

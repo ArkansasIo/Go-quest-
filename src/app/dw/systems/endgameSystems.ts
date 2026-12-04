@@ -17,7 +17,7 @@ const AFFIX_LIMIT = 3;
 export const createRiftKey = (id: string, tier: number, level: number, affixes: DungeonAffix[] = []): RiftKey => ({
     id, tier: Math.max(1, Math.min(100, Math.floor(tier))),
     level: Math.max(1, Math.min(720, Math.floor(level))),
-    affixes: [...new Set(affixes.filter((a) => DUNGEON_AFFIXES.includes(a)))].slice(0, AFFIX_LIMIT),
+    affixes: [ ...new Set(affixes.filter((a) => DUNGEON_AFFIXES.includes(a))) ].slice(0, AFFIX_LIMIT),
     sealed: true,
 });
 export const riftKeyRewardMultiplier = (key: RiftKey): number =>
@@ -37,7 +37,7 @@ export interface ParagonBoardState {
     glyphs: Record<string, ParagonGlyph>;
     unlockedBoards: string[];
 }
-export const createParagonBoardState = (): ParagonBoardState => ({ pointsSpent: 0, glyphs: {}, unlockedBoards: ['origin'] });
+export const createParagonBoardState = (): ParagonBoardState => ({ pointsSpent: 0, glyphs: {}, unlockedBoards: [ 'origin' ] });
 export const glyphRadius = (glyph: ParagonGlyph): number => Math.min(3, glyph.radius + (glyph.level >= 15 ? 1 : 0));
 export const glyphBonus = (glyph: ParagonGlyph, matchingNodes: number): number =>
     Math.max(0, Math.floor(matchingNodes)) * glyph.bonusPerNode * (1 + Math.floor(Math.max(0, glyph.level) / 10) * 0.1);
@@ -64,7 +64,7 @@ export const addSeasonFavor = (track: SeasonTrack, amount: number): SeasonTrack 
 };
 export const claimSeasonTier = (track: SeasonTrack, tier: number): SeasonTrack | undefined => {
     if (!Number.isInteger(tier) || tier < 1 || tier > track.tier || tier > SEASON_MAX_TIER || track.claimed.includes(tier)) return undefined;
-    return { ...track, claimed: [...track.claimed, tier].sort((a, b) => a - b) };
+    return { ...track, claimed: [ ...track.claimed, tier ].sort((a, b) => a - b) };
 };
 
 export type OpenWorldEventKind = 'invasion' | 'world-boss' | 'convoy' | 'rift-surge' | 'fortress-siege';

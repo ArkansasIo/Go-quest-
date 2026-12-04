@@ -97,8 +97,9 @@ export const ARMOR_AC: Record<string, number> = { cloth: 1, leather: 2, chain: 4
 
 /** Hero AC: 10 + DEX modifier (capped at +2 in chain, none in plate) + armour + shield + dodge training. */
 export const heroArmorClass = (dexMod: number, armorClass: string | undefined, shield: boolean, dodgePct: number): number => {
-    const dex = armorClass === 'plate' ? 0 : armorClass === 'chain' ? Math.min(2, dexMod) : dexMod;
-    return 10 + dex + (ARMOR_AC[armorClass ?? ''] ?? 0) + (shield ? 2 : 0) + Math.floor(Math.max(0, dodgePct) / 5);
+    const cls = armorClass === 'mail' ? 'chain' : armorClass;
+    const dex = cls === 'plate' ? 0 : cls === 'chain' ? Math.min(2, dexMod) : dexMod;
+    return 10 + dex + (ARMOR_AC[cls ?? ''] ?? 0) + (shield ? 2 : 0) + Math.floor(Math.max(0, dodgePct) / 5);
 };
 
 /**
