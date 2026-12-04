@@ -14,6 +14,7 @@ import { NpcTextGenerator } from '../mapLogic/AbstractMapLogic';
 import { REGIONS, SITES, SiteDef, ZONES, getBiome, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
 import { instanceBoss } from '../systems/instances';
+import { getZoneActivityForMapName, zoneActivityMapName } from '../systems/zoneInstances';
 import { serviceTalk, servicesFor } from '../WorldServices';
 import { dungeonTrack, townTrack } from './soundtrack';
 import { RIFT_FLOORS, RIFT_THEMES, parseRiftMap, riftLabel, riftMapName, riftParagon } from './rifts';
@@ -33,7 +34,6 @@ import {
 } from './skyreach';
 import { WorldTower, parseWorldTowerMap, towerMapNameFor, worldTowerFlag, worldTowerFloorLevel, worldTowers } from './worldTowers';
 import { StoryState, getPage, hasFlag, nextObjective, roman } from './story';
-import { getZoneActivityForMapName, zoneActivityMapName } from '../systems/zoneInstances';
 
 export interface GeneratedMap {
     name: string;
