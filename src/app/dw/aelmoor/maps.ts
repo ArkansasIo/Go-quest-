@@ -299,7 +299,7 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
         const room = plan.rooms[Math.min(index + 1, plan.rooms.length - 1)];
         const spot = room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
         const npcName = `zone_boss_${index}`;
-        b.set(spot.row, spot.col, index === activity.encounters.length - 1 ? TILE.redCarpet : TILE.floor, false);
+        b.set(spot.row, spot.col, index === activity.encounters.length - 1 ? TILE.redCarpet : theme.floor, false);
         b.npcs.push({ name: npcName, type: def.bossType, row: spot.row, col: spot.col, wanders: false });
         talks[npcName] = (g) => guardianTalk(g, [
             `${encounter.name} guards this wing.`,
