@@ -526,7 +526,7 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
         b.npcs.push({ name: npc, type: i % 2 ? 'soldier_red' : 'gatekeeper', row: spot.row, col: spot.col, wanders: false });
         const championFlag = `${flag}:f${floor}:c${i}`;
         talks[npc] = (g) => guardianTalk(g, [ `Champion ${roman(i + 1)} of the ${gate.name.toLowerCase()} stands ready.`, 'En garde!' ], enemy,
-            { bossName: `Champion ${roman(i + 1)}`, scale: 1.6, paragon, raid: gate.kind === 'raid', raidFinal: gate.kind === 'raid',
+            { bossName: `Champion ${roman(i + 1)}`, scale: 1.6, paragon, raid: gate.kind === 'raid',
                 flag: championFlag, loot: { level, setBias: 0.2, count: 1 } });
         npcConditions[npc] = (g) => !hasFlag(g.story, championFlag) && !hasFlag(g.story, flag);
     }
