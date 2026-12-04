@@ -12,7 +12,7 @@ import { Direction } from './Direction';
 import { Hero } from './Hero';
 import { getJob } from './systems/jobs';
 import { companionMember, GroupMember, memberMaxHp, OPEN_WORLD_MAX } from './aelmoor/groups';
-import { EMOTES, Emote, Facing, Message, PROTOCOL_VERSION, PeerProfile, parseMessage, randomId } from './multiplayer/protocol';
+import { Channel, EMOTES, Emote, Facing, Message, PROTOCOL_VERSION, PeerProfile, parseMessage, randomId } from './multiplayer/protocol';
 import { Link, LocalRoom, RtcLink } from './multiplayer/transport';
 import { closePanel, openPanel } from './multiplayer/overlay';
 
@@ -58,6 +58,31 @@ export class Multiplayer {
 
     get connected(): boolean {
         return this.peers.size > 0;
+    }
+
+    /** Sends to one peer by id (social systems). */
+    sendTo(id: string, msg: Message) {
+        const p = this.peers.get(id);
+        if (p) {
+            this.send(msg, p);
+        }
+    }
+
+    broadcast(msg: Message) {
+        this.send(msg);
+    }
+
+    logLine(line: string) {
+        this.log(line);
+    }
+
+    /** Starts a duel with a peer (war-mode attacks). */
+    attackPeer(id: string) {
+        const p = this.peers.get(id);
+        if (p) {
+            this.send({ t: 'duel', op: 'accept' }, p);
+            this.startDuel(p);
+        }
     }
 
     peerList(): Peer[] {
@@ -177,7 +202,7 @@ export class Multiplayer {
                 break;
             }
             case 'chat':
-                this.log(`${name}: ${msg.text}`);
+                this.log(`${msg.ch && msg.ch !== 'say' ? `[${msg.ch.toUpperCase()}] ` : ''}${name}: ${msg.text}`);
                 this.game.setStatusMessage(`${name}: ${msg.text}`.substring(0, 33));
                 playSfx(this.game, 'talk');
                 break;
@@ -217,9 +242,18 @@ export class Multiplayer {
                     this.log(`${name} ${msg.won ? 'won' : 'lost'} their side of the duel.`);
                 }
                 break;
+            case 'whisper':
+                this.log(`[W] ${name}: ${msg.text}`);
+                this.game.setStatusMessage(`${name} whispers: ${msg.text}`.substring(0, 33));
+                playSfx(this.game, 'talk');
+                break;
             case 'bye':
                 this.dropPeer(peer.profile.id, `${name} has left.`);
                 break;
+            default:
+                if (typeof this.game.social === 'object') {
+                    this.game.social.receive(peer.profile, msg);
+                }
         }
     }
 
@@ -525,6 +559,7 @@ export class Multiplayer {
                     this.send({ t: 'duel', op: 'challenge' }, p);
                     return info(undefined, `Challenge sent. When ${p.profile.name} accepts, the duel begins.`);
                 }) ],
+                ...typeof this.game.social === 'object' ? this.game.social.peerItems(p.profile) : [],
                 ...[ 50, 200, 1000 ].map((g) => item(`SEND ${g} GOLD`, () => {
                     if (this.game.party.gold < g) {
                         return info(undefined, `Thou hast only ${this.game.party.gold} gold.`);
@@ -551,13 +586,20 @@ export class Multiplayer {
         });
     }
 
-    say(text: string) {
+    say(text: string, ch: Channel = 'say') {
         const clean = text.replace(/[^\x20-\x7e]/g, '').trim().substring(0, 80);
         if (!clean) {
             return;
         }
-        this.send({ t: 'chat', text: clean });
-        this.log(`${this.game.hero.name.toUpperCase()}: ${clean}`);
+        const party = ch === 'party' ? this.peerList().filter((p) => p.partied) : undefined;
+        if (party) {
+            party.forEach((p) => {
+                this.send({ t: 'chat', text: clean, ch }, p);
+            });
+        } else {
+            this.send({ t: 'chat', text: clean, ch });
+        }
+        this.log(`${ch !== 'say' ? `[${ch.toUpperCase()}] ` : ''}${this.game.hero.name.toUpperCase()}: ${clean}`);
         this.game.setStatusMessage(`YOU: ${clean}`.substring(0, 33));
     }
 

@@ -53,6 +53,10 @@ import { Community } from './Community';
 import { Skyreach } from './Skyreach';
 import { MaterialCodex } from './MaterialCodex';
 import { SpellSchools } from './SpellSchools';
+import { CombatPlus } from './CombatPlus';
+import { Endgame } from './Endgame';
+import { Social } from './Social';
+import { UiSystems } from './UiSystems';
 import { HeroSystems } from './HeroSystems';
 import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
@@ -151,6 +155,10 @@ export class DwGame extends Game {
     readonly spellSchools: SpellSchools;
     /** Talents, pets, wardrobe, loadouts, daily rewards and leaderboards. */
     readonly heroSystems: HeroSystems;
+    readonly combatPlus: CombatPlus;
+    readonly endgame: Endgame;
+    readonly social: Social;
+    readonly ui: UiSystems;
     /** Real multiplayer over direct links (no server). */
     readonly multiplayer: Multiplayer;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
@@ -187,8 +195,11 @@ export class DwGame extends Game {
         this.spellSchools = new SpellSchools(this);
         this.heroSystems = new HeroSystems(this);
         this.multiplayer = new Multiplayer(this);
-        this.ext.externalMods = () => addMods(this.community.mods(), typeof this.spellSchools === 'object' ? this.spellSchools.mods() : {},
-            typeof this.heroSystems === 'object' ? this.heroSystems.mods() : {});
+        this.combatPlus = new CombatPlus(this);
+        this.endgame = new Endgame(this);
+        this.social = new Social(this);
+        this.ui = new UiSystems(this);
+        this.ext.externalMods = () => this.externalMods();
     }
 
     /**
@@ -1201,14 +1212,22 @@ export class DwGame extends Game {
         this.initHeroFromAdventureLog();
         this.initPartyFromAdventureLog();
         this.ext = new Extended(migrateExtSave(this.adventureLog.ext));
-        this.ext.externalMods = () => addMods(this.community.mods(), typeof this.spellSchools === 'object' ? this.spellSchools.mods() : {},
-            typeof this.heroSystems === 'object' ? this.heroSystems.mods() : {});
+        this.ext.externalMods = () => this.externalMods();
         this.ext.catchUpParagonStats(this.hero);
         this.ext.applyDerived(this.hero);
     }
 
+    /** Passive modifiers from the systems that live outside Extended. */
+    private externalMods() {
+        const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui));
+    }
+
     saveAdventureLog() {
         const log = this.adventureLog;
+        if (typeof this.social === 'object') {
+            this.social.syncAccount(log.id);
+        }
         const hero = this.hero;
 
         log.hero.hp = hero.hp;
@@ -1470,6 +1489,16 @@ export class DwGame extends Game {
     /** Overwrites a slot: deletes the quest saved there. */
     clearSlot(id: string) {
         deleteAdventureLog(id);
+    }
+
+    /** Id of the quest being played. */
+    currentSaveId(): string {
+        return this.adventureLog.id;
+    }
+
+    /** Hardcore death: deletes the quest being played. */
+    deleteCurrentSave() {
+        deleteAdventureLog(this.adventureLog.id);
     }
 
     private transitionToGame() {

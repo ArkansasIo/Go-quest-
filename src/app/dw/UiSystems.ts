@@ -1,0 +1,941 @@
+/**
+ * Part 4 of the backlog in the game: the quest tracker and markers, the minimap, item compare
+ * and the loot filter, core key remapping and gamepads, save export and import, the tutorial,
+ * dialogue choices, cutscenes, the appearance editor, photo mode, the lore codex and menu
+ * languages. See aelmoor/interfaceKit.ts.
+ */
+import type { DwGame } from './DwGame';
+import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
+import { playSfx } from './AudioDirector';
+import { StatMods, SUBSTATS } from './systems/stats';
+import { biomeForTile, getLandmarks, getRegion, getWorldData, landmarkForMap } from './systems/world';
+import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
+import { currentMainQuests, getQuest, QuestDef } from './aelmoor/quests';
+import { sellPrice } from './aelmoor/vendors';
+import { rarityName } from './aelmoor/rarity';
+import { AdventureLog, getSaveSlots, loadAdventureLog, saveAdventureLog } from './AdventureLog';
+import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
+import { keyCodeFromCode } from './aelmoor/keybinds';
+import {
+    AURAS, BIOME_COLORS, BLOCKED_COLOR, CORE_CONTROLS, CORE_KEYCODE, CUTSCENES, CoreControl, Cutscene, DIALOGUES, HERO_LOOKS, LANGUAGES, LOOT_FILTERS,
+    LORE, PAD_BUTTONS, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
+    keyName, loreUnlocked, modsDiff, remapTable, setUiLanguage, stickDirection,
+} from './aelmoor/interfaceKit';
+
+const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
+const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
+const pad = (text: string, width: number): string => text.length >= width ? text.substring(0, width) : text + ' '.repeat(width - text.length);
+const DEVICE_KEY = 'aelmoor.device';
+
+export interface UiState {
+    tracker: boolean;
+    minimap: boolean;
+    lootFilter: number;
+    alignment: number;
+    dialogues: string[];
+    cutscenes: string[];
+    tutorial: string[];
+    aura: string;
+    kills: string[];
+    tracked: string[];
+}
+
+export const createUiState = (): UiState => ({
+    tracker: true, minimap: true, lootFilter: 0, alignment: 0, dialogues: [], cutscenes: [], tutorial: [], aura: 'none', kills: [], tracked: [],
+});
+
+interface DeviceSettings {
+    language: string;
+    remap: Partial<Record<CoreControl, number>>;
+    gamepad: boolean;
+}
+
+export class UiSystems {
+
+    private device: DeviceSettings = { language: 'en', remap: {}, gamepad: true };
+    private remap = new Map<number, number>();
+    private photo = false;
+    private photoFilter = 0;
+    private padDown = new Set<number>();
+    private minimapCache?: { map: string; canvas: HTMLCanvasElement };
+    private tipCooldown = 0;
+    private roamMillis = 0;
+    private listening?: CoreControl;
+
+    constructor(private readonly game: DwGame) {
+        this.loadDevice();
+        if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+            window.addEventListener('keydown', (e) => {
+                this.onKey(e, true);
+            }, true);
+            window.addEventListener('keyup', (e) => {
+                this.onKey(e, false);
+            }, true);
+        }
+    }
+
+    private hasStory(): boolean {
+        return !!(this.game.story as Partial<typeof this.game.story> | undefined)?.flags;
+    }
+
+    get state(): UiState {
+        const story = this.game.story;
+        story.ui ??= createUiState();
+        return story.ui;
+    }
+
+    get photoMode(): boolean {
+        return this.photo;
+    }
+
+    mods(): StatMods {
+        return this.hasStory() ? alignmentMods(this.state.alignment) : {};
+    }
+
+    // ------------------------------------------------------------------------------ device settings and input
+
+    private loadDevice() {
+        try {
+            const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(DEVICE_KEY);
+            if (raw) {
+                this.device = { ...this.device, ...JSON.parse(raw) as Partial<DeviceSettings> };
+            }
+        } catch {
+            // defaults
+        }
+        setUiLanguage(this.device.language);
+        this.remap = remapTable(this.device.remap);
+    }
+
+    private saveDevice() {
+        try {
+            localStorage.setItem(DEVICE_KEY, JSON.stringify(this.device));
+        } catch {
+            // storage may be unavailable
+        }
+        this.remap = remapTable(this.device.remap);
+    }
+
+    private inject(code: number, down: boolean) {
+        const im = this.game.inputManager as unknown as { keyDown(e: { keyCode: number; preventDefault(): void }): void; keyUp(e: { keyCode: number; preventDefault(): void }): void };
+        const e = { keyCode: code, preventDefault: () => undefined };
+        if (down) {
+            im.keyDown(e);
+        } else {
+            im.keyUp(e);
+        }
+    }
+
+    /** Captures keys before the game: binding a control, and translating remapped keys. */
+    private onKey(e: KeyboardEvent, down: boolean) {
+        if (panelOpen()) {
+            return;
+        }
+        const code = keyCodeFromCode(e.code);
+        if (code === undefined) {
+            return;
+        }
+        if (this.listening && down) {
+            this.device.remap[this.listening] = code;
+            this.game.setStatusMessage(`${this.listening.toUpperCase()} is now ${keyName(code)}.`);
+            this.listening = undefined;
+            this.saveDevice();
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return;
+        }
+        const to = this.remap.get(code);
+        if (to !== undefined) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            this.inject(to, down);
+        }
+    }
+
+    /** Reads the first gamepad (called every frame). */
+    pollGamepad() {
+        if (!this.device.gamepad || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+            return;
+        }
+        const pad = [ ...navigator.getGamepads() ].find((p) => !!p);
+        if (!pad) {
+            return;
+        }
+        const now = new Set<number>();
+        pad.buttons.forEach((b, i) => {
+            const c = PAD_BUTTONS.get(i);
+            if (c && b.pressed) {
+                now.add(CORE_KEYCODE[c]);
+            }
+        });
+        const stick = stickDirection(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
+        if (stick) {
+            now.add(CORE_KEYCODE[stick]);
+        }
+        for (const code of now) {
+            if (!this.padDown.has(code)) {
+                this.inject(code, true);
+            }
+        }
+        for (const code of this.padDown) {
+            if (!now.has(code)) {
+                this.inject(code, false);
+            }
+        }
+        this.padDown = now;
+    }
+
+    // ------------------------------------------------------------------------------ field
+
+    /** Field keys: N minimap, Y quest tracker, O photo mode. Returns whether one fired. */
+    fieldKeys(): boolean {
+        if (!this.hasStory()) {
+            return false;
+        }
+        const im = this.game.inputManager;
+        if (im.isKeyDown(78, true)) {
+            this.state.minimap = !this.state.minimap;
+            return true;
+        }
+        if (im.isKeyDown(89, true)) {
+            this.state.tracker = !this.state.tracker;
+            return true;
+        }
+        if (im.isKeyDown(79, true)) {
+            this.togglePhoto();
+            return true;
+        }
+        return false;
+    }
+
+    togglePhoto() {
+        this.photo = !this.photo;
+        this.applyPhotoFilter();
+        this.game.setStatusMessage(this.photo ? 'PHOTO MODE (O to leave)' : '');
+    }
+
+    private applyPhotoFilter() {
+        const canvas = (this.game as Partial<DwGame>).canvas;
+        if (canvas) {
+            canvas.style.filter = this.photo ? PHOTO_FILTERS[this.photoFilter].css : '';
+        }
+    }
+
+    /** Called each roaming frame. */
+    tick(delta: number) {
+        if (!this.hasStory()) {
+            return;
+        }
+        this.pollGamepad();
+        this.roamMillis += delta;
+        this.tipCooldown -= delta;
+        if (this.tipCooldown <= 0 && !panelOpen()) {
+            this.tutorialTick();
+            this.cutsceneTick();
+        }
+    }
+
+    // ------------------------------------------------------------------------------ tutorial
+
+    private tutorialTick() {
+        const s = this.state;
+        if (s.tutorial.includes('off')) {
+            return;
+        }
+        const g = this.game;
+        const cond: Record<string, () => boolean> = {
+            move: () => true,
+            menu: () => this.roamMillis > 15_000,
+            loot: () => g.armory.length > 0,
+            level: () => g.hero.level >= 2,
+            quest: () => this.trackedQuests().length > 0 && this.roamMillis > 30_000,
+            map: () => this.roamMillis > 60_000,
+            town: () => g.workshop.atSettlement(),
+            endgame: () => g.hero.level >= 15,
+            friends: () => g.hero.level >= 5,
+        };
+        const step = TUTORIAL.find((t) => !s.tutorial.includes(t.id) && (cond[t.id] as (() => boolean) | undefined)?.());
+        if (step) {
+            this.showTip(step.id);
+        }
+    }
+
+    /** Shows a tutorial tip once (also called from battle for the battle tip). */
+    showTip(id: string) {
+        if (!this.hasStory() || this.state.tutorial.includes(id) || this.state.tutorial.includes('off') || panelOpen()) {
+            return;
+        }
+        const step = TUTORIAL.find((t) => t.id === id);
+        if (!step) {
+            return;
+        }
+        this.state.tutorial.push(id);
+        this.tipCooldown = 8000;
+        openPanel({ title: `TIP: ${step.title}`, lines: [ step.text, `(${this.state.tutorial.length}/${TUTORIAL.length}) Close with the X. Turn tips off in INTERFACE.` ] });
+    }
+
+    // ------------------------------------------------------------------------------ cutscenes
+
+    private cutsceneTick() {
+        const s = this.state;
+        const level = this.game.hero.level;
+        const due = CUTSCENES.find((c) => !s.cutscenes.includes(c.id) && (c.trigger === 'start' || c.trigger.startsWith('level:') && level >= parseInt(c.trigger.substring(6), 10)));
+        if (due) {
+            s.cutscenes.push(due.id);
+            this.playCutscene(due);
+        }
+    }
+
+    playCutscene(c: Cutscene) {
+        if (typeof document === 'undefined') {
+            return;
+        }
+        closePanel();
+        const box = document.createElement('div');
+        box.setAttribute('role', 'dialog');
+        box.style.cssText = 'position:fixed;inset:0;z-index:1001;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:pointer;';
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 360;
+        canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+        const text = document.createElement('div');
+        text.style.cssText = 'position:relative;margin:0 0 8vh;max-width:min(90vw,720px);color:#fff;font:bold 20px monospace;text-align:center;text-shadow:0 2px 4px #000;';
+        const hint = document.createElement('div');
+        hint.style.cssText = 'position:relative;margin-bottom:3vh;color:#ccc;font:12px monospace;';
+        hint.textContent = `${c.title}  -  click or press any key`;
+        box.append(canvas, text, hint);
+        document.body.appendChild(box);
+        let i = 0;
+        let typer = 0;
+        const draw = () => {
+            const shot = c.shots[i];
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                const g = ctx.createLinearGradient(0, 0, 0, 360);
+                g.addColorStop(0, shot.sky[0]);
+                g.addColorStop(1, shot.sky[1]);
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, 640, 360);
+                ctx.fillStyle = '#000';
+                paintSilhouette(ctx, shot.scene);
+            }
+            let n = 0;
+            clearInterval(typer);
+            typer = window.setInterval(() => {
+                n++;
+                text.textContent = shot.text.substring(0, n);
+                if (n >= shot.text.length) {
+                    clearInterval(typer);
+                }
+            }, 30);
+        };
+        const next = (e?: Event) => {
+            e?.preventDefault();
+            e?.stopPropagation();
+            i++;
+            if (i >= c.shots.length) {
+                clearInterval(typer);
+                box.remove();
+                window.removeEventListener('keydown', next, true);
+                return;
+            }
+            draw();
+        };
+        box.addEventListener('click', next);
+        window.addEventListener('keydown', next, true);
+        draw();
+    }
+
+    // ------------------------------------------------------------------------------ quest tracker and minimap
+
+    trackedQuests(): QuestDef[] {
+        const quests = (this.game as Partial<DwGame>).quests;
+        if (!quests) {
+            return [];
+        }
+        const log = quests.log;
+        const main = currentMainQuests(log.done);
+        const side = log.active.map((p) => getQuest(p.id)).filter((q): q is QuestDef => !!q && !main.includes(q));
+        const pinned = this.state.tracked.map((id) => getQuest(id)).filter((q): q is QuestDef => !!q && !log.done.includes(q.id));
+        return [ ...new Set([ ...pinned, ...main, ...side ]) ].slice(0, 3);
+    }
+
+    /** Where on the overworld the next objective of a quest is, if it has a place. */
+    questTarget(q: QuestDef): { row: number; col: number } | undefined {
+        const quests = this.game.quests;
+        const p = quests.progressOf(q.id);
+        const idx = q.objectives.findIndex((o, i) => !quests.objectiveLine(q, i).startsWith('*') && !(p?.counts[i] && o.type !== 'kill'));
+        const o = q.objectives[Math.max(0, idx)] as QuestDef['objectives'][number] | undefined;
+        if (!o) {
+            return undefined;
+        }
+        const zones = getWorldData().zones as { index: number; region: string; row: number; col: number }[] | undefined;
+        if (o.type === 'enter') {
+            const lm = landmarkForMap(o.map);
+            return lm ? { row: lm.row, col: lm.col } : undefined;
+        }
+        if (o.type === 'visit') {
+            const z = zones?.find((x) => x.index === o.zone);
+            return z ? { row: z.row, col: z.col } : undefined;
+        }
+        if (o.type === 'shrine') {
+            const lm = getLandmarks().find((l) => l.kind === 'shrine' && l.region === o.region);
+            return lm ? { row: lm.row, col: lm.col } : undefined;
+        }
+        if (o.type === 'kill' && o.region) {
+            const z = zones?.find((x) => x.region === o.region);
+            return z ? { row: z.row, col: z.col } : undefined;
+        }
+        return undefined;
+    }
+
+    /** Draws the aura under the hero (before the hero sprite). */
+    renderAura(ctx: CanvasRenderingContext2D) {
+        if (!this.hasStory()) {
+            return;
+        }
+        const aura = AURAS.find((a) => a.id === this.state.aura);
+        if (!aura?.color) {
+            return;
+        }
+        const ts = this.game.getTileSize();
+        const x = this.game.getWidth() / 2;
+        const y = this.game.getHeight() / 2 + ts * 0.45;
+        const t = typeof performance === 'undefined' ? 0 : performance.now() / 400;
+        ctx.save();
+        ctx.fillStyle = aura.color;
+        ctx.beginPath();
+        ctx.ellipse(x, y, ts * (0.62 + Math.sin(t) * 0.05), ts * 0.26, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    /** The HUD: quest tracker, objective arrow and minimap. */
+    renderHud(ctx: CanvasRenderingContext2D) {
+        if (!this.hasStory() || this.photo) {
+            return;
+        }
+        const g = this.game;
+        const sc = g.scale;
+        const s = this.state;
+        const onOverworld = g.getMap().name === 'overworld';
+        ctx.save();
+        ctx.font = `bold ${5 * sc}px sans-serif`;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#000';
+        const label = (text: string, x: number, y: number, color: string) => {
+            ctx.fillStyle = color;
+            ctx.strokeText(text, x, y);
+            ctx.fillText(text, x, y);
+        };
+        if (s.tracker) {
+            const quests = this.trackedQuests();
+            quests.forEach((q, i) => {
+                const y = 10 * sc + i * 16 * sc;
+                const target = onOverworld ? this.questTarget(q) : undefined;
+                const dir = target ? arrowTo(g.hero.mapRow, g.hero.mapCol, target.row, target.col) : undefined;
+                label(`${q.title.toUpperCase().substring(0, 26)}${dir ? `  ${dir.arrow} ${dir.dist}` : ''}`, 6 * sc, y, '#ffd860');
+                const line = q.objectives.map((o, j) => g.quests.objectiveLine(q, j)).find((l) => !l.startsWith('*')) ?? 'Return to claim';
+                label(line.substring(0, 34), 9 * sc, y + 6 * sc, '#ffffff');
+            });
+        }
+        if (s.minimap && onOverworld) {
+            this.renderMinimap(ctx);
+        }
+        ctx.restore();
+    }
+
+    private minimapCanvas(): HTMLCanvasElement | undefined {
+        const map = this.game.getMap();
+        if (this.minimapCache?.map === map.name) {
+            return this.minimapCache.canvas;
+        }
+        if (typeof document === 'undefined') {
+            return undefined;
+        }
+        const layer = map.getLayer('tileLayer');
+        const coll = map.getLayerIfExists('collisionLayer');
+        const rows = map.height;
+        const cols = map.width;
+        const canvas = document.createElement('canvas');
+        canvas.width = cols;
+        canvas.height = rows;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            return undefined;
+        }
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const tile = layer.getData(r, c) - 1;
+                const biome = biomeForTile(tile);
+                const blocked = (coll?.getData(r, c) ?? 0) !== 0;
+                ctx.fillStyle = biome ? BIOME_COLORS[biome] ?? '#5aa848' : blocked ? WATER_COLOR : BLOCKED_COLOR;
+                if (biome && blocked) {
+                    ctx.fillStyle = BLOCKED_COLOR;
+                }
+                ctx.fillRect(c, r, 1, 1);
+            }
+        }
+        for (const lm of getLandmarks()) {
+            ctx.fillStyle = lm.kind === 'town' ? '#ffffff' : lm.kind === 'dungeon' ? '#ff6060' : '#ffd860';
+            ctx.fillRect(lm.col - 1, lm.row - 1, 3, 3);
+        }
+        this.minimapCache = { map: map.name, canvas };
+        return canvas;
+    }
+
+    private renderMinimap(ctx: CanvasRenderingContext2D) {
+        const mm = this.minimapCanvas();
+        if (!mm) {
+            return;
+        }
+        const g = this.game;
+        const sc = g.scale;
+        const size = 56 * sc;
+        const span = 40; // tiles shown across
+        const x0 = g.getWidth() - size - 6 * sc;
+        const y0 = 6 * sc;
+        const hr = g.hero.mapRow;
+        const hc = g.hero.mapCol;
+        ctx.save();
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x0 - 2, y0 - 2, size + 4, size + 4);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(mm, hc - span / 2, hr - span / 2, span, span, x0, y0, size, size);
+        ctx.fillStyle = '#ff3030';
+        ctx.fillRect(x0 + size / 2 - 2 * sc, y0 + size / 2 - 2 * sc, 4 * sc, 4 * sc);
+        // objective markers on the minimap
+        for (const q of this.state.tracker ? this.trackedQuests() : []) {
+            const t = this.questTarget(q);
+            if (!t) {
+                continue;
+            }
+            const dx = Math.max(-span / 2, Math.min(span / 2, t.col - hc));
+            const dy = Math.max(-span / 2, Math.min(span / 2, t.row - hr));
+            ctx.fillStyle = '#ffd860';
+            ctx.fillRect(x0 + size / 2 + dx * size / span - 2 * sc, y0 + size / 2 + dy * size / span - 2 * sc, 4 * sc, 4 * sc);
+        }
+        ctx.restore();
+    }
+
+    // ------------------------------------------------------------------------------ loot and compare
+
+    /** A loot drop: kept, or sold on the spot by the loot filter. Returns the line to show. */
+    lootDrop(key: string, rarity: number): string | undefined {
+        const filter = this.hasStory() ? this.state.lootFilter : 0;
+        let piece;
+        let slot: GearSlot | undefined;
+        try {
+            const eq = this.game.getEquipment();
+            for (const sl of [ 'weapon', 'armor', 'shield', 'helm', 'gauntlets', 'greaves', 'ring', 'amulet', 'cloak', 'belt' ] as GearSlot[]) {
+                const p = gearTable(eq, sl)[key];
+                if (p) {
+                    piece = p;
+                    slot = sl;
+                    break;
+                }
+            }
+        } catch {
+            // no tables in tests
+        }
+        if (piece && slot && !keepLoot(filter, rarity, !!(piece as { set?: string }).set)) {
+            const gold = sellPrice(piece, rarity);
+            this.game.ext.addGold(this.game.party, gold);
+            return `Loot filter sold ${rarityName(rarity)} ${piece.displayName ?? key} for ${gold} gold.`;
+        }
+        const name = this.game.grantGear(key, rarity);
+        return name ? `Thou foundest ${name}!` : undefined;
+    }
+
+    /** Lines comparing a piece with what is worn in its slot. */
+    compareLines(g: OwnedGear): string[] {
+        try {
+            const eq = this.game.getEquipment();
+            const table = gearTable(eq, g.slot);
+            const piece = table[g.key];
+            const wornKey = this.game.getWorn(g.slot);
+            const worn = wornKey ? table[wornKey] : undefined;
+            if (!piece) {
+                return [];
+            }
+            const ilvl = this.game.workshop.itemLevelOf({ ...g, rarity: this.game.rarityOf(g) });
+            const wornIlvl = wornKey ? this.game.workshop.itemLevelOf({ slot: g.slot, key: wornKey, rarity: this.game.wornRarityOf(g.slot) }) : 0;
+            const out = [ `VS WORN ${worn?.displayName ?? 'NOTHING'}:`, `Item level ${ilvl - wornIlvl >= 0 ? '+' : ''}${ilvl - wornIlvl}` ];
+            const pw = (piece.power ?? 0) - (worn?.power ?? 0);
+            const df = (piece.defense ?? 0) - (worn?.defense ?? 0);
+            if (pw) {
+                out.push(`Attack ${pw > 0 ? '+' : ''}${pw}`);
+            }
+            if (df) {
+                out.push(`Defense ${df > 0 ? '+' : ''}${df}`);
+            }
+            for (const [ k, v ] of modsDiff(worn?.mods ?? {}, piece.mods ?? {})) {
+                out.push(`${SUBSTATS[k as keyof typeof SUBSTATS].name} ${v > 0 ? '+' : ''}${v}`);
+            }
+            return out;
+        } catch {
+            return [];
+        }
+    }
+
+    onVictory(enemyName: string) {
+        if (!this.hasStory()) {
+            return;
+        }
+        const k = this.state.kills;
+        if (!k.includes(enemyName)) {
+            k.push(enemyName);
+            k.length = Math.min(k.length, 300);
+        }
+    }
+
+    // ------------------------------------------------------------------------------ menus
+
+    root(): MenuNodeFactory {
+        return () => {
+            const s = this.state;
+            return {
+                title: 'INTERFACE & STORY',
+                items: [
+                    item(`QUEST TRACKER: ${s.tracker ? 'ON' : 'OFF'} (Y)`, () => this.trackerMenu()),
+                    item(`MINIMAP: ${s.minimap ? 'ON' : 'OFF'} (N)`, () => {
+                        s.minimap = !s.minimap;
+                        return undefined;
+                    }),
+                    item(`LOOT FILTER: ${LOOT_FILTERS[s.lootFilter]}`, () => {
+                        s.lootFilter = (s.lootFilter + 1) % LOOT_FILTERS.length;
+                        return undefined;
+                    }),
+                    item('CONTROLS & GAMEPAD', () => this.controlsMenu()),
+                    item('SAVE EXPORT & IMPORT', () => this.saveMenu()),
+                    item(`TUTORIAL TIPS: ${s.tutorial.includes('off') ? 'OFF' : 'ON'}`, () => this.tutorialMenu()),
+                    item(`STORIES & CHOICES (${alignmentName(s.alignment)})`.substring(0, 28), () => this.dialogueMenu()),
+                    item('CUTSCENES', () => () => ({
+                        title: 'CUTSCENES',
+                        items: CUTSCENES.map((c) => item(`${s.cutscenes.includes(c.id) ? ' ' : '?'}${c.title}`, () => {
+                            if (!s.cutscenes.includes(c.id)) {
+                                return info(undefined, 'Not yet seen.');
+                            }
+                            this.playCutscene(c);
+                            return 'close';
+                        })),
+                    })),
+                    item('APPEARANCE', () => this.appearanceMenu()),
+                    item('PHOTO MODE (O)', () => this.photoMenu()),
+                    item(`LORE CODEX ${this.loreCount()}/${LORE.length}`, () => this.loreMenu()),
+                    item(`LANGUAGE: ${LANGUAGES.find((l) => l.id === getUiLanguage())?.name ?? 'ENGLISH'}`, () => () => ({
+                        title: 'LANGUAGE',
+                        items: LANGUAGES.map((l) => item(l.name, () => {
+                            this.device.language = l.id;
+                            setUiLanguage(l.id);
+                            this.saveDevice();
+                            return info(undefined, l.id === 'en' ? 'Menus in English.' : 'Menus translated (story text stays in English).');
+                        })),
+                    })),
+                ],
+            };
+        };
+    }
+
+    private trackerMenu(): MenuNodeFactory {
+        return () => {
+            const s = this.state;
+            const log = this.game.quests.log;
+            return {
+                title: 'QUEST TRACKER',
+                items: [
+                    item(s.tracker ? 'HIDE TRACKER' : 'SHOW TRACKER', () => {
+                        s.tracker = !s.tracker;
+                        return undefined;
+                    }),
+                    ...log.active.map((p) => getQuest(p.id)).filter((q): q is QuestDef => !!q).map((q) => item(`${s.tracked.includes(q.id) ? '*' : ' '}PIN ${q.title}`.substring(0, 28), () => {
+                        s.tracked = s.tracked.includes(q.id) ? s.tracked.filter((x) => x !== q.id) : [ q.id, ...s.tracked ].slice(0, 3);
+                        return undefined;
+                    })),
+                ],
+            };
+        };
+    }
+
+    private controlsMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'CONTROLS',
+            items: [
+                ...CORE_CONTROLS.map((c) => item(`${pad(c.toUpperCase(), 8)} ${keyName(CORE_KEYCODE[c])}${this.device.remap[c] ? ` + ${keyName(this.device.remap[c] ?? 0)}` : ''}`, () => {
+                    this.listening = c;
+                    return info(undefined, `Press the key for ${c.toUpperCase()} now (it is added beside the default).`);
+                })),
+                item('RESET CORE KEYS', () => {
+                    this.device.remap = {};
+                    this.saveDevice();
+                    return info(undefined, 'Core keys reset.');
+                }),
+                item(`GAMEPAD: ${this.device.gamepad ? 'ON' : 'OFF'}`, () => {
+                    this.device.gamepad = !this.device.gamepad;
+                    this.saveDevice();
+                    return info(undefined, 'Gamepad: D-pad or left stick moves, A confirms, B cancels, START or Y opens the menu.');
+                }),
+                item('FIELD HOTKEYS (K)', () => info('HOTKEYS', 'Field hotkeys are rebound on the CONTROLS screen (K).', 'New: N minimap, Y quest tracker, O photo mode.',
+                    'In battle: 1-8 skill bar, Q weapon swap, F shapeshift.')),
+            ],
+        });
+    }
+
+    private saveMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'SAVE EXPORT & IMPORT',
+            items: [
+                item('EXPORT THIS SAVE', () => {
+                    this.game.saveAdventureLog();
+                    const id = this.game.currentSaveId();
+                    const log = loadAdventureLog(id);
+                    const code = encodeSave(JSON.stringify(log));
+                    openPanel({ title: 'SAVE CODE', lines: [ `${log.hero.name} LV${log.hero.level}. Copy this code to back up or move thy save.` ], code });
+                    try {
+                        const a = document.createElement('a');
+                        a.href = URL.createObjectURL(new Blob([ code ], { type: 'text/plain' }));
+                        a.download = `aelmoor-${log.hero.name}-lv${log.hero.level}.txt`;
+                        a.textContent = 'DOWNLOAD';
+                        a.style.cssText = 'color:#ffd860;display:block;margin-top:8px;';
+                        document.querySelector('[role=dialog]')?.appendChild(a);
+                    } catch {
+                        // no download in this browser
+                    }
+                    return 'close';
+                }),
+                item('IMPORT A SAVE CODE', () => {
+                    openPanel({ title: 'IMPORT SAVE', lines: [ 'Paste a save code. It goes into a free save slot.' ], input: { label: 'Code:', multiline: true, submit: 'IMPORT', onSubmit: (text) => {
+                        const r = decodeSave(text);
+                        if (!r.ok) {
+                            openPanel({ title: 'IMPORT FAILED', lines: [ r.error ] });
+                            return;
+                        }
+                        const free = getSaveSlots(5).findIndex((x) => !x);
+                        if (free < 0) {
+                            openPanel({ title: 'IMPORT FAILED', lines: [ 'All five slots are full. Delete one from the title screen.' ] });
+                            return;
+                        }
+                        const log = { ...r.save, id: crypto.randomUUID(), slot: free + 1 } as unknown as AdventureLog;
+                        saveAdventureLog(log);
+                        openPanel({ title: 'IMPORTED', lines: [ `${log.hero.name} is in slot ${free + 1}. Load it from the title screen.` ] });
+                    } } });
+                    return 'close';
+                }),
+            ],
+        });
+    }
+
+    private tutorialMenu(): MenuNodeFactory {
+        return () => {
+            const s = this.state;
+            return {
+                title: 'TUTORIAL',
+                items: [
+                    item(s.tutorial.includes('off') ? 'TURN TIPS ON' : 'TURN TIPS OFF', () => {
+                        s.tutorial = s.tutorial.includes('off') ? s.tutorial.filter((x) => x !== 'off') : [ ...s.tutorial, 'off' ];
+                        return undefined;
+                    }),
+                    item('REPLAY ALL TIPS', () => {
+                        s.tutorial = [];
+                        return info(undefined, 'Tips will show again as thou playest.');
+                    }),
+                    ...TUTORIAL.map((t) => item(`${s.tutorial.includes(t.id) ? '*' : ' '}${t.title}`, () => info(t.title, t.text))),
+                ],
+            };
+        };
+    }
+
+    private dialogueMenu(): MenuNodeFactory {
+        return () => {
+            const s = this.state;
+            return {
+                title: `ALIGNMENT ${s.alignment > 0 ? '+' : ''}${s.alignment}`,
+                items: [
+                    ...DIALOGUES.map((d) => item(`${s.dialogues.includes(d.id) ? '*' : ' '}${pad(d.title, 20)} LV${d.minLevel}`, () => {
+                        if (s.dialogues.includes(d.id)) {
+                            return info(d.title, 'That story is told. Thy choice stands.');
+                        }
+                        if (this.game.hero.level < d.minLevel) {
+                            return info(undefined, `This tale finds thee at level ${d.minLevel}.`);
+                        }
+                        return () => ({
+                            title: d.title,
+                            items: [
+                                item(`${d.speaker.toUpperCase()}...`.substring(0, 28), () => info(d.speaker.toUpperCase(), ...d.lines)),
+                                ...d.choices.map((c) => item(c.label, () => {
+                                    if (c.gold && c.gold < 0 && this.game.party.gold < -c.gold) {
+                                        return info(undefined, `That needs ${-c.gold} gold.`);
+                                    }
+                                    s.dialogues.push(d.id);
+                                    s.alignment += c.alignment;
+                                    const lines = [ c.outcome ];
+                                    if (c.gold) {
+                                        if (c.gold > 0) {
+                                            this.game.ext.addGold(this.game.party, c.gold);
+                                        } else {
+                                            this.game.party.gold += c.gold;
+                                        }
+                                        lines.push(`${c.gold > 0 ? '+' : ''}${c.gold} gold.`);
+                                    }
+                                    if (c.xp) {
+                                        lines.push(...this.game.ext.gainExperience(this.game.hero, c.xp));
+                                    }
+                                    if (c.flag && !this.game.story.flags.includes(c.flag)) {
+                                        this.game.story.flags.push(c.flag);
+                                    }
+                                    lines.push(`Alignment: ${alignmentName(s.alignment)} (${s.alignment > 0 ? '+' : ''}${s.alignment}).`);
+                                    playSfx(this.game, 'questComplete');
+                                    return info(d.title, ...lines);
+                                })),
+                            ],
+                        });
+                    })),
+                    item('ABOUT', () => info('STORIES & CHOICES', 'Tales find thee as thou growest. Each choice moves thy alignment.',
+                        'GOOD heals better; a PARAGON OF LIGHT gains radiant power. SHADOWED and HEART OF DUSK gain necrotic power and life-steal.')),
+                ],
+            };
+        };
+    }
+
+    private appearanceMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'APPEARANCE',
+            items: [
+                item(`LOOK ${this.game.heroLook + 1}/${HERO_LOOKS}`, () => {
+                    this.game.heroLook = (this.game.heroLook + 1) % HERO_LOOKS;
+                    return undefined;
+                }),
+                item(`AURA: ${AURAS.find((a) => a.id === this.state.aura)?.name ?? 'NONE'}`, () => {
+                    const i = AURAS.findIndex((a) => a.id === this.state.aura);
+                    this.state.aura = AURAS[(i + 1) % AURAS.length].id;
+                    return undefined;
+                }),
+                item('RENAME HERO', () => {
+                    openPanel({ title: 'RENAME', lines: [ 'Up to 8 letters.' ], input: { label: 'Name:', submit: 'RENAME', onSubmit: (text) => {
+                        const name = text.replace(/[^A-Za-z]/g, '').substring(0, 8);
+                        if (name) {
+                            this.game.hero.name = name.charAt(0).toUpperCase() + name.substring(1).toLowerCase();
+                        }
+                        closePanel();
+                    } } });
+                    return 'close';
+                }),
+                item('WARDROBE & DYES', () => this.game.heroSystems.wardrobeRoot()),
+            ],
+        });
+    }
+
+    private photoMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'PHOTO MODE',
+            items: [
+                item(this.photo ? 'LEAVE PHOTO MODE' : 'ENTER PHOTO MODE', () => {
+                    this.togglePhoto();
+                    return 'close';
+                }),
+                item(`FILTER: ${PHOTO_FILTERS[this.photoFilter].name}`, () => {
+                    this.photoFilter = (this.photoFilter + 1) % PHOTO_FILTERS.length;
+                    this.applyPhotoFilter();
+                    return undefined;
+                }),
+                item('CAPTURE SCREENSHOT', () => {
+                    try {
+                        const canvas = this.game.canvas;
+                        const shot = document.createElement('canvas');
+                        shot.width = canvas.width;
+                        shot.height = canvas.height;
+                        const ctx = shot.getContext('2d');
+                        if (ctx) {
+                            ctx.filter = PHOTO_FILTERS[this.photoFilter].css || 'none';
+                            ctx.drawImage(canvas, 0, 0);
+                        }
+                        const a = document.createElement('a');
+                        a.href = shot.toDataURL('image/png');
+                        a.download = `aelmoor-${Date.now()}.png`;
+                        a.click();
+                        return info(undefined, 'Screenshot saved.');
+                    } catch {
+                        return info(undefined, 'This browser cannot save screenshots.');
+                    }
+                }),
+            ],
+        });
+    }
+
+    private loreWorld() {
+        return { level: this.game.hero.level, visited: this.game.ext.save.zonesVisited, kills: this.state.kills, flags: this.game.story.flags };
+    }
+
+    private loreCount(): number {
+        const w = this.loreWorld();
+        return LORE.filter((e) => loreUnlocked(e, w)).length;
+    }
+
+    private loreMenu(): MenuNodeFactory {
+        return () => {
+            const w = this.loreWorld();
+            const cats = [ ...new Set(LORE.map((e) => e.category)) ];
+            return {
+                title: 'LORE CODEX',
+                items: cats.map((cat) => {
+                    const entries = LORE.filter((e) => e.category === cat);
+                    const open = entries.filter((e) => loreUnlocked(e, w));
+                    return item(`${pad(cat, 10)} ${open.length}/${entries.length}`, () => () => ({
+                        title: cat,
+                        items: entries.map((e) => loreUnlocked(e, w) ? item(e.title, () => info(e.title, e.text)) : item('? ? ?', () => info(undefined, hintFor(e.unlock)), 'blue')),
+                    }));
+                }),
+            };
+        };
+    }
+
+    regionName(id: string): string {
+        return getRegion(id)?.name ?? id;
+    }
+}
+
+const hintFor = (unlock: string): string => {
+    const [ kind, arg ] = unlock.split(':');
+    return kind === 'level' ? `Unlocks at level ${arg}.` : kind === 'visit' ? 'Explore more of the world.' : kind === 'kill' ? 'Defeat a certain creature.' : 'A choice or deed unlocks this.';
+};
+
+/** Black silhouettes for cutscene shots. */
+const paintSilhouette = (ctx: CanvasRenderingContext2D, scene: string) => {
+    ctx.beginPath();
+    switch (scene) {
+        case 'castle':
+            ctx.rect(200, 220, 240, 140);
+            [ 200, 260, 320, 380, 420 ].forEach((x) => {
+                ctx.rect(x, 200, 20, 20);
+            });
+            ctx.rect(300, 140, 40, 80);
+            break;
+        case 'tower':
+            ctx.moveTo(290, 360);
+            ctx.lineTo(305, 80);
+            ctx.lineTo(320, 50);
+            ctx.lineTo(335, 80);
+            ctx.lineTo(350, 360);
+            break;
+        case 'fire':
+            ctx.ellipse(320, 300, 30, 60, 0, 0, Math.PI * 2);
+            ctx.rect(0, 330, 640, 30);
+            break;
+        case 'sea':
+            for (let x = 0; x <= 640; x += 40) {
+                ctx.ellipse(x, 330, 30, 10, 0, 0, Math.PI * 2);
+            }
+            ctx.rect(0, 330, 640, 30);
+            break;
+        case 'stars':
+            ctx.ellipse(320, 200, 140, 26, 0, 0, Math.PI * 2);
+            ctx.rect(260, 100, 120, 100);
+            break;
+        default:
+            ctx.moveTo(0, 360);
+            ctx.quadraticCurveTo(160, 240, 320, 300);
+            ctx.quadraticCurveTo(480, 230, 640, 290);
+            ctx.lineTo(640, 360);
+    }
+    ctx.fill();
+};

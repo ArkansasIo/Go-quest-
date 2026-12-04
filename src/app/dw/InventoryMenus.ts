@@ -118,7 +118,7 @@ export class InventoryMenus {
         return () => ({
             title: this.gearName(g).substring(0, 22),
             items: [
-                item('DETAILS', () => info(this.gearName(g), ...this.gearLines(g))),
+                item('DETAILS', () => info(this.gearName(g), ...this.gearLines(g), ...this.game.ui.compareLines(g))),
                 item('EQUIP', () => {
                     if (!this.game.armory.includes(g)) {
                         return info(undefined, 'That piece is gone.');

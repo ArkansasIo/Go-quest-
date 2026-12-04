@@ -135,6 +135,9 @@ export class ExtMenus {
                     items: [ item('MATERIAL CODEX', () => this.game.materials.root()), ...this.workshopMenus.craftingRoot()().items,
                         item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
+                item('ENDGAME & WORLD', () => this.game.endgame.root()),
+                item('SOCIAL & ECONOMY', () => this.game.social.root()),
+                item('INTERFACE & STORY', () => this.game.ui.root()),
                 item(`MULTIPLAYER${this.game.multiplayer.connected ? ` (${this.game.multiplayer.peerList().length})` : ''}`, () => this.game.multiplayer.root()),
                 item('DAILY REWARDS & RANKS', () => () => ({
                     title: 'DAILY & RANKINGS',
@@ -401,6 +404,7 @@ export class ExtMenus {
                 item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
                 item('WEAPON MASTERY', () => this.tradeMenus.masteryRoot()),
                 item(`SPELL SCHOOLS ${this.game.spellSchools.book.attuned.length}/3`, () => this.game.spellSchools.root()),
+                item('COMBAT & PROGRESS', () => this.game.combatPlus.root()),
                 item('TALENTS', () => this.game.heroSystems.talentsRoot()),
                 item('PETS', () => this.game.heroSystems.petsRoot()),
                 item('WARDROBE & DYES', () => this.game.heroSystems.wardrobeRoot()),

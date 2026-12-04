@@ -60,6 +60,12 @@ What's in the game, and how the world and content are generated, is described in
 * Real multiplayer with no server: connect to friends by swapping invite codes (WebRTC), see
   each other on the map, chat, emote, party up in battles, send gifts and duel
   ([docs](docs/MULTIPLAYER.md))
+* The full MMO/ARPG backlog: skill bar, weapon swap, paragon board, aspects, keystone dungeons,
+  a raid with lockouts, the weekly vault, battlegrounds, holidays, world quests, flight paths,
+  shapeshifting, a P2P trade window, co-op battles, chat channels, war mode, an auction house,
+  guild sieges, pet battles, follower missions, a quest tracker and minimap, gamepad support,
+  save codes, cutscenes, moral choices, photo mode, a lore codex and menus in five languages
+  ([docs](docs/BACKLOG_SYSTEMS.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace

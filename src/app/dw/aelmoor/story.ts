@@ -100,6 +100,14 @@ export interface StoryState {
     spellbook?: Spellbook;
     /** Talents, pets, wardrobe, gear loadouts and the login calendar. */
     heroSystems?: HeroSystemsState;
+    /** Skill bar, weapon swap, paragon board, aspects, traits, world tier, loadouts, elixirs, hardcore. */
+    combatPlus?: import('../CombatPlus').CombatPlusState;
+    /** Keystones, raid lockouts, vault, Bloodtide, gauntlet, strongholds, PvP, holidays, world quests, flights, forms. */
+    endgame?: import('../Endgame').EndgameState;
+    /** War mode, auctions, sieges, specs and orders, expeditions, mercs, pet battles, followers. */
+    social?: import('../Social').SocialState;
+    /** Quest tracker, minimap, loot filter, tutorial, stories and choices, cutscenes, aura, lore kills. */
+    ui?: import('../UiSystems').UiState;
 }
 
 export interface WorkshopState {

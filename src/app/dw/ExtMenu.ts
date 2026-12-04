@@ -1,3 +1,4 @@
+import { tr } from './aelmoor/interfaceKit';
 import { playSfx } from './AudioDirector';
 import { cueFor } from './aelmoor/soundtrack';
 import { ChoiceBubble } from './ChoiceBubble';
@@ -102,7 +103,7 @@ export class ExtMenu {
             return Math.min(full, Math.max(tileSize * 5, chars * game.stringWidth('M') + 4 * tileSize / 2));
         };
         const railW = this.stack[0]?.bubble ? this.stack[0].bubble.w : widthFor(this.stack[0] ? this.stack[0].factory().items.map((i) => i.label) : [], 'ADVENTURER');
-        const w = widthFor(items.map((i) => i.label), node.title);
+        const w = widthFor(items.map((i) => tr(i.label)), tr(node.title));
         let x: number;
         if (depth === 0) {
             x = tileSize / 2;
@@ -113,7 +114,7 @@ export class ExtMenu {
         }
         const h = Math.min(game.getHeight() - y - tileSize / 2, (items.length + 2) * 18 * game.scale);
         const bubble = new ChoiceBubble<MenuItem>(game, x, y, w, h, items,
-            (item) => item.color ? `\\c{${item.color}}${item.label}\\c` : item.label, true, node.title);
+            (item) => item.color ? `\\c{${item.color}}${tr(item.label)}\\c` : tr(item.label), true, tr(node.title));
         bubble.setSelectedIndex(entry.selected); // Restore the previous selection
         entry.bubble = bubble;
     }
