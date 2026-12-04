@@ -2,6 +2,27 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.9.0
+
+Every item of the feature backlog is in the game (docs/BACKLOG_SYSTEMS.md):
+
+* **Combat & progress:** an 8-slot skill bar (keys 1-8) whose skills rank up with use; weapon
+  swap (Q); a paragon board with glyphs; legendary aspects; item traits; six difficulty tiers;
+  talent loadouts; class mechanics for all 29 jobs; elixirs and incense; floating damage
+  numbers and a combat log; hardcore mode.
+* **Endgame & world:** keystone dungeons with weekly affixes and a timer; a five-boss raid on
+  four difficulties with weekly lockouts; the weekly vault; the Bloodtide; the Gauntlet;
+  shrines; strongholds; battlegrounds with honor and rating; weather that affects combat;
+  seven holidays; daily world quests; a flight master; shapeshift forms (F in battle).
+* **Social & economy:** a trade window, co-op battles, chat channels and whispers, war mode, a
+  group finder and auction listings, all over the multiplayer link; plus guild sieges,
+  profession specializations and crafting orders, pet expeditions, mercenaries with rapport,
+  account-wide progress, pet battles and follower missions.
+* **Interface & story:** a quest tracker with objective arrows; a minimap; item compare and a
+  loot filter; extra core keys and gamepad support; save export and import; a tutorial;
+  moral choices with alignment; cutscenes; an appearance editor with auras; photo mode; a lore
+  codex; menus in five languages.
+
 ## 1.8.0
 
 * **Real multiplayer, no server:** connect browser to browser by swapping an INVITE code and a

@@ -56,6 +56,7 @@ import { SpellSchools } from './SpellSchools';
 import { CombatPlus } from './CombatPlus';
 import { Endgame } from './Endgame';
 import { Social } from './Social';
+import { UiSystems } from './UiSystems';
 import { HeroSystems } from './HeroSystems';
 import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
@@ -157,6 +158,7 @@ export class DwGame extends Game {
     readonly combatPlus: CombatPlus;
     readonly endgame: Endgame;
     readonly social: Social;
+    readonly ui: UiSystems;
     /** Real multiplayer over direct links (no server). */
     readonly multiplayer: Multiplayer;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
@@ -196,6 +198,7 @@ export class DwGame extends Game {
         this.combatPlus = new CombatPlus(this);
         this.endgame = new Endgame(this);
         this.social = new Social(this);
+        this.ui = new UiSystems(this);
         this.ext.externalMods = () => this.externalMods();
     }
 
@@ -1217,7 +1220,7 @@ export class DwGame extends Game {
     /** Passive modifiers from the systems that live outside Extended. */
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
-        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social));
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui));
     }
 
     saveAdventureLog() {
@@ -1486,6 +1489,11 @@ export class DwGame extends Game {
     /** Overwrites a slot: deletes the quest saved there. */
     clearSlot(id: string) {
         deleteAdventureLog(id);
+    }
+
+    /** Id of the quest being played. */
+    currentSaveId(): string {
+        return this.adventureLog.id;
     }
 
     /** Hardcore death: deletes the quest being played. */

@@ -106,6 +106,8 @@ export interface StoryState {
     endgame?: import('../Endgame').EndgameState;
     /** War mode, auctions, sieges, specs and orders, expeditions, mercs, pet battles, followers. */
     social?: import('../Social').SocialState;
+    /** Quest tracker, minimap, loot filter, tutorial, stories and choices, cutscenes, aura, lore kills. */
+    ui?: import('../UiSystems').UiState;
 }
 
 export interface WorkshopState {

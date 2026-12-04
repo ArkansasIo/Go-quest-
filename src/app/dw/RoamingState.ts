@@ -175,11 +175,16 @@ export class RoamingState extends BaseState {
 
         this.handleDefaultKeys();
         const shift = game.inputManager.shift();
+        if (typeof game.ui === 'object' && (game.story as unknown)) {
+            game.ui.tick(delta);
+        }
         if (shift && game.inputManager.isKeyDown(Keys.KEY_R, true)) { // debug: fight now
             game.startRandomEncounter();
             return;
         } else if (shift && game.inputManager.isKeyDown(Keys.KEY_O, true)) { // debug: skip the night
             this.setSubstate('OVERNIGHT');
+        } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && typeof game.ui === 'object' && game.ui.fieldKeys()) {
+            return;
         } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && this.handleHotkeys()) {
             return;
         }
@@ -1317,6 +1322,9 @@ export class RoamingState extends BaseState {
             this.game.multiplayer.tick(typeof performance === 'undefined' ? 0 : performance.now());
             this.game.multiplayer.render(ctx);
         }
+        if (typeof this.game.ui === 'object') {
+            this.game.ui.renderAura(ctx);
+        }
         this.game.hero.render(ctx);
 
         this.game.getMap().npcs.forEach((npc: Npc) => {
@@ -1331,6 +1339,9 @@ export class RoamingState extends BaseState {
         }
 
         this.renderSkyAndWeather(ctx);
+        if (typeof this.game.ui === 'object' && this.substate === 'ROAMING') {
+            this.game.ui.renderHud(ctx);
+        }
 
         if (this.substate !== 'ROAMING') {
             this.commandBubble.paint(ctx);

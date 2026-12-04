@@ -871,9 +871,10 @@ Thy gold increases by ${result.gold}.`;
             const rarityBonus = (o.archBoss || o.riftGuardian ? 2.5 : o.zoneBoss || o.pageId ? 1.5 : 1) + mf + (o.paragon ? Math.log2(o.paragon) : 0);
             for (let i = 0; i < (o.loot.count ?? 1); i++) {
                 const gear = rollLoot(eq, this.rng, o.loot.level, o.loot.setBias ?? 0, o.loot.set);
-                const name = gear ? game.grantGear(gear.key, rollRarity(this.rng, rarityBonus)) : undefined;
-                if (name) {
-                    lines.push(`Thou foundest ${name}!`);
+                const rarity = rollRarity(this.rng, rarityBonus);
+                const line = gear ? typeof game.ui === 'object' ? game.ui.lootDrop(gear.key, rarity) : game.grantGear(gear.key, rarity) && `Thou foundest ${gear.key}!` : undefined;
+                if (line) {
+                    lines.push(line);
                 }
             }
         }
@@ -889,6 +890,9 @@ Thy gold increases by ${result.gold}.`;
         }
         if (typeof game.combatPlus === 'object') {
             lines.push(...game.combatPlus.onVictory());
+        }
+        if (typeof game.ui === 'object') {
+            game.ui.onVictory(this.enemyName);
         }
         if (typeof game.social === 'object') {
             const so = game.social.onVictory(o);
@@ -1240,6 +1244,9 @@ Thy gold increases by ${result.gold}.`;
         this.commandExecuting = false;
         if (typeof this.game.social === 'object' && typeof this.game.multiplayer === 'object') {
             this.game.social.onBattleStart(this.enemyName, this.options);
+        }
+        if (typeof this.game.ui === 'object') {
+            this.game.ui.showTip('battle');
         }
         const conversation: Conversation = new Conversation(this.game);
         let intro = `A ${this.enemy.name} draws near!`;
@@ -1783,6 +1790,9 @@ Thy gold increases by ${result.gold}.`;
 
         const game: DwGame = this.game;
 
+        if (typeof game.ui === 'object') {
+            game.ui.pollGamepad();
+        }
         if (this.enemy) {
             this.applyCoopDamage();
             this.trackDamage();
