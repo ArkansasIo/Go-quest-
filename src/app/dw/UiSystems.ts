@@ -13,7 +13,7 @@ import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
 import { currentMainQuests, getQuest, QuestDef } from './aelmoor/quests';
 import { sellPrice } from './aelmoor/vendors';
 import { rarityName } from './aelmoor/rarity';
-import { AdventureLog, getSaveSlots, loadAdventureLog, saveAdventureLog } from './AdventureLog';
+import { AdventureLog, getSaveSlots, saveAdventureLog } from './AdventureLog';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { keyCodeFromCode } from './aelmoor/keybinds';
 import { controllers } from './input/Controllers';
