@@ -2,6 +2,15 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.6.0
+
+* **90 spell schools** in 9 classes (Elemental, Divine, Shadow, Nature, Arcane, Mind, Blood,
+  Celestial, Primal). Each school has an element, a primary stat, two substats and three
+  spells (NOVICE, ADEPT, MASTER): 270 spells across 5 types (damage, healing, enhance, curse,
+  control) and 22 subtypes.
+* Attune up to three schools; their spells join the battle SPELL menu and cost MP. Casting
+  levels a school from 1 to 30, unlocks its higher ranks, and grants its substats for good.
+
 ## 1.5.0
 
 * **SKYREACH, the floating fortress:** an island castle drifting over the heart of Aelmoor,

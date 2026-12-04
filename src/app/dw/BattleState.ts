@@ -19,6 +19,7 @@ import { StatMods, addMods, capMods } from './systems/stats';
 import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
 import { battleTrack, cueFor, isTownMusic } from './aelmoor/soundtrack';
 import { BossKind, CRUSH_GUARDED, EncounterState, absorbWithBarrier, createEncounter, drainHeal, encounterStatus, encounterTurn, interruptCharge } from './aelmoor/encounters';
+import { ELEMENT_SUBSTAT, SchoolSpell, getSchool } from './aelmoor/spellSchools';
 import { companionAssist, getCompanion } from './systems/companions';
 import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
@@ -133,7 +134,9 @@ export class BattleState extends BaseState {
     private pendingEnemyResult?: EnemyAiResult;
     private relentlessUsed = false;
     private skillBubble?: ChoiceBubble<AbilityChoice>;
-    private spellBubble?: ChoiceBubble<Spell>;
+    private spellBubble?: ChoiceBubble<Spell | SchoolSpell>;
+    /** Picks between the classic spells and each attuned school. */
+    private spellGroupBubble?: ChoiceBubble<string>;
     private nextInstanceFight?: { enemy: string; bossId?: string };
     private nextFight?: { enemy: string; options: BattleOptions };
     private deathSaveUsed = false;
@@ -1213,6 +1216,7 @@ Thy gold increases by ${result.gold}.`;
             }
             this.skillBubble?.paint(ctx);
             this.spellBubble?.paint(ctx);
+            this.spellGroupBubble?.paint(ctx);
             this.paintCombatHud(ctx, y);
 
         } else if (this.enemiesDead) {
@@ -1313,13 +1317,101 @@ Thy gold increases by ${result.gold}.`;
     spell() {
         const hero = this.game.hero;
         const spells = hero.spells.filter((sp) => sp.battle !== false);
-        if (!spells.length) {
+        const school = typeof this.game.spellSchools?.castable === 'function' ? this.game.spellSchools.castable() : [];
+        if (!spells.length && !school.length) {
             this.textBubble.addToConversation({ text: 'Thou hast not learned any battle spells. Command?' });
             return;
         }
+        const groups = [ ...spells.length ? [ 'CLASSIC' ] : [], ...new Set(school.map((sp) => sp.school)) ];
+        if (groups.length === 1) {
+            this.openSpellGroup(groups[0]);
+            return;
+        }
         const tileSize = this.game.getTileSize();
-        this.spellBubble = new ChoiceBubble<Spell>(this.game, tileSize * 6, tileSize, tileSize * 10,
-            (spells.length + 2) * 18 * this.game.scale, spells, (sp) => `${sp.name} ${sp.cost}MP`, true, 'SPELL');
+        this.spellGroupBubble = new ChoiceBubble<string>(this.game, tileSize * 6, tileSize, tileSize * 10,
+            (groups.length + 2) * 18 * this.game.scale, groups, (g) => g === 'CLASSIC' ? 'CLASSIC SPELLS' : getSchool(g)?.name ?? g, true, 'SPELL');
+    }
+
+    /** The spells of one group: the classic spells or one attuned school. */
+    private openSpellGroup(group: string) {
+        const list: (Spell | SchoolSpell)[] = group === 'CLASSIC' ? this.game.hero.spells.filter((sp) => sp.battle !== false) :
+            this.game.spellSchools.castable().filter((sp) => sp.school === group);
+        const tileSize = this.game.getTileSize();
+        this.spellBubble = new ChoiceBubble<Spell | SchoolSpell>(this.game, tileSize * 3, tileSize, tileSize * 13,
+            (list.length + 2) * 18 * this.game.scale, list, (sp) => `${sp.name} ${sp.cost}MP`, true, group === 'CLASSIC' ? 'SPELL' : getSchool(group)?.name);
+    }
+
+    /** Casts a spell from an attuned school. */
+    private castSchoolSpell(sp: SchoolSpell) {
+        const hero = this.game.hero;
+        const school = getSchool(sp.school);
+        if (!school) {
+            return;
+        }
+        if (hero.mp < sp.cost) {
+            this.textBubble.addToConversation({ text: 'Thy MP is too low. Command?' });
+            return;
+        }
+        if (this.heroEffects.has('silenced')) {
+            this.textBubble.addToConversation({ text: 'Thou art silenced! Command?' });
+            return;
+        }
+        this.commandExecuting = true;
+        hero.mp -= sp.cost;
+        const e = sp.effect;
+        const lines = [ `${hero.name} casts ${sp.name}!` ];
+        let dead = false;
+        if (e.damage) {
+            const mods = this.heroMods();
+            const elemBonus = (mods[ELEMENT_SUBSTAT[school.element]] ?? 0) + (ELEMENT_SUBSTAT[school.element] === 'dmg' ? 0 : (mods.dmg ?? 0) / 2);
+            let dmg = this.game.spellSchools.power(school) * e.damage * (0.9 + this.rng() * 0.2) * (1 + elemBonus / 100);
+            dmg *= 1 + this.enemyEffects.getTakenPct() / 100;
+            if (this.rng() * 100 < (mods.crit ?? 0)) {
+                dmg *= 1.5 + (mods.critdmg ?? 0) / 100;
+                lines.push('A critical spell!');
+            }
+            const damage = Math.max(1, Math.round(dmg));
+            this.enemyEffects.absorbDamage(damage);
+            this.addFury(damage, 0);
+            dead = this.damageEnemy(damage);
+            lines.push(`The ${this.enemy.name} takes ${damage} ${school.element.toLowerCase()} damage.`);
+        }
+        if (e.healPct) {
+            const amount = Math.max(1, Math.round(hero.maxHp * e.healPct / 100 * (1 + (this.heroMods().heal ?? 0) / 100)));
+            const before = hero.hp;
+            hero.incHp(amount);
+            lines.push(`Thou recoverest ${hero.hp - before} HP.`);
+        }
+        if (e.cleanse) {
+            const removed = this.heroEffects.list().filter((x) => EFFECTS[x.id]?.kind !== 'buff');
+            removed.forEach((x) => {
+                this.heroEffects.remove(x.id);
+            });
+            lines.push(removed.length ? 'Thy afflictions are washed away.' : 'Thou feelest clean.');
+        }
+        if (e.self) {
+            this.heroEffects.apply(e.self.id, e.self.turns, { pool: e.self.pool ? Math.round(e.self.pool * (1 + hero.level / 30)) : undefined });
+            lines.push(`Thou art ${EFFECTS[e.self.id]?.name.toLowerCase() ?? 'empowered'}.`);
+        }
+        if (e.foe && !dead) {
+            const resisted = (!!this.boss || this.isBossFight()) && this.rng() < 0.4 && !!EFFECTS[e.foe.id]?.loseTurn;
+            if (resisted) {
+                lines.push(`The ${this.enemy.name} resists!`);
+            } else {
+                this.enemyEffects.apply(e.foe.id, e.foe.turns, { stacks: e.foe.stacks, bonus: Math.floor(hero.level / 3) });
+                lines.push(`The ${this.enemy.name} is ${EFFECTS[e.foe.id]?.name.toLowerCase() ?? 'afflicted'}.`);
+            }
+        }
+        const up = this.game.spellSchools.afterCast(sp);
+        if (up) {
+            lines.push(up);
+        }
+        this.textBubble.addToConversation({ text: lines.join('\n'), sound: e.damage ? 'castSpell' : e.healPct ? 'heal' : e.foe ? 'debuff' : 'buff' }, true);
+        if (dead) {
+            this.defeatedEnemy();
+            return;
+        }
+        this.afterHeroAction();
     }
 
     private resisted(kind: 'sleep' | 'stopSpell' | 'hurt'): boolean {
@@ -1430,7 +1522,7 @@ Thy gold increases by ${result.gold}.`;
         if (this.heroGauge < 100 || this.commandExecuting) {
             return;
         }
-        if (set.auto && !this.skillBubble && !this.spellBubble) {
+        if (set.auto && !this.skillBubble && !this.spellBubble && !this.spellGroupBubble) {
             this.heroGauge = 0;
             this.fight();
             return;
@@ -1488,12 +1580,26 @@ Thy gold increases by ${result.gold}.`;
             this.shakeXOffs = this.shakeMillisCount % 100 > 50 ? 4 : -4;
         }
 
+        if (this.spellGroupBubble) {
+            this.spellGroupBubble.update(delta);
+            if (this.spellGroupBubble.handleInput()) {
+                const group = this.spellGroupBubble.getSelectedItem();
+                delete this.spellGroupBubble;
+                if (group) {
+                    this.openSpellGroup(group);
+                }
+            }
+            return;
+        }
+
         if (this.spellBubble) {
             this.spellBubble.update(delta);
             if (this.spellBubble.handleInput()) {
                 const choice = this.spellBubble.getSelectedItem();
                 delete this.spellBubble;
-                if (choice) {
+                if (choice && 'school' in choice) {
+                    this.castSchoolSpell(choice);
+                } else if (choice) {
                     this.castSpell(choice);
                 }
             }

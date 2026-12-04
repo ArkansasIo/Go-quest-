@@ -52,6 +52,7 @@ import { WorldEvents } from './WorldEvents';
 import { Community } from './Community';
 import { Skyreach } from './Skyreach';
 import { MaterialCodex } from './MaterialCodex';
+import { SpellSchools } from './SpellSchools';
 import { AudioDirector, playSfx } from './AudioDirector';
 import { fieldTrack } from './aelmoor/soundtrack';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
@@ -144,6 +145,8 @@ export class DwGame extends Game {
     readonly skyreach: Skyreach;
     /** The 125 classed crafting materials. */
     readonly materials: MaterialCodex;
+    /** The 90 spell schools. */
+    readonly spellSchools: SpellSchools;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -175,7 +178,8 @@ export class DwGame extends Game {
         this.community = new Community(this);
         this.skyreach = new Skyreach(this);
         this.materials = new MaterialCodex(this);
-        this.ext.externalMods = () => this.community.mods();
+        this.spellSchools = new SpellSchools(this);
+        this.ext.externalMods = () => addMods(this.community.mods(), typeof this.spellSchools === 'object' ? this.spellSchools.mods() : {});
     }
 
     /**
@@ -1188,7 +1192,7 @@ export class DwGame extends Game {
         this.initHeroFromAdventureLog();
         this.initPartyFromAdventureLog();
         this.ext = new Extended(migrateExtSave(this.adventureLog.ext));
-        this.ext.externalMods = () => this.community.mods();
+        this.ext.externalMods = () => addMods(this.community.mods(), typeof this.spellSchools === 'object' ? this.spellSchools.mods() : {});
         this.ext.catchUpParagonStats(this.hero);
         this.ext.applyDerived(this.hero);
     }
