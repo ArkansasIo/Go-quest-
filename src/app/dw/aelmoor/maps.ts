@@ -325,16 +325,29 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
         const spot = { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) };
         const enemy = mobPool[i];
         const npcName = `zone_patrol_${i}`;
-        const flag = `zoneTrash:${activity.id}:${i}`;
         b.npcs.push({ name: npcName, type: def.bossType, row: spot.row, col: spot.col, wanders: false });
         talks[npcName] = (g) => guardianTalk(g, [ `A patrol of ${enemy} blocks the passage.`, 'The patrol attacks!' ], enemy, {
             name: `${activity.zoneId} Patrol`,
             groupContent: g.zoneInstancePartySize > 1,
             raid: activity.kind === 'raid',
-            flag,
+            flag: `zoneTrash:${activity.id}:${g.zoneInstanceStartedAt}:${i}`,
         });
-        npcConditions[npcName] = (g) => !hasFlag(g.story, flag);
+        npcConditions[npcName] = (g) => !!g.currentZoneEncounter() && !hasFlag(g.story, `zoneTrash:${activity.id}:${g.zoneInstanceStartedAt}:${i}`);
     }
+
+    // Wing caches provide a tangible reward for exploring each boss chamber.
+    activity.encounters.forEach((encounter, index) => {
+        const room = plan.rooms[Math.min(index + 1, plan.rooms.length - 1)];
+        const bossSpot = room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
+        const cache = freeNeighbour(b, bossSpot);
+        if (cache) {
+            const rng = seededRng(hashString(`zone-cache:${activity.id}:${index}`));
+            b.chests.push({
+                name: `wing_cache_${index}`, row: cache.row, col: cache.col,
+                contentType: 'gold', contents: goldFor(activity.recommendedLevel, rng),
+            });
+        }
+    });
 
     b.properties.logicFile = name;
     b.properties.music = dungeonTrack(def.theme);
