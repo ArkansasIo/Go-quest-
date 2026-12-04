@@ -80,6 +80,8 @@ export interface BattleOptions {
     riftGuardian?: boolean;
     /** An arena duel against a rival (id): losing is a yield, not a death. */
     arena?: string;
+    /** A spatial raid-wing encounter; enables raid boss mechanics and group scaling. */
+    raid?: boolean;
     /** Replaces the base monster's stats (world bosses and rift guardians borrow only the art). */
     baseStats?: { hp: number; str: number; agility: number; xp: number; gp: number };
     /** A zone boss (id) or a biome's arch-boss (biome id). */
@@ -261,7 +263,7 @@ export class BattleState extends BaseState {
         if (this.isBossFight() || options.zoneBoss || options.archBoss || options.riftGuardian) {
             const o = options;
             const kind: BossKind = o.finalBoss || o.finalForm ? 'final' : o.archBoss ? 'arch' :
-                o.instance && o.bossId && game.ext.save.activeRun?.instanceId.startsWith('raid') ? 'raid' : o.zoneBoss ? 'zone' : 'boss';
+                o.raid || o.instance && o.bossId && game.ext.save.activeRun?.instanceId.startsWith('raid') ? 'raid' : o.zoneBoss ? 'zone' : 'boss';
             this.encounter = createEncounter(this.enemy.name, kind);
         }
 
