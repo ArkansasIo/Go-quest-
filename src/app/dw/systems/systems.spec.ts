@@ -168,6 +168,18 @@ describe('discoveries', () => {
         expect(results[results.length - 1]?.id).toBe(EASTER_EGGS[0].id);
     });
 
+    it('recognizes a separate hidden developer-menu sequence without changing the public egg archive', () => {
+        const developerCode = {
+            id: 'developer_menu', name: 'DEVELOPER MENU', hint: 'A hidden sequence.',
+            sequence: [ 'U', 'D', 'L', 'R', 'U', 'D', 'L', 'R', 'B', 'B' ] as const,
+            reward: {},
+        };
+        const recognizer = new SequenceRecognizer([ developerCode ]);
+        const result = developerCode.sequence.map((key) => recognizer.push(key)).at(-1);
+        expect(result?.id).toBe('developer_menu');
+        expect(EASTER_EGGS).toHaveLength(4);
+    });
+
     it('grants a button secret only once', () => {
         const found: string[] = [];
         expect(discoverEgg(found, EASTER_EGGS[1])).toBeDefined();
