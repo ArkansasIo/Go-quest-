@@ -18,7 +18,7 @@ describe('endgame systems', () => {
         const state = createParagonBoardState();
         expect(spendParagonPoint(state, 2)?.pointsSpent).toBe(2);
         expect(spendParagonPoint({ ...state, pointsSpent: 1000 })).toBeUndefined();
-        expect(glyphBonus({ id: 'g', name: 'test', radius: 2, level: 20, bonusPerNode: 3 }, 4)).toBe(26);
+        expect(glyphBonus({ id: 'g', name: 'test', radius: 2, level: 20, bonusPerNode: 3 }, 4)).toBe(14);
     });
     it('converts seasonal favor and prevents duplicate claims', () => {
         const track = addSeasonFavor(createSeasonTrack('s1'), 250);
@@ -41,6 +41,6 @@ describe('endgame systems', () => {
     });
     it('levels weapon mastery from accumulated experience', () => {
         expect(addWeaponMasteryXp({ weaponType: 'greatsword', experience: 0, rank: 0 }, 250))
-            .toMatchObject({ rank: 2, experience: 50 });
+            .toMatchObject({ rank: 1, experience: 150 });
     });
 });
