@@ -3,12 +3,13 @@ import { seededRng } from '../systems/rng';
 import { spellsForLevel, spellsLearned } from '../Spell';
 import { getNpcSpriteRow, getNpcType } from '../NpcType';
 import worldJson from '../../../../public/res/world.json';
+import overworldJson from '../../../../public/res/maps/overworld.json';
 import equipmentJson from '../../../../public/res/equipment.json';
 import enemiesJson from '../../../../public/res/enemies.json';
 import territoriesJson from '../../../../public/res/enemyTerritories.json';
 import { ZONE_INSTANCES, startZoneActivity, zoneActivityMapName } from '../systems/zoneInstances';
 import { GATES, GATE_COUNTS, TOWER_FLOORS, parseGateMap, parseTowerMap, towerMapName } from './gates';
-import { MAP_PAD, allGeneratedMapNames, buildGeneratedMap, isGeneratedMap } from './maps';
+import { MAP_PAD, allGeneratedMapNames, buildGeneratedMap, exitPointFor, isGeneratedMap } from './maps';
 import { carveFloor, DUNGEON_THEMES } from './procgen';
 import {
     EquipmentTables, SCREEN_SLOTS, WEAPON_CLASS_LIST, equippedMods, findGear, rollLoot, setBonuses, shopStock,
@@ -67,6 +68,33 @@ describe('Aelmoor world data', () => {
 
     it('has the same 12 regions in the game and the generated world', () => {
         expect(world.regions.map((r) => r.id)).toEqual(REGIONS.map((r) => r.id));
+    });
+
+    it('returns players beside each zone entrance without landing on another warp', () => {
+        const map = overworldJson as unknown as { width: number; height: number; layers: { name: string; data?: number[]; objects?: { x: number; y: number; width: number; height: number; type: string }[] }[] };
+        const collision = map.layers.find((layer) => layer.name === 'collisionLayer')!.data!;
+        const warps = map.layers.find((layer) => layer.name === 'warpLayer')!.objects!;
+        const game = Object.assign(fakeGame(), {
+            maps: {
+                'overworld.json': {
+                    getLayerIfExists: (name: string) => name === 'collisionLayer'
+                        ? { getData: (row: number, col: number) => collision[row * map.width + col] }
+                        : name === 'warpLayer'
+                            ? { getObjectIntersecting: (x: number, y: number) => warps.find((warp) =>
+                                x < warp.x + warp.width && x + 16 > warp.x && y < warp.y + warp.height && y + 16 > warp.y) }
+                            : undefined,
+                },
+            },
+        }) as unknown as DwGame;
+
+        for (const zone of ZONE_INSTANCES) {
+            for (const activity of [ zone.dungeon, zone.raid ]) {
+                const exit = exitPointFor(game, zoneActivityMapName(activity.id));
+                expect(collision[exit.row * map.width + exit.col]).toBe(0);
+                expect(warps.some((warp) => exit.col * 16 < warp.x + warp.width && exit.col * 16 + 16 > warp.x &&
+                    exit.row * 16 < warp.y + warp.height && exit.row * 16 + 16 > warp.y)).toBe(false);
+            }
+        }
     });
 
     it('maps every zone dungeon and raid encounter to a shipped enemy asset', () => {
