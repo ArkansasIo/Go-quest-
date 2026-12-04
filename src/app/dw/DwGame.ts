@@ -54,6 +54,7 @@ import { Skyreach } from './Skyreach';
 import { MaterialCodex } from './MaterialCodex';
 import { SpellSchools } from './SpellSchools';
 import { HeroSystems } from './HeroSystems';
+import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
 import { fieldTrack } from './aelmoor/soundtrack';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
@@ -150,6 +151,8 @@ export class DwGame extends Game {
     readonly spellSchools: SpellSchools;
     /** Talents, pets, wardrobe, loadouts, daily rewards and leaderboards. */
     readonly heroSystems: HeroSystems;
+    /** Real multiplayer over direct links (no server). */
+    readonly multiplayer: Multiplayer;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
@@ -183,6 +186,7 @@ export class DwGame extends Game {
         this.materials = new MaterialCodex(this);
         this.spellSchools = new SpellSchools(this);
         this.heroSystems = new HeroSystems(this);
+        this.multiplayer = new Multiplayer(this);
         this.ext.externalMods = () => addMods(this.community.mods(), typeof this.spellSchools === 'object' ? this.spellSchools.mods() : {},
             typeof this.heroSystems === 'object' ? this.heroSystems.mods() : {});
     }

@@ -2,6 +2,13 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.8.0
+
+* **Real multiplayer, no server:** connect browser to browser by swapping an INVITE code and a
+  REPLY code (WebRTC), or open a local room across tabs. Up to four players.
+* See other players on the map with name tags and emotes; chat; party up so each other's
+  heroes fight beside you with their real stats; send gold; duel for arena rating.
+
 ## 1.7.0
 
 * **Talent trees:** Offense, Defense and Utility, 5 tiers of 3 talents with 3 ranks each;

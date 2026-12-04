@@ -686,6 +686,9 @@ Thy gold increases by ${result.gold}.`;
                 level: typeof game.currentZoneLevel === 'function' ? game.currentZoneLevel() : game.hero.level * 4,
             }));
         }
+        if (o.arena && typeof game.multiplayer?.onArenaEnd === 'function') {
+            game.multiplayer.onArenaEnd(o.arena, true);
+        }
         if (typeof game.heroSystems?.onVictory === 'function' && !o.arena) {
             lines.push(...game.heroSystems.onVictory(this.isBossFight() || !!o.zoneBoss || !!o.archBoss, this.enemy.xp));
         }
@@ -942,6 +945,9 @@ Thy gold increases by ${result.gold}.`;
             // arena duels end in a yield
             hero.hp = 1;
             lines.push('Thou yieldest the duel.', ...this.game.trading.arenaResult(false, this.options.arena));
+            if (typeof this.game.multiplayer?.onArenaEnd === 'function') {
+                this.game.multiplayer.onArenaEnd(this.options.arena, false);
+            }
             this.textBubble.addToConversation({ text: lines.join('\n') }, true);
             this.commandExecuting = false;
             this.enemiesDead = true;

@@ -57,6 +57,9 @@ What's in the game, and how the world and content are generated, is described in
 * Talent trees, 40 collectible pets that follow thee, a wardrobe with dyes and weapon looks,
   gear loadouts, a daily login calendar with streaks, and leaderboards
   ([docs](docs/RPG_FEATURES.md))
+* Real multiplayer with no server: connect to friends by swapping invite codes (WebRTC), see
+  each other on the map, chat, emote, party up in battles, send gifts and duel
+  ([docs](docs/MULTIPLAYER.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace

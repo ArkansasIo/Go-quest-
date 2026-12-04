@@ -1312,7 +1312,10 @@ export class RoamingState extends BaseState {
         }
         if ((this.game.story as unknown) && typeof this.game.groups === 'object') {
             this.partyTrail.track();
-            this.partyTrail.render(ctx, this.game.groups.party, this.game.heroSystems.activePetSprite());
+            // connected players are drawn live by the multiplayer layer, not as followers
+            this.partyTrail.render(ctx, this.game.groups.party.filter((m) => !m.id.startsWith('peer:')), this.game.heroSystems.activePetSprite());
+            this.game.multiplayer.tick(typeof performance === 'undefined' ? 0 : performance.now());
+            this.game.multiplayer.render(ctx);
         }
         this.game.hero.render(ctx);
 
