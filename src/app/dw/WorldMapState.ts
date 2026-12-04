@@ -8,6 +8,7 @@ import {
     AtlasContext, CATEGORY_LABEL, MapPoi, POI_CATEGORIES, PoiCategory, atlasPois, atlasTotals, poiDiscovered, poiDone, poiStatus,
 } from './aelmoor/atlas';
 import { powerRating, ratingColor, recommendedPower } from './aelmoor/power';
+import { AINCRAD_SKY_FORTRESS, getSkyFortressPosition } from './AincradSkyFortress';
 
 /** Map colours per biome, and for water / special tiles. */
 const BIOME_COLOR: Record<string, string> = {
@@ -60,6 +61,7 @@ export class WorldMapState extends BaseState {
     private ox = 0;
     private oy = 0;
     private time = 0;
+    private fortressElapsed = Date.now() % (AINCRAD_SKY_FORTRESS.routeDurationMs + AINCRAD_SKY_FORTRESS.dockingDurationMs);
     private selected = -1;
     private filter = 0;
     private readonly ctx: AtlasContext;
@@ -185,6 +187,7 @@ export class WorldMapState extends BaseState {
     override update(delta: number) {
         this.handleDefaultKeys();
         this.time += delta;
+        this.fortressElapsed += delta;
         const im: InputManager = this.game.inputManager;
         if (this.game.actionKeyPressed()) {
             this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length];
@@ -298,6 +301,39 @@ export class WorldMapState extends BaseState {
             ctx.drawImage(this.zoneCanvas, this.ox, this.oy);
         }
         this.drawLabels(ctx);
+        // The roaming 100-floor sky fortress is a persistent world landmark, independent of map filters.
+        const fortress = getSkyFortressPosition(this.fortressElapsed, this.regionCenters.map((p, i) => ({
+            row: p.row, col: p.col, name: p.name, zoneIndex: i,
+        })));
+        if (fortress) {
+            const fx = this.ox + fortress.col * s;
+            const fy = this.oy + fortress.row * s;
+            const pulse = 1 + Math.sin(this.time / 260) * 0.12;
+            ctx.save();
+            ctx.translate(fx, fy);
+            ctx.scale(pulse, pulse);
+            ctx.fillStyle = 'rgba(8,12,24,0.88)';
+            ctx.strokeStyle = '#f5d77a';
+            ctx.lineWidth = Math.max(2, s * 0.65);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, Math.max(7, s * 4.5), Math.max(4, s * 2.2), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#f5d77a';
+            ctx.fillRect(-s * 2.4, -s * 1.2, s * 4.8, s * 1.4);
+            ctx.fillRect(-s * 1.5, -s * 2.4, s * 3, s * 1.3);
+            ctx.fillRect(-s * 0.55, -s * 3.3, s * 1.1, s);
+            ctx.restore();
+            ctx.save();
+            ctx.font = `bold ${Math.max(8, 4 * s)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#090b12';
+            ctx.fillStyle = '#ffe7a0';
+            ctx.strokeText('AINCRAD SKY FORTRESS', fx, fy - s * 4.5);
+            ctx.fillText('AINCRAD SKY FORTRESS', fx, fy - s * 4.5);
+            ctx.restore();
+        }
         const shown = this.shown();
         shown.forEach((poi, i) => {
             if (i !== this.selected) {
