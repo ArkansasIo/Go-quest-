@@ -110,14 +110,15 @@ describe('Aelmoor world data', () => {
 
                 expect(conditions.zone_boss_0?.(game)).toBe(true);
                 expect(conditions.zone_boss_1?.(game)).toBe(false);
-                expect(conditions.zone_patrol_0?.(game)).toBe(true);
-
-                game.story.flags.push(`zoneTrash:${activity.id}:123:0`);
                 expect(conditions.zone_patrol_0?.(game)).toBe(false);
 
                 encounterIndex = 1;
                 expect(conditions.zone_boss_0?.(game)).toBe(false);
                 expect(conditions.zone_boss_1?.(game)).toBe(true);
+                expect(conditions.zone_patrol_0?.(game)).toBe(true);
+
+                game.story.flags.push(`zoneTrash:${activity.id}:123:0`);
+                expect(conditions.zone_patrol_0?.(game)).toBe(false);
             }
         }
     });
