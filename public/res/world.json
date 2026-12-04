@@ -1,1 +1,6405 @@
-{"width":200,"height":160,"regions":[{"id":"elderwood","name":"ELDERWOOD","biome":"forest","levels":[1,5],"act":1},{"id":"hollowmere","name":"HOLLOWMERE","biome":"swamp","levels":[3,8],"act":2},{"id":"thornwood","name":"THORNWOOD","biome":"forest","levels":[6,10],"act":3},{"id":"greypeak","name":"GREYPEAK PASS","biome":"mountain","levels":[8,12],"act":4},{"id":"sandspire","name":"SANDSPIRE","biome":"desert","levels":[10,14],"act":5},{"id":"saltreach","name":"SALTREACH COAST","biome":"coast","levels":[12,16],"act":6},{"id":"emberwaste","name":"EMBERWASTE","biome":"volcanic","levels":[14,18],"act":7},{"id":"frostmarch","name":"FROSTMARCH","biome":"tundra","levels":[16,20],"act":8},{"id":"verdantdeep","name":"VERDANT DEEP","biome":"jungle","levels":[18,22],"act":9},{"id":"ashenbarrows","name":"ASHEN BARROWS","biome":"blight","levels":[20,24],"act":10},{"id":"silverhaven","name":"SILVERHAVEN","biome":"crystal","levels":[22,26],"act":11},{"id":"duskmoor","name":"DUSKMOOR","biome":"dusk","levels":[25,30],"act":12}],"biomeByTile":{"26":"grassland","27":"forest","28":"hills","29":"mountain","32":"desert","33":"swamp","38":"grassland","39":"forest","40":"hills","41":"mountain","44":"desert","72":"tundra","73":"tundra","74":"tundra","75":"tundra","76":"tundra","77":"jungle","78":"jungle","79":"volcanic","80":"volcanic","81":"volcanic","82":"volcanic","83":"blight","84":"blight","85":"blight","86":"crystal","87":"coast","89":"forest","90":"badlands","91":"desert","92":"dusk","93":"dusk","106":"tundra","107":"grassland","109":"swamp","110":"swamp"},"landmarks":[{"name":"BRIARWICK","kind":"town","region":"thornwood","row":12,"col":4,"map":"garinham","zone":20},{"name":"GOBLIN WARREN","kind":"dungeon","region":"elderwood","row":22,"col":30,"map":"erdricksCave1","zone":9},{"name":"ELDERWOOD VILLAGE","kind":"town","region":"elderwood","row":51,"col":50,"map":"brecconary","zone":0},{"name":"LANTERNHOLD KEEP","kind":"keep","region":"elderwood","row":53,"col":45,"map":"tantegelCastle","zone":0},{"name":"KOLVANE OASIS","kind":"town","region":"sandspire","row":20,"col":106,"map":"kol","zone":30},{"name":"FENWICK","kind":"town","region":"hollowmere","row":92,"col":30,"map":"hollowmereTown","zone":12},{"name":"DROWNED SHRINE","kind":"dungeon","region":"hollowmere","row":104,"col":50,"map":"hollowmereDungeon1","zone":17},{"name":"BRIAR HOLLOW","kind":"dungeon","region":"thornwood","row":20,"col":18,"map":"thornwoodDungeon1","zone":23},{"name":"STONEKIN HOLD","kind":"town","region":"greypeak","row":37,"col":73,"map":"greypeakTown","zone":24},{"name":"STONEKIN DEEP","kind":"dungeon","region":"greypeak","row":20,"col":80,"map":"greypeakDungeon1","zone":29},{"name":"BONE CRYPT","kind":"dungeon","region":"sandspire","row":44,"col":112,"map":"sandspireDungeon1","zone":35},{"name":"SALTREACH PORT","kind":"town","region":"saltreach","row":96,"col":104,"map":"saltreachTown","zone":36},{"name":"WRECKERS' COVE","kind":"dungeon","region":"saltreach","row":90,"col":137,"map":"saltreachDungeon1","zone":39},{"name":"CINDERHOLD","kind":"town","region":"emberwaste","row":80,"col":160,"map":"emberwasteTown","zone":42},{"name":"MOLTEN FORGE","kind":"dungeon","region":"emberwaste","row":78,"col":186,"map":"emberwasteDungeon1","zone":48},{"name":"RIMEHOLLOW","kind":"town","region":"frostmarch","row":40,"col":150,"map":"frostmarchTown","zone":51},{"name":"RIME PALACE","kind":"dungeon","region":"frostmarch","row":14,"col":176,"map":"frostmarchDungeon1","zone":60},{"name":"TANGLEROOT","kind":"town","region":"verdantdeep","row":124,"col":121,"map":"verdantdeepTown","zone":62},{"name":"IDOL TEMPLE","kind":"dungeon","region":"verdantdeep","row":146,"col":100,"map":"verdantdeepDungeon1","zone":68},{"name":"BARROWGATE","kind":"town","region":"ashenbarrows","row":120,"col":22,"map":"ashenbarrowsTown","zone":72},{"name":"KINGS' BARROW","kind":"dungeon","region":"ashenbarrows","row":148,"col":40,"map":"ashenbarrowsDungeon1","zone":78},{"name":"SILVERHAVEN CITY","kind":"town","region":"silverhaven","row":132,"col":146,"map":"silverhavenTown","zone":81},{"name":"CRYSTAL VAULT","kind":"dungeon","region":"silverhaven","row":149,"col":155,"map":"silverhavenDungeon1","zone":85},{"name":"LAST LIGHT CAMP","kind":"town","region":"duskmoor","row":144,"col":180,"map":"duskmoorTown","zone":86},{"name":"DUSK CITADEL","kind":"dungeon","region":"duskmoor","row":138,"col":194,"map":"duskmoorDungeon1","zone":88},{"name":"LANTERN SHRINE OF ELDERWOOD","kind":"shrine","region":"elderwood","row":58,"col":40,"zone":1},{"name":"LANTERN SHRINE OF HOLLOWMERE","kind":"shrine","region":"hollowmere","row":98,"col":40,"zone":14},{"name":"LANTERN SHRINE OF THORNWOOD","kind":"shrine","region":"thornwood","row":10,"col":24,"zone":23},{"name":"LANTERN SHRINE OF GREYPEAK PASS","kind":"shrine","region":"greypeak","row":30,"col":64,"zone":27},{"name":"LANTERN SHRINE OF SANDSPIRE","kind":"shrine","region":"sandspire","row":30,"col":100,"zone":32},{"name":"LANTERN SHRINE OF SALTREACH COAST","kind":"shrine","region":"saltreach","row":102,"col":108,"zone":36},{"name":"LANTERN SHRINE OF EMBERWASTE","kind":"shrine","region":"emberwaste","row":96,"col":176,"zone":45},{"name":"LANTERN SHRINE OF FROSTMARCH","kind":"shrine","region":"frostmarch","row":30,"col":166,"zone":55},{"name":"LANTERN SHRINE OF VERDANT DEEP","kind":"shrine","region":"verdantdeep","row":132,"col":106,"zone":64},{"name":"LANTERN SHRINE OF ASHEN BARROWS","kind":"shrine","region":"ashenbarrows","row":130,"col":34,"zone":73},{"name":"LANTERN SHRINE OF SILVERHAVEN","kind":"shrine","region":"silverhaven","row":148,"col":139,"zone":82},{"name":"LANTERN SHRINE OF DUSKMOOR","kind":"shrine","region":"duskmoor","row":138,"col":176,"zone":86},{"name":"TOWER OF TRIALS","kind":"tower","region":"saltreach","row":88,"col":72,"map":"tower1","zone":40},{"name":"THE GATEHALL","kind":"gatehall","region":"elderwood","row":67,"col":39,"map":"gatehall","zone":1},{"name":"GOBLIN WARREN INSTANCE","kind":"dungeon","region":"elderwood","row":21,"col":30,"map":"zoneactivity_elderwood_dungeon"},{"name":"THE GOBLIN WARCAMP","kind":"raid","region":"elderwood","row":22,"col":29,"map":"zoneactivity_elderwood_raid"},{"name":"DROWNED SHRINE INSTANCE","kind":"dungeon","region":"hollowmere","row":103,"col":50,"map":"zoneactivity_hollowmere_dungeon"},{"name":"THE DROWNED CATHEDRAL","kind":"raid","region":"hollowmere","row":104,"col":49,"map":"zoneactivity_hollowmere_raid"},{"name":"BRIAR HOLLOW INSTANCE","kind":"dungeon","region":"thornwood","row":19,"col":18,"map":"zoneactivity_thornwood_dungeon"},{"name":"THE THORN COURT","kind":"raid","region":"thornwood","row":20,"col":17,"map":"zoneactivity_thornwood_raid"},{"name":"STONEKIN DEEP INSTANCE","kind":"dungeon","region":"greypeak","row":19,"col":80,"map":"zoneactivity_greypeak_dungeon"},{"kind":"raid","region":"greypeak","row":20,"col":79,"map":"zoneactivity_greypeak_raid","name":"THE STORM GIANT'S HALL"},{"name":"BONE CRYPT INSTANCE","kind":"dungeon","region":"sandspire","row":43,"col":112,"map":"zoneactivity_sandspire_dungeon"},{"name":"THE SAND KINGDOM","kind":"raid","region":"sandspire","row":44,"col":111,"map":"zoneactivity_sandspire_raid"},{"name":"WRECKERS' COVE INSTANCE","kind":"dungeon","region":"saltreach","row":89,"col":137,"map":"zoneactivity_saltreach_dungeon"},{"kind":"raid","region":"saltreach","row":90,"col":136,"map":"zoneactivity_saltreach_raid","name":"THE KRAKEN'S MAW"},{"name":"MOLTEN FORGE INSTANCE","kind":"dungeon","region":"emberwaste","row":77,"col":186,"map":"zoneactivity_emberwaste_dungeon"},{"name":"THE CINDERHEART CALDERA","kind":"raid","region":"emberwaste","row":78,"col":185,"map":"zoneactivity_emberwaste_raid"},{"name":"RIME PALACE INSTANCE","kind":"dungeon","region":"frostmarch","row":13,"col":176,"map":"zoneactivity_frostmarch_dungeon"},{"name":"THE RIME DYNASTY","kind":"raid","region":"frostmarch","row":14,"col":175,"map":"zoneactivity_frostmarch_raid"},{"name":"IDOL TEMPLE INSTANCE","kind":"dungeon","region":"verdantdeep","row":145,"col":100,"map":"zoneactivity_verdantdeep_dungeon"},{"name":"THE WORLD ROOT","kind":"raid","region":"verdantdeep","row":146,"col":99,"map":"zoneactivity_verdantdeep_raid"},{"name":"KINGS' BARROW INSTANCE","kind":"dungeon","region":"ashenbarrows","row":147,"col":40,"map":"zoneactivity_ashenbarrows_dungeon"},{"name":"THE BARROW KINGS","kind":"raid","region":"ashenbarrows","row":148,"col":39,"map":"zoneactivity_ashenbarrows_raid"},{"name":"CRYSTAL VAULT INSTANCE","kind":"dungeon","region":"silverhaven","row":148,"col":155,"map":"zoneactivity_silverhaven_dungeon"},{"name":"THE SILVER CITADEL","kind":"raid","region":"silverhaven","row":149,"col":154,"map":"zoneactivity_silverhaven_raid"},{"name":"DUSK CITADEL INSTANCE","kind":"dungeon","region":"duskmoor","row":137,"col":194,"map":"zoneactivity_duskmoor_dungeon"},{"name":"THE ETERNAL NIGHT","kind":"raid","region":"duskmoor","row":138,"col":195,"map":"zoneactivity_duskmoor_raid"}],"duskBarrier":{"row":141,"col":170},"kingdoms":[{"id":"lanternhold","name":"KINGDOM OF LANTERNHOLD","regions":["elderwood","thornwood"],"capital":"LANTERNHOLD KEEP"},{"id":"stonekin","name":"STONEKIN DOMINION","regions":["greypeak","sandspire"],"capital":"STONEKIN HOLD"},{"id":"fenmarch","name":"PRINCIPALITY OF FENMARCH","regions":["hollowmere","ashenbarrows"],"capital":"FENWICK"},{"id":"saltreach","name":"FREE PORTS OF SALTREACH","regions":["saltreach","verdantdeep"],"capital":"SALTREACH PORT"},{"id":"concord","name":"EMBER-RIME CONCORD","regions":["emberwaste","frostmarch"],"capital":"CINDERHOLD"},{"id":"crystal","name":"CRYSTAL THRONE","regions":["silverhaven","duskmoor"],"capital":"SILVERHAVEN CITY"}],"zones":[{"id":"z0","index":0,"name":"OAKWOOD","region":"elderwood","biome":"forest","levels":[1,4],"row":46,"col":49,"tiles":205,"subZones":[{"id":"z0s0","index":0,"name":"WESTERN OAKWOOD","row":50,"col":45},{"id":"z0s1","index":1,"name":"EASTERN OAKWOOD","row":46,"col":54},{"id":"z0s2","index":2,"name":"NORTHERN OAKWOOD","row":43,"col":48}]},{"id":"z1","index":1,"name":"MISTLEAS","region":"elderwood","biome":"grassland","levels":[2,5],"row":59,"col":36,"tiles":190,"subZones":[{"id":"z1s0","index":3,"name":"SOUTHERN MISTLEAS","row":65,"col":37},{"id":"z1s1","index":4,"name":"NORTHERN MISTLEAS","row":55,"col":39},{"id":"z1s2","index":5,"name":"WESTERN MISTLEAS","row":58,"col":32}]},{"id":"z2","index":2,"name":"HARTFIELDS","region":"elderwood","biome":"grassland","levels":[2,5],"row":39,"col":38,"tiles":176,"subZones":[{"id":"z2s0","index":6,"name":"WESTERN HARTFIELDS","row":39,"col":34},{"id":"z2s1","index":7,"name":"SOUTHERN HARTFIELDS","row":44,"col":39},{"id":"z2s2","index":8,"name":"NORTHERN HARTFIELDS","row":36,"col":41}]},{"id":"z3","index":3,"name":"AMBERTHICKET","region":"elderwood","biome":"forest","levels":[2,5],"row":32,"col":51,"tiles":201,"subZones":[{"id":"z3s0","index":9,"name":"WESTERN AMBERTHICKET","row":32,"col":46},{"id":"z3s1","index":10,"name":"NORTHERN AMBERTHICKET","row":28,"col":53},{"id":"z3s2","index":11,"name":"SOUTHERN AMBERTHICKET","row":36,"col":53}]},{"id":"z4","index":4,"name":"AMBERMEADOW","region":"elderwood","biome":"grassland","levels":[2,5],"row":47,"col":28,"tiles":183,"subZones":[{"id":"z4s0","index":12,"name":"EASTERN AMBERMEADOW","row":48,"col":32},{"id":"z4s1","index":13,"name":"NORTHERN AMBERMEADOW","row":43,"col":25},{"id":"z4s2","index":14,"name":"SOUTHERN AMBERMEADOW","row":53,"col":25}]},{"id":"z5","index":5,"name":"LANTERNHEIGHTS","region":"elderwood","biome":"mountain","levels":[3,6],"row":66,"col":26,"tiles":173,"subZones":[{"id":"z5s0","index":15,"name":"EASTERN LANTERNHEIGHTS","row":68,"col":31},{"id":"z5s1","index":16,"name":"NORTHERN LANTERNHEIGHTS","row":62,"col":24},{"id":"z5s2","index":17,"name":"SOUTHERN LANTERNHEIGHTS","row":71,"col":24}]},{"id":"z6","index":6,"name":"MOSSWEALD","region":"elderwood","biome":"forest","levels":[3,6],"row":30,"col":30,"tiles":171,"subZones":[{"id":"z6s0","index":18,"name":"WESTERN MOSSWEALD","row":31,"col":26},{"id":"z6s1","index":19,"name":"EASTERN MOSSWEALD","row":31,"col":35},{"id":"z6s2","index":20,"name":"NORTHERN MOSSWEALD","row":26,"col":31}]},{"id":"z7","index":7,"name":"HARTMEADOW","region":"elderwood","biome":"grassland","levels":[3,6],"row":20,"col":42,"tiles":163,"subZones":[{"id":"z7s0","index":21,"name":"NORTHERN HARTMEADOW","row":15,"col":42},{"id":"z7s1","index":22,"name":"SOUTHERN HARTMEADOW","row":24,"col":40},{"id":"z7s2","index":23,"name":"EASTERN HARTMEADOW","row":22,"col":45}]},{"id":"z8","index":8,"name":"FERNRISE","region":"elderwood","biome":"hills","levels":[3,6],"row":17,"col":52,"tiles":133,"subZones":[{"id":"z8s0","index":24,"name":"EASTERN FERNRISE","row":15,"col":54},{"id":"z8s1","index":25,"name":"NORTHERN FERNRISE","row":12,"col":49},{"id":"z8s2","index":26,"name":"SOUTHERN FERNRISE","row":21,"col":52}]},{"id":"z9","index":9,"name":"LANTERNTHICKET","region":"elderwood","biome":"forest","levels":[4,7],"row":18,"col":31,"tiles":112,"subZones":[{"id":"z9s0","index":27,"name":"NORTHERN LANTERNTHICKET","row":14,"col":29},{"id":"z9s1","index":28,"name":"EASTERN LANTERNTHICKET","row":19,"col":34},{"id":"z9s2","index":29,"name":"SOUTHERN LANTERNTHICKET","row":21,"col":29}]},{"id":"z10","index":10,"name":"MISTRISE","region":"elderwood","biome":"hills","levels":[4,7],"row":44,"col":12,"tiles":144,"subZones":[{"id":"z10s0","index":30,"name":"EASTERN MISTRISE","row":46,"col":16},{"id":"z10s1","index":31,"name":"WESTERN MISTRISE","row":44,"col":8},{"id":"z10s2","index":32,"name":"NORTHERN MISTRISE","row":40,"col":15}]},{"id":"z11","index":11,"name":"MISTWEALD","region":"elderwood","biome":"forest","levels":[4,7],"row":32,"col":11,"tiles":203,"subZones":[{"id":"z11s0","index":33,"name":"WESTERN MISTWEALD","row":30,"col":7},{"id":"z11s1","index":34,"name":"EASTERN MISTWEALD","row":32,"col":16},{"id":"z11s2","index":35,"name":"WESTERN MISTWEALD","row":35,"col":7}]},{"id":"z12","index":12,"name":"REEDMEADOW","region":"hollowmere","biome":"grassland","levels":[4,7],"row":92,"col":25,"tiles":162,"subZones":[{"id":"z12s0","index":36,"name":"SOUTHERN REEDMEADOW","row":96,"col":24},{"id":"z12s1","index":37,"name":"NORTHERN REEDMEADOW","row":88,"col":22},{"id":"z12s2","index":38,"name":"EASTERN REEDMEADOW","row":94,"col":30}]},{"id":"z13","index":13,"name":"EELLEAS","region":"hollowmere","biome":"grassland","levels":[4,7],"row":85,"col":32,"tiles":129,"subZones":[{"id":"z13s0","index":39,"name":"EASTERN EELLEAS","row":88,"col":34},{"id":"z13s1","index":40,"name":"WESTERN EELLEAS","row":85,"col":27},{"id":"z13s2","index":41,"name":"NORTHERN EELLEAS","row":82,"col":31}]},{"id":"z14","index":14,"name":"PEATVALE","region":"hollowmere","biome":"grassland","levels":[4,7],"row":90,"col":43,"tiles":189,"subZones":[{"id":"z14s0","index":42,"name":"SOUTHERN PEATVALE","row":94,"col":40},{"id":"z14s1","index":43,"name":"EASTERN PEATVALE","row":87,"col":48},{"id":"z14s2","index":44,"name":"NORTHERN PEATVALE","row":87,"col":41}]},{"id":"z15","index":15,"name":"PEATFEN","region":"hollowmere","biome":"swamp","levels":[4,7],"row":105,"col":30,"tiles":224,"subZones":[{"id":"z15s0","index":45,"name":"SOUTHERN PEATFEN","row":109,"col":34},{"id":"z15s1","index":46,"name":"NORTHERN PEATFEN","row":101,"col":34},{"id":"z15s2","index":47,"name":"WESTERN PEATFEN","row":106,"col":25}]},{"id":"z16","index":16,"name":"EELMEADOW","region":"hollowmere","biome":"grassland","levels":[5,8],"row":97,"col":16,"tiles":189,"subZones":[{"id":"z16s0","index":48,"name":"NORTHERN EELMEADOW","row":91,"col":16},{"id":"z16s1","index":49,"name":"SOUTHERN EELMEADOW","row":101,"col":18},{"id":"z16s2","index":50,"name":"WESTERN EELMEADOW","row":96,"col":12}]},{"id":"z17","index":17,"name":"GLOAMMARSH","region":"hollowmere","biome":"swamp","levels":[5,8],"row":107,"col":45,"tiles":183,"subZones":[{"id":"z17s0","index":51,"name":"EASTERN GLOAMMARSH","row":109,"col":49},{"id":"z17s1","index":52,"name":"WESTERN GLOAMMARSH","row":109,"col":41},{"id":"z17s2","index":53,"name":"NORTHERN GLOAMMARSH","row":103,"col":43}]},{"id":"z18","index":18,"name":"PEATLEAS","region":"hollowmere","biome":"grassland","levels":[5,8],"row":96,"col":52,"tiles":144,"subZones":[{"id":"z18s0","index":54,"name":"SOUTHERN PEATLEAS","row":98,"col":49},{"id":"z18s1","index":55,"name":"NORTHERN PEATLEAS","row":91,"col":52},{"id":"z18s2","index":56,"name":"EASTERN PEATLEAS","row":96,"col":55}]},{"id":"z19","index":19,"name":"SILTFEN","region":"hollowmere","biome":"swamp","levels":[6,9],"row":105,"col":59,"tiles":162,"subZones":[{"id":"z19s0","index":57,"name":"EASTERN SILTFEN","row":102,"col":62},{"id":"z19s1","index":58,"name":"SOUTHERN SILTFEN","row":109,"col":58},{"id":"z19s2","index":59,"name":"WESTERN SILTFEN","row":104,"col":56}]},{"id":"z20","index":20,"name":"ROSEHOLT","region":"thornwood","biome":"forest","levels":[7,10],"row":15,"col":6,"tiles":87,"subZones":[{"id":"z20s0","index":60,"name":"SOUTHERN ROSEHOLT","row":18,"col":5},{"id":"z20s1","index":61,"name":"NORTHERN ROSEHOLT","row":12,"col":8},{"id":"z20s2","index":62,"name":"CENTRAL ROSEHOLT","row":13,"col":4}]},{"id":"z21","index":21,"name":"NETTLEMEADOW","region":"thornwood","biome":"grassland","levels":[8,11],"row":15,"col":14,"tiles":73,"subZones":[{"id":"z21s0","index":63,"name":"WESTERN NETTLEMEADOW","row":14,"col":12},{"id":"z21s1","index":64,"name":"SOUTHERN NETTLEMEADOW","row":18,"col":15},{"id":"z21s2","index":65,"name":"EASTERN NETTLEMEADOW","row":14,"col":18}]},{"id":"z22","index":22,"name":"FEYGROVE","region":"thornwood","biome":"forest","levels":[8,11],"row":23,"col":12,"tiles":87,"subZones":[{"id":"z22s0","index":66,"name":"WESTERN FEYGROVE","row":25,"col":10},{"id":"z22s1","index":67,"name":"EASTERN FEYGROVE","row":23,"col":16},{"id":"z22s2","index":68,"name":"WESTERN FEYGROVE","row":21,"col":10}]},{"id":"z23","index":23,"name":"BRIARWOOD","region":"thornwood","biome":"forest","levels":[9,12],"row":18,"col":23,"tiles":126,"subZones":[{"id":"z23s0","index":69,"name":"CENTRAL BRIARWOOD","row":18,"col":22},{"id":"z23s1","index":70,"name":"SOUTHERN BRIARWOOD","row":24,"col":23},{"id":"z23s2","index":71,"name":"NORTHERN BRIARWOOD","row":13,"col":24}]},{"id":"z24","index":24,"name":"HIGHTHICKET","region":"greypeak","biome":"forest","levels":[9,12],"row":31,"col":74,"tiles":156,"subZones":[{"id":"z24s0","index":72,"name":"WESTERN HIGHTHICKET","row":33,"col":71},{"id":"z24s1","index":73,"name":"EASTERN HIGHTHICKET","row":34,"col":77},{"id":"z24s2","index":74,"name":"NORTHERN HIGHTHICKET","row":27,"col":74}]},{"id":"z25","index":25,"name":"FLINTSPINE","region":"greypeak","biome":"mountain","levels":[9,12],"row":44,"col":65,"tiles":195,"subZones":[{"id":"z25s0","index":75,"name":"WESTERN FLINTSPINE","row":44,"col":61},{"id":"z25s1","index":76,"name":"EASTERN FLINTSPINE","row":48,"col":70},{"id":"z25s2","index":77,"name":"NORTHERN FLINTSPINE","row":39,"col":65}]},{"id":"z26","index":26,"name":"OATHHOLT","region":"greypeak","biome":"forest","levels":[10,13],"row":43,"col":83,"tiles":218,"subZones":[{"id":"z26s0","index":78,"name":"NORTHERN OATHHOLT","row":38,"col":84},{"id":"z26s1","index":79,"name":"WESTERN OATHHOLT","row":46,"col":78},{"id":"z26s2","index":80,"name":"EASTERN OATHHOLT","row":44,"col":87}]},{"id":"z27","index":27,"name":"CRAGVALE","region":"greypeak","biome":"grassland","levels":[10,13],"row":27,"col":64,"tiles":144,"subZones":[{"id":"z27s0","index":81,"name":"NORTHERN CRAGVALE","row":25,"col":66},{"id":"z27s1","index":82,"name":"NORTHERN CRAGVALE","row":14,"col":58},{"id":"z27s2","index":83,"name":"SOUTHERN CRAGVALE","row":32,"col":61}]},{"id":"z28","index":28,"name":"STORMWOOD","region":"greypeak","biome":"forest","levels":[10,13],"row":27,"col":86,"tiles":160,"subZones":[{"id":"z28s0","index":84,"name":"SOUTHERN STORMWOOD","row":32,"col":87},{"id":"z28s1","index":85,"name":"NORTHERN STORMWOOD","row":18,"col":90},{"id":"z28s2","index":86,"name":"WESTERN STORMWOOD","row":25,"col":83}]},{"id":"z29","index":29,"name":"IRONTHICKET","region":"greypeak","biome":"forest","levels":[11,14],"row":17,"col":76,"tiles":177,"subZones":[{"id":"z29s0","index":87,"name":"WESTERN IRONTHICKET","row":18,"col":72},{"id":"z29s1","index":88,"name":"NORTHERN IRONTHICKET","row":13,"col":79},{"id":"z29s2","index":89,"name":"SOUTHERN IRONTHICKET","row":20,"col":78}]},{"id":"z30","index":30,"name":"OCHREHOLT","region":"sandspire","biome":"forest","levels":[11,14],"row":19,"col":113,"tiles":193,"subZones":[{"id":"z30s0","index":90,"name":"WESTERN OCHREHOLT","row":22,"col":109},{"id":"z30s1","index":91,"name":"EASTERN OCHREHOLT","row":21,"col":117},{"id":"z30s2","index":92,"name":"NORTHERN OCHREHOLT","row":15,"col":112}]},{"id":"z31","index":31,"name":"SUNRISE","region":"sandspire","biome":"hills","levels":[11,14],"row":16,"col":99,"tiles":181,"subZones":[{"id":"z31s0","index":93,"name":"SOUTHERN SUNRISE","row":20,"col":101},{"id":"z31s1","index":94,"name":"EASTERN SUNRISE","row":13,"col":103},{"id":"z31s2","index":95,"name":"WESTERN SUNRISE","row":16,"col":95}]},{"id":"z32","index":32,"name":"DUNELEAS","region":"sandspire","biome":"grassland","levels":[11,14],"row":29,"col":99,"tiles":182,"subZones":[{"id":"z32s0","index":96,"name":"NORTHERN DUNELEAS","row":25,"col":99},{"id":"z32s1","index":97,"name":"WESTERN DUNELEAS","row":31,"col":94},{"id":"z32s2","index":98,"name":"SOUTHERN DUNELEAS","row":32,"col":102}]},{"id":"z33","index":33,"name":"MIRAGEWASTE","region":"sandspire","biome":"desert","levels":[12,15],"row":34,"col":112,"tiles":188,"subZones":[{"id":"z33s0","index":99,"name":"WESTERN MIRAGEWASTE","row":36,"col":108},{"id":"z33s1","index":100,"name":"EASTERN MIRAGEWASTE","row":35,"col":117},{"id":"z33s2","index":101,"name":"NORTHERN MIRAGEWASTE","row":30,"col":111}]},{"id":"z34","index":34,"name":"MIRAGEFIELDS","region":"sandspire","biome":"grassland","levels":[13,16],"row":46,"col":101,"tiles":187,"subZones":[{"id":"z34s0","index":102,"name":"SOUTHERN MIRAGEFIELDS","row":49,"col":104},{"id":"z34s1","index":103,"name":"NORTHERN MIRAGEFIELDS","row":41,"col":102},{"id":"z34s2","index":104,"name":"WESTERN MIRAGEFIELDS","row":47,"col":97}]},{"id":"z35","index":35,"name":"NOMADTHICKET","region":"sandspire","biome":"forest","levels":[13,16],"row":46,"col":113,"tiles":144,"subZones":[{"id":"z35s0","index":105,"name":"NORTHERN NOMADTHICKET","row":43,"col":112},{"id":"z35s1","index":106,"name":"SOUTHERN NOMADTHICKET","row":50,"col":110},{"id":"z35s2","index":107,"name":"EASTERN NOMADTHICKET","row":47,"col":117}]},{"id":"z36","index":36,"name":"KELPFIELDS","region":"saltreach","biome":"grassland","levels":[13,16],"row":97,"col":111,"tiles":189,"subZones":[{"id":"z36s0","index":108,"name":"WESTERN KELPFIELDS","row":99,"col":106},{"id":"z36s1","index":109,"name":"EASTERN KELPFIELDS","row":98,"col":117},{"id":"z36s2","index":110,"name":"NORTHERN KELPFIELDS","row":93,"col":111}]},{"id":"z37","index":37,"name":"DRIFTWOODFIELDS","region":"saltreach","biome":"grassland","levels":[13,16],"row":88,"col":101,"tiles":196,"subZones":[{"id":"z37s0","index":111,"name":"SOUTHERN DRIFTWOODFIELDS","row":92,"col":102},{"id":"z37s1","index":112,"name":"WESTERN DRIFTWOODFIELDS","row":86,"col":96},{"id":"z37s2","index":113,"name":"EASTERN DRIFTWOODFIELDS","row":85,"col":105}]},{"id":"z38","index":38,"name":"SALTVALE","region":"saltreach","biome":"grassland","levels":[13,16],"row":87,"col":119,"tiles":177,"subZones":[{"id":"z38s0","index":114,"name":"EASTERN SALTVALE","row":85,"col":123},{"id":"z38s1","index":115,"name":"WESTERN SALTVALE","row":85,"col":114},{"id":"z38s2","index":116,"name":"SOUTHERN SALTVALE","row":91,"col":120}]},{"id":"z39","index":39,"name":"GULLHOLT","region":"saltreach","biome":"forest","levels":[14,17],"row":93,"col":130,"tiles":219,"subZones":[{"id":"z39s0","index":117,"name":"NORTHERN GULLHOLT","row":88,"col":131},{"id":"z39s1","index":118,"name":"WESTERN GULLHOLT","row":97,"col":126},{"id":"z39s2","index":119,"name":"EASTERN GULLHOLT","row":95,"col":133}]},{"id":"z40","index":40,"name":"SALTDOWNS","region":"saltreach","biome":"grassland","levels":[14,17],"row":88,"col":72,"tiles":52,"subZones":[{"id":"z40s0","index":120,"name":"WESTERN SALTDOWNS","row":88,"col":70},{"id":"z40s1","index":121,"name":"CENTRAL SALTDOWNS","row":90,"col":74},{"id":"z40s2","index":122,"name":"NORTHERN SALTDOWNS","row":86,"col":73}]},{"id":"z41","index":41,"name":"WRECKFIELDS","region":"saltreach","biome":"grassland","levels":[15,18],"row":100,"col":141,"tiles":194,"subZones":[{"id":"z41s0","index":123,"name":"EASTERN WRECKFIELDS","row":101,"col":145},{"id":"z41s1","index":124,"name":"WESTERN WRECKFIELDS","row":103,"col":138},{"id":"z41s2","index":125,"name":"NORTHERN WRECKFIELDS","row":96,"col":141}]},{"id":"z42","index":42,"name":"EMBERBARRENS","region":"emberwaste","biome":"volcanic","levels":[14,17],"row":80,"col":163,"tiles":182,"subZones":[{"id":"z42s0","index":126,"name":"SOUTHERN EMBERBARRENS","row":83,"col":166},{"id":"z42s1","index":127,"name":"WESTERN EMBERBARRENS","row":80,"col":158},{"id":"z42s2","index":128,"name":"EASTERN EMBERBARRENS","row":77,"col":167}]},{"id":"z43","index":43,"name":"FURNACESCORCH","region":"emberwaste","biome":"volcanic","levels":[15,18],"row":69,"col":162,"tiles":147,"subZones":[{"id":"z43s0","index":129,"name":"NORTHERN FURNACESCORCH","row":65,"col":163},{"id":"z43s1","index":130,"name":"WESTERN FURNACESCORCH","row":71,"col":158},{"id":"z43s2","index":131,"name":"EASTERN FURNACESCORCH","row":71,"col":165}]},{"id":"z44","index":44,"name":"PYRESCORCH","region":"emberwaste","biome":"volcanic","levels":[15,18],"row":92,"col":162,"tiles":150,"subZones":[{"id":"z44s0","index":132,"name":"EASTERN PYRESCORCH","row":90,"col":164},{"id":"z44s1","index":133,"name":"WESTERN PYRESCORCH","row":89,"col":158},{"id":"z44s2","index":134,"name":"SOUTHERN PYRESCORCH","row":96,"col":163}]},{"id":"z45","index":45,"name":"ASHCALDERA","region":"emberwaste","biome":"volcanic","levels":[16,19],"row":91,"col":174,"tiles":154,"subZones":[{"id":"z45s0","index":135,"name":"NORTHERN ASHCALDERA","row":88,"col":172},{"id":"z45s1","index":136,"name":"EASTERN ASHCALDERA","row":93,"col":178},{"id":"z45s2","index":137,"name":"WESTERN ASHCALDERA","row":94,"col":171}]},{"id":"z46","index":46,"name":"MAGMACINDERS","region":"emberwaste","biome":"volcanic","levels":[16,19],"row":80,"col":178,"tiles":164,"subZones":[{"id":"z46s0","index":138,"name":"SOUTHERN MAGMACINDERS","row":83,"col":176},{"id":"z46s1","index":139,"name":"EASTERN MAGMACINDERS","row":82,"col":183},{"id":"z46s2","index":140,"name":"NORTHERN MAGMACINDERS","row":77,"col":176}]},{"id":"z47","index":47,"name":"MAGMACALDERA","region":"emberwaste","biome":"volcanic","levels":[16,19],"row":65,"col":174,"tiles":186,"subZones":[{"id":"z47s0","index":141,"name":"WESTERN MAGMACALDERA","row":62,"col":170},{"id":"z47s1","index":142,"name":"SOUTHERN MAGMACALDERA","row":70,"col":173},{"id":"z47s2","index":143,"name":"EASTERN MAGMACALDERA","row":64,"col":178}]},{"id":"z48","index":48,"name":"BRANDBARRENS","region":"emberwaste","biome":"volcanic","levels":[16,19],"row":72,"col":185,"tiles":147,"subZones":[{"id":"z48s0","index":144,"name":"SOUTHERN BRANDBARRENS","row":77,"col":188},{"id":"z48s1","index":145,"name":"NORTHERN BRANDBARRENS","row":68,"col":185},{"id":"z48s2","index":146,"name":"WESTERN BRANDBARRENS","row":72,"col":181}]},{"id":"z49","index":49,"name":"ASHSCORCH","region":"emberwaste","biome":"volcanic","levels":[17,20],"row":103,"col":173,"tiles":186,"subZones":[{"id":"z49s0","index":147,"name":"SOUTHERN ASHSCORCH","row":107,"col":174},{"id":"z49s1","index":148,"name":"WESTERN ASHSCORCH","row":102,"col":169},{"id":"z49s2","index":149,"name":"EASTERN ASHSCORCH","row":101,"col":178}]},{"id":"z50","index":50,"name":"EMBERCALDERA","region":"emberwaste","biome":"volcanic","levels":[17,20],"row":92,"col":187,"tiles":209,"subZones":[{"id":"z50s0","index":150,"name":"NORTHERN EMBERCALDERA","row":88,"col":190},{"id":"z50s1","index":151,"name":"SOUTHERN EMBERCALDERA","row":97,"col":186},{"id":"z50s2","index":152,"name":"WESTERN EMBERCALDERA","row":91,"col":184}]},{"id":"z51","index":51,"name":"RIMEFROSTFIELD","region":"frostmarch","biome":"tundra","levels":[16,19],"row":40,"col":153,"tiles":161,"subZones":[{"id":"z51s0","index":153,"name":"SOUTHERN RIMEFROSTFIELD","row":44,"col":152},{"id":"z51s1","index":154,"name":"WESTERN RIMEFROSTFIELD","row":38,"col":150},{"id":"z51s2","index":155,"name":"EASTERN RIMEFROSTFIELD","row":39,"col":157}]},{"id":"z52","index":52,"name":"FROSTEXPANSE","region":"frostmarch","biome":"tundra","levels":[17,20],"row":32,"col":143,"tiles":145,"subZones":[{"id":"z52s0","index":156,"name":"NORTHERN FROSTEXPANSE","row":28,"col":142},{"id":"z52s1","index":157,"name":"SOUTHERN FROSTEXPANSE","row":36,"col":141},{"id":"z52s2","index":158,"name":"EASTERN FROSTEXPANSE","row":32,"col":146}]},{"id":"z53","index":53,"name":"PALETAIGA","region":"frostmarch","biome":"tundra","levels":[17,20],"row":27,"col":154,"tiles":146,"subZones":[{"id":"z53s0","index":159,"name":"SOUTHERN PALETAIGA","row":31,"col":154},{"id":"z53s1","index":160,"name":"WESTERN PALETAIGA","row":25,"col":151},{"id":"z53s2","index":161,"name":"EASTERN PALETAIGA","row":25,"col":158}]},{"id":"z54","index":54,"name":"GLACIERSNOWS","region":"frostmarch","biome":"tundra","levels":[17,20],"row":43,"col":166,"tiles":178,"subZones":[{"id":"z54s0","index":162,"name":"WESTERN GLACIERSNOWS","row":45,"col":162},{"id":"z54s1","index":163,"name":"EASTERN GLACIERSNOWS","row":45,"col":171},{"id":"z54s2","index":164,"name":"NORTHERN GLACIERSNOWS","row":39,"col":166}]},{"id":"z55","index":55,"name":"WOLFFROSTFIELD","region":"frostmarch","biome":"tundra","levels":[17,20],"row":30,"col":165,"tiles":163,"subZones":[{"id":"z55s0","index":165,"name":"NORTHERN WOLFFROSTFIELD","row":25,"col":165},{"id":"z55s1","index":166,"name":"WESTERN WOLFFROSTFIELD","row":33,"col":162},{"id":"z55s2","index":167,"name":"EASTERN WOLFFROSTFIELD","row":33,"col":169}]},{"id":"z56","index":56,"name":"ICEFROSTFIELD","region":"frostmarch","biome":"tundra","levels":[18,21],"row":19,"col":145,"tiles":162,"subZones":[{"id":"z56s0","index":168,"name":"SOUTHERN ICEFROSTFIELD","row":21,"col":147},{"id":"z56s1","index":169,"name":"WESTERN ICEFROSTFIELD","row":21,"col":140},{"id":"z56s2","index":170,"name":"NORTHERN ICEFROSTFIELD","row":14,"col":147}]},{"id":"z57","index":57,"name":"WINTERFROSTFIELD","region":"frostmarch","biome":"tundra","levels":[18,21],"row":15,"col":160,"tiles":188,"subZones":[{"id":"z57s0","index":171,"name":"EASTERN WINTERFROSTFIELD","row":12,"col":163},{"id":"z57s1","index":172,"name":"WESTERN WINTERFROSTFIELD","row":14,"col":156},{"id":"z57s2","index":173,"name":"SOUTHERN WINTERFROSTFIELD","row":19,"col":162}]},{"id":"z58","index":58,"name":"WOLFEXPANSE","region":"frostmarch","biome":"tundra","levels":[18,21],"row":26,"col":176,"tiles":127,"subZones":[{"id":"z58s0","index":174,"name":"EASTERN WOLFEXPANSE","row":25,"col":179},{"id":"z58s1","index":175,"name":"SOUTHERN WOLFEXPANSE","row":30,"col":175},{"id":"z58s2","index":176,"name":"WESTERN WOLFEXPANSE","row":24,"col":172}]},{"id":"z59","index":59,"name":"GLACIEREXPANSE","region":"frostmarch","biome":"tundra","levels":[18,21],"row":38,"col":179,"tiles":173,"subZones":[{"id":"z59s0","index":177,"name":"EASTERN GLACIEREXPANSE","row":36,"col":183},{"id":"z59s1","index":178,"name":"WESTERN GLACIEREXPANSE","row":36,"col":176},{"id":"z59s2","index":179,"name":"SOUTHERN GLACIEREXPANSE","row":42,"col":178}]},{"id":"z60","index":60,"name":"GLACIERFROSTFIELD","region":"frostmarch","biome":"tundra","levels":[18,21],"row":15,"col":175,"tiles":167,"subZones":[{"id":"z60s0","index":180,"name":"EASTERN GLACIERFROSTFIELD","row":15,"col":179},{"id":"z60s1","index":181,"name":"NORTHERN GLACIERFROSTFIELD","row":12,"col":172},{"id":"z60s2","index":182,"name":"WESTERN GLACIERFROSTFIELD","row":18,"col":171}]},{"id":"z61","index":61,"name":"HOARSNOWS","region":"frostmarch","biome":"tundra","levels":[19,22],"row":24,"col":186,"tiles":166,"subZones":[{"id":"z61s0","index":183,"name":"EASTERN HOARSNOWS","row":24,"col":189},{"id":"z61s1","index":184,"name":"NORTHERN HOARSNOWS","row":19,"col":184},{"id":"z61s2","index":185,"name":"SOUTHERN HOARSNOWS","row":29,"col":186}]},{"id":"z62","index":62,"name":"ROOTWILDS","region":"verdantdeep","biome":"jungle","levels":[18,21],"row":132,"col":119,"tiles":191,"subZones":[{"id":"z62s0","index":186,"name":"SOUTHERN ROOTWILDS","row":136,"col":122},{"id":"z62s1","index":187,"name":"NORTHERN ROOTWILDS","row":127,"col":119},{"id":"z62s2","index":188,"name":"WESTERN ROOTWILDS","row":134,"col":116}]},{"id":"z63","index":63,"name":"ORCHIDCANOPY","region":"verdantdeep","biome":"jungle","levels":[19,22],"row":123,"col":107,"tiles":181,"subZones":[{"id":"z63s0","index":189,"name":"EASTERN ORCHIDCANOPY","row":124,"col":112},{"id":"z63s1","index":190,"name":"NORTHERN ORCHIDCANOPY","row":120,"col":104},{"id":"z63s2","index":191,"name":"WESTERN ORCHIDCANOPY","row":126,"col":104}]},{"id":"z64","index":64,"name":"CANOPYDEEP","region":"verdantdeep","biome":"jungle","levels":[19,22],"row":135,"col":106,"tiles":144,"subZones":[{"id":"z64s0","index":192,"name":"NORTHERN CANOPYDEEP","row":132,"col":104},{"id":"z64s1","index":193,"name":"EASTERN CANOPYDEEP","row":135,"col":110},{"id":"z64s2","index":194,"name":"SOUTHERN CANOPYDEEP","row":139,"col":104}]},{"id":"z65","index":65,"name":"VINECANOPY","region":"verdantdeep","biome":"jungle","levels":[19,22],"row":145,"col":111,"tiles":154,"subZones":[{"id":"z65s0","index":195,"name":"EASTERN VINECANOPY","row":144,"col":115},{"id":"z65s1","index":196,"name":"SOUTHERN VINECANOPY","row":149,"col":109},{"id":"z65s2","index":197,"name":"WESTERN VINECANOPY","row":144,"col":108}]},{"id":"z66","index":66,"name":"ORCHIDWILDS","region":"verdantdeep","biome":"jungle","levels":[20,23],"row":122,"col":92,"tiles":164,"subZones":[{"id":"z66s0","index":198,"name":"SOUTHERN ORCHIDWILDS","row":125,"col":91},{"id":"z66s1","index":199,"name":"WESTERN ORCHIDWILDS","row":119,"col":89},{"id":"z66s2","index":200,"name":"EASTERN ORCHIDWILDS","row":122,"col":97}]},{"id":"z67","index":67,"name":"SERPENTCANOPY","region":"verdantdeep","biome":"jungle","levels":[20,23],"row":134,"col":93,"tiles":165,"subZones":[{"id":"z67s0","index":201,"name":"EASTERN SERPENTCANOPY","row":131,"col":97},{"id":"z67s1","index":202,"name":"WESTERN SERPENTCANOPY","row":133,"col":89},{"id":"z67s2","index":203,"name":"SOUTHERN SERPENTCANOPY","row":138,"col":94}]},{"id":"z68","index":68,"name":"ORCHIDTANGLE","region":"verdantdeep","biome":"jungle","levels":[20,23],"row":146,"col":98,"tiles":163,"subZones":[{"id":"z68s0","index":204,"name":"WESTERN ORCHIDTANGLE","row":147,"col":93},{"id":"z68s1","index":205,"name":"NORTHERN ORCHIDTANGLE","row":143,"col":100},{"id":"z68s2","index":206,"name":"EASTERN ORCHIDTANGLE","row":149,"col":101}]},{"id":"z69","index":69,"name":"EMERALDDEEP","region":"verdantdeep","biome":"jungle","levels":[20,23],"row":128,"col":80,"tiles":180,"subZones":[{"id":"z69s0","index":207,"name":"SOUTHERN EMERALDDEEP","row":131,"col":82},{"id":"z69s1","index":208,"name":"WESTERN EMERALDDEEP","row":127,"col":75},{"id":"z69s2","index":209,"name":"NORTHERN EMERALDDEEP","row":124,"col":82}]},{"id":"z70","index":70,"name":"SERPENTDEEP","region":"verdantdeep","biome":"jungle","levels":[20,23],"row":144,"col":84,"tiles":194,"subZones":[{"id":"z70s0","index":210,"name":"EASTERN SERPENTDEEP","row":148,"col":87},{"id":"z70s1","index":211,"name":"WESTERN SERPENTDEEP","row":146,"col":79},{"id":"z70s2","index":212,"name":"NORTHERN SERPENTDEEP","row":140,"col":84}]},{"id":"z71","index":71,"name":"CANOPYTANGLE","region":"verdantdeep","biome":"jungle","levels":[21,24],"row":137,"col":72,"tiles":168,"subZones":[{"id":"z71s0","index":213,"name":"NORTHERN CANOPYTANGLE","row":132,"col":71},{"id":"z71s1","index":214,"name":"EASTERN CANOPYTANGLE","row":139,"col":75},{"id":"z71s2","index":215,"name":"WESTERN CANOPYTANGLE","row":138,"col":68}]},{"id":"z72","index":72,"name":"LICHBARROWS","region":"ashenbarrows","biome":"blight","levels":[21,24],"row":125,"col":18,"tiles":200,"subZones":[{"id":"z72s0","index":216,"name":"SOUTHERN LICHBARROWS","row":129,"col":21},{"id":"z72s1","index":217,"name":"NORTHERN LICHBARROWS","row":122,"col":20},{"id":"z72s2","index":218,"name":"WESTERN LICHBARROWS","row":126,"col":13}]},{"id":"z73","index":73,"name":"CROWGRAVES","region":"ashenbarrows","biome":"blight","levels":[21,24],"row":123,"col":31,"tiles":165,"subZones":[{"id":"z73s0","index":219,"name":"EASTERN CROWGRAVES","row":124,"col":35},{"id":"z73s1","index":220,"name":"NORTHERN CROWGRAVES","row":120,"col":29},{"id":"z73s2","index":221,"name":"SOUTHERN CROWGRAVES","row":127,"col":29}]},{"id":"z74","index":74,"name":"GRAVEGRAVES","region":"ashenbarrows","biome":"blight","levels":[21,24],"row":136,"col":31,"tiles":188,"subZones":[{"id":"z74s0","index":222,"name":"EASTERN GRAVEGRAVES","row":136,"col":35},{"id":"z74s1","index":223,"name":"SOUTHERN GRAVEGRAVES","row":140,"col":28},{"id":"z74s2","index":224,"name":"WESTERN GRAVEGRAVES","row":133,"col":27}]},{"id":"z75","index":75,"name":"GRAVEWASTES","region":"ashenbarrows","biome":"blight","levels":[22,25],"row":138,"col":14,"tiles":188,"subZones":[{"id":"z75s0","index":225,"name":"SOUTHERN GRAVEWASTES","row":143,"col":11},{"id":"z75s1","index":226,"name":"EASTERN GRAVEWASTES","row":137,"col":19},{"id":"z75s2","index":227,"name":"NORTHERN GRAVEWASTES","row":134,"col":12}]},{"id":"z76","index":76,"name":"BARROWGLOOM","region":"ashenbarrows","biome":"blight","levels":[22,25],"row":126,"col":44,"tiles":183,"subZones":[{"id":"z76s0","index":228,"name":"SOUTHERN BARROWGLOOM","row":131,"col":42},{"id":"z76s1","index":229,"name":"NORTHERN BARROWGLOOM","row":124,"col":41},{"id":"z76s2","index":230,"name":"EASTERN BARROWGLOOM","row":124,"col":48}]},{"id":"z77","index":77,"name":"PALLGLOOM","region":"ashenbarrows","biome":"blight","levels":[22,25],"row":148,"col":21,"tiles":188,"subZones":[{"id":"z77s0","index":231,"name":"WESTERN PALLGLOOM","row":149,"col":16},{"id":"z77s1","index":232,"name":"NORTHERN PALLGLOOM","row":144,"col":23},{"id":"z77s2","index":233,"name":"EASTERN PALLGLOOM","row":151,"col":24}]},{"id":"z78","index":78,"name":"HOLLOWGRAVES","region":"ashenbarrows","biome":"blight","levels":[22,25],"row":147,"col":36,"tiles":156,"subZones":[{"id":"z78s0","index":234,"name":"EASTERN HOLLOWGRAVES","row":149,"col":40},{"id":"z78s1","index":235,"name":"WESTERN HOLLOWGRAVES","row":148,"col":32},{"id":"z78s2","index":236,"name":"NORTHERN HOLLOWGRAVES","row":143,"col":37}]},{"id":"z79","index":79,"name":"WIGHTGLOOM","region":"ashenbarrows","biome":"blight","levels":[23,26],"row":133,"col":53,"tiles":124,"subZones":[{"id":"z79s0","index":237,"name":"EASTERN WIGHTGLOOM","row":131,"col":56},{"id":"z79s1","index":238,"name":"WESTERN WIGHTGLOOM","row":133,"col":50},{"id":"z79s2","index":239,"name":"SOUTHERN WIGHTGLOOM","row":137,"col":54}]},{"id":"z80","index":80,"name":"HOLLOWWASTES","region":"ashenbarrows","biome":"blight","levels":[23,26],"row":143,"col":48,"tiles":180,"subZones":[{"id":"z80s0","index":240,"name":"EASTERN HOLLOWWASTES","row":143,"col":52},{"id":"z80s1","index":241,"name":"NORTHERN HOLLOWWASTES","row":139,"col":45},{"id":"z80s2","index":242,"name":"SOUTHERN HOLLOWWASTES","row":147,"col":47}]},{"id":"z81","index":81,"name":"PRISMMEADOW","region":"silverhaven","biome":"grassland","levels":[23,26],"row":130,"col":141,"tiles":181,"subZones":[{"id":"z81s0","index":243,"name":"EASTERN PRISMMEADOW","row":131,"col":146},{"id":"z81s1","index":244,"name":"NORTHERN PRISMMEADOW","row":126,"col":139},{"id":"z81s2","index":245,"name":"SOUTHERN PRISMMEADOW","row":134,"col":139}]},{"id":"z82","index":82,"name":"PRISMFIELDS","region":"silverhaven","biome":"grassland","levels":[24,27],"row":143,"col":143,"tiles":194,"subZones":[{"id":"z82s0","index":246,"name":"SOUTHERN PRISMFIELDS","row":147,"col":145},{"id":"z82s1","index":247,"name":"WESTERN PRISMFIELDS","row":141,"col":139},{"id":"z82s2","index":248,"name":"EASTERN PRISMFIELDS","row":140,"col":147}]},{"id":"z83","index":83,"name":"GLIMMERDOWNS","region":"silverhaven","biome":"grassland","levels":[24,27],"row":122,"col":151,"tiles":146,"subZones":[{"id":"z83s0","index":249,"name":"SOUTHERN GLIMMERDOWNS","row":125,"col":150},{"id":"z83s1","index":250,"name":"EASTERN GLIMMERDOWNS","row":121,"col":155},{"id":"z83s2","index":251,"name":"WESTERN GLIMMERDOWNS","row":120,"col":147}]},{"id":"z84","index":84,"name":"STARDOWNS","region":"silverhaven","biome":"grassland","levels":[24,27],"row":130,"col":157,"tiles":166,"subZones":[{"id":"z84s0","index":252,"name":"NORTHERN STARDOWNS","row":126,"col":160},{"id":"z84s1","index":253,"name":"WESTERN STARDOWNS","row":132,"col":153},{"id":"z84s2","index":254,"name":"SOUTHERN STARDOWNS","row":133,"col":160}]},{"id":"z85","index":85,"name":"OPALFIELDS","region":"silverhaven","biome":"grassland","levels":[25,28],"row":142,"col":157,"tiles":157,"subZones":[{"id":"z85s0","index":255,"name":"SOUTHERN OPALFIELDS","row":146,"col":155},{"id":"z85s1","index":256,"name":"EASTERN OPALFIELDS","row":141,"col":161},{"id":"z85s2","index":257,"name":"WESTERN OPALFIELDS","row":140,"col":154}]},{"id":"z86","index":86,"name":"SHADOWMOOR","region":"duskmoor","biome":"dusk","levels":[26,29],"row":138,"col":179,"tiles":167,"subZones":[{"id":"z86s0","index":258,"name":"EASTERN SHADOWMOOR","row":138,"col":183},{"id":"z86s1","index":259,"name":"SOUTHERN SHADOWMOOR","row":142,"col":178},{"id":"z86s2","index":260,"name":"NORTHERN SHADOWMOOR","row":133,"col":178}]},{"id":"z87","index":87,"name":"DUSKMOOR","region":"duskmoor","biome":"dusk","levels":[27,30],"row":150,"col":186,"tiles":186,"subZones":[{"id":"z87s0","index":261,"name":"WESTERN DUSKMOOR","row":147,"col":183},{"id":"z87s1","index":262,"name":"EASTERN DUSKMOOR","row":148,"col":191},{"id":"z87s2","index":263,"name":"SOUTHERN DUSKMOOR","row":154,"col":186}]},{"id":"z88","index":88,"name":"NIGHTMOOR","region":"duskmoor","biome":"dusk","levels":[27,30],"row":138,"col":192,"tiles":154,"subZones":[{"id":"z88s0","index":264,"name":"WESTERN NIGHTMOOR","row":137,"col":188},{"id":"z88s1","index":265,"name":"SOUTHERN NIGHTMOOR","row":142,"col":194},{"id":"z88s2","index":266,"name":"NORTHERN NIGHTMOOR","row":134,"col":194}]},{"id":"z89","index":89,"name":"DUSKSHADE","region":"duskmoor","biome":"dusk","levels":[28,31],"row":126,"col":187,"tiles":166,"subZones":[{"id":"z89s0","index":267,"name":"NORTHERN DUSKSHADE","row":122,"col":187},{"id":"z89s1","index":268,"name":"WESTERN DUSKSHADE","row":128,"col":184},{"id":"z89s2","index":269,"name":"EASTERN DUSKSHADE","row":127,"col":192}]}],"sites":[{"id":0,"kind":"watchtower","name":"OAKWOOD LOOKOUT","zone":0,"region":"elderwood","row":41,"col":45,"level":2,"floors":0,"biome":"forest","map":"site0"},{"id":1,"kind":"cave","name":"OAKWOOD CAVE","zone":0,"region":"elderwood","row":49,"col":54,"level":2,"floors":2,"biome":"forest","map":"site1_f1"},{"id":2,"kind":"camp","name":"MISTLEAS CARAVAN","zone":1,"region":"elderwood","row":55,"col":32,"level":3,"floors":0,"biome":"grassland","map":"site2"},{"id":3,"kind":"temple","name":"MISTLEAS TEMPLE","zone":1,"region":"elderwood","row":62,"col":38,"level":3,"floors":0,"biome":"grassland","map":"site3"},{"id":4,"kind":"village","name":"HARTFIELDS HAMLET","zone":2,"region":"elderwood","row":35,"col":34,"level":3,"floors":0,"biome":"grassland","map":"site4"},{"id":5,"kind":"crypt","name":"HARTFIELDS OSSUARY","zone":2,"region":"elderwood","row":43,"col":40,"level":3,"floors":2,"biome":"grassland","map":"site5_f1"},{"id":6,"kind":"town","name":"AMBERTHICKET TOWN","zone":3,"region":"elderwood","row":28,"col":47,"level":3,"floors":0,"biome":"forest","map":"site6"},{"id":7,"kind":"catacomb","name":"AMBERTHICKET UNDERCROFT","zone":3,"region":"elderwood","row":36,"col":55,"level":3,"floors":3,"biome":"forest","map":"site7_f1"},{"id":8,"kind":"village","name":"AMBERMEADOW CROSSING","zone":4,"region":"elderwood","row":44,"col":23,"level":3,"floors":0,"biome":"grassland","map":"site8"},{"id":9,"kind":"temple","name":"AMBERMEADOW CHAPEL","zone":4,"region":"elderwood","row":50,"col":31,"level":3,"floors":0,"biome":"grassland","map":"site9"},{"id":10,"kind":"fort","name":"LANTERNHEIGHTS FORT","zone":5,"region":"elderwood","row":60,"col":26,"level":4,"floors":0,"biome":"mountain","map":"site10"},{"id":11,"kind":"cave","name":"LANTERNHEIGHTS HOLLOW","zone":5,"region":"elderwood","row":69,"col":30,"level":4,"floors":3,"biome":"mountain","map":"site11_f1"},{"id":12,"kind":"village","name":"MOSSWEALD HAMLET","zone":6,"region":"elderwood","row":26,"col":27,"level":4,"floors":0,"biome":"forest","map":"site12"},{"id":13,"kind":"mine","name":"MOSSWEALD PIT","zone":6,"region":"elderwood","row":31,"col":32,"level":4,"floors":2,"biome":"forest","map":"site13_f1"},{"id":14,"kind":"temple","name":"HARTMEADOW SANCTUM","zone":7,"region":"elderwood","row":16,"col":38,"level":4,"floors":0,"biome":"grassland","map":"site14"},{"id":15,"kind":"ruin","name":"HARTMEADOW RUINS","zone":7,"region":"elderwood","row":23,"col":46,"level":4,"floors":0,"biome":"grassland","map":"site15"},{"id":16,"kind":"village","name":"FERNRISE HAMLET","zone":8,"region":"elderwood","row":13,"col":48,"level":4,"floors":0,"biome":"hills","map":"site16"},{"id":17,"kind":"catacomb","name":"FERNRISE UNDERCROFT","zone":8,"region":"elderwood","row":22,"col":55,"level":4,"floors":2,"biome":"hills","map":"site17_f1"},{"id":18,"kind":"watchtower","name":"LANTERNTHICKET LOOKOUT","zone":9,"region":"elderwood","row":14,"col":27,"level":5,"floors":0,"biome":"forest","map":"site18"},{"id":19,"kind":"tower","name":"LANTERNTHICKET SPIRE","zone":9,"region":"elderwood","row":21,"col":35,"level":5,"floors":3,"biome":"forest","map":"site19_f1"},{"id":20,"kind":"town","name":"MISTRISE MARKET","zone":10,"region":"elderwood","row":40,"col":7,"level":5,"floors":0,"biome":"hills","map":"site20"},{"id":21,"kind":"tower","name":"MISTRISE SPIRE","zone":10,"region":"elderwood","row":48,"col":16,"level":5,"floors":4,"biome":"hills","map":"site21_f1"},{"id":22,"kind":"farm","name":"MISTWEALD HOMESTEAD","zone":11,"region":"elderwood","row":28,"col":7,"level":5,"floors":0,"biome":"forest","map":"site22"},{"id":23,"kind":"mine","name":"MISTWEALD MINE","zone":11,"region":"elderwood","row":36,"col":15,"level":5,"floors":3,"biome":"forest","map":"site23_f1"},{"id":24,"kind":"farm","name":"REEDMEADOW ORCHARD","zone":12,"region":"hollowmere","row":88,"col":21,"level":5,"floors":0,"biome":"grassland","map":"site24"},{"id":25,"kind":"crypt","name":"REEDMEADOW OSSUARY","zone":12,"region":"hollowmere","row":96,"col":28,"level":5,"floors":2,"biome":"grassland","map":"site25_f1"},{"id":26,"kind":"watchtower","name":"EELLEAS WATCHTOWER","zone":13,"region":"hollowmere","row":81,"col":28,"level":5,"floors":0,"biome":"grassland","map":"site26"},{"id":27,"kind":"farm","name":"EELLEAS FARM","zone":13,"region":"hollowmere","row":89,"col":36,"level":5,"floors":0,"biome":"grassland","map":"site27"},{"id":28,"kind":"village","name":"PEATVALE VILLAGE","zone":14,"region":"hollowmere","row":86,"col":39,"level":5,"floors":0,"biome":"grassland","map":"site28"},{"id":29,"kind":"tower","name":"PEATVALE OBELISK","zone":14,"region":"hollowmere","row":93,"col":47,"level":5,"floors":5,"biome":"grassland","map":"site29_f1"},{"id":30,"kind":"ruin","name":"PEATFEN REMNANT","zone":15,"region":"hollowmere","row":101,"col":26,"level":5,"floors":0,"biome":"swamp","map":"site30"},{"id":31,"kind":"cave","name":"PEATFEN GROTTO","zone":15,"region":"hollowmere","row":109,"col":34,"level":5,"floors":3,"biome":"swamp","map":"site31_f1"},{"id":32,"kind":"village","name":"EELMEADOW STEADING","zone":16,"region":"hollowmere","row":93,"col":12,"level":6,"floors":0,"biome":"grassland","map":"site32"},{"id":33,"kind":"temple","name":"EELMEADOW SANCTUM","zone":16,"region":"hollowmere","row":101,"col":20,"level":6,"floors":0,"biome":"grassland","map":"site33"},{"id":34,"kind":"town","name":"GLOAMMARSH TOWN","zone":17,"region":"hollowmere","row":103,"col":41,"level":6,"floors":0,"biome":"swamp","map":"site34"},{"id":35,"kind":"crypt","name":"GLOAMMARSH OSSUARY","zone":17,"region":"hollowmere","row":111,"col":49,"level":6,"floors":3,"biome":"swamp","map":"site35_f1"},{"id":36,"kind":"village","name":"PEATLEAS CROSSING","zone":18,"region":"hollowmere","row":90,"col":50,"level":6,"floors":0,"biome":"grassland","map":"site36"},{"id":37,"kind":"catacomb","name":"PEATLEAS UNDERCROFT","zone":18,"region":"hollowmere","row":99,"col":56,"level":6,"floors":2,"biome":"grassland","map":"site37_f1"},{"id":38,"kind":"fort","name":"SILTFEN FORT","zone":19,"region":"hollowmere","row":103,"col":58,"level":7,"floors":0,"biome":"swamp","map":"site38"},{"id":39,"kind":"farm","name":"SILTFEN HOMESTEAD","zone":19,"region":"hollowmere","row":108,"col":63,"level":7,"floors":0,"biome":"swamp","map":"site39"},{"id":40,"kind":"camp","name":"ROSEHOLT CARAVAN","zone":20,"region":"thornwood","row":16,"col":2,"level":8,"floors":0,"biome":"forest","map":"site40"},{"id":41,"kind":"cave","name":"ROSEHOLT CAVE","zone":20,"region":"thornwood","row":19,"col":9,"level":8,"floors":2,"biome":"forest","map":"site41_f1"},{"id":42,"kind":"temple","name":"NETTLEMEADOW CHAPEL","zone":21,"region":"thornwood","row":11,"col":10,"level":9,"floors":0,"biome":"grassland","map":"site42"},{"id":43,"kind":"mine","name":"NETTLEMEADOW MINE","zone":21,"region":"thornwood","row":17,"col":15,"level":9,"floors":3,"biome":"grassland","map":"site43_f1"},{"id":44,"kind":"village","name":"FEYGROVE STEADING","zone":22,"region":"thornwood","row":22,"col":6,"level":9,"floors":0,"biome":"forest","map":"site44"},{"id":45,"kind":"farm","name":"FEYGROVE FARM","zone":22,"region":"thornwood","row":26,"col":16,"level":9,"floors":0,"biome":"forest","map":"site45"},{"id":46,"kind":"temple","name":"BRIARWOOD CHAPEL","zone":23,"region":"thornwood","row":14,"col":20,"level":10,"floors":0,"biome":"forest","map":"site46"},{"id":47,"kind":"catacomb","name":"BRIARWOOD CATACOMBS","zone":23,"region":"thornwood","row":20,"col":26,"level":10,"floors":3,"biome":"forest","map":"site47_f1"},{"id":48,"kind":"town","name":"HIGHTHICKET MARKET","zone":24,"region":"greypeak","row":27,"col":70,"level":10,"floors":0,"biome":"forest","map":"site48"},{"id":49,"kind":"tower","name":"HIGHTHICKET SPIRE","zone":24,"region":"greypeak","row":35,"col":78,"level":10,"floors":3,"biome":"forest","map":"site49_f1"},{"id":50,"kind":"watchtower","name":"FLINTSPINE LOOKOUT","zone":25,"region":"greypeak","row":40,"col":61,"level":10,"floors":0,"biome":"mountain","map":"site50"},{"id":51,"kind":"tower","name":"FLINTSPINE OBELISK","zone":25,"region":"greypeak","row":48,"col":69,"level":10,"floors":4,"biome":"mountain","map":"site51_f1"},{"id":52,"kind":"village","name":"OATHHOLT VILLAGE","zone":26,"region":"greypeak","row":39,"col":80,"level":11,"floors":0,"biome":"forest","map":"site52"},{"id":53,"kind":"mine","name":"OATHHOLT DELVE","zone":26,"region":"greypeak","row":47,"col":87,"level":11,"floors":2,"biome":"forest","map":"site53_f1"},{"id":54,"kind":"farm","name":"CRAGVALE HOMESTEAD","zone":27,"region":"greypeak","row":25,"col":58,"level":11,"floors":0,"biome":"grassland","map":"site54"},{"id":55,"kind":"crypt","name":"CRAGVALE OSSUARY","zone":27,"region":"greypeak","row":33,"col":67,"level":11,"floors":3,"biome":"grassland","map":"site55_f1"},{"id":56,"kind":"village","name":"STORMWOOD CROSSING","zone":28,"region":"greypeak","row":23,"col":83,"level":11,"floors":0,"biome":"forest","map":"site56"},{"id":57,"kind":"farm","name":"STORMWOOD HOMESTEAD","zone":28,"region":"greypeak","row":32,"col":89,"level":11,"floors":0,"biome":"forest","map":"site57"},{"id":58,"kind":"ruin","name":"IRONTHICKET REMNANT","zone":29,"region":"greypeak","row":13,"col":72,"level":12,"floors":0,"biome":"forest","map":"site58"},{"id":59,"kind":"tower","name":"IRONTHICKET SPIRE","zone":29,"region":"greypeak","row":23,"col":77,"level":12,"floors":5,"biome":"forest","map":"site59_f1"},{"id":60,"kind":"watchtower","name":"OCHREHOLT WATCHTOWER","zone":30,"region":"sandspire","row":15,"col":109,"level":12,"floors":0,"biome":"forest","map":"site60"},{"id":61,"kind":"cave","name":"OCHREHOLT GROTTO","zone":30,"region":"sandspire","row":23,"col":117,"level":12,"floors":2,"biome":"forest","map":"site61_f1"},{"id":62,"kind":"town","name":"SUNRISE BRIDGE","zone":31,"region":"sandspire","row":13,"col":96,"level":12,"floors":0,"biome":"hills","map":"site62"},{"id":63,"kind":"ruin","name":"SUNRISE SHELL","zone":31,"region":"sandspire","row":21,"col":101,"level":12,"floors":0,"biome":"hills","map":"site63"},{"id":64,"kind":"village","name":"DUNELEAS HAMLET","zone":32,"region":"sandspire","row":25,"col":95,"level":12,"floors":0,"biome":"grassland","map":"site64"},{"id":65,"kind":"crypt","name":"DUNELEAS OSSUARY","zone":32,"region":"sandspire","row":34,"col":103,"level":12,"floors":2,"biome":"grassland","map":"site65_f1"},{"id":66,"kind":"farm","name":"MIRAGEWASTE ORCHARD","zone":33,"region":"sandspire","row":30,"col":108,"level":13,"floors":0,"biome":"desert","map":"site66"},{"id":67,"kind":"catacomb","name":"MIRAGEWASTE CATACOMBS","zone":33,"region":"sandspire","row":38,"col":116,"level":13,"floors":3,"biome":"desert","map":"site67_f1"},{"id":68,"kind":"village","name":"MIRAGEFIELDS CROSSING","zone":34,"region":"sandspire","row":42,"col":98,"level":14,"floors":0,"biome":"grassland","map":"site68"},{"id":69,"kind":"temple","name":"MIRAGEFIELDS CHAPEL","zone":34,"region":"sandspire","row":49,"col":106,"level":14,"floors":0,"biome":"grassland","map":"site69"},{"id":70,"kind":"temple","name":"NOMADTHICKET SANCTUM","zone":35,"region":"sandspire","row":41,"col":109,"level":14,"floors":0,"biome":"forest","map":"site70"},{"id":71,"kind":"cave","name":"NOMADTHICKET HOLLOW","zone":35,"region":"sandspire","row":50,"col":117,"level":14,"floors":3,"biome":"forest","map":"site71_f1"},{"id":72,"kind":"temple","name":"KELPFIELDS CHAPEL","zone":36,"region":"saltreach","row":93,"col":107,"level":14,"floors":0,"biome":"grassland","map":"site72"},{"id":73,"kind":"mine","name":"KELPFIELDS MINE","zone":36,"region":"saltreach","row":100,"col":115,"level":14,"floors":2,"biome":"grassland","map":"site73_f1"},{"id":74,"kind":"ruin","name":"DRIFTWOODFIELDS REMNANT","zone":37,"region":"saltreach","row":84,"col":97,"level":14,"floors":0,"biome":"grassland","map":"site74"},{"id":75,"kind":"tower","name":"DRIFTWOODFIELDS SPIRE","zone":37,"region":"saltreach","row":90,"col":104,"level":14,"floors":4,"biome":"grassland","map":"site75_f1"},{"id":76,"kind":"town","name":"SALTVALE BRIDGE","zone":38,"region":"saltreach","row":83,"col":115,"level":14,"floors":0,"biome":"grassland","map":"site76"},{"id":77,"kind":"catacomb","name":"SALTVALE UNDERCROFT","zone":38,"region":"saltreach","row":91,"col":123,"level":14,"floors":2,"biome":"grassland","map":"site77_f1"},{"id":78,"kind":"fort","name":"GULLHOLT BASTION","zone":39,"region":"saltreach","row":88,"col":126,"level":15,"floors":0,"biome":"forest","map":"site78"},{"id":79,"kind":"tower","name":"GULLHOLT SPIRE","zone":39,"region":"saltreach","row":97,"col":134,"level":15,"floors":3,"biome":"forest","map":"site79_f1"},{"id":80,"kind":"farm","name":"WRECKFIELDS FARM","zone":41,"region":"saltreach","row":95,"col":138,"level":16,"floors":0,"biome":"grassland","map":"site80"},{"id":81,"kind":"mine","name":"WRECKFIELDS PIT","zone":41,"region":"saltreach","row":104,"col":145,"level":16,"floors":3,"biome":"grassland","map":"site81_f1"},{"id":82,"kind":"watchtower","name":"EMBERBARRENS LOOKOUT","zone":42,"region":"emberwaste","row":76,"col":158,"level":15,"floors":0,"biome":"volcanic","map":"site82"},{"id":83,"kind":"crypt","name":"EMBERBARRENS TOMB","zone":42,"region":"emberwaste","row":84,"col":167,"level":15,"floors":2,"biome":"volcanic","map":"site83_f1"},{"id":84,"kind":"camp","name":"FURNACESCORCH OUTPOST","zone":43,"region":"emberwaste","row":65,"col":159,"level":16,"floors":0,"biome":"volcanic","map":"site84"},{"id":85,"kind":"tower","name":"FURNACESCORCH TOWER","zone":43,"region":"emberwaste","row":73,"col":166,"level":16,"floors":4,"biome":"volcanic","map":"site85_f1"},{"id":86,"kind":"village","name":"PYRESCORCH VILLAGE","zone":44,"region":"emberwaste","row":87,"col":158,"level":16,"floors":0,"biome":"volcanic","map":"site86"},{"id":87,"kind":"tower","name":"PYRESCORCH TOWER","zone":44,"region":"emberwaste","row":96,"col":166,"level":16,"floors":5,"biome":"volcanic","map":"site87_f1"},{"id":88,"kind":"town","name":"ASHCALDERA MARKET","zone":45,"region":"emberwaste","row":87,"col":170,"level":17,"floors":0,"biome":"volcanic","map":"site88"},{"id":89,"kind":"cave","name":"ASHCALDERA GROTTO","zone":45,"region":"emberwaste","row":93,"col":179,"level":17,"floors":3,"biome":"volcanic","map":"site89_f1"},{"id":90,"kind":"village","name":"MAGMACINDERS CROSSING","zone":46,"region":"emberwaste","row":76,"col":174,"level":17,"floors":0,"biome":"volcanic","map":"site90"},{"id":91,"kind":"tower","name":"MAGMACINDERS TOWER","zone":46,"region":"emberwaste","row":84,"col":183,"level":17,"floors":4,"biome":"volcanic","map":"site91_f1"},{"id":92,"kind":"ruin","name":"MAGMACALDERA SHELL","zone":47,"region":"emberwaste","row":61,"col":170,"level":17,"floors":0,"biome":"volcanic","map":"site92"},{"id":93,"kind":"crypt","name":"MAGMACALDERA CRYPT","zone":47,"region":"emberwaste","row":69,"col":178,"level":17,"floors":3,"biome":"volcanic","map":"site93_f1"},{"id":94,"kind":"village","name":"BRANDBARRENS VILLAGE","zone":48,"region":"emberwaste","row":67,"col":182,"level":17,"floors":0,"biome":"volcanic","map":"site94"},{"id":95,"kind":"catacomb","name":"BRANDBARRENS VAULTS","zone":48,"region":"emberwaste","row":75,"col":189,"level":17,"floors":2,"biome":"volcanic","map":"site95_f1"},{"id":96,"kind":"watchtower","name":"ASHSCORCH LOOKOUT","zone":49,"region":"emberwaste","row":99,"col":169,"level":18,"floors":0,"biome":"volcanic","map":"site96"},{"id":97,"kind":"temple","name":"ASHSCORCH SANCTUM","zone":49,"region":"emberwaste","row":106,"col":177,"level":18,"floors":0,"biome":"volcanic","map":"site97"},{"id":98,"kind":"village","name":"EMBERCALDERA HAMLET","zone":50,"region":"emberwaste","row":89,"col":182,"level":18,"floors":0,"biome":"volcanic","map":"site98"},{"id":99,"kind":"cave","name":"EMBERCALDERA HOLLOW","zone":50,"region":"emberwaste","row":96,"col":191,"level":18,"floors":2,"biome":"volcanic","map":"site99_f1"},{"id":100,"kind":"camp","name":"RIMEFROSTFIELD CAMP","zone":51,"region":"frostmarch","row":36,"col":148,"level":17,"floors":0,"biome":"tundra","map":"site100"},{"id":101,"kind":"mine","name":"RIMEFROSTFIELD PIT","zone":51,"region":"frostmarch","row":44,"col":157,"level":17,"floors":3,"biome":"tundra","map":"site101_f1"},{"id":102,"kind":"town","name":"FROSTEXPANSE TOWN","zone":52,"region":"frostmarch","row":26,"col":141,"level":18,"floors":0,"biome":"tundra","map":"site102"},{"id":103,"kind":"ruin","name":"FROSTEXPANSE SHELL","zone":52,"region":"frostmarch","row":33,"col":145,"level":18,"floors":0,"biome":"tundra","map":"site103"},{"id":104,"kind":"camp","name":"PALETAIGA CAMP","zone":53,"region":"frostmarch","row":23,"col":150,"level":18,"floors":0,"biome":"tundra","map":"site104"},{"id":105,"kind":"catacomb","name":"PALETAIGA UNDERCROFT","zone":53,"region":"frostmarch","row":31,"col":158,"level":18,"floors":3,"biome":"tundra","map":"site105_f1"},{"id":106,"kind":"village","name":"GLACIERSNOWS STEADING","zone":54,"region":"frostmarch","row":39,"col":162,"level":18,"floors":0,"biome":"tundra","map":"site106"},{"id":107,"kind":"tower","name":"GLACIERSNOWS OBELISK","zone":54,"region":"frostmarch","row":47,"col":170,"level":18,"floors":3,"biome":"tundra","map":"site107_f1"},{"id":108,"kind":"watchtower","name":"WOLFFROSTFIELD LOOKOUT","zone":55,"region":"frostmarch","row":26,"col":161,"level":18,"floors":0,"biome":"tundra","map":"site108"},{"id":109,"kind":"ruin","name":"WOLFFROSTFIELD SHELL","zone":55,"region":"frostmarch","row":34,"col":169,"level":18,"floors":0,"biome":"tundra","map":"site109"},{"id":110,"kind":"village","name":"ICEFROSTFIELD VILLAGE","zone":56,"region":"frostmarch","row":14,"col":142,"level":19,"floors":0,"biome":"tundra","map":"site110"},{"id":111,"kind":"mine","name":"ICEFROSTFIELD DELVE","zone":56,"region":"frostmarch","row":20,"col":147,"level":19,"floors":2,"biome":"tundra","map":"site111_f1"},{"id":112,"kind":"ruin","name":"WINTERFROSTFIELD REMNANT","zone":57,"region":"frostmarch","row":11,"col":156,"level":19,"floors":0,"biome":"tundra","map":"site112"},{"id":113,"kind":"crypt","name":"WINTERFROSTFIELD OSSUARY","zone":57,"region":"frostmarch","row":19,"col":164,"level":19,"floors":3,"biome":"tundra","map":"site113_f1"},{"id":114,"kind":"village","name":"WOLFEXPANSE CROSSING","zone":58,"region":"frostmarch","row":22,"col":172,"level":19,"floors":0,"biome":"tundra","map":"site114"},{"id":115,"kind":"tower","name":"WOLFEXPANSE SPIRE","zone":58,"region":"frostmarch","row":30,"col":180,"level":19,"floors":4,"biome":"tundra","map":"site115_f1"},{"id":116,"kind":"town","name":"GLACIEREXPANSE MARKET","zone":59,"region":"frostmarch","row":34,"col":175,"level":19,"floors":0,"biome":"tundra","map":"site116"},{"id":117,"kind":"tower","name":"GLACIEREXPANSE SPIRE","zone":59,"region":"frostmarch","row":42,"col":183,"level":19,"floors":5,"biome":"tundra","map":"site117_f1"},{"id":118,"kind":"village","name":"GLACIERFROSTFIELD CROSSING","zone":60,"region":"frostmarch","row":11,"col":171,"level":19,"floors":0,"biome":"tundra","map":"site118"},{"id":119,"kind":"cave","name":"GLACIERFROSTFIELD HOLLOW","zone":60,"region":"frostmarch","row":19,"col":179,"level":19,"floors":2,"biome":"tundra","map":"site119_f1"},{"id":120,"kind":"fort","name":"HOARSNOWS BASTION","zone":61,"region":"frostmarch","row":21,"col":183,"level":20,"floors":0,"biome":"tundra","map":"site120"},{"id":121,"kind":"ruin","name":"HOARSNOWS SHELL","zone":61,"region":"frostmarch","row":28,"col":190,"level":20,"floors":0,"biome":"tundra","map":"site121"},{"id":122,"kind":"temple","name":"ROOTWILDS TEMPLE","zone":62,"region":"verdantdeep","row":128,"col":115,"level":19,"floors":0,"biome":"jungle","map":"site122"},{"id":123,"kind":"crypt","name":"ROOTWILDS CRYPT","zone":62,"region":"verdantdeep","row":136,"col":123,"level":19,"floors":2,"biome":"jungle","map":"site123_f1"},{"id":124,"kind":"camp","name":"ORCHIDCANOPY CAMP","zone":63,"region":"verdantdeep","row":119,"col":103,"level":20,"floors":0,"biome":"jungle","map":"site124"},{"id":125,"kind":"catacomb","name":"ORCHIDCANOPY UNDERCROFT","zone":63,"region":"verdantdeep","row":126,"col":111,"level":20,"floors":3,"biome":"jungle","map":"site125_f1"},{"id":126,"kind":"village","name":"CANOPYDEEP STEADING","zone":64,"region":"verdantdeep","row":130,"col":102,"level":20,"floors":0,"biome":"jungle","map":"site126"},{"id":127,"kind":"farm","name":"CANOPYDEEP FARM","zone":64,"region":"verdantdeep","row":139,"col":110,"level":20,"floors":0,"biome":"jungle","map":"site127"},{"id":128,"kind":"ruin","name":"VINECANOPY SHELL","zone":65,"region":"verdantdeep","row":142,"col":107,"level":20,"floors":0,"biome":"jungle","map":"site128"},{"id":129,"kind":"cave","name":"VINECANOPY HOLLOW","zone":65,"region":"verdantdeep","row":149,"col":115,"level":20,"floors":3,"biome":"jungle","map":"site129_f1"},{"id":130,"kind":"town","name":"ORCHIDWILDS TOWN","zone":66,"region":"verdantdeep","row":118,"col":88,"level":21,"floors":0,"biome":"jungle","map":"site130"},{"id":131,"kind":"mine","name":"ORCHIDWILDS PIT","zone":66,"region":"verdantdeep","row":126,"col":96,"level":21,"floors":2,"biome":"jungle","map":"site131_f1"},{"id":132,"kind":"watchtower","name":"SERPENTCANOPY WATCHTOWER","zone":67,"region":"verdantdeep","row":130,"col":89,"level":21,"floors":0,"biome":"jungle","map":"site132"},{"id":133,"kind":"temple","name":"SERPENTCANOPY SANCTUM","zone":67,"region":"verdantdeep","row":138,"col":97,"level":21,"floors":0,"biome":"jungle","map":"site133"},{"id":134,"kind":"village","name":"ORCHIDTANGLE VILLAGE","zone":68,"region":"verdantdeep","row":142,"col":94,"level":21,"floors":0,"biome":"jungle","map":"site134"},{"id":135,"kind":"catacomb","name":"ORCHIDTANGLE VAULTS","zone":68,"region":"verdantdeep","row":150,"col":102,"level":21,"floors":2,"biome":"jungle","map":"site135_f1"},{"id":136,"kind":"fort","name":"EMERALDDEEP BASTION","zone":69,"region":"verdantdeep","row":124,"col":76,"level":21,"floors":0,"biome":"jungle","map":"site136"},{"id":137,"kind":"tower","name":"EMERALDDEEP SPIRE","zone":69,"region":"verdantdeep","row":132,"col":84,"level":21,"floors":3,"biome":"jungle","map":"site137_f1"},{"id":138,"kind":"village","name":"SERPENTDEEP STEADING","zone":70,"region":"verdantdeep","row":140,"col":80,"level":21,"floors":0,"biome":"jungle","map":"site138"},{"id":139,"kind":"farm","name":"SERPENTDEEP FARM","zone":70,"region":"verdantdeep","row":148,"col":88,"level":21,"floors":0,"biome":"jungle","map":"site139"},{"id":140,"kind":"ruin","name":"CANOPYTANGLE SHELL","zone":71,"region":"verdantdeep","row":133,"col":68,"level":22,"floors":0,"biome":"jungle","map":"site140"},{"id":141,"kind":"mine","name":"CANOPYTANGLE DELVE","zone":71,"region":"verdantdeep","row":141,"col":75,"level":22,"floors":3,"biome":"jungle","map":"site141_f1"},{"id":142,"kind":"camp","name":"LICHBARROWS OUTPOST","zone":72,"region":"ashenbarrows","row":121,"col":14,"level":22,"floors":0,"biome":"blight","map":"site142"},{"id":143,"kind":"crypt","name":"LICHBARROWS OSSUARY","zone":72,"region":"ashenbarrows","row":129,"col":22,"level":22,"floors":2,"biome":"blight","map":"site143_f1"},{"id":144,"kind":"town","name":"CROWGRAVES BRIDGE","zone":73,"region":"ashenbarrows","row":119,"col":27,"level":22,"floors":0,"biome":"blight","map":"site144"},{"id":145,"kind":"farm","name":"CROWGRAVES FARM","zone":73,"region":"ashenbarrows","row":126,"col":36,"level":22,"floors":0,"biome":"blight","map":"site145"},{"id":146,"kind":"village","name":"GRAVEGRAVES HAMLET","zone":74,"region":"ashenbarrows","row":132,"col":27,"level":22,"floors":0,"biome":"blight","map":"site146"},{"id":147,"kind":"tower","name":"GRAVEGRAVES TOWER","zone":74,"region":"ashenbarrows","row":140,"col":35,"level":22,"floors":5,"biome":"blight","map":"site147_f1"},{"id":148,"kind":"temple","name":"GRAVEWASTES TEMPLE","zone":75,"region":"ashenbarrows","row":134,"col":10,"level":23,"floors":0,"biome":"blight","map":"site148"},{"id":149,"kind":"cave","name":"GRAVEWASTES HOLLOW","zone":75,"region":"ashenbarrows","row":142,"col":18,"level":23,"floors":3,"biome":"blight","map":"site149_f1"},{"id":150,"kind":"village","name":"BARROWGLOOM HAMLET","zone":76,"region":"ashenbarrows","row":122,"col":40,"level":23,"floors":0,"biome":"blight","map":"site150"},{"id":151,"kind":"farm","name":"BARROWGLOOM FARM","zone":76,"region":"ashenbarrows","row":130,"col":48,"level":23,"floors":0,"biome":"blight","map":"site151"},{"id":152,"kind":"farm","name":"PALLGLOOM FARM","zone":77,"region":"ashenbarrows","row":145,"col":15,"level":23,"floors":0,"biome":"blight","map":"site152"},{"id":153,"kind":"crypt","name":"PALLGLOOM CRYPT","zone":77,"region":"ashenbarrows","row":152,"col":25,"level":23,"floors":3,"biome":"blight","map":"site153_f1"},{"id":154,"kind":"village","name":"HOLLOWGRAVES VILLAGE","zone":78,"region":"ashenbarrows","row":143,"col":32,"level":23,"floors":0,"biome":"blight","map":"site154"},{"id":155,"kind":"catacomb","name":"HOLLOWGRAVES VAULTS","zone":78,"region":"ashenbarrows","row":152,"col":42,"level":23,"floors":2,"biome":"blight","map":"site155_f1"},{"id":156,"kind":"camp","name":"WIGHTGLOOM OUTPOST","zone":79,"region":"ashenbarrows","row":127,"col":51,"level":24,"floors":0,"biome":"blight","map":"site156"},{"id":157,"kind":"temple","name":"WIGHTGLOOM TEMPLE","zone":79,"region":"ashenbarrows","row":136,"col":56,"level":24,"floors":0,"biome":"blight","map":"site157"},{"id":158,"kind":"town","name":"HOLLOWWASTES MARKET","zone":80,"region":"ashenbarrows","row":139,"col":44,"level":24,"floors":0,"biome":"blight","map":"site158"},{"id":159,"kind":"cave","name":"HOLLOWWASTES GROTTO","zone":80,"region":"ashenbarrows","row":147,"col":52,"level":24,"floors":2,"biome":"blight","map":"site159_f1"},{"id":160,"kind":"watchtower","name":"PRISMMEADOW WATCHTOWER","zone":81,"region":"silverhaven","row":126,"col":137,"level":24,"floors":0,"biome":"grassland","map":"site160"},{"id":161,"kind":"mine","name":"PRISMMEADOW PIT","zone":81,"region":"silverhaven","row":135,"col":143,"level":24,"floors":3,"biome":"grassland","map":"site161_f1"},{"id":162,"kind":"village","name":"PRISMFIELDS CROSSING","zone":82,"region":"silverhaven","row":139,"col":140,"level":25,"floors":0,"biome":"grassland","map":"site162"},{"id":163,"kind":"ruin","name":"PRISMFIELDS SHELL","zone":82,"region":"silverhaven","row":147,"col":147,"level":25,"floors":0,"biome":"grassland","map":"site163"},{"id":164,"kind":"ruin","name":"GLIMMERDOWNS SHELL","zone":83,"region":"silverhaven","row":118,"col":147,"level":25,"floors":0,"biome":"grassland","map":"site164"},{"id":165,"kind":"catacomb","name":"GLIMMERDOWNS CATACOMBS","zone":83,"region":"silverhaven","row":125,"col":155,"level":25,"floors":3,"biome":"grassland","map":"site165_f1"},{"id":166,"kind":"village","name":"STARDOWNS VILLAGE","zone":84,"region":"silverhaven","row":128,"col":152,"level":25,"floors":0,"biome":"grassland","map":"site166"},{"id":167,"kind":"tower","name":"STARDOWNS WATCH","zone":84,"region":"silverhaven","row":136,"col":161,"level":25,"floors":3,"biome":"grassland","map":"site167_f1"},{"id":168,"kind":"camp","name":"OPALFIELDS CAMP","zone":85,"region":"silverhaven","row":138,"col":153,"level":26,"floors":0,"biome":"grassland","map":"site168"},{"id":169,"kind":"tower","name":"OPALFIELDS WATCH","zone":85,"region":"silverhaven","row":146,"col":161,"level":26,"floors":4,"biome":"grassland","map":"site169_f1"},{"id":170,"kind":"camp","name":"SHADOWMOOR OUTPOST","zone":86,"region":"duskmoor","row":133,"col":175,"level":27,"floors":0,"biome":"dusk","map":"site170"},{"id":171,"kind":"tower","name":"SHADOWMOOR WATCH","zone":86,"region":"duskmoor","row":141,"col":183,"level":27,"floors":5,"biome":"dusk","map":"site171_f1"},{"id":172,"kind":"ruin","name":"DUSKMOOR REMNANT","zone":87,"region":"duskmoor","row":147,"col":183,"level":28,"floors":0,"biome":"dusk","map":"site172"},{"id":173,"kind":"crypt","name":"DUSKMOOR CRYPT","zone":87,"region":"duskmoor","row":154,"col":190,"level":28,"floors":3,"biome":"dusk","map":"site173_f1"},{"id":174,"kind":"camp","name":"NIGHTMOOR OUTPOST","zone":88,"region":"duskmoor","row":134,"col":188,"level":28,"floors":0,"biome":"dusk","map":"site174"},{"id":175,"kind":"tower","name":"NIGHTMOOR SPIRE","zone":88,"region":"duskmoor","row":142,"col":196,"level":28,"floors":4,"biome":"dusk","map":"site175_f1"},{"id":176,"kind":"ruin","name":"DUSKSHADE SHELL","zone":89,"region":"duskmoor","row":122,"col":184,"level":29,"floors":0,"biome":"dusk","map":"site176"},{"id":177,"kind":"crypt","name":"DUSKSHADE OSSUARY","zone":89,"region":"duskmoor","row":130,"col":191,"level":29,"floors":3,"biome":"dusk","map":"site177_f1"}]}
+{
+ "width": 200,
+ "height": 160,
+ "regions": [
+  {
+   "id": "elderwood",
+   "name": "ELDERWOOD",
+   "biome": "forest",
+   "levels": [
+    1,
+    5
+   ],
+   "act": 1
+  },
+  {
+   "id": "hollowmere",
+   "name": "HOLLOWMERE",
+   "biome": "swamp",
+   "levels": [
+    3,
+    8
+   ],
+   "act": 2
+  },
+  {
+   "id": "thornwood",
+   "name": "THORNWOOD",
+   "biome": "forest",
+   "levels": [
+    6,
+    10
+   ],
+   "act": 3
+  },
+  {
+   "id": "greypeak",
+   "name": "GREYPEAK PASS",
+   "biome": "mountain",
+   "levels": [
+    8,
+    12
+   ],
+   "act": 4
+  },
+  {
+   "id": "sandspire",
+   "name": "SANDSPIRE",
+   "biome": "desert",
+   "levels": [
+    10,
+    14
+   ],
+   "act": 5
+  },
+  {
+   "id": "saltreach",
+   "name": "SALTREACH COAST",
+   "biome": "coast",
+   "levels": [
+    12,
+    16
+   ],
+   "act": 6
+  },
+  {
+   "id": "emberwaste",
+   "name": "EMBERWASTE",
+   "biome": "volcanic",
+   "levels": [
+    14,
+    18
+   ],
+   "act": 7
+  },
+  {
+   "id": "frostmarch",
+   "name": "FROSTMARCH",
+   "biome": "tundra",
+   "levels": [
+    16,
+    20
+   ],
+   "act": 8
+  },
+  {
+   "id": "verdantdeep",
+   "name": "VERDANT DEEP",
+   "biome": "jungle",
+   "levels": [
+    18,
+    22
+   ],
+   "act": 9
+  },
+  {
+   "id": "ashenbarrows",
+   "name": "ASHEN BARROWS",
+   "biome": "blight",
+   "levels": [
+    20,
+    24
+   ],
+   "act": 10
+  },
+  {
+   "id": "silverhaven",
+   "name": "SILVERHAVEN",
+   "biome": "crystal",
+   "levels": [
+    22,
+    26
+   ],
+   "act": 11
+  },
+  {
+   "id": "duskmoor",
+   "name": "DUSKMOOR",
+   "biome": "dusk",
+   "levels": [
+    25,
+    30
+   ],
+   "act": 12
+  }
+ ],
+ "biomeByTile": {
+  "26": "grassland",
+  "27": "forest",
+  "28": "hills",
+  "29": "mountain",
+  "32": "desert",
+  "33": "swamp",
+  "38": "grassland",
+  "39": "forest",
+  "40": "hills",
+  "41": "mountain",
+  "44": "desert",
+  "72": "tundra",
+  "73": "tundra",
+  "74": "tundra",
+  "75": "tundra",
+  "76": "tundra",
+  "77": "jungle",
+  "78": "jungle",
+  "79": "volcanic",
+  "80": "volcanic",
+  "81": "volcanic",
+  "82": "volcanic",
+  "83": "blight",
+  "84": "blight",
+  "85": "blight",
+  "86": "crystal",
+  "87": "coast",
+  "89": "forest",
+  "90": "badlands",
+  "91": "desert",
+  "92": "dusk",
+  "93": "dusk",
+  "106": "tundra",
+  "107": "grassland",
+  "109": "swamp",
+  "110": "swamp"
+ },
+ "landmarks": [
+  {
+   "name": "BRIARWICK",
+   "kind": "town",
+   "region": "thornwood",
+   "row": 12,
+   "col": 4,
+   "map": "garinham",
+   "zone": 20
+  },
+  {
+   "name": "GOBLIN WARREN",
+   "kind": "dungeon",
+   "region": "elderwood",
+   "row": 22,
+   "col": 30,
+   "map": "erdricksCave1",
+   "zone": 9
+  },
+  {
+   "name": "ELDERWOOD VILLAGE",
+   "kind": "town",
+   "region": "elderwood",
+   "row": 51,
+   "col": 50,
+   "map": "brecconary",
+   "zone": 0
+  },
+  {
+   "name": "LANTERNHOLD KEEP",
+   "kind": "keep",
+   "region": "elderwood",
+   "row": 53,
+   "col": 45,
+   "map": "tantegelCastle",
+   "zone": 0
+  },
+  {
+   "name": "KOLVANE OASIS",
+   "kind": "town",
+   "region": "sandspire",
+   "row": 20,
+   "col": 106,
+   "map": "kol",
+   "zone": 30
+  },
+  {
+   "name": "FENWICK",
+   "kind": "town",
+   "region": "hollowmere",
+   "row": 92,
+   "col": 30,
+   "map": "hollowmereTown",
+   "zone": 12
+  },
+  {
+   "name": "DROWNED SHRINE",
+   "kind": "dungeon",
+   "region": "hollowmere",
+   "row": 104,
+   "col": 50,
+   "map": "hollowmereDungeon1",
+   "zone": 17
+  },
+  {
+   "name": "BRIAR HOLLOW",
+   "kind": "dungeon",
+   "region": "thornwood",
+   "row": 20,
+   "col": 18,
+   "map": "thornwoodDungeon1",
+   "zone": 23
+  },
+  {
+   "name": "STONEKIN HOLD",
+   "kind": "town",
+   "region": "greypeak",
+   "row": 37,
+   "col": 73,
+   "map": "greypeakTown",
+   "zone": 24
+  },
+  {
+   "name": "STONEKIN DEEP",
+   "kind": "dungeon",
+   "region": "greypeak",
+   "row": 20,
+   "col": 80,
+   "map": "greypeakDungeon1",
+   "zone": 29
+  },
+  {
+   "name": "BONE CRYPT",
+   "kind": "dungeon",
+   "region": "sandspire",
+   "row": 44,
+   "col": 112,
+   "map": "sandspireDungeon1",
+   "zone": 35
+  },
+  {
+   "name": "SALTREACH PORT",
+   "kind": "town",
+   "region": "saltreach",
+   "row": 96,
+   "col": 104,
+   "map": "saltreachTown",
+   "zone": 36
+  },
+  {
+   "name": "WRECKERS' COVE",
+   "kind": "dungeon",
+   "region": "saltreach",
+   "row": 90,
+   "col": 137,
+   "map": "saltreachDungeon1",
+   "zone": 39
+  },
+  {
+   "name": "CINDERHOLD",
+   "kind": "town",
+   "region": "emberwaste",
+   "row": 80,
+   "col": 160,
+   "map": "emberwasteTown",
+   "zone": 42
+  },
+  {
+   "name": "MOLTEN FORGE",
+   "kind": "dungeon",
+   "region": "emberwaste",
+   "row": 78,
+   "col": 186,
+   "map": "emberwasteDungeon1",
+   "zone": 48
+  },
+  {
+   "name": "RIMEHOLLOW",
+   "kind": "town",
+   "region": "frostmarch",
+   "row": 40,
+   "col": 150,
+   "map": "frostmarchTown",
+   "zone": 51
+  },
+  {
+   "name": "RIME PALACE",
+   "kind": "dungeon",
+   "region": "frostmarch",
+   "row": 14,
+   "col": 176,
+   "map": "frostmarchDungeon1",
+   "zone": 60
+  },
+  {
+   "name": "TANGLEROOT",
+   "kind": "town",
+   "region": "verdantdeep",
+   "row": 124,
+   "col": 121,
+   "map": "verdantdeepTown",
+   "zone": 62
+  },
+  {
+   "name": "IDOL TEMPLE",
+   "kind": "dungeon",
+   "region": "verdantdeep",
+   "row": 146,
+   "col": 100,
+   "map": "verdantdeepDungeon1",
+   "zone": 68
+  },
+  {
+   "name": "BARROWGATE",
+   "kind": "town",
+   "region": "ashenbarrows",
+   "row": 120,
+   "col": 22,
+   "map": "ashenbarrowsTown",
+   "zone": 72
+  },
+  {
+   "name": "KINGS' BARROW",
+   "kind": "dungeon",
+   "region": "ashenbarrows",
+   "row": 148,
+   "col": 40,
+   "map": "ashenbarrowsDungeon1",
+   "zone": 78
+  },
+  {
+   "name": "SILVERHAVEN CITY",
+   "kind": "town",
+   "region": "silverhaven",
+   "row": 132,
+   "col": 146,
+   "map": "silverhavenTown",
+   "zone": 81
+  },
+  {
+   "name": "CRYSTAL VAULT",
+   "kind": "dungeon",
+   "region": "silverhaven",
+   "row": 149,
+   "col": 155,
+   "map": "silverhavenDungeon1",
+   "zone": 85
+  },
+  {
+   "name": "LAST LIGHT CAMP",
+   "kind": "town",
+   "region": "duskmoor",
+   "row": 144,
+   "col": 180,
+   "map": "duskmoorTown",
+   "zone": 86
+  },
+  {
+   "name": "DUSK CITADEL",
+   "kind": "dungeon",
+   "region": "duskmoor",
+   "row": 138,
+   "col": 194,
+   "map": "duskmoorDungeon1",
+   "zone": 88
+  },
+  {
+   "name": "LANTERN SHRINE OF ELDERWOOD",
+   "kind": "shrine",
+   "region": "elderwood",
+   "row": 58,
+   "col": 40,
+   "zone": 1
+  },
+  {
+   "name": "LANTERN SHRINE OF HOLLOWMERE",
+   "kind": "shrine",
+   "region": "hollowmere",
+   "row": 98,
+   "col": 40,
+   "zone": 14
+  },
+  {
+   "name": "LANTERN SHRINE OF THORNWOOD",
+   "kind": "shrine",
+   "region": "thornwood",
+   "row": 10,
+   "col": 24,
+   "zone": 23
+  },
+  {
+   "name": "LANTERN SHRINE OF GREYPEAK PASS",
+   "kind": "shrine",
+   "region": "greypeak",
+   "row": 30,
+   "col": 64,
+   "zone": 27
+  },
+  {
+   "name": "LANTERN SHRINE OF SANDSPIRE",
+   "kind": "shrine",
+   "region": "sandspire",
+   "row": 30,
+   "col": 100,
+   "zone": 32
+  },
+  {
+   "name": "LANTERN SHRINE OF SALTREACH COAST",
+   "kind": "shrine",
+   "region": "saltreach",
+   "row": 102,
+   "col": 108,
+   "zone": 36
+  },
+  {
+   "name": "LANTERN SHRINE OF EMBERWASTE",
+   "kind": "shrine",
+   "region": "emberwaste",
+   "row": 96,
+   "col": 176,
+   "zone": 45
+  },
+  {
+   "name": "LANTERN SHRINE OF FROSTMARCH",
+   "kind": "shrine",
+   "region": "frostmarch",
+   "row": 30,
+   "col": 166,
+   "zone": 55
+  },
+  {
+   "name": "LANTERN SHRINE OF VERDANT DEEP",
+   "kind": "shrine",
+   "region": "verdantdeep",
+   "row": 132,
+   "col": 106,
+   "zone": 64
+  },
+  {
+   "name": "LANTERN SHRINE OF ASHEN BARROWS",
+   "kind": "shrine",
+   "region": "ashenbarrows",
+   "row": 130,
+   "col": 34,
+   "zone": 73
+  },
+  {
+   "name": "LANTERN SHRINE OF SILVERHAVEN",
+   "kind": "shrine",
+   "region": "silverhaven",
+   "row": 148,
+   "col": 139,
+   "zone": 82
+  },
+  {
+   "name": "LANTERN SHRINE OF DUSKMOOR",
+   "kind": "shrine",
+   "region": "duskmoor",
+   "row": 138,
+   "col": 176,
+   "zone": 86
+  },
+  {
+   "name": "TOWER OF TRIALS",
+   "kind": "tower",
+   "region": "saltreach",
+   "row": 88,
+   "col": 72,
+   "map": "tower1",
+   "zone": 40
+  },
+  {
+   "name": "THE GATEHALL",
+   "kind": "gatehall",
+   "region": "elderwood",
+   "row": 67,
+   "col": 39,
+   "map": "gatehall",
+   "zone": 1
+  },
+  {
+   "name": "GOBLIN WARREN INSTANCE",
+   "kind": "dungeon",
+   "region": "elderwood",
+   "row": 21,
+   "col": 30,
+   "map": "zoneactivity_elderwood_dungeon"
+  },
+  {
+   "name": "THE GOBLIN WARCAMP",
+   "kind": "raid",
+   "region": "elderwood",
+   "row": 22,
+   "col": 29,
+   "map": "zoneactivity_elderwood_raid"
+  },
+  {
+   "name": "DROWNED SHRINE INSTANCE",
+   "kind": "dungeon",
+   "region": "hollowmere",
+   "row": 103,
+   "col": 50,
+   "map": "zoneactivity_hollowmere_dungeon"
+  },
+  {
+   "name": "THE DROWNED CATHEDRAL",
+   "kind": "raid",
+   "region": "hollowmere",
+   "row": 104,
+   "col": 49,
+   "map": "zoneactivity_hollowmere_raid"
+  },
+  {
+   "name": "BRIAR HOLLOW INSTANCE",
+   "kind": "dungeon",
+   "region": "thornwood",
+   "row": 19,
+   "col": 18,
+   "map": "zoneactivity_thornwood_dungeon"
+  },
+  {
+   "name": "THE THORN COURT",
+   "kind": "raid",
+   "region": "thornwood",
+   "row": 20,
+   "col": 17,
+   "map": "zoneactivity_thornwood_raid"
+  },
+  {
+   "name": "STONEKIN DEEP INSTANCE",
+   "kind": "dungeon",
+   "region": "greypeak",
+   "row": 19,
+   "col": 80,
+   "map": "zoneactivity_greypeak_dungeon"
+  },
+  {
+   "kind": "raid",
+   "region": "greypeak",
+   "row": 20,
+   "col": 79,
+   "map": "zoneactivity_greypeak_raid",
+   "name": "THE STORM GIANT'S HALL"
+  },
+  {
+   "name": "BONE CRYPT INSTANCE",
+   "kind": "dungeon",
+   "region": "sandspire",
+   "row": 43,
+   "col": 112,
+   "map": "zoneactivity_sandspire_dungeon"
+  },
+  {
+   "name": "THE SAND KINGDOM",
+   "kind": "raid",
+   "region": "sandspire",
+   "row": 44,
+   "col": 111,
+   "map": "zoneactivity_sandspire_raid"
+  },
+  {
+   "name": "WRECKERS' COVE INSTANCE",
+   "kind": "dungeon",
+   "region": "saltreach",
+   "row": 89,
+   "col": 137,
+   "map": "zoneactivity_saltreach_dungeon"
+  },
+  {
+   "kind": "raid",
+   "region": "saltreach",
+   "row": 90,
+   "col": 136,
+   "map": "zoneactivity_saltreach_raid",
+   "name": "THE KRAKEN'S MAW"
+  },
+  {
+   "name": "MOLTEN FORGE INSTANCE",
+   "kind": "dungeon",
+   "region": "emberwaste",
+   "row": 77,
+   "col": 186,
+   "map": "zoneactivity_emberwaste_dungeon"
+  },
+  {
+   "name": "THE CINDERHEART CALDERA",
+   "kind": "raid",
+   "region": "emberwaste",
+   "row": 78,
+   "col": 185,
+   "map": "zoneactivity_emberwaste_raid"
+  },
+  {
+   "name": "RIME PALACE INSTANCE",
+   "kind": "dungeon",
+   "region": "frostmarch",
+   "row": 13,
+   "col": 176,
+   "map": "zoneactivity_frostmarch_dungeon"
+  },
+  {
+   "name": "THE RIME DYNASTY",
+   "kind": "raid",
+   "region": "frostmarch",
+   "row": 14,
+   "col": 175,
+   "map": "zoneactivity_frostmarch_raid"
+  },
+  {
+   "name": "IDOL TEMPLE INSTANCE",
+   "kind": "dungeon",
+   "region": "verdantdeep",
+   "row": 145,
+   "col": 100,
+   "map": "zoneactivity_verdantdeep_dungeon"
+  },
+  {
+   "name": "THE WORLD ROOT",
+   "kind": "raid",
+   "region": "verdantdeep",
+   "row": 146,
+   "col": 99,
+   "map": "zoneactivity_verdantdeep_raid"
+  },
+  {
+   "name": "KINGS' BARROW INSTANCE",
+   "kind": "dungeon",
+   "region": "ashenbarrows",
+   "row": 147,
+   "col": 40,
+   "map": "zoneactivity_ashenbarrows_dungeon"
+  },
+  {
+   "name": "THE BARROW KINGS",
+   "kind": "raid",
+   "region": "ashenbarrows",
+   "row": 148,
+   "col": 39,
+   "map": "zoneactivity_ashenbarrows_raid"
+  },
+  {
+   "name": "CRYSTAL VAULT INSTANCE",
+   "kind": "dungeon",
+   "region": "silverhaven",
+   "row": 148,
+   "col": 155,
+   "map": "zoneactivity_silverhaven_dungeon"
+  },
+  {
+   "name": "THE SILVER CITADEL",
+   "kind": "raid",
+   "region": "silverhaven",
+   "row": 149,
+   "col": 154,
+   "map": "zoneactivity_silverhaven_raid"
+  },
+  {
+   "name": "DUSK CITADEL INSTANCE",
+   "kind": "dungeon",
+   "region": "duskmoor",
+   "row": 137,
+   "col": 194,
+   "map": "zoneactivity_duskmoor_dungeon"
+  },
+  {
+   "name": "THE ETERNAL NIGHT",
+   "kind": "raid",
+   "region": "duskmoor",
+   "row": 138,
+   "col": 195,
+   "map": "zoneactivity_duskmoor_raid"
+  }
+ ],
+ "duskBarrier": {
+  "row": 141,
+  "col": 170
+ },
+ "kingdoms": [
+  {
+   "id": "lanternhold",
+   "name": "KINGDOM OF LANTERNHOLD",
+   "regions": [
+    "elderwood",
+    "thornwood"
+   ],
+   "capital": "LANTERNHOLD KEEP"
+  },
+  {
+   "id": "stonekin",
+   "name": "STONEKIN DOMINION",
+   "regions": [
+    "greypeak",
+    "sandspire"
+   ],
+   "capital": "STONEKIN HOLD"
+  },
+  {
+   "id": "fenmarch",
+   "name": "PRINCIPALITY OF FENMARCH",
+   "regions": [
+    "hollowmere",
+    "ashenbarrows"
+   ],
+   "capital": "FENWICK"
+  },
+  {
+   "id": "saltreach",
+   "name": "FREE PORTS OF SALTREACH",
+   "regions": [
+    "saltreach",
+    "verdantdeep"
+   ],
+   "capital": "SALTREACH PORT"
+  },
+  {
+   "id": "concord",
+   "name": "EMBER-RIME CONCORD",
+   "regions": [
+    "emberwaste",
+    "frostmarch"
+   ],
+   "capital": "CINDERHOLD"
+  },
+  {
+   "id": "crystal",
+   "name": "CRYSTAL THRONE",
+   "regions": [
+    "silverhaven",
+    "duskmoor"
+   ],
+   "capital": "SILVERHAVEN CITY"
+  }
+ ],
+ "zones": [
+  {
+   "id": "z0",
+   "index": 0,
+   "name": "OAKWOOD",
+   "region": "elderwood",
+   "biome": "forest",
+   "levels": [
+    1,
+    4
+   ],
+   "row": 46,
+   "col": 49,
+   "tiles": 205,
+   "subZones": [
+    {
+     "id": "z0s0",
+     "index": 0,
+     "name": "WESTERN OAKWOOD",
+     "row": 50,
+     "col": 45
+    },
+    {
+     "id": "z0s1",
+     "index": 1,
+     "name": "EASTERN OAKWOOD",
+     "row": 46,
+     "col": 54
+    },
+    {
+     "id": "z0s2",
+     "index": 2,
+     "name": "NORTHERN OAKWOOD",
+     "row": 43,
+     "col": 48
+    }
+   ]
+  },
+  {
+   "id": "z1",
+   "index": 1,
+   "name": "MISTLEAS",
+   "region": "elderwood",
+   "biome": "grassland",
+   "levels": [
+    2,
+    5
+   ],
+   "row": 59,
+   "col": 36,
+   "tiles": 190,
+   "subZones": [
+    {
+     "id": "z1s0",
+     "index": 3,
+     "name": "SOUTHERN MISTLEAS",
+     "row": 65,
+     "col": 37
+    },
+    {
+     "id": "z1s1",
+     "index": 4,
+     "name": "NORTHERN MISTLEAS",
+     "row": 55,
+     "col": 39
+    },
+    {
+     "id": "z1s2",
+     "index": 5,
+     "name": "WESTERN MISTLEAS",
+     "row": 58,
+     "col": 32
+    }
+   ]
+  },
+  {
+   "id": "z2",
+   "index": 2,
+   "name": "HARTFIELDS",
+   "region": "elderwood",
+   "biome": "grassland",
+   "levels": [
+    2,
+    5
+   ],
+   "row": 39,
+   "col": 38,
+   "tiles": 176,
+   "subZones": [
+    {
+     "id": "z2s0",
+     "index": 6,
+     "name": "WESTERN HARTFIELDS",
+     "row": 39,
+     "col": 34
+    },
+    {
+     "id": "z2s1",
+     "index": 7,
+     "name": "SOUTHERN HARTFIELDS",
+     "row": 44,
+     "col": 39
+    },
+    {
+     "id": "z2s2",
+     "index": 8,
+     "name": "NORTHERN HARTFIELDS",
+     "row": 36,
+     "col": 41
+    }
+   ]
+  },
+  {
+   "id": "z3",
+   "index": 3,
+   "name": "AMBERTHICKET",
+   "region": "elderwood",
+   "biome": "forest",
+   "levels": [
+    2,
+    5
+   ],
+   "row": 32,
+   "col": 51,
+   "tiles": 201,
+   "subZones": [
+    {
+     "id": "z3s0",
+     "index": 9,
+     "name": "WESTERN AMBERTHICKET",
+     "row": 32,
+     "col": 46
+    },
+    {
+     "id": "z3s1",
+     "index": 10,
+     "name": "NORTHERN AMBERTHICKET",
+     "row": 28,
+     "col": 53
+    },
+    {
+     "id": "z3s2",
+     "index": 11,
+     "name": "SOUTHERN AMBERTHICKET",
+     "row": 36,
+     "col": 53
+    }
+   ]
+  },
+  {
+   "id": "z4",
+   "index": 4,
+   "name": "AMBERMEADOW",
+   "region": "elderwood",
+   "biome": "grassland",
+   "levels": [
+    2,
+    5
+   ],
+   "row": 47,
+   "col": 28,
+   "tiles": 183,
+   "subZones": [
+    {
+     "id": "z4s0",
+     "index": 12,
+     "name": "EASTERN AMBERMEADOW",
+     "row": 48,
+     "col": 32
+    },
+    {
+     "id": "z4s1",
+     "index": 13,
+     "name": "NORTHERN AMBERMEADOW",
+     "row": 43,
+     "col": 25
+    },
+    {
+     "id": "z4s2",
+     "index": 14,
+     "name": "SOUTHERN AMBERMEADOW",
+     "row": 53,
+     "col": 25
+    }
+   ]
+  },
+  {
+   "id": "z5",
+   "index": 5,
+   "name": "LANTERNHEIGHTS",
+   "region": "elderwood",
+   "biome": "mountain",
+   "levels": [
+    3,
+    6
+   ],
+   "row": 66,
+   "col": 26,
+   "tiles": 173,
+   "subZones": [
+    {
+     "id": "z5s0",
+     "index": 15,
+     "name": "EASTERN LANTERNHEIGHTS",
+     "row": 68,
+     "col": 31
+    },
+    {
+     "id": "z5s1",
+     "index": 16,
+     "name": "NORTHERN LANTERNHEIGHTS",
+     "row": 62,
+     "col": 24
+    },
+    {
+     "id": "z5s2",
+     "index": 17,
+     "name": "SOUTHERN LANTERNHEIGHTS",
+     "row": 71,
+     "col": 24
+    }
+   ]
+  },
+  {
+   "id": "z6",
+   "index": 6,
+   "name": "MOSSWEALD",
+   "region": "elderwood",
+   "biome": "forest",
+   "levels": [
+    3,
+    6
+   ],
+   "row": 30,
+   "col": 30,
+   "tiles": 171,
+   "subZones": [
+    {
+     "id": "z6s0",
+     "index": 18,
+     "name": "WESTERN MOSSWEALD",
+     "row": 31,
+     "col": 26
+    },
+    {
+     "id": "z6s1",
+     "index": 19,
+     "name": "EASTERN MOSSWEALD",
+     "row": 31,
+     "col": 35
+    },
+    {
+     "id": "z6s2",
+     "index": 20,
+     "name": "NORTHERN MOSSWEALD",
+     "row": 26,
+     "col": 31
+    }
+   ]
+  },
+  {
+   "id": "z7",
+   "index": 7,
+   "name": "HARTMEADOW",
+   "region": "elderwood",
+   "biome": "grassland",
+   "levels": [
+    3,
+    6
+   ],
+   "row": 20,
+   "col": 42,
+   "tiles": 163,
+   "subZones": [
+    {
+     "id": "z7s0",
+     "index": 21,
+     "name": "NORTHERN HARTMEADOW",
+     "row": 15,
+     "col": 42
+    },
+    {
+     "id": "z7s1",
+     "index": 22,
+     "name": "SOUTHERN HARTMEADOW",
+     "row": 24,
+     "col": 40
+    },
+    {
+     "id": "z7s2",
+     "index": 23,
+     "name": "EASTERN HARTMEADOW",
+     "row": 22,
+     "col": 45
+    }
+   ]
+  },
+  {
+   "id": "z8",
+   "index": 8,
+   "name": "FERNRISE",
+   "region": "elderwood",
+   "biome": "hills",
+   "levels": [
+    3,
+    6
+   ],
+   "row": 17,
+   "col": 52,
+   "tiles": 133,
+   "subZones": [
+    {
+     "id": "z8s0",
+     "index": 24,
+     "name": "EASTERN FERNRISE",
+     "row": 15,
+     "col": 54
+    },
+    {
+     "id": "z8s1",
+     "index": 25,
+     "name": "NORTHERN FERNRISE",
+     "row": 12,
+     "col": 49
+    },
+    {
+     "id": "z8s2",
+     "index": 26,
+     "name": "SOUTHERN FERNRISE",
+     "row": 21,
+     "col": 52
+    }
+   ]
+  },
+  {
+   "id": "z9",
+   "index": 9,
+   "name": "LANTERNTHICKET",
+   "region": "elderwood",
+   "biome": "forest",
+   "levels": [
+    4,
+    7
+   ],
+   "row": 18,
+   "col": 31,
+   "tiles": 112,
+   "subZones": [
+    {
+     "id": "z9s0",
+     "index": 27,
+     "name": "NORTHERN LANTERNTHICKET",
+     "row": 14,
+     "col": 29
+    },
+    {
+     "id": "z9s1",
+     "index": 28,
+     "name": "EASTERN LANTERNTHICKET",
+     "row": 19,
+     "col": 34
+    },
+    {
+     "id": "z9s2",
+     "index": 29,
+     "name": "SOUTHERN LANTERNTHICKET",
+     "row": 21,
+     "col": 29
+    }
+   ]
+  },
+  {
+   "id": "z10",
+   "index": 10,
+   "name": "MISTRISE",
+   "region": "elderwood",
+   "biome": "hills",
+   "levels": [
+    4,
+    7
+   ],
+   "row": 44,
+   "col": 12,
+   "tiles": 144,
+   "subZones": [
+    {
+     "id": "z10s0",
+     "index": 30,
+     "name": "EASTERN MISTRISE",
+     "row": 46,
+     "col": 16
+    },
+    {
+     "id": "z10s1",
+     "index": 31,
+     "name": "WESTERN MISTRISE",
+     "row": 44,
+     "col": 8
+    },
+    {
+     "id": "z10s2",
+     "index": 32,
+     "name": "NORTHERN MISTRISE",
+     "row": 40,
+     "col": 15
+    }
+   ]
+  },
+  {
+   "id": "z11",
+   "index": 11,
+   "name": "MISTWEALD",
+   "region": "elderwood",
+   "biome": "forest",
+   "levels": [
+    4,
+    7
+   ],
+   "row": 32,
+   "col": 11,
+   "tiles": 203,
+   "subZones": [
+    {
+     "id": "z11s0",
+     "index": 33,
+     "name": "WESTERN MISTWEALD",
+     "row": 30,
+     "col": 7
+    },
+    {
+     "id": "z11s1",
+     "index": 34,
+     "name": "EASTERN MISTWEALD",
+     "row": 32,
+     "col": 16
+    },
+    {
+     "id": "z11s2",
+     "index": 35,
+     "name": "WESTERN MISTWEALD",
+     "row": 35,
+     "col": 7
+    }
+   ]
+  },
+  {
+   "id": "z12",
+   "index": 12,
+   "name": "REEDMEADOW",
+   "region": "hollowmere",
+   "biome": "grassland",
+   "levels": [
+    4,
+    7
+   ],
+   "row": 92,
+   "col": 25,
+   "tiles": 162,
+   "subZones": [
+    {
+     "id": "z12s0",
+     "index": 36,
+     "name": "SOUTHERN REEDMEADOW",
+     "row": 96,
+     "col": 24
+    },
+    {
+     "id": "z12s1",
+     "index": 37,
+     "name": "NORTHERN REEDMEADOW",
+     "row": 88,
+     "col": 22
+    },
+    {
+     "id": "z12s2",
+     "index": 38,
+     "name": "EASTERN REEDMEADOW",
+     "row": 94,
+     "col": 30
+    }
+   ]
+  },
+  {
+   "id": "z13",
+   "index": 13,
+   "name": "EELLEAS",
+   "region": "hollowmere",
+   "biome": "grassland",
+   "levels": [
+    4,
+    7
+   ],
+   "row": 85,
+   "col": 32,
+   "tiles": 129,
+   "subZones": [
+    {
+     "id": "z13s0",
+     "index": 39,
+     "name": "EASTERN EELLEAS",
+     "row": 88,
+     "col": 34
+    },
+    {
+     "id": "z13s1",
+     "index": 40,
+     "name": "WESTERN EELLEAS",
+     "row": 85,
+     "col": 27
+    },
+    {
+     "id": "z13s2",
+     "index": 41,
+     "name": "NORTHERN EELLEAS",
+     "row": 82,
+     "col": 31
+    }
+   ]
+  },
+  {
+   "id": "z14",
+   "index": 14,
+   "name": "PEATVALE",
+   "region": "hollowmere",
+   "biome": "grassland",
+   "levels": [
+    4,
+    7
+   ],
+   "row": 90,
+   "col": 43,
+   "tiles": 189,
+   "subZones": [
+    {
+     "id": "z14s0",
+     "index": 42,
+     "name": "SOUTHERN PEATVALE",
+     "row": 94,
+     "col": 40
+    },
+    {
+     "id": "z14s1",
+     "index": 43,
+     "name": "EASTERN PEATVALE",
+     "row": 87,
+     "col": 48
+    },
+    {
+     "id": "z14s2",
+     "index": 44,
+     "name": "NORTHERN PEATVALE",
+     "row": 87,
+     "col": 41
+    }
+   ]
+  },
+  {
+   "id": "z15",
+   "index": 15,
+   "name": "PEATFEN",
+   "region": "hollowmere",
+   "biome": "swamp",
+   "levels": [
+    4,
+    7
+   ],
+   "row": 105,
+   "col": 30,
+   "tiles": 224,
+   "subZones": [
+    {
+     "id": "z15s0",
+     "index": 45,
+     "name": "SOUTHERN PEATFEN",
+     "row": 109,
+     "col": 34
+    },
+    {
+     "id": "z15s1",
+     "index": 46,
+     "name": "NORTHERN PEATFEN",
+     "row": 101,
+     "col": 34
+    },
+    {
+     "id": "z15s2",
+     "index": 47,
+     "name": "WESTERN PEATFEN",
+     "row": 106,
+     "col": 25
+    }
+   ]
+  },
+  {
+   "id": "z16",
+   "index": 16,
+   "name": "EELMEADOW",
+   "region": "hollowmere",
+   "biome": "grassland",
+   "levels": [
+    5,
+    8
+   ],
+   "row": 97,
+   "col": 16,
+   "tiles": 189,
+   "subZones": [
+    {
+     "id": "z16s0",
+     "index": 48,
+     "name": "NORTHERN EELMEADOW",
+     "row": 91,
+     "col": 16
+    },
+    {
+     "id": "z16s1",
+     "index": 49,
+     "name": "SOUTHERN EELMEADOW",
+     "row": 101,
+     "col": 18
+    },
+    {
+     "id": "z16s2",
+     "index": 50,
+     "name": "WESTERN EELMEADOW",
+     "row": 96,
+     "col": 12
+    }
+   ]
+  },
+  {
+   "id": "z17",
+   "index": 17,
+   "name": "GLOAMMARSH",
+   "region": "hollowmere",
+   "biome": "swamp",
+   "levels": [
+    5,
+    8
+   ],
+   "row": 107,
+   "col": 45,
+   "tiles": 183,
+   "subZones": [
+    {
+     "id": "z17s0",
+     "index": 51,
+     "name": "EASTERN GLOAMMARSH",
+     "row": 109,
+     "col": 49
+    },
+    {
+     "id": "z17s1",
+     "index": 52,
+     "name": "WESTERN GLOAMMARSH",
+     "row": 109,
+     "col": 41
+    },
+    {
+     "id": "z17s2",
+     "index": 53,
+     "name": "NORTHERN GLOAMMARSH",
+     "row": 103,
+     "col": 43
+    }
+   ]
+  },
+  {
+   "id": "z18",
+   "index": 18,
+   "name": "PEATLEAS",
+   "region": "hollowmere",
+   "biome": "grassland",
+   "levels": [
+    5,
+    8
+   ],
+   "row": 96,
+   "col": 52,
+   "tiles": 144,
+   "subZones": [
+    {
+     "id": "z18s0",
+     "index": 54,
+     "name": "SOUTHERN PEATLEAS",
+     "row": 98,
+     "col": 49
+    },
+    {
+     "id": "z18s1",
+     "index": 55,
+     "name": "NORTHERN PEATLEAS",
+     "row": 91,
+     "col": 52
+    },
+    {
+     "id": "z18s2",
+     "index": 56,
+     "name": "EASTERN PEATLEAS",
+     "row": 96,
+     "col": 55
+    }
+   ]
+  },
+  {
+   "id": "z19",
+   "index": 19,
+   "name": "SILTFEN",
+   "region": "hollowmere",
+   "biome": "swamp",
+   "levels": [
+    6,
+    9
+   ],
+   "row": 105,
+   "col": 59,
+   "tiles": 162,
+   "subZones": [
+    {
+     "id": "z19s0",
+     "index": 57,
+     "name": "EASTERN SILTFEN",
+     "row": 102,
+     "col": 62
+    },
+    {
+     "id": "z19s1",
+     "index": 58,
+     "name": "SOUTHERN SILTFEN",
+     "row": 109,
+     "col": 58
+    },
+    {
+     "id": "z19s2",
+     "index": 59,
+     "name": "WESTERN SILTFEN",
+     "row": 104,
+     "col": 56
+    }
+   ]
+  },
+  {
+   "id": "z20",
+   "index": 20,
+   "name": "ROSEHOLT",
+   "region": "thornwood",
+   "biome": "forest",
+   "levels": [
+    7,
+    10
+   ],
+   "row": 15,
+   "col": 6,
+   "tiles": 87,
+   "subZones": [
+    {
+     "id": "z20s0",
+     "index": 60,
+     "name": "SOUTHERN ROSEHOLT",
+     "row": 18,
+     "col": 5
+    },
+    {
+     "id": "z20s1",
+     "index": 61,
+     "name": "NORTHERN ROSEHOLT",
+     "row": 12,
+     "col": 8
+    },
+    {
+     "id": "z20s2",
+     "index": 62,
+     "name": "CENTRAL ROSEHOLT",
+     "row": 13,
+     "col": 4
+    }
+   ]
+  },
+  {
+   "id": "z21",
+   "index": 21,
+   "name": "NETTLEMEADOW",
+   "region": "thornwood",
+   "biome": "grassland",
+   "levels": [
+    8,
+    11
+   ],
+   "row": 15,
+   "col": 14,
+   "tiles": 73,
+   "subZones": [
+    {
+     "id": "z21s0",
+     "index": 63,
+     "name": "WESTERN NETTLEMEADOW",
+     "row": 14,
+     "col": 12
+    },
+    {
+     "id": "z21s1",
+     "index": 64,
+     "name": "SOUTHERN NETTLEMEADOW",
+     "row": 18,
+     "col": 15
+    },
+    {
+     "id": "z21s2",
+     "index": 65,
+     "name": "EASTERN NETTLEMEADOW",
+     "row": 14,
+     "col": 18
+    }
+   ]
+  },
+  {
+   "id": "z22",
+   "index": 22,
+   "name": "FEYGROVE",
+   "region": "thornwood",
+   "biome": "forest",
+   "levels": [
+    8,
+    11
+   ],
+   "row": 23,
+   "col": 12,
+   "tiles": 87,
+   "subZones": [
+    {
+     "id": "z22s0",
+     "index": 66,
+     "name": "WESTERN FEYGROVE",
+     "row": 25,
+     "col": 10
+    },
+    {
+     "id": "z22s1",
+     "index": 67,
+     "name": "EASTERN FEYGROVE",
+     "row": 23,
+     "col": 16
+    },
+    {
+     "id": "z22s2",
+     "index": 68,
+     "name": "WESTERN FEYGROVE",
+     "row": 21,
+     "col": 10
+    }
+   ]
+  },
+  {
+   "id": "z23",
+   "index": 23,
+   "name": "BRIARWOOD",
+   "region": "thornwood",
+   "biome": "forest",
+   "levels": [
+    9,
+    12
+   ],
+   "row": 18,
+   "col": 23,
+   "tiles": 126,
+   "subZones": [
+    {
+     "id": "z23s0",
+     "index": 69,
+     "name": "CENTRAL BRIARWOOD",
+     "row": 18,
+     "col": 22
+    },
+    {
+     "id": "z23s1",
+     "index": 70,
+     "name": "SOUTHERN BRIARWOOD",
+     "row": 24,
+     "col": 23
+    },
+    {
+     "id": "z23s2",
+     "index": 71,
+     "name": "NORTHERN BRIARWOOD",
+     "row": 13,
+     "col": 24
+    }
+   ]
+  },
+  {
+   "id": "z24",
+   "index": 24,
+   "name": "HIGHTHICKET",
+   "region": "greypeak",
+   "biome": "forest",
+   "levels": [
+    9,
+    12
+   ],
+   "row": 31,
+   "col": 74,
+   "tiles": 156,
+   "subZones": [
+    {
+     "id": "z24s0",
+     "index": 72,
+     "name": "WESTERN HIGHTHICKET",
+     "row": 33,
+     "col": 71
+    },
+    {
+     "id": "z24s1",
+     "index": 73,
+     "name": "EASTERN HIGHTHICKET",
+     "row": 34,
+     "col": 77
+    },
+    {
+     "id": "z24s2",
+     "index": 74,
+     "name": "NORTHERN HIGHTHICKET",
+     "row": 27,
+     "col": 74
+    }
+   ]
+  },
+  {
+   "id": "z25",
+   "index": 25,
+   "name": "FLINTSPINE",
+   "region": "greypeak",
+   "biome": "mountain",
+   "levels": [
+    9,
+    12
+   ],
+   "row": 44,
+   "col": 65,
+   "tiles": 195,
+   "subZones": [
+    {
+     "id": "z25s0",
+     "index": 75,
+     "name": "WESTERN FLINTSPINE",
+     "row": 44,
+     "col": 61
+    },
+    {
+     "id": "z25s1",
+     "index": 76,
+     "name": "EASTERN FLINTSPINE",
+     "row": 48,
+     "col": 70
+    },
+    {
+     "id": "z25s2",
+     "index": 77,
+     "name": "NORTHERN FLINTSPINE",
+     "row": 39,
+     "col": 65
+    }
+   ]
+  },
+  {
+   "id": "z26",
+   "index": 26,
+   "name": "OATHHOLT",
+   "region": "greypeak",
+   "biome": "forest",
+   "levels": [
+    10,
+    13
+   ],
+   "row": 43,
+   "col": 83,
+   "tiles": 218,
+   "subZones": [
+    {
+     "id": "z26s0",
+     "index": 78,
+     "name": "NORTHERN OATHHOLT",
+     "row": 38,
+     "col": 84
+    },
+    {
+     "id": "z26s1",
+     "index": 79,
+     "name": "WESTERN OATHHOLT",
+     "row": 46,
+     "col": 78
+    },
+    {
+     "id": "z26s2",
+     "index": 80,
+     "name": "EASTERN OATHHOLT",
+     "row": 44,
+     "col": 87
+    }
+   ]
+  },
+  {
+   "id": "z27",
+   "index": 27,
+   "name": "CRAGVALE",
+   "region": "greypeak",
+   "biome": "grassland",
+   "levels": [
+    10,
+    13
+   ],
+   "row": 27,
+   "col": 64,
+   "tiles": 144,
+   "subZones": [
+    {
+     "id": "z27s0",
+     "index": 81,
+     "name": "NORTHERN CRAGVALE",
+     "row": 25,
+     "col": 66
+    },
+    {
+     "id": "z27s1",
+     "index": 82,
+     "name": "NORTHERN CRAGVALE",
+     "row": 14,
+     "col": 58
+    },
+    {
+     "id": "z27s2",
+     "index": 83,
+     "name": "SOUTHERN CRAGVALE",
+     "row": 32,
+     "col": 61
+    }
+   ]
+  },
+  {
+   "id": "z28",
+   "index": 28,
+   "name": "STORMWOOD",
+   "region": "greypeak",
+   "biome": "forest",
+   "levels": [
+    10,
+    13
+   ],
+   "row": 27,
+   "col": 86,
+   "tiles": 160,
+   "subZones": [
+    {
+     "id": "z28s0",
+     "index": 84,
+     "name": "SOUTHERN STORMWOOD",
+     "row": 32,
+     "col": 87
+    },
+    {
+     "id": "z28s1",
+     "index": 85,
+     "name": "NORTHERN STORMWOOD",
+     "row": 18,
+     "col": 90
+    },
+    {
+     "id": "z28s2",
+     "index": 86,
+     "name": "WESTERN STORMWOOD",
+     "row": 25,
+     "col": 83
+    }
+   ]
+  },
+  {
+   "id": "z29",
+   "index": 29,
+   "name": "IRONTHICKET",
+   "region": "greypeak",
+   "biome": "forest",
+   "levels": [
+    11,
+    14
+   ],
+   "row": 17,
+   "col": 76,
+   "tiles": 177,
+   "subZones": [
+    {
+     "id": "z29s0",
+     "index": 87,
+     "name": "WESTERN IRONTHICKET",
+     "row": 18,
+     "col": 72
+    },
+    {
+     "id": "z29s1",
+     "index": 88,
+     "name": "NORTHERN IRONTHICKET",
+     "row": 13,
+     "col": 79
+    },
+    {
+     "id": "z29s2",
+     "index": 89,
+     "name": "SOUTHERN IRONTHICKET",
+     "row": 20,
+     "col": 78
+    }
+   ]
+  },
+  {
+   "id": "z30",
+   "index": 30,
+   "name": "OCHREHOLT",
+   "region": "sandspire",
+   "biome": "forest",
+   "levels": [
+    11,
+    14
+   ],
+   "row": 19,
+   "col": 113,
+   "tiles": 193,
+   "subZones": [
+    {
+     "id": "z30s0",
+     "index": 90,
+     "name": "WESTERN OCHREHOLT",
+     "row": 22,
+     "col": 109
+    },
+    {
+     "id": "z30s1",
+     "index": 91,
+     "name": "EASTERN OCHREHOLT",
+     "row": 21,
+     "col": 117
+    },
+    {
+     "id": "z30s2",
+     "index": 92,
+     "name": "NORTHERN OCHREHOLT",
+     "row": 15,
+     "col": 112
+    }
+   ]
+  },
+  {
+   "id": "z31",
+   "index": 31,
+   "name": "SUNRISE",
+   "region": "sandspire",
+   "biome": "hills",
+   "levels": [
+    11,
+    14
+   ],
+   "row": 16,
+   "col": 99,
+   "tiles": 181,
+   "subZones": [
+    {
+     "id": "z31s0",
+     "index": 93,
+     "name": "SOUTHERN SUNRISE",
+     "row": 20,
+     "col": 101
+    },
+    {
+     "id": "z31s1",
+     "index": 94,
+     "name": "EASTERN SUNRISE",
+     "row": 13,
+     "col": 103
+    },
+    {
+     "id": "z31s2",
+     "index": 95,
+     "name": "WESTERN SUNRISE",
+     "row": 16,
+     "col": 95
+    }
+   ]
+  },
+  {
+   "id": "z32",
+   "index": 32,
+   "name": "DUNELEAS",
+   "region": "sandspire",
+   "biome": "grassland",
+   "levels": [
+    11,
+    14
+   ],
+   "row": 29,
+   "col": 99,
+   "tiles": 182,
+   "subZones": [
+    {
+     "id": "z32s0",
+     "index": 96,
+     "name": "NORTHERN DUNELEAS",
+     "row": 25,
+     "col": 99
+    },
+    {
+     "id": "z32s1",
+     "index": 97,
+     "name": "WESTERN DUNELEAS",
+     "row": 31,
+     "col": 94
+    },
+    {
+     "id": "z32s2",
+     "index": 98,
+     "name": "SOUTHERN DUNELEAS",
+     "row": 32,
+     "col": 102
+    }
+   ]
+  },
+  {
+   "id": "z33",
+   "index": 33,
+   "name": "MIRAGEWASTE",
+   "region": "sandspire",
+   "biome": "desert",
+   "levels": [
+    12,
+    15
+   ],
+   "row": 34,
+   "col": 112,
+   "tiles": 188,
+   "subZones": [
+    {
+     "id": "z33s0",
+     "index": 99,
+     "name": "WESTERN MIRAGEWASTE",
+     "row": 36,
+     "col": 108
+    },
+    {
+     "id": "z33s1",
+     "index": 100,
+     "name": "EASTERN MIRAGEWASTE",
+     "row": 35,
+     "col": 117
+    },
+    {
+     "id": "z33s2",
+     "index": 101,
+     "name": "NORTHERN MIRAGEWASTE",
+     "row": 30,
+     "col": 111
+    }
+   ]
+  },
+  {
+   "id": "z34",
+   "index": 34,
+   "name": "MIRAGEFIELDS",
+   "region": "sandspire",
+   "biome": "grassland",
+   "levels": [
+    13,
+    16
+   ],
+   "row": 46,
+   "col": 101,
+   "tiles": 187,
+   "subZones": [
+    {
+     "id": "z34s0",
+     "index": 102,
+     "name": "SOUTHERN MIRAGEFIELDS",
+     "row": 49,
+     "col": 104
+    },
+    {
+     "id": "z34s1",
+     "index": 103,
+     "name": "NORTHERN MIRAGEFIELDS",
+     "row": 41,
+     "col": 102
+    },
+    {
+     "id": "z34s2",
+     "index": 104,
+     "name": "WESTERN MIRAGEFIELDS",
+     "row": 47,
+     "col": 97
+    }
+   ]
+  },
+  {
+   "id": "z35",
+   "index": 35,
+   "name": "NOMADTHICKET",
+   "region": "sandspire",
+   "biome": "forest",
+   "levels": [
+    13,
+    16
+   ],
+   "row": 46,
+   "col": 113,
+   "tiles": 144,
+   "subZones": [
+    {
+     "id": "z35s0",
+     "index": 105,
+     "name": "NORTHERN NOMADTHICKET",
+     "row": 43,
+     "col": 112
+    },
+    {
+     "id": "z35s1",
+     "index": 106,
+     "name": "SOUTHERN NOMADTHICKET",
+     "row": 50,
+     "col": 110
+    },
+    {
+     "id": "z35s2",
+     "index": 107,
+     "name": "EASTERN NOMADTHICKET",
+     "row": 47,
+     "col": 117
+    }
+   ]
+  },
+  {
+   "id": "z36",
+   "index": 36,
+   "name": "KELPFIELDS",
+   "region": "saltreach",
+   "biome": "grassland",
+   "levels": [
+    13,
+    16
+   ],
+   "row": 97,
+   "col": 111,
+   "tiles": 189,
+   "subZones": [
+    {
+     "id": "z36s0",
+     "index": 108,
+     "name": "WESTERN KELPFIELDS",
+     "row": 99,
+     "col": 106
+    },
+    {
+     "id": "z36s1",
+     "index": 109,
+     "name": "EASTERN KELPFIELDS",
+     "row": 98,
+     "col": 117
+    },
+    {
+     "id": "z36s2",
+     "index": 110,
+     "name": "NORTHERN KELPFIELDS",
+     "row": 93,
+     "col": 111
+    }
+   ]
+  },
+  {
+   "id": "z37",
+   "index": 37,
+   "name": "DRIFTWOODFIELDS",
+   "region": "saltreach",
+   "biome": "grassland",
+   "levels": [
+    13,
+    16
+   ],
+   "row": 88,
+   "col": 101,
+   "tiles": 196,
+   "subZones": [
+    {
+     "id": "z37s0",
+     "index": 111,
+     "name": "SOUTHERN DRIFTWOODFIELDS",
+     "row": 92,
+     "col": 102
+    },
+    {
+     "id": "z37s1",
+     "index": 112,
+     "name": "WESTERN DRIFTWOODFIELDS",
+     "row": 86,
+     "col": 96
+    },
+    {
+     "id": "z37s2",
+     "index": 113,
+     "name": "EASTERN DRIFTWOODFIELDS",
+     "row": 85,
+     "col": 105
+    }
+   ]
+  },
+  {
+   "id": "z38",
+   "index": 38,
+   "name": "SALTVALE",
+   "region": "saltreach",
+   "biome": "grassland",
+   "levels": [
+    13,
+    16
+   ],
+   "row": 87,
+   "col": 119,
+   "tiles": 177,
+   "subZones": [
+    {
+     "id": "z38s0",
+     "index": 114,
+     "name": "EASTERN SALTVALE",
+     "row": 85,
+     "col": 123
+    },
+    {
+     "id": "z38s1",
+     "index": 115,
+     "name": "WESTERN SALTVALE",
+     "row": 85,
+     "col": 114
+    },
+    {
+     "id": "z38s2",
+     "index": 116,
+     "name": "SOUTHERN SALTVALE",
+     "row": 91,
+     "col": 120
+    }
+   ]
+  },
+  {
+   "id": "z39",
+   "index": 39,
+   "name": "GULLHOLT",
+   "region": "saltreach",
+   "biome": "forest",
+   "levels": [
+    14,
+    17
+   ],
+   "row": 93,
+   "col": 130,
+   "tiles": 219,
+   "subZones": [
+    {
+     "id": "z39s0",
+     "index": 117,
+     "name": "NORTHERN GULLHOLT",
+     "row": 88,
+     "col": 131
+    },
+    {
+     "id": "z39s1",
+     "index": 118,
+     "name": "WESTERN GULLHOLT",
+     "row": 97,
+     "col": 126
+    },
+    {
+     "id": "z39s2",
+     "index": 119,
+     "name": "EASTERN GULLHOLT",
+     "row": 95,
+     "col": 133
+    }
+   ]
+  },
+  {
+   "id": "z40",
+   "index": 40,
+   "name": "SALTDOWNS",
+   "region": "saltreach",
+   "biome": "grassland",
+   "levels": [
+    14,
+    17
+   ],
+   "row": 88,
+   "col": 72,
+   "tiles": 52,
+   "subZones": [
+    {
+     "id": "z40s0",
+     "index": 120,
+     "name": "WESTERN SALTDOWNS",
+     "row": 88,
+     "col": 70
+    },
+    {
+     "id": "z40s1",
+     "index": 121,
+     "name": "CENTRAL SALTDOWNS",
+     "row": 90,
+     "col": 74
+    },
+    {
+     "id": "z40s2",
+     "index": 122,
+     "name": "NORTHERN SALTDOWNS",
+     "row": 86,
+     "col": 73
+    }
+   ]
+  },
+  {
+   "id": "z41",
+   "index": 41,
+   "name": "WRECKFIELDS",
+   "region": "saltreach",
+   "biome": "grassland",
+   "levels": [
+    15,
+    18
+   ],
+   "row": 100,
+   "col": 141,
+   "tiles": 194,
+   "subZones": [
+    {
+     "id": "z41s0",
+     "index": 123,
+     "name": "EASTERN WRECKFIELDS",
+     "row": 101,
+     "col": 145
+    },
+    {
+     "id": "z41s1",
+     "index": 124,
+     "name": "WESTERN WRECKFIELDS",
+     "row": 103,
+     "col": 138
+    },
+    {
+     "id": "z41s2",
+     "index": 125,
+     "name": "NORTHERN WRECKFIELDS",
+     "row": 96,
+     "col": 141
+    }
+   ]
+  },
+  {
+   "id": "z42",
+   "index": 42,
+   "name": "EMBERBARRENS",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    14,
+    17
+   ],
+   "row": 80,
+   "col": 163,
+   "tiles": 182,
+   "subZones": [
+    {
+     "id": "z42s0",
+     "index": 126,
+     "name": "SOUTHERN EMBERBARRENS",
+     "row": 83,
+     "col": 166
+    },
+    {
+     "id": "z42s1",
+     "index": 127,
+     "name": "WESTERN EMBERBARRENS",
+     "row": 80,
+     "col": 158
+    },
+    {
+     "id": "z42s2",
+     "index": 128,
+     "name": "EASTERN EMBERBARRENS",
+     "row": 77,
+     "col": 167
+    }
+   ]
+  },
+  {
+   "id": "z43",
+   "index": 43,
+   "name": "FURNACESCORCH",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    15,
+    18
+   ],
+   "row": 69,
+   "col": 162,
+   "tiles": 147,
+   "subZones": [
+    {
+     "id": "z43s0",
+     "index": 129,
+     "name": "NORTHERN FURNACESCORCH",
+     "row": 65,
+     "col": 163
+    },
+    {
+     "id": "z43s1",
+     "index": 130,
+     "name": "WESTERN FURNACESCORCH",
+     "row": 71,
+     "col": 158
+    },
+    {
+     "id": "z43s2",
+     "index": 131,
+     "name": "EASTERN FURNACESCORCH",
+     "row": 71,
+     "col": 165
+    }
+   ]
+  },
+  {
+   "id": "z44",
+   "index": 44,
+   "name": "PYRESCORCH",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    15,
+    18
+   ],
+   "row": 92,
+   "col": 162,
+   "tiles": 150,
+   "subZones": [
+    {
+     "id": "z44s0",
+     "index": 132,
+     "name": "EASTERN PYRESCORCH",
+     "row": 90,
+     "col": 164
+    },
+    {
+     "id": "z44s1",
+     "index": 133,
+     "name": "WESTERN PYRESCORCH",
+     "row": 89,
+     "col": 158
+    },
+    {
+     "id": "z44s2",
+     "index": 134,
+     "name": "SOUTHERN PYRESCORCH",
+     "row": 96,
+     "col": 163
+    }
+   ]
+  },
+  {
+   "id": "z45",
+   "index": 45,
+   "name": "ASHCALDERA",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    16,
+    19
+   ],
+   "row": 91,
+   "col": 174,
+   "tiles": 154,
+   "subZones": [
+    {
+     "id": "z45s0",
+     "index": 135,
+     "name": "NORTHERN ASHCALDERA",
+     "row": 88,
+     "col": 172
+    },
+    {
+     "id": "z45s1",
+     "index": 136,
+     "name": "EASTERN ASHCALDERA",
+     "row": 93,
+     "col": 178
+    },
+    {
+     "id": "z45s2",
+     "index": 137,
+     "name": "WESTERN ASHCALDERA",
+     "row": 94,
+     "col": 171
+    }
+   ]
+  },
+  {
+   "id": "z46",
+   "index": 46,
+   "name": "MAGMACINDERS",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    16,
+    19
+   ],
+   "row": 80,
+   "col": 178,
+   "tiles": 164,
+   "subZones": [
+    {
+     "id": "z46s0",
+     "index": 138,
+     "name": "SOUTHERN MAGMACINDERS",
+     "row": 83,
+     "col": 176
+    },
+    {
+     "id": "z46s1",
+     "index": 139,
+     "name": "EASTERN MAGMACINDERS",
+     "row": 82,
+     "col": 183
+    },
+    {
+     "id": "z46s2",
+     "index": 140,
+     "name": "NORTHERN MAGMACINDERS",
+     "row": 77,
+     "col": 176
+    }
+   ]
+  },
+  {
+   "id": "z47",
+   "index": 47,
+   "name": "MAGMACALDERA",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    16,
+    19
+   ],
+   "row": 65,
+   "col": 174,
+   "tiles": 186,
+   "subZones": [
+    {
+     "id": "z47s0",
+     "index": 141,
+     "name": "WESTERN MAGMACALDERA",
+     "row": 62,
+     "col": 170
+    },
+    {
+     "id": "z47s1",
+     "index": 142,
+     "name": "SOUTHERN MAGMACALDERA",
+     "row": 70,
+     "col": 173
+    },
+    {
+     "id": "z47s2",
+     "index": 143,
+     "name": "EASTERN MAGMACALDERA",
+     "row": 64,
+     "col": 178
+    }
+   ]
+  },
+  {
+   "id": "z48",
+   "index": 48,
+   "name": "BRANDBARRENS",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    16,
+    19
+   ],
+   "row": 72,
+   "col": 185,
+   "tiles": 147,
+   "subZones": [
+    {
+     "id": "z48s0",
+     "index": 144,
+     "name": "SOUTHERN BRANDBARRENS",
+     "row": 77,
+     "col": 188
+    },
+    {
+     "id": "z48s1",
+     "index": 145,
+     "name": "NORTHERN BRANDBARRENS",
+     "row": 68,
+     "col": 185
+    },
+    {
+     "id": "z48s2",
+     "index": 146,
+     "name": "WESTERN BRANDBARRENS",
+     "row": 72,
+     "col": 181
+    }
+   ]
+  },
+  {
+   "id": "z49",
+   "index": 49,
+   "name": "ASHSCORCH",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    17,
+    20
+   ],
+   "row": 103,
+   "col": 173,
+   "tiles": 186,
+   "subZones": [
+    {
+     "id": "z49s0",
+     "index": 147,
+     "name": "SOUTHERN ASHSCORCH",
+     "row": 107,
+     "col": 174
+    },
+    {
+     "id": "z49s1",
+     "index": 148,
+     "name": "WESTERN ASHSCORCH",
+     "row": 102,
+     "col": 169
+    },
+    {
+     "id": "z49s2",
+     "index": 149,
+     "name": "EASTERN ASHSCORCH",
+     "row": 101,
+     "col": 178
+    }
+   ]
+  },
+  {
+   "id": "z50",
+   "index": 50,
+   "name": "EMBERCALDERA",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    17,
+    20
+   ],
+   "row": 92,
+   "col": 187,
+   "tiles": 209,
+   "subZones": [
+    {
+     "id": "z50s0",
+     "index": 150,
+     "name": "NORTHERN EMBERCALDERA",
+     "row": 88,
+     "col": 190
+    },
+    {
+     "id": "z50s1",
+     "index": 151,
+     "name": "SOUTHERN EMBERCALDERA",
+     "row": 97,
+     "col": 186
+    },
+    {
+     "id": "z50s2",
+     "index": 152,
+     "name": "WESTERN EMBERCALDERA",
+     "row": 91,
+     "col": 184
+    }
+   ]
+  },
+  {
+   "id": "z51",
+   "index": 51,
+   "name": "RIMEFROSTFIELD",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    16,
+    19
+   ],
+   "row": 40,
+   "col": 153,
+   "tiles": 161,
+   "subZones": [
+    {
+     "id": "z51s0",
+     "index": 153,
+     "name": "SOUTHERN RIMEFROSTFIELD",
+     "row": 44,
+     "col": 152
+    },
+    {
+     "id": "z51s1",
+     "index": 154,
+     "name": "WESTERN RIMEFROSTFIELD",
+     "row": 38,
+     "col": 150
+    },
+    {
+     "id": "z51s2",
+     "index": 155,
+     "name": "EASTERN RIMEFROSTFIELD",
+     "row": 39,
+     "col": 157
+    }
+   ]
+  },
+  {
+   "id": "z52",
+   "index": 52,
+   "name": "FROSTEXPANSE",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    17,
+    20
+   ],
+   "row": 32,
+   "col": 143,
+   "tiles": 145,
+   "subZones": [
+    {
+     "id": "z52s0",
+     "index": 156,
+     "name": "NORTHERN FROSTEXPANSE",
+     "row": 28,
+     "col": 142
+    },
+    {
+     "id": "z52s1",
+     "index": 157,
+     "name": "SOUTHERN FROSTEXPANSE",
+     "row": 36,
+     "col": 141
+    },
+    {
+     "id": "z52s2",
+     "index": 158,
+     "name": "EASTERN FROSTEXPANSE",
+     "row": 32,
+     "col": 146
+    }
+   ]
+  },
+  {
+   "id": "z53",
+   "index": 53,
+   "name": "PALETAIGA",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    17,
+    20
+   ],
+   "row": 27,
+   "col": 154,
+   "tiles": 146,
+   "subZones": [
+    {
+     "id": "z53s0",
+     "index": 159,
+     "name": "SOUTHERN PALETAIGA",
+     "row": 31,
+     "col": 154
+    },
+    {
+     "id": "z53s1",
+     "index": 160,
+     "name": "WESTERN PALETAIGA",
+     "row": 25,
+     "col": 151
+    },
+    {
+     "id": "z53s2",
+     "index": 161,
+     "name": "EASTERN PALETAIGA",
+     "row": 25,
+     "col": 158
+    }
+   ]
+  },
+  {
+   "id": "z54",
+   "index": 54,
+   "name": "GLACIERSNOWS",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    17,
+    20
+   ],
+   "row": 43,
+   "col": 166,
+   "tiles": 178,
+   "subZones": [
+    {
+     "id": "z54s0",
+     "index": 162,
+     "name": "WESTERN GLACIERSNOWS",
+     "row": 45,
+     "col": 162
+    },
+    {
+     "id": "z54s1",
+     "index": 163,
+     "name": "EASTERN GLACIERSNOWS",
+     "row": 45,
+     "col": 171
+    },
+    {
+     "id": "z54s2",
+     "index": 164,
+     "name": "NORTHERN GLACIERSNOWS",
+     "row": 39,
+     "col": 166
+    }
+   ]
+  },
+  {
+   "id": "z55",
+   "index": 55,
+   "name": "WOLFFROSTFIELD",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    17,
+    20
+   ],
+   "row": 30,
+   "col": 165,
+   "tiles": 163,
+   "subZones": [
+    {
+     "id": "z55s0",
+     "index": 165,
+     "name": "NORTHERN WOLFFROSTFIELD",
+     "row": 25,
+     "col": 165
+    },
+    {
+     "id": "z55s1",
+     "index": 166,
+     "name": "WESTERN WOLFFROSTFIELD",
+     "row": 33,
+     "col": 162
+    },
+    {
+     "id": "z55s2",
+     "index": 167,
+     "name": "EASTERN WOLFFROSTFIELD",
+     "row": 33,
+     "col": 169
+    }
+   ]
+  },
+  {
+   "id": "z56",
+   "index": 56,
+   "name": "ICEFROSTFIELD",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    18,
+    21
+   ],
+   "row": 19,
+   "col": 145,
+   "tiles": 162,
+   "subZones": [
+    {
+     "id": "z56s0",
+     "index": 168,
+     "name": "SOUTHERN ICEFROSTFIELD",
+     "row": 21,
+     "col": 147
+    },
+    {
+     "id": "z56s1",
+     "index": 169,
+     "name": "WESTERN ICEFROSTFIELD",
+     "row": 21,
+     "col": 140
+    },
+    {
+     "id": "z56s2",
+     "index": 170,
+     "name": "NORTHERN ICEFROSTFIELD",
+     "row": 14,
+     "col": 147
+    }
+   ]
+  },
+  {
+   "id": "z57",
+   "index": 57,
+   "name": "WINTERFROSTFIELD",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    18,
+    21
+   ],
+   "row": 15,
+   "col": 160,
+   "tiles": 188,
+   "subZones": [
+    {
+     "id": "z57s0",
+     "index": 171,
+     "name": "EASTERN WINTERFROSTFIELD",
+     "row": 12,
+     "col": 163
+    },
+    {
+     "id": "z57s1",
+     "index": 172,
+     "name": "WESTERN WINTERFROSTFIELD",
+     "row": 14,
+     "col": 156
+    },
+    {
+     "id": "z57s2",
+     "index": 173,
+     "name": "SOUTHERN WINTERFROSTFIELD",
+     "row": 19,
+     "col": 162
+    }
+   ]
+  },
+  {
+   "id": "z58",
+   "index": 58,
+   "name": "WOLFEXPANSE",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    18,
+    21
+   ],
+   "row": 26,
+   "col": 176,
+   "tiles": 127,
+   "subZones": [
+    {
+     "id": "z58s0",
+     "index": 174,
+     "name": "EASTERN WOLFEXPANSE",
+     "row": 25,
+     "col": 179
+    },
+    {
+     "id": "z58s1",
+     "index": 175,
+     "name": "SOUTHERN WOLFEXPANSE",
+     "row": 30,
+     "col": 175
+    },
+    {
+     "id": "z58s2",
+     "index": 176,
+     "name": "WESTERN WOLFEXPANSE",
+     "row": 24,
+     "col": 172
+    }
+   ]
+  },
+  {
+   "id": "z59",
+   "index": 59,
+   "name": "GLACIEREXPANSE",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    18,
+    21
+   ],
+   "row": 38,
+   "col": 179,
+   "tiles": 173,
+   "subZones": [
+    {
+     "id": "z59s0",
+     "index": 177,
+     "name": "EASTERN GLACIEREXPANSE",
+     "row": 36,
+     "col": 183
+    },
+    {
+     "id": "z59s1",
+     "index": 178,
+     "name": "WESTERN GLACIEREXPANSE",
+     "row": 36,
+     "col": 176
+    },
+    {
+     "id": "z59s2",
+     "index": 179,
+     "name": "SOUTHERN GLACIEREXPANSE",
+     "row": 42,
+     "col": 178
+    }
+   ]
+  },
+  {
+   "id": "z60",
+   "index": 60,
+   "name": "GLACIERFROSTFIELD",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    18,
+    21
+   ],
+   "row": 15,
+   "col": 175,
+   "tiles": 167,
+   "subZones": [
+    {
+     "id": "z60s0",
+     "index": 180,
+     "name": "EASTERN GLACIERFROSTFIELD",
+     "row": 15,
+     "col": 179
+    },
+    {
+     "id": "z60s1",
+     "index": 181,
+     "name": "NORTHERN GLACIERFROSTFIELD",
+     "row": 12,
+     "col": 172
+    },
+    {
+     "id": "z60s2",
+     "index": 182,
+     "name": "WESTERN GLACIERFROSTFIELD",
+     "row": 18,
+     "col": 171
+    }
+   ]
+  },
+  {
+   "id": "z61",
+   "index": 61,
+   "name": "HOARSNOWS",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    19,
+    22
+   ],
+   "row": 24,
+   "col": 186,
+   "tiles": 166,
+   "subZones": [
+    {
+     "id": "z61s0",
+     "index": 183,
+     "name": "EASTERN HOARSNOWS",
+     "row": 24,
+     "col": 189
+    },
+    {
+     "id": "z61s1",
+     "index": 184,
+     "name": "NORTHERN HOARSNOWS",
+     "row": 19,
+     "col": 184
+    },
+    {
+     "id": "z61s2",
+     "index": 185,
+     "name": "SOUTHERN HOARSNOWS",
+     "row": 29,
+     "col": 186
+    }
+   ]
+  },
+  {
+   "id": "z62",
+   "index": 62,
+   "name": "ROOTWILDS",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    18,
+    21
+   ],
+   "row": 132,
+   "col": 119,
+   "tiles": 191,
+   "subZones": [
+    {
+     "id": "z62s0",
+     "index": 186,
+     "name": "SOUTHERN ROOTWILDS",
+     "row": 136,
+     "col": 122
+    },
+    {
+     "id": "z62s1",
+     "index": 187,
+     "name": "NORTHERN ROOTWILDS",
+     "row": 127,
+     "col": 119
+    },
+    {
+     "id": "z62s2",
+     "index": 188,
+     "name": "WESTERN ROOTWILDS",
+     "row": 134,
+     "col": 116
+    }
+   ]
+  },
+  {
+   "id": "z63",
+   "index": 63,
+   "name": "ORCHIDCANOPY",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    19,
+    22
+   ],
+   "row": 123,
+   "col": 107,
+   "tiles": 181,
+   "subZones": [
+    {
+     "id": "z63s0",
+     "index": 189,
+     "name": "EASTERN ORCHIDCANOPY",
+     "row": 124,
+     "col": 112
+    },
+    {
+     "id": "z63s1",
+     "index": 190,
+     "name": "NORTHERN ORCHIDCANOPY",
+     "row": 120,
+     "col": 104
+    },
+    {
+     "id": "z63s2",
+     "index": 191,
+     "name": "WESTERN ORCHIDCANOPY",
+     "row": 126,
+     "col": 104
+    }
+   ]
+  },
+  {
+   "id": "z64",
+   "index": 64,
+   "name": "CANOPYDEEP",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    19,
+    22
+   ],
+   "row": 135,
+   "col": 106,
+   "tiles": 144,
+   "subZones": [
+    {
+     "id": "z64s0",
+     "index": 192,
+     "name": "NORTHERN CANOPYDEEP",
+     "row": 132,
+     "col": 104
+    },
+    {
+     "id": "z64s1",
+     "index": 193,
+     "name": "EASTERN CANOPYDEEP",
+     "row": 135,
+     "col": 110
+    },
+    {
+     "id": "z64s2",
+     "index": 194,
+     "name": "SOUTHERN CANOPYDEEP",
+     "row": 139,
+     "col": 104
+    }
+   ]
+  },
+  {
+   "id": "z65",
+   "index": 65,
+   "name": "VINECANOPY",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    19,
+    22
+   ],
+   "row": 145,
+   "col": 111,
+   "tiles": 154,
+   "subZones": [
+    {
+     "id": "z65s0",
+     "index": 195,
+     "name": "EASTERN VINECANOPY",
+     "row": 144,
+     "col": 115
+    },
+    {
+     "id": "z65s1",
+     "index": 196,
+     "name": "SOUTHERN VINECANOPY",
+     "row": 149,
+     "col": 109
+    },
+    {
+     "id": "z65s2",
+     "index": 197,
+     "name": "WESTERN VINECANOPY",
+     "row": 144,
+     "col": 108
+    }
+   ]
+  },
+  {
+   "id": "z66",
+   "index": 66,
+   "name": "ORCHIDWILDS",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    20,
+    23
+   ],
+   "row": 122,
+   "col": 92,
+   "tiles": 164,
+   "subZones": [
+    {
+     "id": "z66s0",
+     "index": 198,
+     "name": "SOUTHERN ORCHIDWILDS",
+     "row": 125,
+     "col": 91
+    },
+    {
+     "id": "z66s1",
+     "index": 199,
+     "name": "WESTERN ORCHIDWILDS",
+     "row": 119,
+     "col": 89
+    },
+    {
+     "id": "z66s2",
+     "index": 200,
+     "name": "EASTERN ORCHIDWILDS",
+     "row": 122,
+     "col": 97
+    }
+   ]
+  },
+  {
+   "id": "z67",
+   "index": 67,
+   "name": "SERPENTCANOPY",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    20,
+    23
+   ],
+   "row": 134,
+   "col": 93,
+   "tiles": 165,
+   "subZones": [
+    {
+     "id": "z67s0",
+     "index": 201,
+     "name": "EASTERN SERPENTCANOPY",
+     "row": 131,
+     "col": 97
+    },
+    {
+     "id": "z67s1",
+     "index": 202,
+     "name": "WESTERN SERPENTCANOPY",
+     "row": 133,
+     "col": 89
+    },
+    {
+     "id": "z67s2",
+     "index": 203,
+     "name": "SOUTHERN SERPENTCANOPY",
+     "row": 138,
+     "col": 94
+    }
+   ]
+  },
+  {
+   "id": "z68",
+   "index": 68,
+   "name": "ORCHIDTANGLE",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    20,
+    23
+   ],
+   "row": 146,
+   "col": 98,
+   "tiles": 163,
+   "subZones": [
+    {
+     "id": "z68s0",
+     "index": 204,
+     "name": "WESTERN ORCHIDTANGLE",
+     "row": 147,
+     "col": 93
+    },
+    {
+     "id": "z68s1",
+     "index": 205,
+     "name": "NORTHERN ORCHIDTANGLE",
+     "row": 143,
+     "col": 100
+    },
+    {
+     "id": "z68s2",
+     "index": 206,
+     "name": "EASTERN ORCHIDTANGLE",
+     "row": 149,
+     "col": 101
+    }
+   ]
+  },
+  {
+   "id": "z69",
+   "index": 69,
+   "name": "EMERALDDEEP",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    20,
+    23
+   ],
+   "row": 128,
+   "col": 80,
+   "tiles": 180,
+   "subZones": [
+    {
+     "id": "z69s0",
+     "index": 207,
+     "name": "SOUTHERN EMERALDDEEP",
+     "row": 131,
+     "col": 82
+    },
+    {
+     "id": "z69s1",
+     "index": 208,
+     "name": "WESTERN EMERALDDEEP",
+     "row": 127,
+     "col": 75
+    },
+    {
+     "id": "z69s2",
+     "index": 209,
+     "name": "NORTHERN EMERALDDEEP",
+     "row": 124,
+     "col": 82
+    }
+   ]
+  },
+  {
+   "id": "z70",
+   "index": 70,
+   "name": "SERPENTDEEP",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    20,
+    23
+   ],
+   "row": 144,
+   "col": 84,
+   "tiles": 194,
+   "subZones": [
+    {
+     "id": "z70s0",
+     "index": 210,
+     "name": "EASTERN SERPENTDEEP",
+     "row": 148,
+     "col": 87
+    },
+    {
+     "id": "z70s1",
+     "index": 211,
+     "name": "WESTERN SERPENTDEEP",
+     "row": 146,
+     "col": 79
+    },
+    {
+     "id": "z70s2",
+     "index": 212,
+     "name": "NORTHERN SERPENTDEEP",
+     "row": 140,
+     "col": 84
+    }
+   ]
+  },
+  {
+   "id": "z71",
+   "index": 71,
+   "name": "CANOPYTANGLE",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    21,
+    24
+   ],
+   "row": 137,
+   "col": 72,
+   "tiles": 168,
+   "subZones": [
+    {
+     "id": "z71s0",
+     "index": 213,
+     "name": "NORTHERN CANOPYTANGLE",
+     "row": 132,
+     "col": 71
+    },
+    {
+     "id": "z71s1",
+     "index": 214,
+     "name": "EASTERN CANOPYTANGLE",
+     "row": 139,
+     "col": 75
+    },
+    {
+     "id": "z71s2",
+     "index": 215,
+     "name": "WESTERN CANOPYTANGLE",
+     "row": 138,
+     "col": 68
+    }
+   ]
+  },
+  {
+   "id": "z72",
+   "index": 72,
+   "name": "LICHBARROWS",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    21,
+    24
+   ],
+   "row": 125,
+   "col": 18,
+   "tiles": 200,
+   "subZones": [
+    {
+     "id": "z72s0",
+     "index": 216,
+     "name": "SOUTHERN LICHBARROWS",
+     "row": 129,
+     "col": 21
+    },
+    {
+     "id": "z72s1",
+     "index": 217,
+     "name": "NORTHERN LICHBARROWS",
+     "row": 122,
+     "col": 20
+    },
+    {
+     "id": "z72s2",
+     "index": 218,
+     "name": "WESTERN LICHBARROWS",
+     "row": 126,
+     "col": 13
+    }
+   ]
+  },
+  {
+   "id": "z73",
+   "index": 73,
+   "name": "CROWGRAVES",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    21,
+    24
+   ],
+   "row": 123,
+   "col": 31,
+   "tiles": 165,
+   "subZones": [
+    {
+     "id": "z73s0",
+     "index": 219,
+     "name": "EASTERN CROWGRAVES",
+     "row": 124,
+     "col": 35
+    },
+    {
+     "id": "z73s1",
+     "index": 220,
+     "name": "NORTHERN CROWGRAVES",
+     "row": 120,
+     "col": 29
+    },
+    {
+     "id": "z73s2",
+     "index": 221,
+     "name": "SOUTHERN CROWGRAVES",
+     "row": 127,
+     "col": 29
+    }
+   ]
+  },
+  {
+   "id": "z74",
+   "index": 74,
+   "name": "GRAVEGRAVES",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    21,
+    24
+   ],
+   "row": 136,
+   "col": 31,
+   "tiles": 188,
+   "subZones": [
+    {
+     "id": "z74s0",
+     "index": 222,
+     "name": "EASTERN GRAVEGRAVES",
+     "row": 136,
+     "col": 35
+    },
+    {
+     "id": "z74s1",
+     "index": 223,
+     "name": "SOUTHERN GRAVEGRAVES",
+     "row": 140,
+     "col": 28
+    },
+    {
+     "id": "z74s2",
+     "index": 224,
+     "name": "WESTERN GRAVEGRAVES",
+     "row": 133,
+     "col": 27
+    }
+   ]
+  },
+  {
+   "id": "z75",
+   "index": 75,
+   "name": "GRAVEWASTES",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    22,
+    25
+   ],
+   "row": 138,
+   "col": 14,
+   "tiles": 188,
+   "subZones": [
+    {
+     "id": "z75s0",
+     "index": 225,
+     "name": "SOUTHERN GRAVEWASTES",
+     "row": 143,
+     "col": 11
+    },
+    {
+     "id": "z75s1",
+     "index": 226,
+     "name": "EASTERN GRAVEWASTES",
+     "row": 137,
+     "col": 19
+    },
+    {
+     "id": "z75s2",
+     "index": 227,
+     "name": "NORTHERN GRAVEWASTES",
+     "row": 134,
+     "col": 12
+    }
+   ]
+  },
+  {
+   "id": "z76",
+   "index": 76,
+   "name": "BARROWGLOOM",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    22,
+    25
+   ],
+   "row": 126,
+   "col": 44,
+   "tiles": 183,
+   "subZones": [
+    {
+     "id": "z76s0",
+     "index": 228,
+     "name": "SOUTHERN BARROWGLOOM",
+     "row": 131,
+     "col": 42
+    },
+    {
+     "id": "z76s1",
+     "index": 229,
+     "name": "NORTHERN BARROWGLOOM",
+     "row": 124,
+     "col": 41
+    },
+    {
+     "id": "z76s2",
+     "index": 230,
+     "name": "EASTERN BARROWGLOOM",
+     "row": 124,
+     "col": 48
+    }
+   ]
+  },
+  {
+   "id": "z77",
+   "index": 77,
+   "name": "PALLGLOOM",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    22,
+    25
+   ],
+   "row": 148,
+   "col": 21,
+   "tiles": 188,
+   "subZones": [
+    {
+     "id": "z77s0",
+     "index": 231,
+     "name": "WESTERN PALLGLOOM",
+     "row": 149,
+     "col": 16
+    },
+    {
+     "id": "z77s1",
+     "index": 232,
+     "name": "NORTHERN PALLGLOOM",
+     "row": 144,
+     "col": 23
+    },
+    {
+     "id": "z77s2",
+     "index": 233,
+     "name": "EASTERN PALLGLOOM",
+     "row": 151,
+     "col": 24
+    }
+   ]
+  },
+  {
+   "id": "z78",
+   "index": 78,
+   "name": "HOLLOWGRAVES",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    22,
+    25
+   ],
+   "row": 147,
+   "col": 36,
+   "tiles": 156,
+   "subZones": [
+    {
+     "id": "z78s0",
+     "index": 234,
+     "name": "EASTERN HOLLOWGRAVES",
+     "row": 149,
+     "col": 40
+    },
+    {
+     "id": "z78s1",
+     "index": 235,
+     "name": "WESTERN HOLLOWGRAVES",
+     "row": 148,
+     "col": 32
+    },
+    {
+     "id": "z78s2",
+     "index": 236,
+     "name": "NORTHERN HOLLOWGRAVES",
+     "row": 143,
+     "col": 37
+    }
+   ]
+  },
+  {
+   "id": "z79",
+   "index": 79,
+   "name": "WIGHTGLOOM",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    23,
+    26
+   ],
+   "row": 133,
+   "col": 53,
+   "tiles": 124,
+   "subZones": [
+    {
+     "id": "z79s0",
+     "index": 237,
+     "name": "EASTERN WIGHTGLOOM",
+     "row": 131,
+     "col": 56
+    },
+    {
+     "id": "z79s1",
+     "index": 238,
+     "name": "WESTERN WIGHTGLOOM",
+     "row": 133,
+     "col": 50
+    },
+    {
+     "id": "z79s2",
+     "index": 239,
+     "name": "SOUTHERN WIGHTGLOOM",
+     "row": 137,
+     "col": 54
+    }
+   ]
+  },
+  {
+   "id": "z80",
+   "index": 80,
+   "name": "HOLLOWWASTES",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    23,
+    26
+   ],
+   "row": 143,
+   "col": 48,
+   "tiles": 180,
+   "subZones": [
+    {
+     "id": "z80s0",
+     "index": 240,
+     "name": "EASTERN HOLLOWWASTES",
+     "row": 143,
+     "col": 52
+    },
+    {
+     "id": "z80s1",
+     "index": 241,
+     "name": "NORTHERN HOLLOWWASTES",
+     "row": 139,
+     "col": 45
+    },
+    {
+     "id": "z80s2",
+     "index": 242,
+     "name": "SOUTHERN HOLLOWWASTES",
+     "row": 147,
+     "col": 47
+    }
+   ]
+  },
+  {
+   "id": "z81",
+   "index": 81,
+   "name": "PRISMMEADOW",
+   "region": "silverhaven",
+   "biome": "grassland",
+   "levels": [
+    23,
+    26
+   ],
+   "row": 130,
+   "col": 141,
+   "tiles": 181,
+   "subZones": [
+    {
+     "id": "z81s0",
+     "index": 243,
+     "name": "EASTERN PRISMMEADOW",
+     "row": 131,
+     "col": 146
+    },
+    {
+     "id": "z81s1",
+     "index": 244,
+     "name": "NORTHERN PRISMMEADOW",
+     "row": 126,
+     "col": 139
+    },
+    {
+     "id": "z81s2",
+     "index": 245,
+     "name": "SOUTHERN PRISMMEADOW",
+     "row": 134,
+     "col": 139
+    }
+   ]
+  },
+  {
+   "id": "z82",
+   "index": 82,
+   "name": "PRISMFIELDS",
+   "region": "silverhaven",
+   "biome": "grassland",
+   "levels": [
+    24,
+    27
+   ],
+   "row": 143,
+   "col": 143,
+   "tiles": 194,
+   "subZones": [
+    {
+     "id": "z82s0",
+     "index": 246,
+     "name": "SOUTHERN PRISMFIELDS",
+     "row": 147,
+     "col": 145
+    },
+    {
+     "id": "z82s1",
+     "index": 247,
+     "name": "WESTERN PRISMFIELDS",
+     "row": 141,
+     "col": 139
+    },
+    {
+     "id": "z82s2",
+     "index": 248,
+     "name": "EASTERN PRISMFIELDS",
+     "row": 140,
+     "col": 147
+    }
+   ]
+  },
+  {
+   "id": "z83",
+   "index": 83,
+   "name": "GLIMMERDOWNS",
+   "region": "silverhaven",
+   "biome": "grassland",
+   "levels": [
+    24,
+    27
+   ],
+   "row": 122,
+   "col": 151,
+   "tiles": 146,
+   "subZones": [
+    {
+     "id": "z83s0",
+     "index": 249,
+     "name": "SOUTHERN GLIMMERDOWNS",
+     "row": 125,
+     "col": 150
+    },
+    {
+     "id": "z83s1",
+     "index": 250,
+     "name": "EASTERN GLIMMERDOWNS",
+     "row": 121,
+     "col": 155
+    },
+    {
+     "id": "z83s2",
+     "index": 251,
+     "name": "WESTERN GLIMMERDOWNS",
+     "row": 120,
+     "col": 147
+    }
+   ]
+  },
+  {
+   "id": "z84",
+   "index": 84,
+   "name": "STARDOWNS",
+   "region": "silverhaven",
+   "biome": "grassland",
+   "levels": [
+    24,
+    27
+   ],
+   "row": 130,
+   "col": 157,
+   "tiles": 166,
+   "subZones": [
+    {
+     "id": "z84s0",
+     "index": 252,
+     "name": "NORTHERN STARDOWNS",
+     "row": 126,
+     "col": 160
+    },
+    {
+     "id": "z84s1",
+     "index": 253,
+     "name": "WESTERN STARDOWNS",
+     "row": 132,
+     "col": 153
+    },
+    {
+     "id": "z84s2",
+     "index": 254,
+     "name": "SOUTHERN STARDOWNS",
+     "row": 133,
+     "col": 160
+    }
+   ]
+  },
+  {
+   "id": "z85",
+   "index": 85,
+   "name": "OPALFIELDS",
+   "region": "silverhaven",
+   "biome": "grassland",
+   "levels": [
+    25,
+    28
+   ],
+   "row": 142,
+   "col": 157,
+   "tiles": 157,
+   "subZones": [
+    {
+     "id": "z85s0",
+     "index": 255,
+     "name": "SOUTHERN OPALFIELDS",
+     "row": 146,
+     "col": 155
+    },
+    {
+     "id": "z85s1",
+     "index": 256,
+     "name": "EASTERN OPALFIELDS",
+     "row": 141,
+     "col": 161
+    },
+    {
+     "id": "z85s2",
+     "index": 257,
+     "name": "WESTERN OPALFIELDS",
+     "row": 140,
+     "col": 154
+    }
+   ]
+  },
+  {
+   "id": "z86",
+   "index": 86,
+   "name": "SHADOWMOOR",
+   "region": "duskmoor",
+   "biome": "dusk",
+   "levels": [
+    26,
+    29
+   ],
+   "row": 138,
+   "col": 179,
+   "tiles": 167,
+   "subZones": [
+    {
+     "id": "z86s0",
+     "index": 258,
+     "name": "EASTERN SHADOWMOOR",
+     "row": 138,
+     "col": 183
+    },
+    {
+     "id": "z86s1",
+     "index": 259,
+     "name": "SOUTHERN SHADOWMOOR",
+     "row": 142,
+     "col": 178
+    },
+    {
+     "id": "z86s2",
+     "index": 260,
+     "name": "NORTHERN SHADOWMOOR",
+     "row": 133,
+     "col": 178
+    }
+   ]
+  },
+  {
+   "id": "z87",
+   "index": 87,
+   "name": "DUSKMOOR",
+   "region": "duskmoor",
+   "biome": "dusk",
+   "levels": [
+    27,
+    30
+   ],
+   "row": 150,
+   "col": 186,
+   "tiles": 186,
+   "subZones": [
+    {
+     "id": "z87s0",
+     "index": 261,
+     "name": "WESTERN DUSKMOOR",
+     "row": 147,
+     "col": 183
+    },
+    {
+     "id": "z87s1",
+     "index": 262,
+     "name": "EASTERN DUSKMOOR",
+     "row": 148,
+     "col": 191
+    },
+    {
+     "id": "z87s2",
+     "index": 263,
+     "name": "SOUTHERN DUSKMOOR",
+     "row": 154,
+     "col": 186
+    }
+   ]
+  },
+  {
+   "id": "z88",
+   "index": 88,
+   "name": "NIGHTMOOR",
+   "region": "duskmoor",
+   "biome": "dusk",
+   "levels": [
+    27,
+    30
+   ],
+   "row": 138,
+   "col": 192,
+   "tiles": 154,
+   "subZones": [
+    {
+     "id": "z88s0",
+     "index": 264,
+     "name": "WESTERN NIGHTMOOR",
+     "row": 137,
+     "col": 188
+    },
+    {
+     "id": "z88s1",
+     "index": 265,
+     "name": "SOUTHERN NIGHTMOOR",
+     "row": 142,
+     "col": 194
+    },
+    {
+     "id": "z88s2",
+     "index": 266,
+     "name": "NORTHERN NIGHTMOOR",
+     "row": 134,
+     "col": 194
+    }
+   ]
+  },
+  {
+   "id": "z89",
+   "index": 89,
+   "name": "DUSKSHADE",
+   "region": "duskmoor",
+   "biome": "dusk",
+   "levels": [
+    28,
+    31
+   ],
+   "row": 126,
+   "col": 187,
+   "tiles": 166,
+   "subZones": [
+    {
+     "id": "z89s0",
+     "index": 267,
+     "name": "NORTHERN DUSKSHADE",
+     "row": 122,
+     "col": 187
+    },
+    {
+     "id": "z89s1",
+     "index": 268,
+     "name": "WESTERN DUSKSHADE",
+     "row": 128,
+     "col": 184
+    },
+    {
+     "id": "z89s2",
+     "index": 269,
+     "name": "EASTERN DUSKSHADE",
+     "row": 127,
+     "col": 192
+    }
+   ]
+  }
+ ],
+ "sites": [
+  {
+   "id": 0,
+   "kind": "watchtower",
+   "name": "OAKWOOD LOOKOUT",
+   "zone": 0,
+   "region": "elderwood",
+   "row": 41,
+   "col": 45,
+   "level": 2,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site0"
+  },
+  {
+   "id": 1,
+   "kind": "cave",
+   "name": "OAKWOOD CAVE",
+   "zone": 0,
+   "region": "elderwood",
+   "row": 49,
+   "col": 54,
+   "level": 2,
+   "floors": 2,
+   "biome": "forest",
+   "map": "site1_f1"
+  },
+  {
+   "id": 2,
+   "kind": "camp",
+   "name": "MISTLEAS CARAVAN",
+   "zone": 1,
+   "region": "elderwood",
+   "row": 55,
+   "col": 32,
+   "level": 3,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site2"
+  },
+  {
+   "id": 3,
+   "kind": "temple",
+   "name": "MISTLEAS TEMPLE",
+   "zone": 1,
+   "region": "elderwood",
+   "row": 62,
+   "col": 38,
+   "level": 3,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site3"
+  },
+  {
+   "id": 4,
+   "kind": "village",
+   "name": "HARTFIELDS HAMLET",
+   "zone": 2,
+   "region": "elderwood",
+   "row": 35,
+   "col": 34,
+   "level": 3,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site4"
+  },
+  {
+   "id": 5,
+   "kind": "crypt",
+   "name": "HARTFIELDS OSSUARY",
+   "zone": 2,
+   "region": "elderwood",
+   "row": 43,
+   "col": 40,
+   "level": 3,
+   "floors": 2,
+   "biome": "grassland",
+   "map": "site5_f1"
+  },
+  {
+   "id": 6,
+   "kind": "town",
+   "name": "AMBERTHICKET TOWN",
+   "zone": 3,
+   "region": "elderwood",
+   "row": 28,
+   "col": 47,
+   "level": 3,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site6"
+  },
+  {
+   "id": 7,
+   "kind": "catacomb",
+   "name": "AMBERTHICKET UNDERCROFT",
+   "zone": 3,
+   "region": "elderwood",
+   "row": 36,
+   "col": 55,
+   "level": 3,
+   "floors": 3,
+   "biome": "forest",
+   "map": "site7_f1"
+  },
+  {
+   "id": 8,
+   "kind": "village",
+   "name": "AMBERMEADOW CROSSING",
+   "zone": 4,
+   "region": "elderwood",
+   "row": 44,
+   "col": 23,
+   "level": 3,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site8"
+  },
+  {
+   "id": 9,
+   "kind": "temple",
+   "name": "AMBERMEADOW CHAPEL",
+   "zone": 4,
+   "region": "elderwood",
+   "row": 50,
+   "col": 31,
+   "level": 3,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site9"
+  },
+  {
+   "id": 10,
+   "kind": "fort",
+   "name": "LANTERNHEIGHTS FORT",
+   "zone": 5,
+   "region": "elderwood",
+   "row": 60,
+   "col": 26,
+   "level": 4,
+   "floors": 0,
+   "biome": "mountain",
+   "map": "site10"
+  },
+  {
+   "id": 11,
+   "kind": "cave",
+   "name": "LANTERNHEIGHTS HOLLOW",
+   "zone": 5,
+   "region": "elderwood",
+   "row": 69,
+   "col": 30,
+   "level": 4,
+   "floors": 3,
+   "biome": "mountain",
+   "map": "site11_f1"
+  },
+  {
+   "id": 12,
+   "kind": "village",
+   "name": "MOSSWEALD HAMLET",
+   "zone": 6,
+   "region": "elderwood",
+   "row": 26,
+   "col": 27,
+   "level": 4,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site12"
+  },
+  {
+   "id": 13,
+   "kind": "mine",
+   "name": "MOSSWEALD PIT",
+   "zone": 6,
+   "region": "elderwood",
+   "row": 31,
+   "col": 32,
+   "level": 4,
+   "floors": 2,
+   "biome": "forest",
+   "map": "site13_f1"
+  },
+  {
+   "id": 14,
+   "kind": "temple",
+   "name": "HARTMEADOW SANCTUM",
+   "zone": 7,
+   "region": "elderwood",
+   "row": 16,
+   "col": 38,
+   "level": 4,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site14"
+  },
+  {
+   "id": 15,
+   "kind": "ruin",
+   "name": "HARTMEADOW RUINS",
+   "zone": 7,
+   "region": "elderwood",
+   "row": 23,
+   "col": 46,
+   "level": 4,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site15"
+  },
+  {
+   "id": 16,
+   "kind": "village",
+   "name": "FERNRISE HAMLET",
+   "zone": 8,
+   "region": "elderwood",
+   "row": 13,
+   "col": 48,
+   "level": 4,
+   "floors": 0,
+   "biome": "hills",
+   "map": "site16"
+  },
+  {
+   "id": 17,
+   "kind": "catacomb",
+   "name": "FERNRISE UNDERCROFT",
+   "zone": 8,
+   "region": "elderwood",
+   "row": 22,
+   "col": 55,
+   "level": 4,
+   "floors": 2,
+   "biome": "hills",
+   "map": "site17_f1"
+  },
+  {
+   "id": 18,
+   "kind": "watchtower",
+   "name": "LANTERNTHICKET LOOKOUT",
+   "zone": 9,
+   "region": "elderwood",
+   "row": 14,
+   "col": 27,
+   "level": 5,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site18"
+  },
+  {
+   "id": 19,
+   "kind": "tower",
+   "name": "LANTERNTHICKET SPIRE",
+   "zone": 9,
+   "region": "elderwood",
+   "row": 21,
+   "col": 35,
+   "level": 5,
+   "floors": 3,
+   "biome": "forest",
+   "map": "site19_f1"
+  },
+  {
+   "id": 20,
+   "kind": "town",
+   "name": "MISTRISE MARKET",
+   "zone": 10,
+   "region": "elderwood",
+   "row": 40,
+   "col": 7,
+   "level": 5,
+   "floors": 0,
+   "biome": "hills",
+   "map": "site20"
+  },
+  {
+   "id": 21,
+   "kind": "tower",
+   "name": "MISTRISE SPIRE",
+   "zone": 10,
+   "region": "elderwood",
+   "row": 48,
+   "col": 16,
+   "level": 5,
+   "floors": 4,
+   "biome": "hills",
+   "map": "site21_f1"
+  },
+  {
+   "id": 22,
+   "kind": "farm",
+   "name": "MISTWEALD HOMESTEAD",
+   "zone": 11,
+   "region": "elderwood",
+   "row": 28,
+   "col": 7,
+   "level": 5,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site22"
+  },
+  {
+   "id": 23,
+   "kind": "mine",
+   "name": "MISTWEALD MINE",
+   "zone": 11,
+   "region": "elderwood",
+   "row": 36,
+   "col": 15,
+   "level": 5,
+   "floors": 3,
+   "biome": "forest",
+   "map": "site23_f1"
+  },
+  {
+   "id": 24,
+   "kind": "farm",
+   "name": "REEDMEADOW ORCHARD",
+   "zone": 12,
+   "region": "hollowmere",
+   "row": 88,
+   "col": 21,
+   "level": 5,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site24"
+  },
+  {
+   "id": 25,
+   "kind": "crypt",
+   "name": "REEDMEADOW OSSUARY",
+   "zone": 12,
+   "region": "hollowmere",
+   "row": 96,
+   "col": 28,
+   "level": 5,
+   "floors": 2,
+   "biome": "grassland",
+   "map": "site25_f1"
+  },
+  {
+   "id": 26,
+   "kind": "watchtower",
+   "name": "EELLEAS WATCHTOWER",
+   "zone": 13,
+   "region": "hollowmere",
+   "row": 81,
+   "col": 28,
+   "level": 5,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site26"
+  },
+  {
+   "id": 27,
+   "kind": "farm",
+   "name": "EELLEAS FARM",
+   "zone": 13,
+   "region": "hollowmere",
+   "row": 89,
+   "col": 36,
+   "level": 5,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site27"
+  },
+  {
+   "id": 28,
+   "kind": "village",
+   "name": "PEATVALE VILLAGE",
+   "zone": 14,
+   "region": "hollowmere",
+   "row": 86,
+   "col": 39,
+   "level": 5,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site28"
+  },
+  {
+   "id": 29,
+   "kind": "tower",
+   "name": "PEATVALE OBELISK",
+   "zone": 14,
+   "region": "hollowmere",
+   "row": 93,
+   "col": 47,
+   "level": 5,
+   "floors": 5,
+   "biome": "grassland",
+   "map": "site29_f1"
+  },
+  {
+   "id": 30,
+   "kind": "ruin",
+   "name": "PEATFEN REMNANT",
+   "zone": 15,
+   "region": "hollowmere",
+   "row": 101,
+   "col": 26,
+   "level": 5,
+   "floors": 0,
+   "biome": "swamp",
+   "map": "site30"
+  },
+  {
+   "id": 31,
+   "kind": "cave",
+   "name": "PEATFEN GROTTO",
+   "zone": 15,
+   "region": "hollowmere",
+   "row": 109,
+   "col": 34,
+   "level": 5,
+   "floors": 3,
+   "biome": "swamp",
+   "map": "site31_f1"
+  },
+  {
+   "id": 32,
+   "kind": "village",
+   "name": "EELMEADOW STEADING",
+   "zone": 16,
+   "region": "hollowmere",
+   "row": 93,
+   "col": 12,
+   "level": 6,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site32"
+  },
+  {
+   "id": 33,
+   "kind": "temple",
+   "name": "EELMEADOW SANCTUM",
+   "zone": 16,
+   "region": "hollowmere",
+   "row": 101,
+   "col": 20,
+   "level": 6,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site33"
+  },
+  {
+   "id": 34,
+   "kind": "town",
+   "name": "GLOAMMARSH TOWN",
+   "zone": 17,
+   "region": "hollowmere",
+   "row": 103,
+   "col": 41,
+   "level": 6,
+   "floors": 0,
+   "biome": "swamp",
+   "map": "site34"
+  },
+  {
+   "id": 35,
+   "kind": "crypt",
+   "name": "GLOAMMARSH OSSUARY",
+   "zone": 17,
+   "region": "hollowmere",
+   "row": 111,
+   "col": 49,
+   "level": 6,
+   "floors": 3,
+   "biome": "swamp",
+   "map": "site35_f1"
+  },
+  {
+   "id": 36,
+   "kind": "village",
+   "name": "PEATLEAS CROSSING",
+   "zone": 18,
+   "region": "hollowmere",
+   "row": 90,
+   "col": 50,
+   "level": 6,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site36"
+  },
+  {
+   "id": 37,
+   "kind": "catacomb",
+   "name": "PEATLEAS UNDERCROFT",
+   "zone": 18,
+   "region": "hollowmere",
+   "row": 99,
+   "col": 56,
+   "level": 6,
+   "floors": 2,
+   "biome": "grassland",
+   "map": "site37_f1"
+  },
+  {
+   "id": 38,
+   "kind": "fort",
+   "name": "SILTFEN FORT",
+   "zone": 19,
+   "region": "hollowmere",
+   "row": 103,
+   "col": 58,
+   "level": 7,
+   "floors": 0,
+   "biome": "swamp",
+   "map": "site38"
+  },
+  {
+   "id": 39,
+   "kind": "farm",
+   "name": "SILTFEN HOMESTEAD",
+   "zone": 19,
+   "region": "hollowmere",
+   "row": 108,
+   "col": 63,
+   "level": 7,
+   "floors": 0,
+   "biome": "swamp",
+   "map": "site39"
+  },
+  {
+   "id": 40,
+   "kind": "camp",
+   "name": "ROSEHOLT CARAVAN",
+   "zone": 20,
+   "region": "thornwood",
+   "row": 16,
+   "col": 2,
+   "level": 8,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site40"
+  },
+  {
+   "id": 41,
+   "kind": "cave",
+   "name": "ROSEHOLT CAVE",
+   "zone": 20,
+   "region": "thornwood",
+   "row": 19,
+   "col": 9,
+   "level": 8,
+   "floors": 2,
+   "biome": "forest",
+   "map": "site41_f1"
+  },
+  {
+   "id": 42,
+   "kind": "temple",
+   "name": "NETTLEMEADOW CHAPEL",
+   "zone": 21,
+   "region": "thornwood",
+   "row": 11,
+   "col": 10,
+   "level": 9,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site42"
+  },
+  {
+   "id": 43,
+   "kind": "mine",
+   "name": "NETTLEMEADOW MINE",
+   "zone": 21,
+   "region": "thornwood",
+   "row": 17,
+   "col": 15,
+   "level": 9,
+   "floors": 3,
+   "biome": "grassland",
+   "map": "site43_f1"
+  },
+  {
+   "id": 44,
+   "kind": "village",
+   "name": "FEYGROVE STEADING",
+   "zone": 22,
+   "region": "thornwood",
+   "row": 22,
+   "col": 6,
+   "level": 9,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site44"
+  },
+  {
+   "id": 45,
+   "kind": "farm",
+   "name": "FEYGROVE FARM",
+   "zone": 22,
+   "region": "thornwood",
+   "row": 26,
+   "col": 16,
+   "level": 9,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site45"
+  },
+  {
+   "id": 46,
+   "kind": "temple",
+   "name": "BRIARWOOD CHAPEL",
+   "zone": 23,
+   "region": "thornwood",
+   "row": 14,
+   "col": 20,
+   "level": 10,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site46"
+  },
+  {
+   "id": 47,
+   "kind": "catacomb",
+   "name": "BRIARWOOD CATACOMBS",
+   "zone": 23,
+   "region": "thornwood",
+   "row": 20,
+   "col": 26,
+   "level": 10,
+   "floors": 3,
+   "biome": "forest",
+   "map": "site47_f1"
+  },
+  {
+   "id": 48,
+   "kind": "town",
+   "name": "HIGHTHICKET MARKET",
+   "zone": 24,
+   "region": "greypeak",
+   "row": 27,
+   "col": 70,
+   "level": 10,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site48"
+  },
+  {
+   "id": 49,
+   "kind": "tower",
+   "name": "HIGHTHICKET SPIRE",
+   "zone": 24,
+   "region": "greypeak",
+   "row": 35,
+   "col": 78,
+   "level": 10,
+   "floors": 3,
+   "biome": "forest",
+   "map": "site49_f1"
+  },
+  {
+   "id": 50,
+   "kind": "watchtower",
+   "name": "FLINTSPINE LOOKOUT",
+   "zone": 25,
+   "region": "greypeak",
+   "row": 40,
+   "col": 61,
+   "level": 10,
+   "floors": 0,
+   "biome": "mountain",
+   "map": "site50"
+  },
+  {
+   "id": 51,
+   "kind": "tower",
+   "name": "FLINTSPINE OBELISK",
+   "zone": 25,
+   "region": "greypeak",
+   "row": 48,
+   "col": 69,
+   "level": 10,
+   "floors": 4,
+   "biome": "mountain",
+   "map": "site51_f1"
+  },
+  {
+   "id": 52,
+   "kind": "village",
+   "name": "OATHHOLT VILLAGE",
+   "zone": 26,
+   "region": "greypeak",
+   "row": 39,
+   "col": 80,
+   "level": 11,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site52"
+  },
+  {
+   "id": 53,
+   "kind": "mine",
+   "name": "OATHHOLT DELVE",
+   "zone": 26,
+   "region": "greypeak",
+   "row": 47,
+   "col": 87,
+   "level": 11,
+   "floors": 2,
+   "biome": "forest",
+   "map": "site53_f1"
+  },
+  {
+   "id": 54,
+   "kind": "farm",
+   "name": "CRAGVALE HOMESTEAD",
+   "zone": 27,
+   "region": "greypeak",
+   "row": 25,
+   "col": 58,
+   "level": 11,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site54"
+  },
+  {
+   "id": 55,
+   "kind": "crypt",
+   "name": "CRAGVALE OSSUARY",
+   "zone": 27,
+   "region": "greypeak",
+   "row": 33,
+   "col": 67,
+   "level": 11,
+   "floors": 3,
+   "biome": "grassland",
+   "map": "site55_f1"
+  },
+  {
+   "id": 56,
+   "kind": "village",
+   "name": "STORMWOOD CROSSING",
+   "zone": 28,
+   "region": "greypeak",
+   "row": 23,
+   "col": 83,
+   "level": 11,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site56"
+  },
+  {
+   "id": 57,
+   "kind": "farm",
+   "name": "STORMWOOD HOMESTEAD",
+   "zone": 28,
+   "region": "greypeak",
+   "row": 32,
+   "col": 89,
+   "level": 11,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site57"
+  },
+  {
+   "id": 58,
+   "kind": "ruin",
+   "name": "IRONTHICKET REMNANT",
+   "zone": 29,
+   "region": "greypeak",
+   "row": 13,
+   "col": 72,
+   "level": 12,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site58"
+  },
+  {
+   "id": 59,
+   "kind": "tower",
+   "name": "IRONTHICKET SPIRE",
+   "zone": 29,
+   "region": "greypeak",
+   "row": 23,
+   "col": 77,
+   "level": 12,
+   "floors": 5,
+   "biome": "forest",
+   "map": "site59_f1"
+  },
+  {
+   "id": 60,
+   "kind": "watchtower",
+   "name": "OCHREHOLT WATCHTOWER",
+   "zone": 30,
+   "region": "sandspire",
+   "row": 15,
+   "col": 109,
+   "level": 12,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site60"
+  },
+  {
+   "id": 61,
+   "kind": "cave",
+   "name": "OCHREHOLT GROTTO",
+   "zone": 30,
+   "region": "sandspire",
+   "row": 23,
+   "col": 117,
+   "level": 12,
+   "floors": 2,
+   "biome": "forest",
+   "map": "site61_f1"
+  },
+  {
+   "id": 62,
+   "kind": "town",
+   "name": "SUNRISE BRIDGE",
+   "zone": 31,
+   "region": "sandspire",
+   "row": 13,
+   "col": 96,
+   "level": 12,
+   "floors": 0,
+   "biome": "hills",
+   "map": "site62"
+  },
+  {
+   "id": 63,
+   "kind": "ruin",
+   "name": "SUNRISE SHELL",
+   "zone": 31,
+   "region": "sandspire",
+   "row": 21,
+   "col": 101,
+   "level": 12,
+   "floors": 0,
+   "biome": "hills",
+   "map": "site63"
+  },
+  {
+   "id": 64,
+   "kind": "village",
+   "name": "DUNELEAS HAMLET",
+   "zone": 32,
+   "region": "sandspire",
+   "row": 25,
+   "col": 95,
+   "level": 12,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site64"
+  },
+  {
+   "id": 65,
+   "kind": "crypt",
+   "name": "DUNELEAS OSSUARY",
+   "zone": 32,
+   "region": "sandspire",
+   "row": 34,
+   "col": 103,
+   "level": 12,
+   "floors": 2,
+   "biome": "grassland",
+   "map": "site65_f1"
+  },
+  {
+   "id": 66,
+   "kind": "farm",
+   "name": "MIRAGEWASTE ORCHARD",
+   "zone": 33,
+   "region": "sandspire",
+   "row": 30,
+   "col": 108,
+   "level": 13,
+   "floors": 0,
+   "biome": "desert",
+   "map": "site66"
+  },
+  {
+   "id": 67,
+   "kind": "catacomb",
+   "name": "MIRAGEWASTE CATACOMBS",
+   "zone": 33,
+   "region": "sandspire",
+   "row": 38,
+   "col": 116,
+   "level": 13,
+   "floors": 3,
+   "biome": "desert",
+   "map": "site67_f1"
+  },
+  {
+   "id": 68,
+   "kind": "village",
+   "name": "MIRAGEFIELDS CROSSING",
+   "zone": 34,
+   "region": "sandspire",
+   "row": 42,
+   "col": 98,
+   "level": 14,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site68"
+  },
+  {
+   "id": 69,
+   "kind": "temple",
+   "name": "MIRAGEFIELDS CHAPEL",
+   "zone": 34,
+   "region": "sandspire",
+   "row": 49,
+   "col": 106,
+   "level": 14,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site69"
+  },
+  {
+   "id": 70,
+   "kind": "temple",
+   "name": "NOMADTHICKET SANCTUM",
+   "zone": 35,
+   "region": "sandspire",
+   "row": 41,
+   "col": 109,
+   "level": 14,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site70"
+  },
+  {
+   "id": 71,
+   "kind": "cave",
+   "name": "NOMADTHICKET HOLLOW",
+   "zone": 35,
+   "region": "sandspire",
+   "row": 50,
+   "col": 117,
+   "level": 14,
+   "floors": 3,
+   "biome": "forest",
+   "map": "site71_f1"
+  },
+  {
+   "id": 72,
+   "kind": "temple",
+   "name": "KELPFIELDS CHAPEL",
+   "zone": 36,
+   "region": "saltreach",
+   "row": 93,
+   "col": 107,
+   "level": 14,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site72"
+  },
+  {
+   "id": 73,
+   "kind": "mine",
+   "name": "KELPFIELDS MINE",
+   "zone": 36,
+   "region": "saltreach",
+   "row": 100,
+   "col": 115,
+   "level": 14,
+   "floors": 2,
+   "biome": "grassland",
+   "map": "site73_f1"
+  },
+  {
+   "id": 74,
+   "kind": "ruin",
+   "name": "DRIFTWOODFIELDS REMNANT",
+   "zone": 37,
+   "region": "saltreach",
+   "row": 84,
+   "col": 97,
+   "level": 14,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site74"
+  },
+  {
+   "id": 75,
+   "kind": "tower",
+   "name": "DRIFTWOODFIELDS SPIRE",
+   "zone": 37,
+   "region": "saltreach",
+   "row": 90,
+   "col": 104,
+   "level": 14,
+   "floors": 4,
+   "biome": "grassland",
+   "map": "site75_f1"
+  },
+  {
+   "id": 76,
+   "kind": "town",
+   "name": "SALTVALE BRIDGE",
+   "zone": 38,
+   "region": "saltreach",
+   "row": 83,
+   "col": 115,
+   "level": 14,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site76"
+  },
+  {
+   "id": 77,
+   "kind": "catacomb",
+   "name": "SALTVALE UNDERCROFT",
+   "zone": 38,
+   "region": "saltreach",
+   "row": 91,
+   "col": 123,
+   "level": 14,
+   "floors": 2,
+   "biome": "grassland",
+   "map": "site77_f1"
+  },
+  {
+   "id": 78,
+   "kind": "fort",
+   "name": "GULLHOLT BASTION",
+   "zone": 39,
+   "region": "saltreach",
+   "row": 88,
+   "col": 126,
+   "level": 15,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site78"
+  },
+  {
+   "id": 79,
+   "kind": "tower",
+   "name": "GULLHOLT SPIRE",
+   "zone": 39,
+   "region": "saltreach",
+   "row": 97,
+   "col": 134,
+   "level": 15,
+   "floors": 3,
+   "biome": "forest",
+   "map": "site79_f1"
+  },
+  {
+   "id": 80,
+   "kind": "farm",
+   "name": "WRECKFIELDS FARM",
+   "zone": 41,
+   "region": "saltreach",
+   "row": 95,
+   "col": 138,
+   "level": 16,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site80"
+  },
+  {
+   "id": 81,
+   "kind": "mine",
+   "name": "WRECKFIELDS PIT",
+   "zone": 41,
+   "region": "saltreach",
+   "row": 104,
+   "col": 145,
+   "level": 16,
+   "floors": 3,
+   "biome": "grassland",
+   "map": "site81_f1"
+  },
+  {
+   "id": 82,
+   "kind": "watchtower",
+   "name": "EMBERBARRENS LOOKOUT",
+   "zone": 42,
+   "region": "emberwaste",
+   "row": 76,
+   "col": 158,
+   "level": 15,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site82"
+  },
+  {
+   "id": 83,
+   "kind": "crypt",
+   "name": "EMBERBARRENS TOMB",
+   "zone": 42,
+   "region": "emberwaste",
+   "row": 84,
+   "col": 167,
+   "level": 15,
+   "floors": 2,
+   "biome": "volcanic",
+   "map": "site83_f1"
+  },
+  {
+   "id": 84,
+   "kind": "camp",
+   "name": "FURNACESCORCH OUTPOST",
+   "zone": 43,
+   "region": "emberwaste",
+   "row": 65,
+   "col": 159,
+   "level": 16,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site84"
+  },
+  {
+   "id": 85,
+   "kind": "tower",
+   "name": "FURNACESCORCH TOWER",
+   "zone": 43,
+   "region": "emberwaste",
+   "row": 73,
+   "col": 166,
+   "level": 16,
+   "floors": 4,
+   "biome": "volcanic",
+   "map": "site85_f1"
+  },
+  {
+   "id": 86,
+   "kind": "village",
+   "name": "PYRESCORCH VILLAGE",
+   "zone": 44,
+   "region": "emberwaste",
+   "row": 87,
+   "col": 158,
+   "level": 16,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site86"
+  },
+  {
+   "id": 87,
+   "kind": "tower",
+   "name": "PYRESCORCH TOWER",
+   "zone": 44,
+   "region": "emberwaste",
+   "row": 96,
+   "col": 166,
+   "level": 16,
+   "floors": 5,
+   "biome": "volcanic",
+   "map": "site87_f1"
+  },
+  {
+   "id": 88,
+   "kind": "town",
+   "name": "ASHCALDERA MARKET",
+   "zone": 45,
+   "region": "emberwaste",
+   "row": 87,
+   "col": 170,
+   "level": 17,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site88"
+  },
+  {
+   "id": 89,
+   "kind": "cave",
+   "name": "ASHCALDERA GROTTO",
+   "zone": 45,
+   "region": "emberwaste",
+   "row": 93,
+   "col": 179,
+   "level": 17,
+   "floors": 3,
+   "biome": "volcanic",
+   "map": "site89_f1"
+  },
+  {
+   "id": 90,
+   "kind": "village",
+   "name": "MAGMACINDERS CROSSING",
+   "zone": 46,
+   "region": "emberwaste",
+   "row": 76,
+   "col": 174,
+   "level": 17,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site90"
+  },
+  {
+   "id": 91,
+   "kind": "tower",
+   "name": "MAGMACINDERS TOWER",
+   "zone": 46,
+   "region": "emberwaste",
+   "row": 84,
+   "col": 183,
+   "level": 17,
+   "floors": 4,
+   "biome": "volcanic",
+   "map": "site91_f1"
+  },
+  {
+   "id": 92,
+   "kind": "ruin",
+   "name": "MAGMACALDERA SHELL",
+   "zone": 47,
+   "region": "emberwaste",
+   "row": 61,
+   "col": 170,
+   "level": 17,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site92"
+  },
+  {
+   "id": 93,
+   "kind": "crypt",
+   "name": "MAGMACALDERA CRYPT",
+   "zone": 47,
+   "region": "emberwaste",
+   "row": 69,
+   "col": 178,
+   "level": 17,
+   "floors": 3,
+   "biome": "volcanic",
+   "map": "site93_f1"
+  },
+  {
+   "id": 94,
+   "kind": "village",
+   "name": "BRANDBARRENS VILLAGE",
+   "zone": 48,
+   "region": "emberwaste",
+   "row": 67,
+   "col": 182,
+   "level": 17,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site94"
+  },
+  {
+   "id": 95,
+   "kind": "catacomb",
+   "name": "BRANDBARRENS VAULTS",
+   "zone": 48,
+   "region": "emberwaste",
+   "row": 75,
+   "col": 189,
+   "level": 17,
+   "floors": 2,
+   "biome": "volcanic",
+   "map": "site95_f1"
+  },
+  {
+   "id": 96,
+   "kind": "watchtower",
+   "name": "ASHSCORCH LOOKOUT",
+   "zone": 49,
+   "region": "emberwaste",
+   "row": 99,
+   "col": 169,
+   "level": 18,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site96"
+  },
+  {
+   "id": 97,
+   "kind": "temple",
+   "name": "ASHSCORCH SANCTUM",
+   "zone": 49,
+   "region": "emberwaste",
+   "row": 106,
+   "col": 177,
+   "level": 18,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site97"
+  },
+  {
+   "id": 98,
+   "kind": "village",
+   "name": "EMBERCALDERA HAMLET",
+   "zone": 50,
+   "region": "emberwaste",
+   "row": 89,
+   "col": 182,
+   "level": 18,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site98"
+  },
+  {
+   "id": 99,
+   "kind": "cave",
+   "name": "EMBERCALDERA HOLLOW",
+   "zone": 50,
+   "region": "emberwaste",
+   "row": 96,
+   "col": 191,
+   "level": 18,
+   "floors": 2,
+   "biome": "volcanic",
+   "map": "site99_f1"
+  },
+  {
+   "id": 100,
+   "kind": "camp",
+   "name": "RIMEFROSTFIELD CAMP",
+   "zone": 51,
+   "region": "frostmarch",
+   "row": 36,
+   "col": 148,
+   "level": 17,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site100"
+  },
+  {
+   "id": 101,
+   "kind": "mine",
+   "name": "RIMEFROSTFIELD PIT",
+   "zone": 51,
+   "region": "frostmarch",
+   "row": 44,
+   "col": 157,
+   "level": 17,
+   "floors": 3,
+   "biome": "tundra",
+   "map": "site101_f1"
+  },
+  {
+   "id": 102,
+   "kind": "town",
+   "name": "FROSTEXPANSE TOWN",
+   "zone": 52,
+   "region": "frostmarch",
+   "row": 26,
+   "col": 141,
+   "level": 18,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site102"
+  },
+  {
+   "id": 103,
+   "kind": "ruin",
+   "name": "FROSTEXPANSE SHELL",
+   "zone": 52,
+   "region": "frostmarch",
+   "row": 33,
+   "col": 145,
+   "level": 18,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site103"
+  },
+  {
+   "id": 104,
+   "kind": "camp",
+   "name": "PALETAIGA CAMP",
+   "zone": 53,
+   "region": "frostmarch",
+   "row": 23,
+   "col": 150,
+   "level": 18,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site104"
+  },
+  {
+   "id": 105,
+   "kind": "catacomb",
+   "name": "PALETAIGA UNDERCROFT",
+   "zone": 53,
+   "region": "frostmarch",
+   "row": 31,
+   "col": 158,
+   "level": 18,
+   "floors": 3,
+   "biome": "tundra",
+   "map": "site105_f1"
+  },
+  {
+   "id": 106,
+   "kind": "village",
+   "name": "GLACIERSNOWS STEADING",
+   "zone": 54,
+   "region": "frostmarch",
+   "row": 39,
+   "col": 162,
+   "level": 18,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site106"
+  },
+  {
+   "id": 107,
+   "kind": "tower",
+   "name": "GLACIERSNOWS OBELISK",
+   "zone": 54,
+   "region": "frostmarch",
+   "row": 47,
+   "col": 170,
+   "level": 18,
+   "floors": 3,
+   "biome": "tundra",
+   "map": "site107_f1"
+  },
+  {
+   "id": 108,
+   "kind": "watchtower",
+   "name": "WOLFFROSTFIELD LOOKOUT",
+   "zone": 55,
+   "region": "frostmarch",
+   "row": 26,
+   "col": 161,
+   "level": 18,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site108"
+  },
+  {
+   "id": 109,
+   "kind": "ruin",
+   "name": "WOLFFROSTFIELD SHELL",
+   "zone": 55,
+   "region": "frostmarch",
+   "row": 34,
+   "col": 169,
+   "level": 18,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site109"
+  },
+  {
+   "id": 110,
+   "kind": "village",
+   "name": "ICEFROSTFIELD VILLAGE",
+   "zone": 56,
+   "region": "frostmarch",
+   "row": 14,
+   "col": 142,
+   "level": 19,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site110"
+  },
+  {
+   "id": 111,
+   "kind": "mine",
+   "name": "ICEFROSTFIELD DELVE",
+   "zone": 56,
+   "region": "frostmarch",
+   "row": 20,
+   "col": 147,
+   "level": 19,
+   "floors": 2,
+   "biome": "tundra",
+   "map": "site111_f1"
+  },
+  {
+   "id": 112,
+   "kind": "ruin",
+   "name": "WINTERFROSTFIELD REMNANT",
+   "zone": 57,
+   "region": "frostmarch",
+   "row": 11,
+   "col": 156,
+   "level": 19,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site112"
+  },
+  {
+   "id": 113,
+   "kind": "crypt",
+   "name": "WINTERFROSTFIELD OSSUARY",
+   "zone": 57,
+   "region": "frostmarch",
+   "row": 19,
+   "col": 164,
+   "level": 19,
+   "floors": 3,
+   "biome": "tundra",
+   "map": "site113_f1"
+  },
+  {
+   "id": 114,
+   "kind": "village",
+   "name": "WOLFEXPANSE CROSSING",
+   "zone": 58,
+   "region": "frostmarch",
+   "row": 22,
+   "col": 172,
+   "level": 19,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site114"
+  },
+  {
+   "id": 115,
+   "kind": "tower",
+   "name": "WOLFEXPANSE SPIRE",
+   "zone": 58,
+   "region": "frostmarch",
+   "row": 30,
+   "col": 180,
+   "level": 19,
+   "floors": 4,
+   "biome": "tundra",
+   "map": "site115_f1"
+  },
+  {
+   "id": 116,
+   "kind": "town",
+   "name": "GLACIEREXPANSE MARKET",
+   "zone": 59,
+   "region": "frostmarch",
+   "row": 34,
+   "col": 175,
+   "level": 19,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site116"
+  },
+  {
+   "id": 117,
+   "kind": "tower",
+   "name": "GLACIEREXPANSE SPIRE",
+   "zone": 59,
+   "region": "frostmarch",
+   "row": 42,
+   "col": 183,
+   "level": 19,
+   "floors": 5,
+   "biome": "tundra",
+   "map": "site117_f1"
+  },
+  {
+   "id": 118,
+   "kind": "village",
+   "name": "GLACIERFROSTFIELD CROSSING",
+   "zone": 60,
+   "region": "frostmarch",
+   "row": 11,
+   "col": 171,
+   "level": 19,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site118"
+  },
+  {
+   "id": 119,
+   "kind": "cave",
+   "name": "GLACIERFROSTFIELD HOLLOW",
+   "zone": 60,
+   "region": "frostmarch",
+   "row": 19,
+   "col": 179,
+   "level": 19,
+   "floors": 2,
+   "biome": "tundra",
+   "map": "site119_f1"
+  },
+  {
+   "id": 120,
+   "kind": "fort",
+   "name": "HOARSNOWS BASTION",
+   "zone": 61,
+   "region": "frostmarch",
+   "row": 21,
+   "col": 183,
+   "level": 20,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site120"
+  },
+  {
+   "id": 121,
+   "kind": "ruin",
+   "name": "HOARSNOWS SHELL",
+   "zone": 61,
+   "region": "frostmarch",
+   "row": 28,
+   "col": 190,
+   "level": 20,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site121"
+  },
+  {
+   "id": 122,
+   "kind": "temple",
+   "name": "ROOTWILDS TEMPLE",
+   "zone": 62,
+   "region": "verdantdeep",
+   "row": 128,
+   "col": 115,
+   "level": 19,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site122"
+  },
+  {
+   "id": 123,
+   "kind": "crypt",
+   "name": "ROOTWILDS CRYPT",
+   "zone": 62,
+   "region": "verdantdeep",
+   "row": 136,
+   "col": 123,
+   "level": 19,
+   "floors": 2,
+   "biome": "jungle",
+   "map": "site123_f1"
+  },
+  {
+   "id": 124,
+   "kind": "camp",
+   "name": "ORCHIDCANOPY CAMP",
+   "zone": 63,
+   "region": "verdantdeep",
+   "row": 119,
+   "col": 103,
+   "level": 20,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site124"
+  },
+  {
+   "id": 125,
+   "kind": "catacomb",
+   "name": "ORCHIDCANOPY UNDERCROFT",
+   "zone": 63,
+   "region": "verdantdeep",
+   "row": 126,
+   "col": 111,
+   "level": 20,
+   "floors": 3,
+   "biome": "jungle",
+   "map": "site125_f1"
+  },
+  {
+   "id": 126,
+   "kind": "village",
+   "name": "CANOPYDEEP STEADING",
+   "zone": 64,
+   "region": "verdantdeep",
+   "row": 130,
+   "col": 102,
+   "level": 20,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site126"
+  },
+  {
+   "id": 127,
+   "kind": "farm",
+   "name": "CANOPYDEEP FARM",
+   "zone": 64,
+   "region": "verdantdeep",
+   "row": 139,
+   "col": 110,
+   "level": 20,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site127"
+  },
+  {
+   "id": 128,
+   "kind": "ruin",
+   "name": "VINECANOPY SHELL",
+   "zone": 65,
+   "region": "verdantdeep",
+   "row": 142,
+   "col": 107,
+   "level": 20,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site128"
+  },
+  {
+   "id": 129,
+   "kind": "cave",
+   "name": "VINECANOPY HOLLOW",
+   "zone": 65,
+   "region": "verdantdeep",
+   "row": 149,
+   "col": 115,
+   "level": 20,
+   "floors": 3,
+   "biome": "jungle",
+   "map": "site129_f1"
+  },
+  {
+   "id": 130,
+   "kind": "town",
+   "name": "ORCHIDWILDS TOWN",
+   "zone": 66,
+   "region": "verdantdeep",
+   "row": 118,
+   "col": 88,
+   "level": 21,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site130"
+  },
+  {
+   "id": 131,
+   "kind": "mine",
+   "name": "ORCHIDWILDS PIT",
+   "zone": 66,
+   "region": "verdantdeep",
+   "row": 126,
+   "col": 96,
+   "level": 21,
+   "floors": 2,
+   "biome": "jungle",
+   "map": "site131_f1"
+  },
+  {
+   "id": 132,
+   "kind": "watchtower",
+   "name": "SERPENTCANOPY WATCHTOWER",
+   "zone": 67,
+   "region": "verdantdeep",
+   "row": 130,
+   "col": 89,
+   "level": 21,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site132"
+  },
+  {
+   "id": 133,
+   "kind": "temple",
+   "name": "SERPENTCANOPY SANCTUM",
+   "zone": 67,
+   "region": "verdantdeep",
+   "row": 138,
+   "col": 97,
+   "level": 21,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site133"
+  },
+  {
+   "id": 134,
+   "kind": "village",
+   "name": "ORCHIDTANGLE VILLAGE",
+   "zone": 68,
+   "region": "verdantdeep",
+   "row": 142,
+   "col": 94,
+   "level": 21,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site134"
+  },
+  {
+   "id": 135,
+   "kind": "catacomb",
+   "name": "ORCHIDTANGLE VAULTS",
+   "zone": 68,
+   "region": "verdantdeep",
+   "row": 150,
+   "col": 102,
+   "level": 21,
+   "floors": 2,
+   "biome": "jungle",
+   "map": "site135_f1"
+  },
+  {
+   "id": 136,
+   "kind": "fort",
+   "name": "EMERALDDEEP BASTION",
+   "zone": 69,
+   "region": "verdantdeep",
+   "row": 124,
+   "col": 76,
+   "level": 21,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site136"
+  },
+  {
+   "id": 137,
+   "kind": "tower",
+   "name": "EMERALDDEEP SPIRE",
+   "zone": 69,
+   "region": "verdantdeep",
+   "row": 132,
+   "col": 84,
+   "level": 21,
+   "floors": 3,
+   "biome": "jungle",
+   "map": "site137_f1"
+  },
+  {
+   "id": 138,
+   "kind": "village",
+   "name": "SERPENTDEEP STEADING",
+   "zone": 70,
+   "region": "verdantdeep",
+   "row": 140,
+   "col": 80,
+   "level": 21,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site138"
+  },
+  {
+   "id": 139,
+   "kind": "farm",
+   "name": "SERPENTDEEP FARM",
+   "zone": 70,
+   "region": "verdantdeep",
+   "row": 148,
+   "col": 88,
+   "level": 21,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site139"
+  },
+  {
+   "id": 140,
+   "kind": "ruin",
+   "name": "CANOPYTANGLE SHELL",
+   "zone": 71,
+   "region": "verdantdeep",
+   "row": 133,
+   "col": 68,
+   "level": 22,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site140"
+  },
+  {
+   "id": 141,
+   "kind": "mine",
+   "name": "CANOPYTANGLE DELVE",
+   "zone": 71,
+   "region": "verdantdeep",
+   "row": 141,
+   "col": 75,
+   "level": 22,
+   "floors": 3,
+   "biome": "jungle",
+   "map": "site141_f1"
+  },
+  {
+   "id": 142,
+   "kind": "camp",
+   "name": "LICHBARROWS OUTPOST",
+   "zone": 72,
+   "region": "ashenbarrows",
+   "row": 121,
+   "col": 14,
+   "level": 22,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site142"
+  },
+  {
+   "id": 143,
+   "kind": "crypt",
+   "name": "LICHBARROWS OSSUARY",
+   "zone": 72,
+   "region": "ashenbarrows",
+   "row": 129,
+   "col": 22,
+   "level": 22,
+   "floors": 2,
+   "biome": "blight",
+   "map": "site143_f1"
+  },
+  {
+   "id": 144,
+   "kind": "town",
+   "name": "CROWGRAVES BRIDGE",
+   "zone": 73,
+   "region": "ashenbarrows",
+   "row": 119,
+   "col": 27,
+   "level": 22,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site144"
+  },
+  {
+   "id": 145,
+   "kind": "farm",
+   "name": "CROWGRAVES FARM",
+   "zone": 73,
+   "region": "ashenbarrows",
+   "row": 126,
+   "col": 36,
+   "level": 22,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site145"
+  },
+  {
+   "id": 146,
+   "kind": "village",
+   "name": "GRAVEGRAVES HAMLET",
+   "zone": 74,
+   "region": "ashenbarrows",
+   "row": 132,
+   "col": 27,
+   "level": 22,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site146"
+  },
+  {
+   "id": 147,
+   "kind": "tower",
+   "name": "GRAVEGRAVES TOWER",
+   "zone": 74,
+   "region": "ashenbarrows",
+   "row": 140,
+   "col": 35,
+   "level": 22,
+   "floors": 5,
+   "biome": "blight",
+   "map": "site147_f1"
+  },
+  {
+   "id": 148,
+   "kind": "temple",
+   "name": "GRAVEWASTES TEMPLE",
+   "zone": 75,
+   "region": "ashenbarrows",
+   "row": 134,
+   "col": 10,
+   "level": 23,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site148"
+  },
+  {
+   "id": 149,
+   "kind": "cave",
+   "name": "GRAVEWASTES HOLLOW",
+   "zone": 75,
+   "region": "ashenbarrows",
+   "row": 142,
+   "col": 18,
+   "level": 23,
+   "floors": 3,
+   "biome": "blight",
+   "map": "site149_f1"
+  },
+  {
+   "id": 150,
+   "kind": "village",
+   "name": "BARROWGLOOM HAMLET",
+   "zone": 76,
+   "region": "ashenbarrows",
+   "row": 122,
+   "col": 40,
+   "level": 23,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site150"
+  },
+  {
+   "id": 151,
+   "kind": "farm",
+   "name": "BARROWGLOOM FARM",
+   "zone": 76,
+   "region": "ashenbarrows",
+   "row": 130,
+   "col": 48,
+   "level": 23,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site151"
+  },
+  {
+   "id": 152,
+   "kind": "farm",
+   "name": "PALLGLOOM FARM",
+   "zone": 77,
+   "region": "ashenbarrows",
+   "row": 145,
+   "col": 15,
+   "level": 23,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site152"
+  },
+  {
+   "id": 153,
+   "kind": "crypt",
+   "name": "PALLGLOOM CRYPT",
+   "zone": 77,
+   "region": "ashenbarrows",
+   "row": 152,
+   "col": 25,
+   "level": 23,
+   "floors": 3,
+   "biome": "blight",
+   "map": "site153_f1"
+  },
+  {
+   "id": 154,
+   "kind": "village",
+   "name": "HOLLOWGRAVES VILLAGE",
+   "zone": 78,
+   "region": "ashenbarrows",
+   "row": 143,
+   "col": 32,
+   "level": 23,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site154"
+  },
+  {
+   "id": 155,
+   "kind": "catacomb",
+   "name": "HOLLOWGRAVES VAULTS",
+   "zone": 78,
+   "region": "ashenbarrows",
+   "row": 152,
+   "col": 42,
+   "level": 23,
+   "floors": 2,
+   "biome": "blight",
+   "map": "site155_f1"
+  },
+  {
+   "id": 156,
+   "kind": "camp",
+   "name": "WIGHTGLOOM OUTPOST",
+   "zone": 79,
+   "region": "ashenbarrows",
+   "row": 127,
+   "col": 51,
+   "level": 24,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site156"
+  },
+  {
+   "id": 157,
+   "kind": "temple",
+   "name": "WIGHTGLOOM TEMPLE",
+   "zone": 79,
+   "region": "ashenbarrows",
+   "row": 136,
+   "col": 56,
+   "level": 24,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site157"
+  },
+  {
+   "id": 158,
+   "kind": "town",
+   "name": "HOLLOWWASTES MARKET",
+   "zone": 80,
+   "region": "ashenbarrows",
+   "row": 139,
+   "col": 44,
+   "level": 24,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site158"
+  },
+  {
+   "id": 159,
+   "kind": "cave",
+   "name": "HOLLOWWASTES GROTTO",
+   "zone": 80,
+   "region": "ashenbarrows",
+   "row": 147,
+   "col": 52,
+   "level": 24,
+   "floors": 2,
+   "biome": "blight",
+   "map": "site159_f1"
+  },
+  {
+   "id": 160,
+   "kind": "watchtower",
+   "name": "PRISMMEADOW WATCHTOWER",
+   "zone": 81,
+   "region": "silverhaven",
+   "row": 126,
+   "col": 137,
+   "level": 24,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site160"
+  },
+  {
+   "id": 161,
+   "kind": "mine",
+   "name": "PRISMMEADOW PIT",
+   "zone": 81,
+   "region": "silverhaven",
+   "row": 135,
+   "col": 143,
+   "level": 24,
+   "floors": 3,
+   "biome": "grassland",
+   "map": "site161_f1"
+  },
+  {
+   "id": 162,
+   "kind": "village",
+   "name": "PRISMFIELDS CROSSING",
+   "zone": 82,
+   "region": "silverhaven",
+   "row": 139,
+   "col": 140,
+   "level": 25,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site162"
+  },
+  {
+   "id": 163,
+   "kind": "ruin",
+   "name": "PRISMFIELDS SHELL",
+   "zone": 82,
+   "region": "silverhaven",
+   "row": 147,
+   "col": 147,
+   "level": 25,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site163"
+  },
+  {
+   "id": 164,
+   "kind": "ruin",
+   "name": "GLIMMERDOWNS SHELL",
+   "zone": 83,
+   "region": "silverhaven",
+   "row": 118,
+   "col": 147,
+   "level": 25,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site164"
+  },
+  {
+   "id": 165,
+   "kind": "catacomb",
+   "name": "GLIMMERDOWNS CATACOMBS",
+   "zone": 83,
+   "region": "silverhaven",
+   "row": 125,
+   "col": 155,
+   "level": 25,
+   "floors": 3,
+   "biome": "grassland",
+   "map": "site165_f1"
+  },
+  {
+   "id": 166,
+   "kind": "village",
+   "name": "STARDOWNS VILLAGE",
+   "zone": 84,
+   "region": "silverhaven",
+   "row": 128,
+   "col": 152,
+   "level": 25,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site166"
+  },
+  {
+   "id": 167,
+   "kind": "tower",
+   "name": "STARDOWNS WATCH",
+   "zone": 84,
+   "region": "silverhaven",
+   "row": 136,
+   "col": 161,
+   "level": 25,
+   "floors": 3,
+   "biome": "grassland",
+   "map": "site167_f1"
+  },
+  {
+   "id": 168,
+   "kind": "camp",
+   "name": "OPALFIELDS CAMP",
+   "zone": 85,
+   "region": "silverhaven",
+   "row": 138,
+   "col": 153,
+   "level": 26,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site168"
+  },
+  {
+   "id": 169,
+   "kind": "tower",
+   "name": "OPALFIELDS WATCH",
+   "zone": 85,
+   "region": "silverhaven",
+   "row": 146,
+   "col": 161,
+   "level": 26,
+   "floors": 4,
+   "biome": "grassland",
+   "map": "site169_f1"
+  },
+  {
+   "id": 170,
+   "kind": "camp",
+   "name": "SHADOWMOOR OUTPOST",
+   "zone": 86,
+   "region": "duskmoor",
+   "row": 133,
+   "col": 175,
+   "level": 27,
+   "floors": 0,
+   "biome": "dusk",
+   "map": "site170"
+  },
+  {
+   "id": 171,
+   "kind": "tower",
+   "name": "SHADOWMOOR WATCH",
+   "zone": 86,
+   "region": "duskmoor",
+   "row": 141,
+   "col": 183,
+   "level": 27,
+   "floors": 5,
+   "biome": "dusk",
+   "map": "site171_f1"
+  },
+  {
+   "id": 172,
+   "kind": "ruin",
+   "name": "DUSKMOOR REMNANT",
+   "zone": 87,
+   "region": "duskmoor",
+   "row": 147,
+   "col": 183,
+   "level": 28,
+   "floors": 0,
+   "biome": "dusk",
+   "map": "site172"
+  },
+  {
+   "id": 173,
+   "kind": "crypt",
+   "name": "DUSKMOOR CRYPT",
+   "zone": 87,
+   "region": "duskmoor",
+   "row": 154,
+   "col": 190,
+   "level": 28,
+   "floors": 3,
+   "biome": "dusk",
+   "map": "site173_f1"
+  },
+  {
+   "id": 174,
+   "kind": "camp",
+   "name": "NIGHTMOOR OUTPOST",
+   "zone": 88,
+   "region": "duskmoor",
+   "row": 134,
+   "col": 188,
+   "level": 28,
+   "floors": 0,
+   "biome": "dusk",
+   "map": "site174"
+  },
+  {
+   "id": 175,
+   "kind": "tower",
+   "name": "NIGHTMOOR SPIRE",
+   "zone": 88,
+   "region": "duskmoor",
+   "row": 142,
+   "col": 196,
+   "level": 28,
+   "floors": 4,
+   "biome": "dusk",
+   "map": "site175_f1"
+  },
+  {
+   "id": 176,
+   "kind": "ruin",
+   "name": "DUSKSHADE SHELL",
+   "zone": 89,
+   "region": "duskmoor",
+   "row": 122,
+   "col": 184,
+   "level": 29,
+   "floors": 0,
+   "biome": "dusk",
+   "map": "site176"
+  },
+  {
+   "id": 177,
+   "kind": "crypt",
+   "name": "DUSKSHADE OSSUARY",
+   "zone": 89,
+   "region": "duskmoor",
+   "row": 130,
+   "col": 191,
+   "level": 29,
+   "floors": 3,
+   "biome": "dusk",
+   "map": "site177_f1"
+  }
+ ]
+}
