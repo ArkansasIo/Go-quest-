@@ -131,12 +131,12 @@ export const startZoneActivity = (activityId: string, partySize: number, now: nu
 /** Record a victory for the current encounter; progression is strictly sequential. */
 export const defeatZoneEncounter = (run: ZoneInstanceRun, encounterId: string): ZoneInstanceRun => {
     const activity = getZoneActivity(run.activityId);
-    if (!activity || activity.zoneId !== run.zoneId || activity.kind !== run.kind) {
+    if (activity?.zoneId !== run.zoneId || activity?.kind !== run.kind) {
         throw new Error('Run does not match a registered zone activity.');
     }
     if (run.completed) throw new Error('This activity is already complete.');
     const current = activity.encounters[run.encounterIndex];
-    if (!current || current.id !== encounterId) throw new Error('Defeat the current encounter before advancing.');
+    if (current?.id !== encounterId) throw new Error('Defeat the current encounter before advancing.');
     const defeatedEncounterIds = [ ...run.defeatedEncounterIds, current.id ];
     const encounterIndex = run.encounterIndex + 1;
     return {
