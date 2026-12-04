@@ -52,6 +52,8 @@ What's in the game, and how the world and content are generated, is described in
   labyrinths and guardians, and 18 world towers on the map ([docs](docs/SKYREACH.md))
 * 125 crafting materials in 5 classes and 25 subclasses, with a refinery, transmuting and gear
   forging ([docs](docs/MATERIAL_CLASSES.md))
+* 90 spell schools in 9 classes, each with an element, a primary stat, two trained substats
+  and three spells (270 in all) across 5 types and 22 subtypes ([docs](docs/SPELL_SCHOOLS.md))
 * Trading: Valor (PvE) and Honor (PvP) currencies with vendors and an exchange, a market of
   simulated players, player-to-player trade codes, and a ranked PvP arena
 * Levels 1-720 in 12 named tiers, with stat growth all the way and monsters that keep pace

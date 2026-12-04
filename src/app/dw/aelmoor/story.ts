@@ -1,5 +1,6 @@
 import type { CombatSettings } from '../systems/combat';
 import type { CommunityState } from '../Community';
+import type { Spellbook } from './spellSchools';
 import type { GroupState } from './groups';
 import type { WorldState } from './worldEvents';
 import type { Contract } from './features';
@@ -94,6 +95,8 @@ export interface StoryState {
     world?: WorldState;
     /** Guild, house, mailbox and faction tabards. */
     community?: CommunityState;
+    /** Attuned spell schools and school experience. */
+    spellbook?: Spellbook;
 }
 
 export interface WorkshopState {

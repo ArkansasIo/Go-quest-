@@ -392,6 +392,7 @@ export class ExtMenus {
                 item(`LEVEL ${this.game.hero.level}/${MAX_LEVEL}`, () => this.levelMenu()),
                 item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
                 item('WEAPON MASTERY', () => this.tradeMenus.masteryRoot()),
+                item(`SPELL SCHOOLS ${this.game.spellSchools.book.attuned.length}/3`, () => this.game.spellSchools.root()),
                 item(`COMBAT: ${this.game.story.combat?.mode === 'realtime' ? 'REAL-TIME' : 'TURN'}`, () => this.questMenus.rulesMenu()),
                 item('ATTRIBUTES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
