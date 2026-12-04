@@ -128,7 +128,9 @@ describe('virtual keys', () => {
 
 describe('controller settings and gamepad polling', () => {
     afterEach(() => {
-        localStorage.clear();
+        if (typeof localStorage !== 'undefined' && typeof localStorage.clear === 'function') {
+            localStorage.clear();
+        }
         releaseAll();
         vi.unstubAllGlobals();
     });
