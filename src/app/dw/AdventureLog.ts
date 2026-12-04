@@ -331,11 +331,13 @@ const scanSaveSummaries = (store: Storage): AdventureLogSummary[] => {
     const seen = new Set<string>();
     for (let i = 0; i < store.length; i++) {
         const key = store.key(i);
-        if (!key || !key.startsWith(KEY_PREFIX) || key.endsWith(BACKUP_SUFFIX)) continue;
-        const id = key.slice(KEY_PREFIX.length);
+        if (!key || !key.startsWith(KEY_PREFIX)) continue;
+        const storedId = key.slice(KEY_PREFIX.length);
+        const id = storedId.endsWith(BACKUP_SUFFIX) ? storedId.slice(0, -BACKUP_SUFFIX.length) : storedId;
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        const log = parseStoredLog(store.getItem(key), id) ?? parseStoredLog(store.getItem(key + BACKUP_SUFFIX), id);
+        const primaryKey = KEY_PREFIX + id;
+        const log = parseStoredLog(store.getItem(primaryKey), id) ?? parseStoredLog(store.getItem(primaryKey + BACKUP_SUFFIX), id);
         if (log) summaries.push(summaryFor(log));
     }
     return summaries.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
