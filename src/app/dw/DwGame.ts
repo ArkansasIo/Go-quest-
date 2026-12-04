@@ -1639,8 +1639,11 @@ export class DwGame extends Game {
         return armorMap[ armor ];
     }
 
+    /** Hidden developer commands are unlocked by a secret button sequence per game session. */
+    cheatsUnlocked = false;
+
     getCheatsEnabled(): boolean {
-        return true;
+        return this.cheatsUnlocked;
     }
 
     getShield(shield: string): Shield {
