@@ -185,6 +185,20 @@ describe('AdventureLog', () => {
             expect(loadAdventureLog(log.id).hero.level).toBe(4);
         });
 
+        it('lists a recoverable save when only its backup record remains', () => {
+            const log = createNewAdventureLog();
+            log.hero.level = 6;
+            saveAdventureLog(log);
+            log.hero.level = 10;
+            saveAdventureLog(log);
+            localStorage.removeItem(`dw:adventureLog:${log.id}`);
+            const summaries = getAdventureLogSummaries();
+            expect(summaries).toHaveLength(1);
+            expect(summaries[0].id).toBe(log.id);
+            expect(summaries[0].level).toBe(6);
+            expect(loadAdventureLog(log.id).hero.level).toBe(6);
+        });
+
         it('rebuilds a missing or damaged slot index from saved characters', () => {
             const log = createNewAdventureLog();
             log.hero.level = 8;
