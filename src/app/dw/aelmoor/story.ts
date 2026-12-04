@@ -104,6 +104,8 @@ export interface StoryState {
     combatPlus?: import('../CombatPlus').CombatPlusState;
     /** Keystones, raid lockouts, vault, Bloodtide, gauntlet, strongholds, PvP, holidays, world quests, flights, forms. */
     endgame?: import('../Endgame').EndgameState;
+    /** War mode, auctions, sieges, specs and orders, expeditions, mercs, pet battles, followers. */
+    social?: import('../Social').SocialState;
 }
 
 export interface WorkshopState {

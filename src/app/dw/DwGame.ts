@@ -55,6 +55,7 @@ import { MaterialCodex } from './MaterialCodex';
 import { SpellSchools } from './SpellSchools';
 import { CombatPlus } from './CombatPlus';
 import { Endgame } from './Endgame';
+import { Social } from './Social';
 import { HeroSystems } from './HeroSystems';
 import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
@@ -155,6 +156,7 @@ export class DwGame extends Game {
     readonly heroSystems: HeroSystems;
     readonly combatPlus: CombatPlus;
     readonly endgame: Endgame;
+    readonly social: Social;
     /** Real multiplayer over direct links (no server). */
     readonly multiplayer: Multiplayer;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
@@ -193,6 +195,7 @@ export class DwGame extends Game {
         this.multiplayer = new Multiplayer(this);
         this.combatPlus = new CombatPlus(this);
         this.endgame = new Endgame(this);
+        this.social = new Social(this);
         this.ext.externalMods = () => this.externalMods();
     }
 
@@ -1214,11 +1217,14 @@ export class DwGame extends Game {
     /** Passive modifiers from the systems that live outside Extended. */
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
-        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame));
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social));
     }
 
     saveAdventureLog() {
         const log = this.adventureLog;
+        if (typeof this.social === 'object') {
+            this.social.syncAccount(log.id);
+        }
         const hero = this.hero;
 
         log.hero.hp = hero.hp;

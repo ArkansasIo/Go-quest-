@@ -89,6 +89,8 @@ export interface BattleOptions {
     core?: boolean;
     /** Endgame content tag (keystone, raid, gauntlet, stronghold, battleground, world quest). */
     endgame?: string;
+    /** A co-op battle joined from a friend (their peer id). */
+    coop?: string;
 }
 
 /** Foes that holy weapons sear (undead and the shadows of the long night). */
@@ -563,6 +565,26 @@ export class BattleState extends BaseState {
         }
     }
 
+    /** Damage friends dealt in a shared battle lands on this foe too. */
+    private applyCoopDamage() {
+        const social = this.game.social;
+        if (typeof social !== 'object' || this.enemiesDead || this.dead || this.commandExecuting || !this.textBubble.isDone()) {
+            return;
+        }
+        const n = social.takeCoopDamage();
+        if (n <= 0) {
+            return;
+        }
+        const dead = this.enemy.takeDamage(Math.min(n, this.enemy.hp));
+        this.lastFoeHp = this.enemy.hp; // not echoed back
+        this.floaters.push({ text: `${n}`, color: '#7db8ff', age: 0, foe: true, dx: 20 });
+        this.textBubble.addToConversation({ text: `An ally strikes the ${this.enemy.name} for ${n}!` }, true);
+        if (dead) {
+            this.commandExecuting = true;
+            this.defeatedEnemy();
+        }
+    }
+
     /** Spawns floating numbers and log lines for any HP change since last frame. */
     private trackDamage() {
         const hero = this.game.hero;
@@ -570,6 +592,9 @@ export class BattleState extends BaseState {
         const cp = typeof this.game.combatPlus === 'object' ? this.game.combatPlus : undefined;
         if (this.lastFoeHp !== undefined && foeHp !== this.lastFoeHp) {
             const d = this.lastFoeHp - foeHp;
+            if (d > 0 && typeof this.game.social === 'object') {
+                this.game.social.coopDamage(d);
+            }
             this.floaters.push({ text: d > 0 ? `${d}` : `+${-d}`, color: d > 0 ? '#ffffff' : '#7dff7d', age: 0, foe: true, dx: (this.rng() - 0.5) * 30 });
             cp?.log(d > 0 ? `${hero.name} hits ${this.enemy.name} for ${d}.` : `${this.enemy.name} heals ${-d}.`);
         }
@@ -864,6 +889,13 @@ Thy gold increases by ${result.gold}.`;
         }
         if (typeof game.combatPlus === 'object') {
             lines.push(...game.combatPlus.onVictory());
+        }
+        if (typeof game.social === 'object') {
+            const so = game.social.onVictory(o);
+            lines.push(...so.lines);
+            if (so.next && !this.nextFight) {
+                this.nextFight = so.next;
+            }
         }
         if (typeof game.endgame === 'object' && !this.nextFight) {
             const eg = game.endgame.onVictory(o, this.enemyName, this.isBossFight());
@@ -1206,6 +1238,9 @@ Thy gold increases by ${result.gold}.`;
 
         super.enter();
         this.commandExecuting = false;
+        if (typeof this.game.social === 'object' && typeof this.game.multiplayer === 'object') {
+            this.game.social.onBattleStart(this.enemyName, this.options);
+        }
         const conversation: Conversation = new Conversation(this.game);
         let intro = `A ${this.enemy.name} draws near!`;
         if (this.boss && !this.boss.fixed) {
@@ -1749,6 +1784,7 @@ Thy gold increases by ${result.gold}.`;
         const game: DwGame = this.game;
 
         if (this.enemy) {
+            this.applyCoopDamage();
             this.trackDamage();
             this.floaters.forEach((f) => f.age += delta);
             this.floaters = this.floaters.filter((f) => f.age < 1100);
@@ -1757,6 +1793,9 @@ Thy gold increases by ${result.gold}.`;
         if (this.dead && this.textBubble.isDone()) {
             if (typeof game.endgame === 'object') {
                 game.endgame.onDefeat(this.options);
+            }
+            if (typeof game.social === 'object') {
+                game.social.onBattleEnd(false);
             }
             if (!this.options.arena && typeof game.combatPlus === 'object' && game.combatPlus.hardcoreDeath()) {
                 this.textBubble.addToConversation({ text: 'HARDCORE: thy legend ends here. This save is gone.' }, true);

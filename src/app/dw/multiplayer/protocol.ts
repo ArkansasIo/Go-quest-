@@ -27,10 +27,26 @@ export interface PeerProfile {
 export const EMOTES = [ 'WAVE', 'CHEER', 'BOW', 'LAUGH', 'DANCE', 'SALUTE', 'CRY', 'THUMBS UP' ] as const;
 export type Emote = typeof EMOTES[number];
 
+export const CHANNELS = [ 'say', 'party', 'trade', 'lfg', 'guild' ] as const;
+export type Channel = typeof CHANNELS[number];
+
+/** A piece of gear on the wire: the receiver grants it only if the key exists in its tables. */
+export interface WireItem {
+    slot: string;
+    key: string;
+    rarity: number;
+}
+
 export type Message =
     | { t: 'hello'; v: number; profile: PeerProfile }
     | { t: 'pos'; map: string; row: number; col: number; dir: Facing }
-    | { t: 'chat'; text: string }
+    | { t: 'chat'; text: string; ch?: Channel }
+    | { t: 'whisper'; text: string }
+    | { t: 'trade'; op: 'open' | 'offer' | 'lock' | 'cancel' | 'done'; gold?: number; items?: WireItem[] }
+    | { t: 'coop'; op: 'start' | 'join' | 'dmg' | 'end'; enemy?: string; amount?: number; won?: boolean }
+    | { t: 'war'; on: boolean }
+    | { t: 'lfg'; op: 'list' | 'unlist'; role?: 'tank' | 'healer' | 'dps'; activity?: string }
+    | { t: 'auction'; op: 'list' | 'unlist' | 'buy' | 'sold'; id: string; item?: WireItem; price?: number }
     | { t: 'emote'; emote: Emote }
     | { t: 'party'; op: 'invite' | 'accept' | 'leave' }
     | { t: 'gift'; gold: number }
@@ -48,6 +64,18 @@ const oneOf = <T extends string>(x: unknown, options: readonly T[]): T | undefin
 
 const FACINGS: Facing[] = [ 'north', 'south', 'east', 'west' ];
 const ROLES = [ 'tank', 'healer', 'dps' ] as const;
+
+const parseItem = (x: unknown): WireItem | undefined => {
+    if (!isObj(x)) {
+        return undefined;
+    }
+    const slot = cleanText(x.slot, 12);
+    const key = cleanText(x.key, 40);
+    const rarity = num(x.rarity, 1, 8);
+    return slot && key && rarity !== undefined ? { slot, key, rarity } : undefined;
+};
+
+const parseItems = (x: unknown): WireItem[] => Array.isArray(x) ? x.slice(0, 6).map(parseItem).filter((i): i is WireItem => !!i) : [];
 
 const parseProfile = (x: unknown): PeerProfile | undefined => {
     if (!isObj(x)) {
@@ -103,7 +131,43 @@ export const parseMessage = (raw: unknown): Message | undefined => {
         }
         case 'chat': {
             const text = cleanText(x.text, 80);
-            return text ? { t: 'chat', text } : undefined;
+            const ch = oneOf(x.ch, CHANNELS);
+            return text ? { t: 'chat', text, ...ch ? { ch } : {} } : undefined;
+        }
+        case 'whisper': {
+            const text = cleanText(x.text, 80);
+            return text ? { t: 'whisper', text } : undefined;
+        }
+        case 'trade': {
+            const op = oneOf(x.op, [ 'open', 'offer', 'lock', 'cancel', 'done' ] as const);
+            return op ? { t: 'trade', op, gold: num(x.gold, 0, 1_000_000) ?? 0, items: parseItems(x.items) } : undefined;
+        }
+        case 'coop': {
+            const op = oneOf(x.op, [ 'start', 'join', 'dmg', 'end' ] as const);
+            if (!op) {
+                return undefined;
+            }
+            const enemy = cleanText(x.enemy, 30);
+            const amount = num(x.amount, 0, 10_000_000);
+            return { t: 'coop', op, ...enemy ? { enemy } : {}, ...amount !== undefined ? { amount } : {}, ...typeof x.won === 'boolean' ? { won: x.won } : {} };
+        }
+        case 'war':
+            return typeof x.on === 'boolean' ? { t: 'war', on: x.on } : undefined;
+        case 'lfg': {
+            const op = oneOf(x.op, [ 'list', 'unlist' ] as const);
+            const role = oneOf(x.role, ROLES);
+            const activity = cleanText(x.activity, 30);
+            return op ? { t: 'lfg', op, ...role ? { role } : {}, ...activity ? { activity } : {} } : undefined;
+        }
+        case 'auction': {
+            const op = oneOf(x.op, [ 'list', 'unlist', 'buy', 'sold' ] as const);
+            const id = cleanText(x.id, 40);
+            if (!op || !id) {
+                return undefined;
+            }
+            const item = parseItem(x.item);
+            const price = num(x.price, 1, 10_000_000);
+            return { t: 'auction', op, id, ...item ? { item } : {}, ...price ? { price } : {} };
         }
         case 'emote': {
             const emote = oneOf(x.emote, EMOTES);
