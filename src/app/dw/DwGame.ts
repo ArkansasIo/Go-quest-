@@ -76,6 +76,7 @@ import { StatMods , addMods } from '@/app/dw/systems/stats';
 import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { TileLocation, placeDiscoveries } from '@/app/dw/systems/discoveries';
 import { defaultRng } from '@/app/dw/systems/rng';
+import { ZoneActivityDef, ZoneInstanceRun, defeatZoneEncounter, getZoneInstances, startZoneActivity } from '@/app/dw/systems/zoneInstances';
 import { AbstractMapLogic, NpcTextGenerator } from '@/app/dw/mapLogic/AbstractMapLogic';
 import { deleteAdventureLog, getMapState } from '@/app/dw/AdventureLog';
 import { StoryState, createStoryState, duskmoorOpen, migrateStoryState, MapPoint } from '@/app/dw/aelmoor/story';
@@ -176,6 +177,8 @@ export class DwGame extends Game {
     private readonly extraTalks = new Map<string, Record<string, NpcTextGenerator>>();
     private readonly npcConditions = new Map<string, Record<string, (game: DwGame) => boolean>>();
     private readonly allNpcs = new Map<string, Npc[]>();
+    /** Current zone-owned dungeon/raid run, if one is active. */
+    private zoneInstanceRun?: ZoneInstanceRun;
     /** Hero appearance (row of hero.png). */
     heroLook = 0;
     /** Field hotkeys (remappable from the CONTROLS screen). */
@@ -287,6 +290,46 @@ export class DwGame extends Game {
             return z > 0 ? regionIds[z - 434] : undefined;
         }
         return regionForMap(map.name);
+    }
+
+    /** Dungeon and raid entrances belonging to the region the hero currently occupies. */
+    zoneActivities(): { dungeon: ZoneActivityDef; raid: ZoneActivityDef } | undefined {
+        const zone = this.currentRegion();
+        if (!zone) {
+            return undefined;
+        }
+        const instances = getZoneInstances(zone);
+        return instances ? { dungeon: instances.dungeon, raid: instances.raid } : undefined;
+    }
+
+    /** Starts a local zone activity after validating its party-size requirement. */
+    startZoneInstance(activityId: string, playerCount: number, now = Date.now()): ZoneInstanceRun {
+        const run = startZoneActivity(activityId, playerCount, now);
+        this.zoneInstanceRun = run;
+        return run;
+    }
+
+    /** Current encounter to hand to the battle-state launcher. */
+    currentZoneEncounter(): ZoneActivityDef['encounters'][number] | undefined {
+        const run = this.zoneInstanceRun;
+        if (!run || run.completed) {
+            return undefined;
+        }
+        return getZoneInstances(run.zoneId)?.[run.kind].encounters[run.encounterIndex];
+    }
+
+    /** Called by the battle victory handler to unlock the next room or complete the activity. */
+    completeZoneEncounter(encounterId: string): ZoneInstanceRun {
+        if (!this.zoneInstanceRun) {
+            throw new Error('No zone dungeon or raid is active.');
+        }
+        this.zoneInstanceRun = defeatZoneEncounter(this.zoneInstanceRun, encounterId);
+        return this.zoneInstanceRun;
+    }
+
+    /** Abandons the current run without awarding a completion. */
+    leaveZoneInstance(): void {
+        this.zoneInstanceRun = undefined;
     }
 
     /** Notes a map as visited (for quests) and checks quest progress. */
