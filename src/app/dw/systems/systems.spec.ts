@@ -7,6 +7,7 @@ import { CLASSIC_XP, checkLevelUp, levelForXp, masteryPointsForLevel, milestones
 import { BOSSES, GENERATED_BOSS_COUNT, bossRank, createBossProgress, firstClearGold, recordBossVictory, rollBossRunes } from './bosses';
 import { EASTER_EGGS, SequenceRecognizer, WORLD_DISCOVERIES, discover, discoverEgg, placeDiscoveries } from './discoveries';
 import { aggregateEquipmentStats, createSetPiece, setBonuses, calculateGearValue, createEnhancement } from './gear';
+import type { EasterEgg } from './discoveries';
 import { EffectSet } from './effects';
 import { heroHit, incomingHit } from './battleMath';
 import { MATERIALS, RECIPES, buyPerk, canBuyPerk, createProfessionState, perkPointsForSkill } from './professions';
@@ -166,6 +167,18 @@ describe('discoveries', () => {
         const recognizer = new SequenceRecognizer();
         const results = [ 'R' as const, ...EASTER_EGGS[0].sequence ].map((key) => recognizer.push(key));
         expect(results[results.length - 1]?.id).toBe(EASTER_EGGS[0].id);
+    });
+
+    it('recognizes a separate hidden developer-menu sequence without changing the public egg archive', () => {
+        const developerCode: EasterEgg = {
+            id: 'developer_menu', name: 'DEVELOPER MENU', hint: 'A hidden sequence.',
+            sequence: [ 'U', 'D', 'L', 'R', 'U', 'D', 'L', 'R', 'B', 'B' ], reward: {},
+        };
+        const recognizer = new SequenceRecognizer([ developerCode ]);
+        const results = developerCode.sequence.map((key) => recognizer.push(key));
+        const result = results[results.length - 1];
+        expect(result?.id).toBe('developer_menu');
+        expect(EASTER_EGGS).toHaveLength(4);
     });
 
     it('grants a button secret only once', () => {

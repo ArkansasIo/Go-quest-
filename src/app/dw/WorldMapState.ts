@@ -80,7 +80,6 @@ export class WorldMapState extends BaseState {
         playSfx(game, 'mapOpen');
         const story = game.story;
         this.ctx = { flags: story.flags, shrines: story.shrines, towerFloor: story.towerFloor, heroLevel: game.hero.level };
-        this.pois = atlasPois().filter((p) => poiDiscovered(p, this.ctx));
         this.power = game.workshop.power().total;
         const visited = (region: string) => hasFlag(story, `visit:${region}`);
         const map = game.getMap();
@@ -90,7 +89,13 @@ export class WorldMapState extends BaseState {
             const lm = landmarkForMap(map.name) ?? (story.homeward ? landmarkForMap(story.homeward.map) : undefined);
             this.heroPos = lm ? { row: lm.row, col: lm.col } : { row: 51, col: 50 };
         }
+        // Build region centres first so the atlas POI and the animated fortress marker share
+        // the exact same moving position.
         this.buildCanvas(visited);
+        const fortress = getSkyFortressPosition(this.fortressElapsed, this.regionCenters.map((p, i) => ({
+            row: p.row, col: p.col, name: p.name, zoneIndex: i,
+        })));
+        this.pois = atlasPois(fortress).filter((p) => poiDiscovered(p, this.ctx));
     }
 
     /** Places shown under the current filter, by level then name. */

@@ -1,11 +1,13 @@
 import { Direction } from './Direction';
 import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
+import type { MenuNodeFactory } from './ExtMenu';
 import { EnemyData } from './Enemy';
 import { Armor } from './Armor';
 import { Shield } from './Shield';
 import { Weapon } from './Weapon';
 import { DUNGEONS, TOWNS } from './aelmoor/regions';
+import { WARP_DESTINATION_CATEGORIES } from './aelmoor/warpCatalog';
 
 export type CheatOption =
     'Change Gold...' |
@@ -23,8 +25,8 @@ export type WarpLocation = string;
 
 /** Generated Aelmoor destinations reachable with the warp cheat: label -> map. */
 const AELMOOR_WARPS: [string, string][] = [
-    ...TOWNS.map((t): [string, string] => [ t.name.substring(0, 18), t.map ]),
-    ...DUNGEONS.filter((d) => d.prefix !== 'erdricksCave').map((d): [string, string] => [ d.name.substring(0, 18), `${d.prefix}1` ]),
+    ...TOWNS.map((t): [string, string] => [ t.name, t.map ]),
+    ...DUNGEONS.filter((d) => d.prefix !== 'erdricksCave').map((d): [string, string] => [ d.name, `${d.prefix}1` ]),
     [ 'The Gatehall', 'gatehall' ],
     [ 'Tower of Trials 1F', 'tower1' ],
 ];
@@ -36,7 +38,7 @@ export class Cheats {
 
         const tileSize: number = game.getTileSize();
         const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 10 * tileSize;
+        const h: number = Math.min(game.getHeight() - tileSize, 7 * 18 * game.scale + 1.5 * tileSize);
         const x: number = (game.getWidth() - w) / 2;
         const y: number = (game.getHeight() - h) / 2;
 
@@ -51,7 +53,7 @@ export class Cheats {
             'Battle...',
         ];
 
-        return new ChoiceBubble(game, x, y, w, h, choices, undefined, true);
+        return new ChoiceBubble(game, x, y, w, h, choices, undefined, true, 'CHEATS', 2);
     }
 
     static createGoldSelectBubble(game: DwGame): ChoiceBubble<GoldOption> {
@@ -150,11 +152,32 @@ export class Cheats {
             (weapon, w) => Cheats.weaponStringifier(weapon, w, currentPower), true, 'WEAPON');
     }
 
+
+    /** Nested, region-aware warp browser used by the hidden developer menu. */
+    static warpMenu(game: DwGame): MenuNodeFactory {
+        const openDestination = (label: string) => {
+            Cheats.warp(game, label);
+            return 'close' as const;
+        };
+        const destinationMenu = (title: string, labels: string[]): MenuNodeFactory => () => ({
+            title,
+            items: labels.map((label) => ({ label, run: () => openDestination(label) })),
+        });
+        return () => ({
+            title: 'WARP DESTINATIONS',
+            items: WARP_DESTINATION_CATEGORIES.map((category) => ({
+                label: `${category.title} (${category.destinations.length})`,
+                run: () => destinationMenu(category.title, category.destinations),
+            })),
+        });
+    }
+
     static createWarpBubble(game: DwGame): ChoiceBubble<WarpLocation> {
 
         const tileSize: number = game.getTileSize();
         const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 12 * tileSize;
+        const rows = Math.ceil((6 + AELMOOR_WARPS.length) / 2);
+        const h: number = Math.min(game.getHeight() - tileSize, rows * 18 * game.scale + 1.5 * tileSize);
         const x: number = (game.getWidth() - w) / 2;
         const y: number = (game.getHeight() - h) / 2;
 
@@ -168,7 +191,7 @@ export class Cheats {
             ...AELMOOR_WARPS.map(([ label ]) => label),
         ];
 
-        return new ChoiceBubble(game, x, y, w, h, choices, undefined, true);
+        return new ChoiceBubble(game, x, y, w, h, choices, undefined, true, 'WARP DESTINATION', 2);
     }
 
     static warp(game: DwGame, location: WarpLocation) {

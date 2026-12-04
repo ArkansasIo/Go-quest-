@@ -31,6 +31,7 @@ import { Spell } from '@/app/dw/Spell';
 import { ExtMenu , MenuNodeFactory, MenuItem } from '@/app/dw/ExtMenu';
 import { ExtMenus } from '@/app/dw/ExtMenus';
 import { EASTER_EGGS, InputKey, SequenceRecognizer, discover, discoverEgg, getDiscovery, withinGlimmer } from '@/app/dw/systems/discoveries';
+import type { EasterEgg } from '@/app/dw/systems/discoveries';
 import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { seededRng, hashString } from '@/app/dw/systems/rng';
 import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
@@ -48,6 +49,7 @@ import { HotkeyAction, keyName } from '@/app/dw/aelmoor/keybinds';
 import { ControlsState } from '@/app/dw/ControlsState';
 import { coreSlotsFor, fusionResult, getCore } from '@/app/dw/systems/characters';
 import { CODEX_PAGES, PAGES_TO_OPEN_DUSKMOOR, hasFlag, nextObjective, regionDisplayName, roman, setFlag } from '@/app/dw/aelmoor/story';
+import { MAX_LEVEL, xpToNextLevel } from '@/app/dw/systems/progression';
 
 type RoamingSubState = 'ROAMING' | 'MENU' | 'TALKING' | 'OVERNIGHT' | 'WARP_SELECTION' | 'CHEAT_SELECTION' | 'BATTLE_SELECTION' | 'WEAPON_SELECTION' | 'ARMOR_SELECTION' | 'SHIELD_SELECTION' | 'GOLD_SELECTION' | 'EXT_MENU';
 
@@ -57,11 +59,17 @@ const EGG_KEYS: [number, InputKey][] = [
     [ Keys.KEY_RIGHT_ARROW, 'R' ], [ Keys.KEY_Z, 'A' ], [ Keys.KEY_X, 'B' ], [ Keys.KEY_ENTER, 'S' ],
 ];
 
+/** Separate developer-menu code; intentionally not listed in the normal secret archive. */
+const DEVELOPER_MENU_CODE: EasterEgg[] = [{
+    id: 'developer_menu', name: 'DEVELOPER MENU', hint: 'A hidden sequence.',
+    sequence: [ 'U', 'D', 'L', 'R', 'U', 'D', 'L', 'R', 'B', 'B' ], reward: {},
+}];
+
 type UpdateFunction = (delta: number) => void;
 
 export class RoamingState extends BaseState {
 
-    private readonly commandBubble: CommandBubble;
+    private commandBubble: CommandBubble;
     private readonly statBubble: StatBubble;
     private statusBubble?: StatusBubble;
     private itemBubble?: ItemBubble;
@@ -83,6 +91,7 @@ export class RoamingState extends BaseState {
     private extMenu?: ExtMenu;
     private readonly extMenus: ExtMenus;
     private readonly eggRecognizer = new SequenceRecognizer();
+    private readonly developerRecognizer = new SequenceRecognizer(DEVELOPER_MENU_CODE);
     private readonly eggKeysDown = new Set<number>();
     private glimmerMillis = 0;
     private weatherMillis = 0;
@@ -217,9 +226,20 @@ export class RoamingState extends BaseState {
                     case 'Change Gold...':
                         this.setSubstate('GOLD_SELECTION');
                         break;
-                    case 'Level Up':
-                        this.game.audio.playSound('bump');
+                    case 'Level Up': {
+                        const hero = this.game.hero;
+                        if (hero.level < MAX_LEVEL) {
+                            const xpNeeded = xpToNextLevel(hero.level, hero.exp);
+                            const lines = this.game.ext.gainExperience(hero, xpNeeded);
+                            this.game.setStatusMessage(lines[0] ?? `Level increased to ${hero.level}.`);
+                            this.game.audio.playSound('castSpell');
+                        } else {
+                            this.game.setStatusMessage('Maximum level reached.');
+                            this.game.audio.playSound('bump');
+                        }
+                        this.setSubstate('ROAMING');
                         break;
+                    }
                     case 'Change Weapon...':
                         this.setSubstate('WEAPON_SELECTION');
                         break;
@@ -378,6 +398,16 @@ export class RoamingState extends BaseState {
             const down = im.isKeyDown(key, false);
             if (down && !this.eggKeysDown.has(key)) {
                 this.eggKeysDown.add(key);
+                const developerCode = this.developerRecognizer.push(symbol);
+                if (developerCode && !this.game.cheatsUnlocked) {
+                    this.developerRecognizer.clear();
+                    this.game.cheatsUnlocked = true;
+                    // Rebuild the command list now that the hidden commands are enabled.
+                    this.commandBubble = new CommandBubble(this.game);
+                    this.game.audio.playSound('openChest');
+                    this.game.setStatusMessage('A hidden developer menu has been unlocked.');
+                    return true;
+                }
                 const egg = this.eggRecognizer.push(symbol);
                 if (egg) {
                     this.eggRecognizer.clear();
@@ -1151,7 +1181,7 @@ export class RoamingState extends BaseState {
                 this.game.startEncounter(enemy.name);
                 this.setSubstate('ROAMING');
             } else {
-                this.setSubstate('MENU');
+                this.setSubstate('CHEAT_SELECTION');
             }
         }
     }

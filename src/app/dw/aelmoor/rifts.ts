@@ -43,12 +43,22 @@ export const MAX_GREATER_TIER = 150;
 export const GREATER_RIFT_STEPS = 700;
 
 /** Content level of a greater rift tier. */
-export const greaterRiftLevel = (tier: number): number => Math.min(MAX_LEVEL, 10 + Math.max(1, tier) * 5);
+export const normalizeGreaterRiftTier = (tier: number): number => {
+    if (!Number.isFinite(tier)) {
+        throw new Error('Greater rift tier must be a finite number.');
+    }
+    return Math.max(1, Math.min(MAX_GREATER_TIER, Math.floor(tier)));
+};
+
+/** Content level of a greater rift tier, using the same capped tier as the run record. */
+export const greaterRiftLevel = (tier: number): number =>
+    Math.min(MAX_LEVEL, 10 + normalizeGreaterRiftTier(tier) * 5);
 
 /** Extra strength for tiers past the level cap. */
 export const greaterRiftOvertier = (tier: number): number => {
+    const normalizedTier = normalizeGreaterRiftTier(tier);
     const capTier = Math.ceil((MAX_LEVEL - 10) / 5);
-    return tier > capTier ? 1 + (tier - capTier) * 0.1 : 1;
+    return normalizedTier > capTier ? 1 + (normalizedTier - capTier) * 0.1 : 1;
 };
 
 /** Monster scaling of a rift: the paragon curve at its level, times any overtier. */
@@ -62,10 +72,13 @@ export const RIFT_THEMES: Record<string, string> = {
 
 export const createRift = (kind: RiftKind, heroLevel: number, tier: number, seedSource: number): RiftRun => {
     const rng = seededRng(hashString(`rift:${seedSource}`));
-    const level = kind === 'greater' ? greaterRiftLevel(tier) : Math.max(1, Math.min(MAX_LEVEL, heroLevel));
+    const normalizedTier = kind === 'greater' ? normalizeGreaterRiftTier(tier) : 0;
+    const level = kind === 'greater'
+        ? greaterRiftLevel(normalizedTier)
+        : Math.max(1, Math.min(MAX_LEVEL, Number.isFinite(heroLevel) ? Math.floor(heroLevel) : 1));
     return {
         kind,
-        tier: kind === 'greater' ? Math.max(1, Math.min(MAX_GREATER_TIER, tier)) : 0,
+        tier: normalizedTier,
         level,
         biome: pick(rng, BIOMES).id,
         seed: Math.floor(rng() * 1e9),
@@ -80,6 +93,12 @@ export const rollRiftProgress = (rng: Rng): number => rollInt(rng, 8, 14);
 
 /** Adds progress; returns true when the guardian should appear now. */
 export const addRiftProgress = (run: RiftRun, amount: number): boolean => {
+    if (!Number.isFinite(amount) || amount < 0) {
+        throw new Error('Rift progress must be a finite, non-negative amount.');
+    }
+    if (!Number.isFinite(run.progress) || run.progress < 0 || run.progress > 100) {
+        throw new Error('Rift run progress must be between 0 and 100.');
+    }
     if (run.guardianDefeated || run.progress >= 100) {
         return false;
     }
@@ -89,10 +108,13 @@ export const addRiftProgress = (run: RiftRun, amount: number): boolean => {
 
 /** Tiers gained for beating a greater rift guardian with this much time left. */
 export const keystoneUpgrade = (stepsLeft: number, stepsTotal: number): number => {
+    if (!Number.isFinite(stepsLeft) || !Number.isFinite(stepsTotal) || stepsTotal <= 0) {
+        return 0;
+    }
     if (stepsLeft <= 0) {
         return 0;
     }
-    const left = stepsLeft / Math.max(1, stepsTotal);
+    const left = Math.min(stepsLeft, stepsTotal) / stepsTotal;
     return left > 0.5 ? 3 : left > 0.25 ? 2 : 1;
 };
 

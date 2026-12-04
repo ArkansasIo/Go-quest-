@@ -75,7 +75,7 @@ export const gatePortals = (): { gate: GateDef; zone: ZoneDef; row: number; col:
 };
 
 /** Every place on the world map. */
-export const atlasPois = (): MapPoi[] => {
+export const atlasPois = (fortressPosition?: { row: number; col: number }): MapPoi[] => {
     const pois: MapPoi[] = [];
     const regionLevel = (id: string) => REGIONS.find((r) => r.id === id)?.levels[1];
     for (const lm of getLandmarks()) {
@@ -110,7 +110,8 @@ export const atlasPois = (): MapPoi[] => {
         pois.push({ id: `wt:${t.instance.id}`, name: t.instance.name, category: 'tower', kind: 'WORLD TOWER', row: t.row, col: t.col,
             region: t.zone.country, zone: t.zone, level: t.instance.level });
     }
-    pois.push({ id: 'sky:fortress', name: SKY_NAME, category: 'tower', kind: 'FLOATING FORTRESS', row: SKY_ANCHOR.row, col: SKY_ANCHOR.col, level: skyLevel(1) });
+    const fortress = fortressPosition ?? SKY_ANCHOR;
+    pois.push({ id: 'sky:fortress', name: SKY_NAME, category: 'tower', kind: 'FLOATING FORTRESS', row: fortress.row, col: fortress.col, level: skyLevel(1) });
     for (const f of FIELD_BOSSES) {
         const zone = fieldBossZone(f);
         if (zone?.row !== undefined && zone.col !== undefined) {

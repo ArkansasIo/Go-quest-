@@ -14,6 +14,7 @@ import {
 } from './gearSystem';
 import { CODEX_PAGES, addPage, createStoryState, duskmoorOpen, migrateStoryState, nextObjective, roman } from './story';
 import { DUNGEONS, TOWNS } from './regions';
+import { ZONE_INSTANCES } from '../systems/zoneInstances';
 
 import { KINGDOMS, REGIONS, SITES, WorldData, ZONES, describeLocation, landmarkForMap, setWorldData, siteForMap } from '@/app/dw/systems/world';
 import { DwGame } from '@/app/dw/DwGame';
@@ -26,7 +27,7 @@ const territories = territoriesJson as unknown as string[][];
 /** Just enough of DwGame for the map registry. */
 const fakeGame = (): DwGame => {
     const assets: Record<string, unknown> = { equipment, enemyTerritories: territories };
-    return { assets: { get: (k: string) => assets[k] }, maps: {} } as unknown as DwGame;
+    return { assets: { get: (k: string) => assets[k] }, maps: {}, story: createStoryState() } as unknown as DwGame;
 };
 
 interface Layer {
@@ -66,6 +67,12 @@ describe('Aelmoor world data', () => {
 
     it('has the same 12 regions in the game and the generated world', () => {
         expect(world.regions.map((r) => r.id)).toEqual(REGIONS.map((r) => r.id));
+    });
+
+    it('maps every zone dungeon and raid encounter to a shipped enemy asset', () => {
+        const missing = ZONE_INSTANCES.flatMap((zone) => [ ...zone.dungeon.encounters, ...zone.raid.encounters ])
+            .filter((encounter) => !enemies[encounter.enemy]).map((encounter) => encounter.enemy);
+        expect(missing).toEqual([]);
     });
 
     it('has a landmark entrance for every town and region dungeon', () => {
@@ -225,6 +232,24 @@ describe('gates and the tower', () => {
         expect(GATE_COUNTS).toEqual({ dungeon: 30, raid: 30, trial: 30 });
         expect(new Set(GATES.map((g) => g.name)).size).toBe(90);
         expect(GATES.filter((g) => !enemies[g.bossBase]).map((g) => g.bossBase)).toEqual([]);
+    });
+
+    it('locks raid wings and final guardians behind that floor\'s own champions', () => {
+        const first = fakeGame();
+        const floor1 = buildGeneratedMap(first, 'gate_raid_0_f1')!;
+        expect(floor1.npcConditions.raid_seal?.(first)).toBe(true);
+        first.story.flags.push('inst:raid_0:f1:c0');
+        expect(floor1.npcConditions.raid_seal?.(first)).toBe(true);
+        first.story.flags.push('inst:raid_0:f1:c1');
+        expect(floor1.npcConditions.raid_seal?.(first)).toBe(false);
+
+        const last = fakeGame();
+        const finalFloor = buildGeneratedMap(last, 'gate_raid_0_f3')!;
+        expect(finalFloor.npcConditions.guardian?.(last)).toBe(false);
+        last.story.flags.push('inst:raid_0:f3:c0', 'inst:raid_0:f3:c1');
+        expect(finalFloor.npcConditions.guardian?.(last)).toBe(true);
+        last.story.flags.push('inst:raid_0');
+        expect(finalFloor.npcConditions.guardian?.(last)).toBe(false);
     });
 
     it('parses instance and tower map names', () => {
