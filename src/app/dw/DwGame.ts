@@ -309,6 +309,11 @@ export class DwGame extends Game {
         return run;
     }
 
+    /** Active local party size used to configure room encounters. */
+    get zoneInstancePartySize(): number {
+        return this.zoneInstanceRun?.partySize ?? 1;
+    }
+
     /** Current encounter to hand to the battle-state launcher. */
     currentZoneEncounter(): ZoneActivityDef['encounters'][number] | undefined {
         const run = this.zoneInstanceRun;
