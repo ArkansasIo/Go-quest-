@@ -712,8 +712,12 @@ export class UiSystems {
                             return;
                         }
                         const log = { ...r.save, id: crypto.randomUUID(), slot: free + 1 } as unknown as AdventureLog;
-                        saveAdventureLog(log);
-                        openPanel({ title: 'IMPORTED', lines: [ `${log.hero.name} is in slot ${free + 1}. Load it from the title screen.` ] });
+                        try {
+                            saveAdventureLog(log);
+                            openPanel({ title: 'IMPORTED', lines: [ `${log.hero.name} is in slot ${free + 1}. Load it from the title screen.` ] });
+                        } catch (error) {
+                            openPanel({ title: 'IMPORT FAILED', lines: [ error instanceof Error ? error.message : 'The save could not be written.' ] });
+                        }
                     } } });
                     return 'close';
                 }),
