@@ -102,6 +102,8 @@ export interface StoryState {
     heroSystems?: HeroSystemsState;
     /** Skill bar, weapon swap, paragon board, aspects, traits, world tier, loadouts, elixirs, hardcore. */
     combatPlus?: import('../CombatPlus').CombatPlusState;
+    /** Keystones, raid lockouts, vault, Bloodtide, gauntlet, strongholds, PvP, holidays, world quests, flights, forms. */
+    endgame?: import('../Endgame').EndgameState;
 }
 
 export interface WorkshopState {

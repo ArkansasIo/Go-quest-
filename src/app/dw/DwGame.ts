@@ -54,6 +54,7 @@ import { Skyreach } from './Skyreach';
 import { MaterialCodex } from './MaterialCodex';
 import { SpellSchools } from './SpellSchools';
 import { CombatPlus } from './CombatPlus';
+import { Endgame } from './Endgame';
 import { HeroSystems } from './HeroSystems';
 import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
@@ -153,6 +154,7 @@ export class DwGame extends Game {
     /** Talents, pets, wardrobe, loadouts, daily rewards and leaderboards. */
     readonly heroSystems: HeroSystems;
     readonly combatPlus: CombatPlus;
+    readonly endgame: Endgame;
     /** Real multiplayer over direct links (no server). */
     readonly multiplayer: Multiplayer;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
@@ -190,6 +192,7 @@ export class DwGame extends Game {
         this.heroSystems = new HeroSystems(this);
         this.multiplayer = new Multiplayer(this);
         this.combatPlus = new CombatPlus(this);
+        this.endgame = new Endgame(this);
         this.ext.externalMods = () => this.externalMods();
     }
 
@@ -1211,7 +1214,7 @@ export class DwGame extends Game {
     /** Passive modifiers from the systems that live outside Extended. */
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
-        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus));
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame));
     }
 
     saveAdventureLog() {

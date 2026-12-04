@@ -135,6 +135,7 @@ export class ExtMenus {
                     items: [ item('MATERIAL CODEX', () => this.game.materials.root()), ...this.workshopMenus.craftingRoot()().items,
                         item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
+                item('ENDGAME & WORLD', () => this.game.endgame.root()),
                 item(`MULTIPLAYER${this.game.multiplayer.connected ? ` (${this.game.multiplayer.peerList().length})` : ''}`, () => this.game.multiplayer.root()),
                 item('DAILY REWARDS & RANKS', () => () => ({
                     title: 'DAILY & RANKINGS',

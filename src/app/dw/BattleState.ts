@@ -87,6 +87,8 @@ export interface BattleOptions {
     archBoss?: string;
     /** Guarantees a skill core on victory (field bosses). */
     core?: boolean;
+    /** Endgame content tag (keystone, raid, gauntlet, stronghold, battleground, world quest). */
+    endgame?: string;
 }
 
 /** Foes that holy weapons sear (undead and the shadows of the long night). */
@@ -517,6 +519,10 @@ export class BattleState extends BaseState {
             }
             return true;
         }
+        if (im.isKeyDown(Keys.KEY_F, true) && typeof this.game.endgame === 'object') {
+            this.textBubble.addToConversation({ text: this.game.endgame.cycleForm() ?? 'Thou knowest no shapeshift forms.' }, true);
+            return true;
+        }
         for (let i = 0; i < 8; i++) {
             if (im.isKeyDown(Keys.KEY_1 + i, true)) {
                 this.useBarSlot(i);
@@ -603,6 +609,12 @@ export class BattleState extends BaseState {
             ctx.fillStyle = '#ffe080';
             ctx.strokeText(label, 8 * sc, this.game.getHeight() - 6 * sc);
             ctx.fillText(label, 8 * sc, this.game.getHeight() - 6 * sc);
+            const status = typeof this.game.endgame === 'object' ? this.game.endgame.battleStatus() : '';
+            if (status) {
+                ctx.fillStyle = '#9dd0ff';
+                ctx.strokeText(status, 8 * sc, this.game.getHeight() - 12 * sc);
+                ctx.fillText(status, 8 * sc, this.game.getHeight() - 12 * sc);
+            }
         }
         ctx.restore();
     }
@@ -852,6 +864,13 @@ Thy gold increases by ${result.gold}.`;
         }
         if (typeof game.combatPlus === 'object') {
             lines.push(...game.combatPlus.onVictory());
+        }
+        if (typeof game.endgame === 'object' && !this.nextFight) {
+            const eg = game.endgame.onVictory(o, this.enemyName, this.isBossFight());
+            lines.push(...eg.lines);
+            if (eg.next) {
+                this.nextFight = eg.next;
+            }
         }
         if (typeof game.trading?.onVictory === 'function') {
             lines.push(...game.trading.onVictory(o));
@@ -1736,6 +1755,9 @@ Thy gold increases by ${result.gold}.`;
         }
 
         if (this.dead && this.textBubble.isDone()) {
+            if (typeof game.endgame === 'object') {
+                game.endgame.onDefeat(this.options);
+            }
             if (!this.options.arena && typeof game.combatPlus === 'object' && game.combatPlus.hardcoreDeath()) {
                 this.textBubble.addToConversation({ text: 'HARDCORE: thy legend ends here. This save is gone.' }, true);
             }
