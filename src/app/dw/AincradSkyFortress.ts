@@ -8,19 +8,19 @@ export interface SkyFortressPosition {
     col: number;
     zoneIndex: number;
     zoneName: string;
-    phase: "cruising" | "docking";
+    phase: 'cruising' | 'docking';
     floorCount: 100;
 }
 
 export const AINCRAD_SKY_FORTRESS = {
-    id: "aincrad-sky-fortress",
-    name: "AINCRAD SKY FORTRESS",
+    id: 'aincrad-sky-fortress',
+    name: 'AINCRAD SKY FORTRESS',
     floorCount: 100,
     safeHubFloor: 1,
     highestUnlockedFloor: 1,
     routeDurationMs: 18 * 60 * 1000,
     dockingDurationMs: 90 * 1000,
-    description: "A colossal 100-floor city-citadel suspended above Aelmoor. It drifts between regions and periodically anchors at a sky-dock above a settlement.",
+    description: 'A colossal 100-floor city-citadel suspended above Aelmoor. It drifts between regions and periodically anchors at a sky-dock above a settlement.',
 } as const;
 
 /** Interpolates the fortress along region centers; route is stable for every client/save. */
@@ -32,8 +32,8 @@ export function getSkyFortressPosition(
     const route = AINCRAD_SKY_FORTRESS.routeDurationMs;
     const dock = AINCRAD_SKY_FORTRESS.dockingDurationMs;
     const cycle = route + dock;
-    const cycleTime = ((Math.max(0, elapsedMs) % cycle) + cycle) % cycle;
-    const phase = cycleTime >= route ? "docking" : "cruising";
+    const cycleTime = (Math.max(0, elapsedMs) % cycle + cycle) % cycle;
+    const phase = cycleTime >= route ? 'docking' : 'cruising';
     const travelT = Math.min(0.999999, cycleTime / route) * waypoints.length;
     const index = Math.floor(travelT) % waypoints.length;
     const next = (index + 1) % waypoints.length;
