@@ -185,9 +185,15 @@ export interface ArmorClassDef {
 export const ARMOR_CLASSES: ArmorClassDef[] = [
     { id: 'cloth', name: 'CLOTH', subtypes: [ 'Robe', 'Vestment', 'Mantle' ], mods: { mp: 6, saves: 4 } },
     { id: 'leather', name: 'LEATHER', subtypes: [ 'Jerkin', 'Brigandine', 'Hide Coat' ], mods: { dodge: 3 } },
-    { id: 'mail', name: 'MAIL', subtypes: [ 'Hauberk', 'Scale Shirt', 'Ringmail' ], mods: { acb: 2, resist: 2 } },
+    { id: 'chain', name: 'MAIL', subtypes: [ 'Hauberk', 'Scale Shirt', 'Ringmail' ], mods: { acb: 2, resist: 2 } },
     { id: 'plate', name: 'PLATE', subtypes: [ 'Cuirass', 'Full Plate', 'Breastplate' ], mods: { acb: 4, dodge: -2 } },
 ];
+
+/** Bonuses for wearing body armour of a class ('cloth', 'leather', 'chain'/'mail', 'plate'). */
+export const armorClassMods = (armorClass: string | undefined): StatMods => {
+    const id = armorClass === 'mail' ? 'chain' : armorClass;
+    return ARMOR_CLASSES.find((a) => a.id === id)?.mods ?? {};
+};
 
 export const SHIELD_TYPES: { id: string; name: string; mods: StatMods }[] = [
     { id: 'buckler', name: 'BUCKLER', mods: { block: 4, dodge: 1 } },

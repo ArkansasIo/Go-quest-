@@ -26,7 +26,7 @@ import { SUPPLIES, SupplyId } from './systems/professions';
 import { worldTierScaling } from './systems/instances';
 import { Spell } from './Spell';
 import { SWAP_COMBO } from './aelmoor/combatPlus';
-import { EquipmentTables, gearTable, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
+import { EquipmentTables, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
 import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
 import { rollRarity } from './aelmoor/rarity';
 import {
@@ -345,13 +345,7 @@ export class BattleState extends BaseState {
     private heroArmorClassNow(mods: StatMods): number {
         const hero = this.game.hero;
         const scores = this.abilityScores();
-        let armorClass: string | undefined;
-        try {
-            armorClass = hero.armor ? gearTable(this.game.getEquipment(), 'armor')[hero.armor.name]?.armorClass : undefined;
-        } catch {
-            armorClass = undefined;
-        }
-        return heroArmorClass(abilityMod(scores.DEX ?? 10), armorClass, !!hero.shield, mods.dodge ?? 0);
+        return heroArmorClass(abilityMod(scores.DEX ?? 10), this.game.bodyArmorClass(), !!hero.shield, mods.dodge ?? 0);
     }
 
     fight() {
