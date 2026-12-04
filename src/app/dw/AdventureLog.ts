@@ -220,6 +220,7 @@ export const loadAdventureLog = (id?: string): AdventureLog => {
         const backup = parseJson<unknown>(storageGet(BACKUP_PREFIX + id));
         if (isAdventureLog(backup)) {
             storageSet(key, JSON.stringify(backup));
+            updateIndex(backup);
             return backup;
         }
     }
