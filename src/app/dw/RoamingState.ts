@@ -30,7 +30,8 @@ import { SpellBubble } from '@/app/dw/SpellBubble';
 import { Spell } from '@/app/dw/Spell';
 import { ExtMenu , MenuNodeFactory, MenuItem } from '@/app/dw/ExtMenu';
 import { ExtMenus } from '@/app/dw/ExtMenus';
-import { EASTER_EGGS, EasterEgg, InputKey, SequenceRecognizer, discover, discoverEgg, getDiscovery, withinGlimmer } from '@/app/dw/systems/discoveries';
+import { EASTER_EGGS, InputKey, SequenceRecognizer, discover, discoverEgg, getDiscovery, withinGlimmer } from '@/app/dw/systems/discoveries';
+import type { EasterEgg } from '@/app/dw/systems/discoveries';
 import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { seededRng, hashString } from '@/app/dw/systems/rng';
 import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
@@ -405,7 +406,6 @@ export class RoamingState extends BaseState {
                     this.commandBubble = new CommandBubble(this.game);
                     this.game.audio.playSound('openChest');
                     this.game.setStatusMessage('A hidden developer menu has been unlocked.');
-                    this.game.setNpcsPaused(false);
                     return true;
                 }
                 const egg = this.eggRecognizer.push(symbol);
