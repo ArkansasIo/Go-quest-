@@ -249,7 +249,7 @@ export const biomeForTile = (tileIndex: number): string | undefined => BIOME_BY_
 // ---------------------------------------------------------------------------------------
 // Runtime data from public/res/world.json
 
-export type LandmarkKind = 'town' | 'keep' | 'dungeon' | 'shrine' | 'tower' | 'gatehall';
+export type LandmarkKind = 'town' | 'keep' | 'dungeon' | 'raid' | 'shrine' | 'tower' | 'gatehall';
 
 export type SiteKind = 'village' | 'town' | 'tower' | 'cave' | 'mine' | 'crypt' | 'catacomb' | 'fort' | 'ruin' | 'temple' |
     'watchtower' | 'lighthouse' | 'farm' | 'camp';
