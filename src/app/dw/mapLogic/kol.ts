@@ -1,4 +1,5 @@
 import { AbstractMapLogic, NpcTextGeneratorMap } from './AbstractMapLogic';
+import { itemShop } from './shops';
 import { DwGame } from '@/app/dw/DwGame';
 import { NpcText } from '@/app/dw/mapLogic/MapLogic';
 import { Conversation } from '@/app/dw/Conversation';
@@ -65,11 +66,15 @@ const talks: NpcTextGeneratorMap = {
     },
 
     old_man_northwest: (game: DwGame): NpcText => {
-        // TODO: Fix this condition!
-        const readyForDragonlord = game.hero.weapon?.name === 'erdricksSword';
+        // ready once the hero carries a legendary blade or has gathered most of the codex
+        const pages = (game.story as Partial<typeof game.story> | undefined)?.pages?.length ?? 0;
+        const readyForDragonlord = game.hero.weapon?.name === 'erdricksSword' || pages >= 10;
 
         if (readyForDragonlord) {
-            return 'TODO: Find and enter the proper text for me to say!';
+            return [
+                'Ah... that light in thy hand. I have waited long years to see it burn so bright.',
+                'Go now to Duskmoor, \\w{hero.name}. The Dusk King fears thee, and he is right to.',
+            ];
         }
 
         return [
@@ -91,12 +96,8 @@ const talks: NpcTextGeneratorMap = {
     },
 
     tools_merchant: (game: DwGame): NpcText => {
-        // TODO: Get this item list and implement a tools dealer template
-        return {
-            conversationType: 'merchant',
-            choices: [ 'bambooPole' ],
-            introText: 'Welcome.\nWe deal in tools.\nWhat can I do for thee?',
-        };
+        return itemShop(game, 'Welcome. We deal in tools and supplies for the road. What can I do for thee?', 3, 'kol_tools',
+            [ 'Herb', 'Greater Herb', 'Torch', 'Ward Oil', 'Lantern Oil', 'Homeward Feather' ]);
     },
 
     wandering_sw_merchant: (game: DwGame): NpcText => {

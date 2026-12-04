@@ -4,6 +4,7 @@ import { Conversation } from '../Conversation';
 import { TitleScreenState } from '../TitleScreenState';
 import { AbstractMapLogic, NpcTextGeneratorMap } from './AbstractMapLogic';
 import { NpcText } from './MapLogic';
+import { itemShop } from './shops';
 
 const talks: NpcTextGeneratorMap = {
 
@@ -54,7 +55,7 @@ const talks: NpcTextGeneratorMap = {
     },
 
     treasure_room_soldier: (game: DwGame): NpcText => {
-        return 'How did you get in here???'; // TODO
+        return [ 'Halt! This is the royal treasury.', 'Hmm... thou bearest the lantern. Very well, look but touch nothing.' ];
     },
 
     man_in_west_room: (game: DwGame): NpcText => {
@@ -66,11 +67,11 @@ const talks: NpcTextGeneratorMap = {
     },
 
     outside_merchant: (game: DwGame): NpcText => {
-        return 'I have nothing to sell right now!'; // TODO
+        return itemShop(game, 'Fresh herbs and torches, right outside the castle gate!', 1, 'castle_outside', [ 'Herb', 'Torch' ]);
     },
 
     outside_woman: (game: DwGame): NpcText => {
-        return 'What are you doing out here?'; // TODO
+        return [ 'Out for some air? The castle walls are cold even in summer.', 'They say the lantern shines brightest just before dawn.' ];
     },
 
     prison_guard_soldier: (game: DwGame): NpcText => {

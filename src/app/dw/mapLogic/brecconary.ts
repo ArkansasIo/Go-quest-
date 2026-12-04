@@ -1,6 +1,7 @@
 import { DwGame } from '../DwGame';
 import { AbstractMapLogic, NpcTextGeneratorMap } from './AbstractMapLogic';
 import { NpcText } from './MapLogic';
+import { itemShop } from './shops';
 
 const talks: NpcTextGeneratorMap = {
 
@@ -65,11 +66,7 @@ const talks: NpcTextGeneratorMap = {
     },
 
     itemMerchant: (game: DwGame): NpcText => {
-        return {
-            conversationType: 'merchant',
-            choices: [ 'bambooPole', 'club', 'copperSword' ],
-            introText: 'We deal in weapons and armor.\nDost thou wish to buy anything today?',
-        };
+        return itemShop(game, 'Herbs, torches and oils. Everything a new adventurer needs.', 1, 'brecconary_items', [ 'Herb', 'Torch', 'Ward Oil' ]);
     },
 };
 

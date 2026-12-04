@@ -1,3 +1,4 @@
+import { GUEST, REALMS, inScope } from './aelmoor/accounts';
 import { Direction } from './Direction';
 import { ExtSave } from './systems/ExtSave';
 import { StoryState, createStoryState } from './aelmoor/story';
@@ -34,6 +35,9 @@ export interface AdventureLogSummary {
     modifiedAt: string;
     /** Save slot 1-5 (older saves may not have one). */
     slot?: number;
+    /** Account and realm the character belongs to (older saves: guest on the first realm). */
+    account?: string;
+    realm?: string;
     /** Class and where the hero was, for the load screen. */
     job?: string;
     map?: string;
@@ -48,6 +52,8 @@ export interface AdventureLog {
     version: number;
     /** Save slot 1-5. */
     slot?: number;
+    account?: string;
+    realm?: string;
     createdAt: string;
     modifiedAt: string;
     hero: {
@@ -179,6 +185,8 @@ const updateIndex = (log: AdventureLog): void => {
         createdAt: log.createdAt,
         modifiedAt: log.modifiedAt,
         slot: log.slot,
+        account: log.account,
+        realm: log.realm,
         job: log.ext?.job,
         map: log.hero.map,
     };
@@ -213,9 +221,9 @@ export const deleteAdventureLog = (id: string): void => {
  * The five save slots: the saved quest in each, or undefined. Older saves without a slot fill
  * the free slots in order.
  */
-export const getSaveSlots = (count = 5): (AdventureLogSummary | undefined)[] => {
+export const getSaveSlots = (count = 5, scope?: { account: string; realm: string }): (AdventureLogSummary | undefined)[] => {
     const slots: (AdventureLogSummary | undefined)[] = new Array<AdventureLogSummary | undefined>(count).fill(undefined);
-    const summaries = getAdventureLogSummaries();
+    const summaries = getAdventureLogSummaries().filter((s) => !scope || inScope(s, scope.account, scope.realm));
     const loose: AdventureLogSummary[] = [];
     for (const s of summaries) {
         if (s.slot && s.slot >= 1 && s.slot <= count && !slots[s.slot - 1]) {
@@ -235,5 +243,51 @@ export const getSaveSlots = (count = 5): (AdventureLogSummary | undefined)[] => 
 };
 
 /** The most recently saved quest, for CONTINUE. */
-export const getLatestSave = (): AdventureLogSummary | undefined =>
-    [ ...getAdventureLogSummaries() ].sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))[0];
+export const getLatestSave = (scope?: { account: string; realm: string }): AdventureLogSummary | undefined =>
+    getAdventureLogSummaries().filter((s) => !scope || inScope(s, scope.account, scope.realm))
+        .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))[0];
+
+/** Characters an account has on each realm. */
+export const charactersByRealm = (account: string): Record<string, number | undefined> => {
+    const out: Record<string, number | undefined> = {};
+    for (const s of getAdventureLogSummaries()) {
+        if ((s.account ?? GUEST) === account) {
+            const realm = s.realm ?? REALMS[0].id;
+            out[realm] = (out[realm] ?? 0) + 1;
+        }
+    }
+    return out;
+};
+
+/** Saves made before accounts existed (or as a guest), which an account may claim. */
+export const unclaimedSaves = (): AdventureLogSummary[] => getAdventureLogSummaries().filter((s) => (s.account ?? GUEST) === GUEST);
+
+/** Moves guest saves onto an account (keeping their realm). Returns how many moved. */
+export const claimSaves = (account: string, ids: string[]): number => {
+    let n = 0;
+    for (const id of ids) {
+        const json = localStorage.getItem(KEY_PREFIX + id);
+        if (!json) {
+            continue;
+        }
+        const log = JSON.parse(json) as AdventureLog;
+        if ((log.account ?? GUEST) !== GUEST) {
+            continue;
+        }
+        log.account = account;
+        log.realm ??= REALMS[0].id;
+        localStorage.setItem(KEY_PREFIX + log.id, JSON.stringify(log));
+        updateIndex(log);
+        n++;
+    }
+    return n;
+};
+
+/** Deletes every save of an account. */
+export const deleteAccountSaves = (account: string): number => {
+    const mine = getAdventureLogSummaries().filter((s) => s.account === account);
+    mine.forEach((s) => {
+        deleteAdventureLog(s.id);
+    });
+    return mine.length;
+};

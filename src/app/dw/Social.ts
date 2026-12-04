@@ -19,6 +19,7 @@ import { paragonGrowth } from './systems/progression';
 import { companionMember } from './aelmoor/groups';
 import { PETS, feedPetXp, getPet } from './aelmoor/pets';
 import { closePanel, openPanel } from './multiplayer/overlay';
+import { GUEST, getSession } from './aelmoor/accounts';
 import { Message, PeerProfile, WireItem } from './multiplayer/protocol';
 import {
     ACCOUNT_KEY, AH_CUT, AccountData, ActiveExpedition, AuctionListing, BattlePet, CASTLES, CHAT_CHANNELS, CraftOrder, EXPEDITIONS, FOLLOWER_COST,
@@ -257,7 +258,7 @@ export class Social {
         return line;
     }
 
-    private tradeMenu(): MenuNodeFactory {
+    tradeMenu(): MenuNodeFactory {
         return () => {
             const t = this.trade;
             if (!t) {
@@ -441,9 +442,19 @@ export class Social {
 
     // ------------------------------------------------------------------------------ account-wide
 
+    /** Account-wide data is kept per account (guests share the plain key). */
+    private accountKey(): string {
+        try {
+            const account = getSession(localStorage)?.account;
+            return account && account !== GUEST ? `${ACCOUNT_KEY}.${account}` : ACCOUNT_KEY;
+        } catch {
+            return ACCOUNT_KEY;
+        }
+    }
+
     account(): AccountData {
         try {
-            return parseAccount(localStorage.getItem(ACCOUNT_KEY));
+            return parseAccount(localStorage.getItem(this.accountKey()));
         } catch {
             return parseAccount(null);
         }
@@ -458,7 +469,7 @@ export class Social {
             const pets = Object.keys(this.game.heroSystems.state.pets.owned);
             const acc = mergeAccount(this.account(), saveId, { name: this.game.hero.name, level: this.game.hero.level, job: this.game.ext.save.job },
                 this.game.ext.save.extraTitles, pets, this.game.endgame.state.forms);
-            localStorage.setItem(ACCOUNT_KEY, JSON.stringify(acc));
+            localStorage.setItem(this.accountKey(), JSON.stringify(acc));
         } catch {
             // storage may be unavailable
         }
@@ -490,7 +501,7 @@ export class Social {
         };
     }
 
-    private chatMenu(): MenuNodeFactory {
+    chatMenu(): MenuNodeFactory {
         return () => ({
             title: 'CHAT CHANNELS',
             items: [
@@ -510,7 +521,7 @@ export class Social {
         });
     }
 
-    private lfgMenu(): MenuNodeFactory {
+    lfgMenu(): MenuNodeFactory {
         return () => ({
             title: 'GROUP FINDER',
             items: [
@@ -532,13 +543,16 @@ export class Social {
         });
     }
 
-    private warMenu(): MenuNodeFactory {
+    warMenu(): MenuNodeFactory {
         return () => ({
             title: 'WAR MODE',
             items: [
                 item(this.state.warMode ? 'TURN OFF' : 'TURN ON', () => {
                     if (!this.game.workshop.atSettlement()) {
                         return info(undefined, 'Toggle war mode in a town.');
+                    }
+                    if (this.state.warMode && this.game.realms.warModeLocked()) {
+                        return info(undefined, 'This is a PvP realm: war mode is always on.');
                     }
                     this.state.warMode = !this.state.warMode;
                     if (this.mp.connected) {
@@ -585,7 +599,7 @@ export class Social {
         }
     }
 
-    private ahMenu(): MenuNodeFactory {
+    ahMenu(): MenuNodeFactory {
         return () => {
             const s = this.state;
             const level = Math.min(30, this.game.hero.level);
@@ -653,7 +667,7 @@ export class Social {
         };
     }
 
-    private siegeMenu(): MenuNodeFactory {
+    siegeMenu(): MenuNodeFactory {
         return () => {
             const s = this.state.siege;
             const guild = this.game.community.guild;
@@ -692,7 +706,7 @@ export class Social {
         };
     }
 
-    private professionMenu(): MenuNodeFactory {
+    professionMenu(): MenuNodeFactory {
         return () => {
             const s = this.state;
             const primaries = this.game.workshop.state.primaries;
@@ -741,7 +755,7 @@ export class Social {
         };
     }
 
-    private expeditionMenu(): MenuNodeFactory {
+    expeditionMenu(): MenuNodeFactory {
         return () => {
             const s = this.state;
             const pets = this.game.heroSystems.state.pets;
@@ -784,7 +798,7 @@ export class Social {
         };
     }
 
-    private petBattleMenu(): MenuNodeFactory {
+    petBattleMenu(): MenuNodeFactory {
         return () => {
             const s = this.state;
             const b = s.petBattle;
@@ -852,7 +866,7 @@ export class Social {
         };
     }
 
-    private mercMenu(): MenuNodeFactory {
+    mercMenu(): MenuNodeFactory {
         return () => ({
             title: 'MERCENARIES',
             items: MERCS.map((m) => {
@@ -879,7 +893,7 @@ export class Social {
         });
     }
 
-    private missionMenu(): MenuNodeFactory {
+    missionMenu(): MenuNodeFactory {
         return () => {
             const s = this.state;
             const now = this.now();
@@ -947,7 +961,7 @@ export class Social {
         };
     }
 
-    private accountMenu(): MenuNodeFactory {
+    accountMenu(): MenuNodeFactory {
         return () => {
             const acc = this.account();
             const heroes = Object.values(acc.heroes).filter((h): h is { name: string; level: number; job: string } => !!h);
