@@ -122,11 +122,18 @@ export const exitPointFor = (game: DwGame, mapName: string): { map: string; row:
     }
     const ow = game.maps['overworld.json'];
     const coll = ow?.getLayerIfExists('collisionLayer');
-    for (const [ dr, dc ] of [ [ 1, 0 ], [ 0, 1 ], [ 0, -1 ], [ -1, 0 ], [ 1, 1 ], [ 1, -1 ] ]) {
-        const r = lm.row + dr;
-        const c = lm.col + dc;
-        if (coll?.getData(r, c) === 0) {
-            return { map: 'overworld', row: r, col: c };
+    const warps = ow?.getLayerIfExists('warpLayer');
+    // Do not return the hero onto another entrance's warp tile (which would chain-warp).
+    for (let radius = 1; radius <= 8; radius++) {
+        for (let dr = -radius; dr <= radius; dr++) {
+            for (let dc = -radius; dc <= radius; dc++) {
+                if (Math.max(Math.abs(dr), Math.abs(dc)) !== radius) continue;
+                const row = lm.row + dr;
+                const col = lm.col + dc;
+                if (coll?.getData(row, col) !== 0) continue;
+                if (warps?.getObjectIntersecting(col * 16, row * 16, 16, 16)) continue;
+                return { map: 'overworld', row, col };
+            }
         }
     }
     return { map: 'overworld', row: lm.row, col: lm.col };
