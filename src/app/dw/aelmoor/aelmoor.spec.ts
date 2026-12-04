@@ -6,6 +6,7 @@ import worldJson from '../../../../public/res/world.json';
 import equipmentJson from '../../../../public/res/equipment.json';
 import enemiesJson from '../../../../public/res/enemies.json';
 import territoriesJson from '../../../../public/res/enemyTerritories.json';
+import { ZONE_INSTANCES } from '../systems/zoneInstances';
 import { GATES, GATE_COUNTS, TOWER_FLOORS, parseGateMap, parseTowerMap, towerMapName } from './gates';
 import { MAP_PAD, allGeneratedMapNames, buildGeneratedMap, isGeneratedMap } from './maps';
 import { carveFloor, DUNGEON_THEMES } from './procgen';
@@ -14,7 +15,6 @@ import {
 } from './gearSystem';
 import { CODEX_PAGES, addPage, createStoryState, duskmoorOpen, migrateStoryState, nextObjective, roman } from './story';
 import { DUNGEONS, TOWNS } from './regions';
-import { ZONE_INSTANCES } from '../systems/zoneInstances';
 
 import { KINGDOMS, REGIONS, SITES, WorldData, ZONES, describeLocation, landmarkForMap, setWorldData, siteForMap } from '@/app/dw/systems/world';
 import { DwGame } from '@/app/dw/DwGame';
