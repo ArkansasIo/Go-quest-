@@ -227,6 +227,29 @@ export class DwGame extends Game {
         this.chatBox = new ChatBox(this);
         this.hud = new ModernHud(this);
         this.ext.externalMods = () => this.externalMods();
+        this.quietKeyRelease();
+    }
+
+    /**
+     * A key held across a map change or the start of a battle loses its repeat timer (the game
+     * clears key states then), and gtp logs an error when it is released. Treat that release as
+     * an ordinary one.
+     */
+    private quietKeyRelease() {
+        const im = this.inputManager as unknown as {
+            refireMillis: number; repeatTimers: Record<number, unknown>; keys: boolean[]; keyUp: (e: { keyCode: number }) => void;
+        };
+        if (typeof im.keyUp !== 'function') {
+            return;
+        }
+        const keyUp = im.keyUp.bind(im);
+        im.keyUp = (e: { keyCode: number }) => {
+            if (im.refireMillis && !im.repeatTimers[e.keyCode]) {
+                im.keys[e.keyCode] = false;
+                return;
+            }
+            keyUp(e);
+        };
     }
 
     /**
@@ -1906,9 +1929,30 @@ export class DwGame extends Game {
         return !!e && e.str < this.hero.getDefense() * 1.3;
     }
 
+    /** The enemy territory under the hero, or -1 where no monster roams (towns, safe tiles). */
+    private heroTerritory(): number {
+        const enemyTerritoryLayer: TiledLayer | undefined = this.getMap().layersByName.get('enemyTerritoryLayer');
+        const territory = enemyTerritoryLayer?.getData(this.hero.mapRow, this.hero.mapCol) ?? 0;
+        if (territory <= 0) {
+            return -1;
+        }
+        // Enemy territory index is offset by the Tiled tileset's firstgid
+        // TODO: Remove call to private method
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+        const index: number = territory - (this.map as any).getTilesetForGid(territory).firstgid;
+        return index >= 0 ? index : -1;
+    }
+
+    /** Whether an ordinary random encounter could happen on the hero's tile. */
+    private heroOnHostileTile(): boolean {
+        const custom = this.mapEncounter();
+        return custom ? custom.pool.length > 0 : this.heroTerritory() >= 0;
+    }
+
     startRandomEncounter(): boolean {
         const region = this.currentRegion();
-        const wanted = this.randomEncounters ? this.worldEvents.bountyEncounter(region) : undefined;
+        // A WANTED foe only turns up where an ordinary monster could; towns and other safe tiles stay safe.
+        const wanted = this.randomEncounters && this.heroOnHostileTile() ? this.worldEvents.bountyEncounter(region) : undefined;
         if (wanted && this.getEnemy(wanted.enemy)) {
             this.setStatusMessage('A WANTED foe appears!');
             this.startEncounter(wanted.enemy, wanted.options);
@@ -1931,28 +1975,19 @@ export class DwGame extends Game {
             return true;
         }
         if (this.randomEncounters) {
-            const enemyTerritoryLayer: TiledLayer | undefined = this.getMap().layersByName.get('enemyTerritoryLayer');
-            if (enemyTerritoryLayer) {
-                let territory: number = enemyTerritoryLayer.getData(this.hero.mapRow, this.hero.mapCol);
-                if (territory > 0) {
-                    // Enemy territory index is offset by the Tiled tileset's firstgid
-                    // TODO: Remove call to private method
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-                    territory = territory - (this.map as any).getTilesetForGid(territory).firstgid;
-                    if (territory >= 0) {
-                        if (this.possiblyStartRareBoss()) {
-                            return true;
-                        }
-                        const territories: string[][] = this.assets.get('enemyTerritories');
-                        const possibleEnemies: string[] = territories[territory];
-                        const enemyName: string = possibleEnemies[Utils.randomInt(0, possibleEnemies.length)];
-                        if (this.wardRepels(enemyName)) {
-                            return false;
-                        }
-                        this.startEncounter(enemyName, eventScale !== 1 ? { scale: eventScale } : {});
-                        return true;
-                    }
+            const territory = this.heroTerritory();
+            if (territory >= 0) {
+                if (this.possiblyStartRareBoss()) {
+                    return true;
                 }
+                const territories: string[][] = this.assets.get('enemyTerritories');
+                const possibleEnemies: string[] = territories[territory];
+                const enemyName: string = possibleEnemies[Utils.randomInt(0, possibleEnemies.length)];
+                if (this.wardRepels(enemyName)) {
+                    return false;
+                }
+                this.startEncounter(enemyName, eventScale !== 1 ? { scale: eventScale } : {});
+                return true;
             }
         }
         return false;
