@@ -195,7 +195,7 @@ export class LoadingState extends BaseState {
             game.assets.addSpriteSheet('npcs', 'res/npcs.png', 16, 16, 1, 1, true);
             game.assets.addImage('battleBG', 'res/battle_backgrounds.png');
             for (const id of [ ...new Set([ ...BIOMES.map((b) => b.backdrop), 'dungeon', 'cave', 'tower' ]) ]) {
-                game.assets.addImage(`backdrop_${id}`, `res/backdrops/${id}.png`);
+                game.assets.addImage(`backdrop_${id}`, `res/backdrops/${id}.svg`);
             }
             void game.assets.addJson('world', 'res/world.json');
             void game.assets.addJson('zone_tiles.json', 'res/maps/zone_tiles.json');
