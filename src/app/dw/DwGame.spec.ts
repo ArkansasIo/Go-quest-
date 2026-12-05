@@ -191,6 +191,48 @@ describe('DwGame', () => {
         });
     });
 
+    describe('startRandomEncounter()', () => {
+
+        const stubMap = (territory: number, encounterPool: string | null = null) => {
+            const map = {
+                layersByName: new Map([ [ 'enemyTerritoryLayer', { getData: () => territory } ] ]),
+                getProperty: (name: string, def: unknown) => name === 'encounterPool' ? encounterPool : def,
+                getTilesetForGid: () => ({ firstgid: 10 }),
+            };
+            vi.spyOn(game, 'getMap').mockReturnValue(map as never);
+            (game as unknown as { map: unknown }).map = map;
+        };
+
+        beforeEach(() => {
+            game.assets.set('enemies', mockEnemies);
+            game.assets.set('enemyTerritories', [ [ 'Slime' ] ]);
+            vi.spyOn(game, 'currentRegion').mockReturnValue('elderwood');
+            vi.spyOn(game.worldEvents, 'bountyEncounter').mockReturnValue({ enemy: 'Drakee', options: { flag: 'wanted:x' } });
+        });
+
+        it('never springs a WANTED foe on a safe tile in town', () => {
+            stubMap(3);
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            expect(game.startRandomEncounter()).toBe(false);
+            expect(start).not.toHaveBeenCalled();
+            expect(game.worldEvents.bountyEncounter).not.toHaveBeenCalled();
+        });
+
+        it('never springs a WANTED foe on a map with an empty encounter pool', () => {
+            stubMap(12, '');
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            expect(game.startRandomEncounter()).toBe(false);
+            expect(start).not.toHaveBeenCalled();
+        });
+
+        it('can meet a WANTED foe in monster territory', () => {
+            stubMap(10);
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            expect(game.startRandomEncounter()).toBe(true);
+            expect(start).toHaveBeenCalledExactlyOnceWith('Drakee', { flag: 'wanted:x' });
+        });
+    });
+
     describe('saveAdventureLog()', () => {
         beforeEach(() => {
             game.loadAdventureLog();
