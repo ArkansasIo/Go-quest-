@@ -13,7 +13,7 @@ export interface BiomeDef {
     id: string;
     name: string;
     subBiomes: string[];
-    /** Battle backdrop image (public/res/backdrops/<id>.png). */
+    /** Battle backdrop image (public/res/backdrops/<id>.svg), authored at the native 112x81 battle viewport. */
     backdrop: string;
 }
 
