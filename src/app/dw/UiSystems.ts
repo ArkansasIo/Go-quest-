@@ -4,6 +4,9 @@
  * dialogue choices, cutscenes, the appearance editor, photo mode, the lore codex and menu
  * languages. See aelmoor/interfaceKit.ts.
  */
+import {
+    COLOR_MODES, ColorMode, DISPLAY_SIZES, DisplaySize, canvasFilterCss, displayWidthCss, ensureColorFilters, isColorMode, isDisplaySize,
+} from './aelmoor/accessibility';
 import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { playSfx } from './AudioDirector';
@@ -50,11 +53,13 @@ interface DeviceSettings {
     language: string;
     remap: Partial<Record<CoreControl, number>>;
     gamepad: boolean;
+    colorMode: ColorMode;
+    displaySize: DisplaySize;
 }
 
 export class UiSystems {
 
-    private device: DeviceSettings = { language: 'en', remap: {}, gamepad: true };
+    private device: DeviceSettings = { language: 'en', remap: {}, gamepad: true, colorMode: 'off', displaySize: 'normal' };
     private remap = new Map<number, number>();
     private photo = false;
     private photoFilter = 0;
@@ -104,8 +109,15 @@ export class UiSystems {
         } catch {
             // defaults
         }
+        if (!isColorMode(this.device.colorMode)) {
+            this.device.colorMode = 'off';
+        }
+        if (!isDisplaySize(this.device.displaySize)) {
+            this.device.displaySize = 'normal';
+        }
         setUiLanguage(this.device.language);
         this.remap = remapTable(this.device.remap);
+        this.applyDisplay();
     }
 
     private saveDevice() {
@@ -188,10 +200,40 @@ export class UiSystems {
     }
 
     private applyPhotoFilter() {
+        this.applyDisplay();
+    }
+
+    /** Applies the colour mode, photo-mode filter and display size to the game canvas. */
+    private applyDisplay() {
         const canvas = (this.game as Partial<DwGame>).canvas;
-        if (canvas) {
-            canvas.style.filter = this.photo ? PHOTO_FILTERS[this.photoFilter].css : '';
+        if (!canvas) {
+            return;
         }
+        if (this.device.colorMode !== 'off' && typeof document !== 'undefined') {
+            ensureColorFilters(document);
+        }
+        canvas.style.filter = canvasFilterCss(this.device.colorMode, this.photo ? PHOTO_FILTERS[this.photoFilter].css : '');
+        canvas.style.width = displayWidthCss(this.device.displaySize);
+    }
+
+    get colorMode(): ColorMode {
+        return this.device.colorMode;
+    }
+
+    get displaySize(): DisplaySize {
+        return this.device.displaySize;
+    }
+
+    setColorMode(mode: ColorMode) {
+        this.device.colorMode = mode;
+        this.saveDevice();
+        this.applyDisplay();
+    }
+
+    setDisplaySize(size: DisplaySize) {
+        this.device.displaySize = size;
+        this.saveDevice();
+        this.applyDisplay();
     }
 
     /** Called each roaming frame. */
@@ -594,6 +636,7 @@ export class UiSystems {
                         })),
                     })),
                     item('APPEARANCE', () => this.appearanceMenu()),
+                    item('ACCESSIBILITY', () => this.accessibilityMenu()),
                     item('PHOTO MODE (O)', () => this.photoMenu()),
                     item(`LORE CODEX ${this.loreCount()}/${LORE.length}`, () => this.loreMenu()),
                     item(`LANGUAGE: ${LANGUAGES.find((l) => l.id === getUiLanguage())?.name ?? 'ENGLISH'}`, () => () => ({
@@ -608,6 +651,28 @@ export class UiSystems {
                 ],
             };
         };
+    }
+
+    accessibilityMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'ACCESSIBILITY',
+            items: [
+                item(`COLOURS: ${COLOR_MODES.find((m) => m.id === this.device.colorMode)?.name ?? 'OFF'}`, () => () => ({
+                    title: 'COLOUR VISION',
+                    items: COLOR_MODES.map((m) => item(`${m.id === this.device.colorMode ? '*' : ' '}${m.name}`, () => {
+                        this.setColorMode(m.id);
+                        return info(undefined, m.help);
+                    })),
+                })),
+                item(`SCREEN SIZE: ${DISPLAY_SIZES.find((d) => d.id === this.device.displaySize)?.name ?? 'NORMAL'}`, () => () => ({
+                    title: 'SCREEN SIZE',
+                    items: DISPLAY_SIZES.map((d) => item(`${d.id === this.device.displaySize ? '*' : ' '}${d.name}`, () => {
+                        this.setDisplaySize(d.id);
+                        return info(undefined, `${d.help} Text grows with the screen.`);
+                    })),
+                })),
+            ],
+        });
     }
 
     trackerMenu(): MenuNodeFactory {
