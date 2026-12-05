@@ -1175,9 +1175,9 @@ const paintSilhouette = (ctx: CanvasRenderingContext2D, scene: string) => {
     rect(0, 282, 640, 78, '#172a32');
     // Aelmoor's horizon: pixelated hills, firs and a winding road.
     for (let x = 0; x < 640; x += 64) {
-        rect(x, 232 + (x % 3) * 8, 70, 100, x % 2 ? '#31523d' : '#3d6045');
-        rect(x + 12, 218 + (x % 4) * 6, 10, 30, '#183c2e');
-        rect(x + 5, 226 + (x % 4) * 6, 24, 8, '#214b34');
+        rect(x, 232 + x % 3) * 8, 70, 100, x % 2 ? '#31523d' : '#3d6045');
+        rect(x + 12, 218 + x % 4) * 6, 10, 30, '#183c2e');
+        rect(x + 5, 226 + x % 4) * 6, 24, 8, '#214b34');
     }
     rect(0, 320, 640, 40, '#17251f');
     if (scene === 'castle' || scene === 'tower') {
@@ -1210,8 +1210,8 @@ const paintSilhouette = (ctx: CanvasRenderingContext2D, scene: string) => {
     if (scene === 'sea') {
         rect(0, 270, 640, 90, '#173b59');
         for (let x = 0; x < 640; x += 48) {
-            rect(x, 286 + (x % 3) * 8, 34, 5, '#5c9db4');
-            rect(x + 14, 310 + (x % 4) * 5, 26, 4, '#2e718d');
+            rect(x, 286 + x % 3) * 8, 34, 5, '#5c9db4');
+            rect(x + 14, 310 + x % 4) * 5, 26, 4, '#2e718d');
         }
         rect(82, 224, 116, 12, '#4b3329');
         rect(118, 154, 8, 70, '#68432c');
@@ -1268,7 +1268,7 @@ const paintSilhouette = (ctx: CanvasRenderingContext2D, scene: string) => {
         rect(316, 198, 8, 16, '#b83a58');
     }
     // Foreground grass and cinematic letterbox.
-    for (let x = 0; x < 640; x += 24) rect(x, 350 - (x % 3) * 2, 10, 4, '#64814b');
+    for (let x = 0; x < 640; x += 24) rect(x, 350 - x % 3) * 2, 10, 4, '#64814b');
     rect(0, 0, 640, 8, '#080812');
     rect(0, 352, 640, 8, '#080812');
 };
