@@ -183,12 +183,12 @@ const storageRemove = (key: string): void => {
     }
 };
 
-const parseJson = <T>(json: string | null): T | undefined => {
+const parseJson = (json: string | null): unknown => {
     if (!json) {
         return undefined;
     }
     try {
-        return JSON.parse(json) as T;
+        return JSON.parse(json) as unknown;
     } catch {
         return undefined;
     }
@@ -212,12 +212,12 @@ const isAdventureLog = (value: unknown): value is AdventureLog => {
 export const loadAdventureLog = (id?: string): AdventureLog => {
     if (id) {
         const key = KEY_PREFIX + id;
-        const current = parseJson<unknown>(storageGet(key));
+        const current = parseJson(storageGet(key));
         if (isAdventureLog(current)) {
             return current;
         }
         // Recover the last known-good copy if a save was interrupted or corrupted.
-        const backup = parseJson<unknown>(storageGet(BACKUP_PREFIX + id));
+        const backup = parseJson(storageGet(BACKUP_PREFIX + id));
         if (isAdventureLog(backup)) {
             storageSet(key, JSON.stringify(backup));
             updateIndex(backup);
@@ -235,7 +235,7 @@ export const saveAdventureLog = (log: AdventureLog): void => {
     log.modifiedAt = new Date().toISOString();
     const key = KEY_PREFIX + log.id;
     const previous = storageGet(key);
-    if (previous && isAdventureLog(parseJson<unknown>(previous))) {
+    if (previous && isAdventureLog(parseJson(previous))) {
         storageSet(BACKUP_PREFIX + log.id, previous);
     }
     if (storageSet(key, JSON.stringify(log))) {
@@ -244,7 +244,7 @@ export const saveAdventureLog = (log: AdventureLog): void => {
 };
 
 const updateIndex = (log: AdventureLog): void => {
-    const parsed = parseJson<unknown>(storageGet(INDEX_KEY));
+    const parsed = parseJson(storageGet(INDEX_KEY));
     const summaries: AdventureLogSummary[] = Array.isArray(parsed) ? parsed.filter((s): s is AdventureLogSummary =>
         !!s && typeof s === 'object' && typeof (s as AdventureLogSummary).id === 'string') : [];
     const summary: AdventureLogSummary = {
@@ -273,7 +273,7 @@ const updateIndex = (log: AdventureLog): void => {
  * populating a save-select screen.
  */
 export const getAdventureLogSummaries = (): AdventureLogSummary[] => {
-    const parsed = parseJson<unknown>(storageGet(INDEX_KEY));
+    const parsed = parseJson(storageGet(INDEX_KEY));
     return Array.isArray(parsed) ? parsed.filter((s): s is AdventureLogSummary =>
         !!s && typeof s === 'object' && typeof (s as AdventureLogSummary).id === 'string') : [];
 };
@@ -337,7 +337,7 @@ export const unclaimedSaves = (): AdventureLogSummary[] => getAdventureLogSummar
 export const claimSaves = (account: string, ids: string[]): number => {
     let n = 0;
     for (const id of ids) {
-        const log = parseJson<unknown>(storageGet(KEY_PREFIX + id));
+        const log = parseJson(storageGet(KEY_PREFIX + id));
         if (!isAdventureLog(log)) {
             continue;
         }

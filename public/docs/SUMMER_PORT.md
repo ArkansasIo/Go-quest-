@@ -1,5 +1,7 @@
 # GB-Quest on Summer Engine (Godot 4) — prototype port
 
+> **Note (2026-12-04):** This page describes *Lost Kingdom of Shadowbane Chronicles*, a separate plain-JavaScript project. Paths it mentions, such as `backend/`, `client/`, `server/server.cjs`, `tools/build.py` and `npm run build:itch`, do not exist in this repository. This repo is a TypeScript game built with Vite: see the root `README.md` and `package.json` (`npm run dev`, `npm run build`, `npm test`). Treat this page as design reference, not as a description of the code here.
+
 `summer-prototype/` is a separate Godot 4 project that plays GB-Quest at **640×576 (the 160×144 screen at 4×)**. It reads all of its game data and images from the browser game, so the browser game stays the production baseline and the single source of truth (see `CLAUDE.md`). Nothing in `src/`, `dist/`, the Electron app or the server was changed by the port.
 
 ## Set up

@@ -22,6 +22,7 @@ import { DwGame } from '@/app/dw/DwGame';
 
 const world = worldJson as unknown as WorldData & { regions: { id: string }[] };
 const equipment = equipmentJson as unknown as EquipmentTables;
+const OVERWORLD_MAP = 'overworld.json';
 const enemies = enemiesJson as unknown as Record<string, unknown>;
 const territories = territoriesJson as unknown as string[][];
 
@@ -76,7 +77,7 @@ describe('Aelmoor world data', () => {
         const warps = map.layers.find((layer) => layer.name === 'warpLayer')!.objects!;
         const game = Object.assign(fakeGame(), {
             maps: {
-                'overworld.json': {
+                [OVERWORLD_MAP]: {
                     getLayerIfExists: (name: string) => name === 'collisionLayer'
                         ? { getData: (row: number, col: number) => collision[row * map.width + col] }
                         : name === 'warpLayer'

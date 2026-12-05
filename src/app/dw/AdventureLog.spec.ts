@@ -319,7 +319,9 @@ describe('AdventureLog', () => {
         it('repairs a malformed save index on the next successful save', () => {
             localStorage.setItem('dw:adventureLogIndex', '{broken json');
             const log = createNewAdventureLog();
-            expect(() => saveAdventureLog(log)).not.toThrow();
+            expect(() => {
+                saveAdventureLog(log);
+            }).not.toThrow();
             expect(getAdventureLogSummaries().map((summary) => summary.id)).toEqual([ log.id ]);
         });
     });

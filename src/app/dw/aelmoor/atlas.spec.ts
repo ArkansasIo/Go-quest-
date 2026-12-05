@@ -1,10 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import worldJson from '../../../../public/res/world.json';
-import { atlasPois, atlasTotals, gatePortals, poiDiscovered, poiStatus } from './atlas';
-import { WorldData, setWorldData } from '@/app/dw/systems/world';
 import overworldJson from '../../../../public/res/maps/overworld.json';
 import { ZONE_INSTANCES, zoneActivityMapName } from '../systems/zoneInstances';
-import { landmarkForMap } from '@/app/dw/systems/world';
+import { atlasPois, atlasTotals, gatePortals, poiDiscovered, poiStatus } from './atlas';
+import { WorldData, landmarkForMap, setWorldData } from '@/app/dw/systems/world';
 
 describe('world atlas', () => {
     beforeAll(() => {
@@ -59,7 +58,7 @@ describe('world atlas', () => {
     });
 
     it('discovers places by zone or region and reports status', () => {
-        const raid = atlasPois().find((p) => p.category === 'raid')!;
+        const raid = atlasPois().find((p) => p.category === 'raid' && p.gate)!;
         const ctx = { flags: [ `zone:${raid.zone!.index}` ], shrines: [] as string[], towerFloor: 0, heroLevel: 1 };
         expect(poiDiscovered(raid, ctx)).toBe(true);
         expect(poiStatus(raid, ctx)).toMatch(/^LOCKED LV|^OPEN$/);
