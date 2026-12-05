@@ -54,15 +54,15 @@ const rgb = (c: [number, number, number], k = 1) => `rgb(${Math.round(c[0] * k)}
 /** Metal colour by armour tier: iron, steel, silver, gold, then star-metal. */
 export const metalForTier = (tier: number): [number, number, number] => {
     if (tier >= 11) {
-        return [ 0x9f, 0xe8, 0xff ];
+        return [ 0xa9, 0xd9, 0xe8 ];
     } else if (tier >= 8) {
-        return [ 0xf0, 0xc8, 0x50 ];
+        return [ 0xd8, 0xa7, 0x4d ];
     } else if (tier >= 5) {
-        return [ 0xd8, 0xdc, 0xe8 ];
+        return [ 0xb9, 0xc4, 0xd2 ];
     } else if (tier >= 2) {
-        return [ 0xa8, 0xb0, 0xbc ];
+        return [ 0x91, 0xa0, 0xb2 ];
     }
-    return [ 0x8a, 0x70, 0x58 ];
+    return [ 0x78, 0x55, 0x3e ];
 };
 
 /** Where the weapon hand and shield arm sit for each facing, on the 16x16 grid. */
@@ -90,23 +90,38 @@ export function gearPixels(look: WornLook, facing: Facing, step: number): { x: n
             out.push({ x, y: 9, color: plate, behind: false });
             out.push({ x, y: 10, color: x === x0 || x === x1 ? shade : plate, behind: false });
         }
-        // rarity trim across the belt line
+        // Shadow edge, engraved plate highlights and a warm rarity-lit belt.
         for (let x = x0; x <= x1; x++) {
+            out.push({ x, y: 11, color: '#28232d', behind: false });
+            out.push({ x, y: 8, color: x === x0 || x === x1 ? '#302a34' : rgb(metal, 1.18), behind: false });
+        }
+        for (let y = 9; y <= 10; y++) {
+            out.push({ x: x0, y, color: '#302a34', behind: false });
+            out.push({ x: x1, y, color: '#302a34', behind: false });
+        }
+        out.push({ x: 7, y: 9, color: rgb(trim, 1.12), behind: false });
+        out.push({ x: 8, y: 9, color: rgb(trim, 1.12), behind: false });
+        for (let x = x0 + 1; x < x1; x++) {
             out.push({ x, y: 11, color: rgb(trim), behind: false });
+        }
+        if (look.armorTier >= 8) {
+            out.push({ x: 7, y: 10, color: look.glowColor ?? rgb(trim, 1.15), behind: false });
+            out.push({ x: 8, y: 10, color: '#fff0bd', behind: false });
         }
         if (look.armorTier >= 6) {
             out.push({ x: x0 - 1, y: 8, color: plate, behind: false }, { x: x0, y: 8, color: shade, behind: false });
             out.push({ x: x1, y: 8, color: shade, behind: false }, { x: x1 + 1, y: 8, color: plate, behind: false });
         }
         if (look.armorTier >= 10) {
-            out.push({ x: 7, y: 0, color: rgb(trim), behind: false }, { x: 8, y: 0, color: rgb(trim), behind: false });
+            out.push({ x: 7, y: 0, color: '#302a34', behind: false }, { x: 8, y: 0, color: '#302a34', behind: false });
+            out.push({ x: 7, y: 1, color: rgb(trim, 1.2), behind: false }, { x: 8, y: 1, color: rgb(trim, 1.2), behind: false });
         }
     }
 
     // Shield on the off arm (hidden when it would be behind the body)
     if (look.shield && hands.shield) {
         const face = rgb(RARITY_TINT[clampRarity(look.shieldRarity ?? 2) - 1], 0.85);
-        const rim = '#2a2a33';
+        const rim = '#292431';
         const [ sx, sy ] = hands.shield;
         const behind = facing === 'north';
         for (let dy = 0; dy < 5; dy++) {
@@ -117,6 +132,8 @@ export function gearPixels(look: WornLook, facing: Facing, step: number): { x: n
                 out.push({ x: sx + dx, y: sy + dy + bob, color: edge ? rim : face, behind });
             }
         }
+        out.push({ x: sx + 1, y: sy + 2 + bob, color: rgb(RARITY_TINT[clampRarity(look.shieldRarity ?? 2) - 1]), behind });
+        out.push({ x: sx + 1, y: sy + 3 + bob, color: '#f2dfad', behind });
     }
 
     // Weapon in the main hand

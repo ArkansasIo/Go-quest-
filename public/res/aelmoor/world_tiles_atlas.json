@@ -1,0 +1,527 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 256,
+    "height": 256
+  },
+  "grid": {
+    "columns": 8,
+    "rows": 8,
+    "cellWidth": 32,
+    "cellHeight": 32
+  },
+  "assets": [
+    {
+      "id": "grass",
+      "category": "terrain_or_world_prop",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "grass_flowers",
+      "category": "terrain_or_world_prop",
+      "x": 32,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "grass_rocks",
+      "category": "terrain_or_world_prop",
+      "x": 64,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "tall_grass",
+      "category": "terrain_or_world_prop",
+      "x": 96,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "dirt",
+      "category": "terrain_or_world_prop",
+      "x": 128,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "mud",
+      "category": "terrain_or_world_prop",
+      "x": 160,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "sand",
+      "category": "terrain_or_world_prop",
+      "x": 192,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "desert_cracked",
+      "category": "terrain_or_world_prop",
+      "x": 224,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "snow",
+      "category": "terrain_or_world_prop",
+      "x": 0,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "ice",
+      "category": "terrain_or_world_prop",
+      "x": 32,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "water_shallow",
+      "category": "terrain_or_world_prop",
+      "x": 64,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "water_deep",
+      "category": "terrain_or_world_prop",
+      "x": 96,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "lava",
+      "category": "terrain_or_world_prop",
+      "x": 128,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "ash",
+      "category": "terrain_or_world_prop",
+      "x": 160,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "stone_floor",
+      "category": "terrain_or_world_prop",
+      "x": 192,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "marble_floor",
+      "category": "terrain_or_world_prop",
+      "x": 224,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "cobble",
+      "category": "terrain_or_world_prop",
+      "x": 0,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "road_dirt",
+      "category": "terrain_or_world_prop",
+      "x": 32,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "road_stone",
+      "category": "terrain_or_world_prop",
+      "x": 64,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "bridge_wood",
+      "category": "terrain_or_world_prop",
+      "x": 96,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "bridge_stone",
+      "category": "terrain_or_world_prop",
+      "x": 128,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "cliff_grass",
+      "category": "terrain_or_world_prop",
+      "x": 160,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "cliff_snow",
+      "category": "terrain_or_world_prop",
+      "x": 192,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "cliff_desert",
+      "category": "terrain_or_world_prop",
+      "x": 224,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "mountain_rock",
+      "category": "terrain_or_world_prop",
+      "x": 0,
+      "y": 96,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "forest_floor",
+      "category": "terrain_or_world_prop",
+      "x": 32,
+      "y": 96,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "mushroom_floor",
+      "category": "terrain_or_world_prop",
+      "x": 64,
+      "y": 96,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "swamp_mire",
+      "category": "terrain_or_world_prop",
+      "x": 96,
+      "y": 96,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "jungle_floor",
+      "category": "terrain_or_world_prop",
+      "x": 128,
+      "y": 96,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "crystal_floor",
+      "category": "terrain_or_world_prop",
+      "x": 160,
+      "y": 96,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "volcanic_floor",
+      "category": "terrain_or_world_prop",
+      "x": 192,
+      "y": 96,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "dusk_floor",
+      "category": "terrain_or_world_prop",
+      "x": 224,
+      "y": 96,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "forest_tree",
+      "category": "terrain_or_world_prop",
+      "x": 0,
+      "y": 128,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "pine_tree",
+      "category": "terrain_or_world_prop",
+      "x": 32,
+      "y": 128,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "palm_tree",
+      "category": "terrain_or_world_prop",
+      "x": 64,
+      "y": 128,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "dead_tree",
+      "category": "terrain_or_world_prop",
+      "x": 96,
+      "y": 128,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "crystal_spire",
+      "category": "terrain_or_world_prop",
+      "x": 128,
+      "y": 128,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "cactus",
+      "category": "terrain_or_world_prop",
+      "x": 160,
+      "y": 128,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "boulder",
+      "category": "terrain_or_world_prop",
+      "x": 192,
+      "y": 128,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "ore_vein",
+      "category": "terrain_or_world_prop",
+      "x": 224,
+      "y": 128,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "wood_wall",
+      "category": "terrain_or_world_prop",
+      "x": 0,
+      "y": 160,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "stone_wall",
+      "category": "terrain_or_world_prop",
+      "x": 32,
+      "y": 160,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "castle_wall",
+      "category": "terrain_or_world_prop",
+      "x": 64,
+      "y": 160,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "tower_wall",
+      "category": "terrain_or_world_prop",
+      "x": 96,
+      "y": 160,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "dungeon_wall",
+      "category": "terrain_or_world_prop",
+      "x": 128,
+      "y": 160,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "cave_wall",
+      "category": "terrain_or_world_prop",
+      "x": 160,
+      "y": 160,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "ruin_wall",
+      "category": "terrain_or_world_prop",
+      "x": 192,
+      "y": 160,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "temple_wall",
+      "category": "terrain_or_world_prop",
+      "x": 224,
+      "y": 160,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "wood_door",
+      "category": "terrain_or_world_prop",
+      "x": 0,
+      "y": 192,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "iron_gate",
+      "category": "terrain_or_world_prop",
+      "x": 32,
+      "y": 192,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "portcullis",
+      "category": "terrain_or_world_prop",
+      "x": 64,
+      "y": 192,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "stairs_up",
+      "category": "terrain_or_world_prop",
+      "x": 96,
+      "y": 192,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "stairs_down",
+      "category": "terrain_or_world_prop",
+      "x": 128,
+      "y": 192,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "ladder",
+      "category": "terrain_or_world_prop",
+      "x": 160,
+      "y": 192,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "well",
+      "category": "terrain_or_world_prop",
+      "x": 192,
+      "y": 192,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "fountain",
+      "category": "terrain_or_world_prop",
+      "x": 224,
+      "y": 192,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "campfire",
+      "category": "terrain_or_world_prop",
+      "x": 0,
+      "y": 224,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "torch",
+      "category": "terrain_or_world_prop",
+      "x": 32,
+      "y": 224,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "lantern",
+      "category": "terrain_or_world_prop",
+      "x": 64,
+      "y": 224,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "altar",
+      "category": "terrain_or_world_prop",
+      "x": 96,
+      "y": 224,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "shrine",
+      "category": "terrain_or_world_prop",
+      "x": 128,
+      "y": 224,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "mine_cart",
+      "category": "terrain_or_world_prop",
+      "x": 160,
+      "y": 224,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "barrel",
+      "category": "terrain_or_world_prop",
+      "x": 192,
+      "y": 224,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "crate",
+      "category": "terrain_or_world_prop",
+      "x": 224,
+      "y": 224,
+      "width": 32,
+      "height": 32
+    }
+  ]
+}

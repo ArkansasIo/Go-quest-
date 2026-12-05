@@ -187,15 +187,25 @@ export class LoadingState extends BaseState {
             const game: DwGame = this.game;
 
             game.assets.addImage('title', 'res/title.png');
-            game.assets.addImage('aelmoorTitleBg', 'res/aelmoor/title_bg.png');
-            game.assets.addImage('aelmoorHero', 'res/aelmoor/hero.png');
-            game.assets.addImage('aelmoorCodex', 'res/aelmoor/codex.png');
-            game.assets.addImage('aelmoorDuskKing', 'res/aelmoor/dusk_king.png');
+            game.assets.addImage('aelmoorTitleBg', 'res/aelmoor/title_bg.svg');
+            game.assets.addImage('aelmoorHero', 'res/aelmoor/hero.svg');
+            game.assets.addImage('aelmoorCodex', 'res/aelmoor/codex.svg');
+            game.assets.addImage('aelmoorDuskKing', 'res/aelmoor/dusk_king.svg');
+            game.assets.addImage('masterAssetAtlas', 'res/aelmoor/master_asset_atlas.svg');
+            void game.assets.addJson('masterAssetAtlasManifest', 'res/aelmoor/master_asset_atlas.json');
+            game.assets.addImage('worldTilesAtlas', 'res/aelmoor/world_tiles_atlas.svg');
+            void game.assets.addJson('worldTilesAtlasManifest', 'res/aelmoor/world_tiles_atlas.json');
+            game.assets.addImage('effectsUiAtlas', 'res/aelmoor/effects_ui_atlas.svg');
+            void game.assets.addJson('effectsUiAtlasManifest', 'res/aelmoor/effects_ui_atlas.json');
+            game.assets.addImage('classRankCharacterAtlas', 'res/aelmoor/class_rank_characters.svg');
+            void game.assets.addJson('classRankCharacterManifest', 'res/aelmoor/class_rank_characters.json');
+            game.assets.addImage('monsterBossAtlas', 'res/aelmoor/monster_boss_atlas.svg');
+            void game.assets.addJson('monsterBossManifest', 'res/aelmoor/monster_boss_atlas.json');
             game.assets.addSpriteSheet('hero', 'res/hero.png', 16, 16, 1, 1, true);
             game.assets.addSpriteSheet('npcs', 'res/npcs.png', 16, 16, 1, 1, true);
             game.assets.addImage('battleBG', 'res/battle_backgrounds.png');
             for (const id of [ ...new Set([ ...BIOMES.map((b) => b.backdrop), 'dungeon', 'cave', 'tower' ]) ]) {
-                game.assets.addImage(`backdrop_${id}`, `res/backdrops/${id}.png`);
+                game.assets.addImage(`backdrop_${id}`, `res/backdrops/${id}.svg`);
             }
             void game.assets.addJson('world', 'res/world.json');
             void game.assets.addJson('zone_tiles.json', 'res/maps/zone_tiles.json');

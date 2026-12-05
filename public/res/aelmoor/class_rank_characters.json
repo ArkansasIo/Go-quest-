@@ -1,0 +1,717 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 384,
+    "height": 432
+  },
+  "grid": {
+    "columns": 6,
+    "rows": 9,
+    "cellWidth": 64,
+    "cellHeight": 48
+  },
+  "assets": [
+    {
+      "id": "warrior_F",
+      "class": "warrior",
+      "rank": "F",
+      "x": 0,
+      "y": 0,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "mage_F",
+      "class": "mage",
+      "rank": "F",
+      "x": 64,
+      "y": 0,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "ranger_F",
+      "class": "ranger",
+      "rank": "F",
+      "x": 128,
+      "y": 0,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "rogue_F",
+      "class": "rogue",
+      "rank": "F",
+      "x": 192,
+      "y": 0,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "cleric_F",
+      "class": "cleric",
+      "rank": "F",
+      "x": 256,
+      "y": 0,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "summoner_F",
+      "class": "summoner",
+      "rank": "F",
+      "x": 320,
+      "y": 0,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "warrior_E",
+      "class": "warrior",
+      "rank": "E",
+      "x": 0,
+      "y": 48,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "mage_E",
+      "class": "mage",
+      "rank": "E",
+      "x": 64,
+      "y": 48,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "ranger_E",
+      "class": "ranger",
+      "rank": "E",
+      "x": 128,
+      "y": 48,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "rogue_E",
+      "class": "rogue",
+      "rank": "E",
+      "x": 192,
+      "y": 48,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "cleric_E",
+      "class": "cleric",
+      "rank": "E",
+      "x": 256,
+      "y": 48,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "summoner_E",
+      "class": "summoner",
+      "rank": "E",
+      "x": 320,
+      "y": 48,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "warrior_D",
+      "class": "warrior",
+      "rank": "D",
+      "x": 0,
+      "y": 96,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "mage_D",
+      "class": "mage",
+      "rank": "D",
+      "x": 64,
+      "y": 96,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "ranger_D",
+      "class": "ranger",
+      "rank": "D",
+      "x": 128,
+      "y": 96,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "rogue_D",
+      "class": "rogue",
+      "rank": "D",
+      "x": 192,
+      "y": 96,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "cleric_D",
+      "class": "cleric",
+      "rank": "D",
+      "x": 256,
+      "y": 96,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "summoner_D",
+      "class": "summoner",
+      "rank": "D",
+      "x": 320,
+      "y": 96,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "warrior_C",
+      "class": "warrior",
+      "rank": "C",
+      "x": 0,
+      "y": 144,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "mage_C",
+      "class": "mage",
+      "rank": "C",
+      "x": 64,
+      "y": 144,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "ranger_C",
+      "class": "ranger",
+      "rank": "C",
+      "x": 128,
+      "y": 144,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "rogue_C",
+      "class": "rogue",
+      "rank": "C",
+      "x": 192,
+      "y": 144,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "cleric_C",
+      "class": "cleric",
+      "rank": "C",
+      "x": 256,
+      "y": 144,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "summoner_C",
+      "class": "summoner",
+      "rank": "C",
+      "x": 320,
+      "y": 144,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "warrior_B",
+      "class": "warrior",
+      "rank": "B",
+      "x": 0,
+      "y": 192,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "mage_B",
+      "class": "mage",
+      "rank": "B",
+      "x": 64,
+      "y": 192,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "ranger_B",
+      "class": "ranger",
+      "rank": "B",
+      "x": 128,
+      "y": 192,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "rogue_B",
+      "class": "rogue",
+      "rank": "B",
+      "x": 192,
+      "y": 192,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "cleric_B",
+      "class": "cleric",
+      "rank": "B",
+      "x": 256,
+      "y": 192,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "summoner_B",
+      "class": "summoner",
+      "rank": "B",
+      "x": 320,
+      "y": 192,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "warrior_A",
+      "class": "warrior",
+      "rank": "A",
+      "x": 0,
+      "y": 240,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "mage_A",
+      "class": "mage",
+      "rank": "A",
+      "x": 64,
+      "y": 240,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "ranger_A",
+      "class": "ranger",
+      "rank": "A",
+      "x": 128,
+      "y": 240,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "rogue_A",
+      "class": "rogue",
+      "rank": "A",
+      "x": 192,
+      "y": 240,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "cleric_A",
+      "class": "cleric",
+      "rank": "A",
+      "x": 256,
+      "y": 240,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "summoner_A",
+      "class": "summoner",
+      "rank": "A",
+      "x": 320,
+      "y": 240,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "warrior_S",
+      "class": "warrior",
+      "rank": "S",
+      "x": 0,
+      "y": 288,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "mage_S",
+      "class": "mage",
+      "rank": "S",
+      "x": 64,
+      "y": 288,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "ranger_S",
+      "class": "ranger",
+      "rank": "S",
+      "x": 128,
+      "y": 288,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "rogue_S",
+      "class": "rogue",
+      "rank": "S",
+      "x": 192,
+      "y": 288,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "cleric_S",
+      "class": "cleric",
+      "rank": "S",
+      "x": 256,
+      "y": 288,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "summoner_S",
+      "class": "summoner",
+      "rank": "S",
+      "x": 320,
+      "y": 288,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "warrior_SS",
+      "class": "warrior",
+      "rank": "SS",
+      "x": 0,
+      "y": 336,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "mage_SS",
+      "class": "mage",
+      "rank": "SS",
+      "x": 64,
+      "y": 336,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "ranger_SS",
+      "class": "ranger",
+      "rank": "SS",
+      "x": 128,
+      "y": 336,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "rogue_SS",
+      "class": "rogue",
+      "rank": "SS",
+      "x": 192,
+      "y": 336,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "cleric_SS",
+      "class": "cleric",
+      "rank": "SS",
+      "x": 256,
+      "y": 336,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "summoner_SS",
+      "class": "summoner",
+      "rank": "SS",
+      "x": 320,
+      "y": 336,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "warrior_SSS",
+      "class": "warrior",
+      "rank": "SSS",
+      "x": 0,
+      "y": 384,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "mage_SSS",
+      "class": "mage",
+      "rank": "SSS",
+      "x": 64,
+      "y": 384,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "ranger_SSS",
+      "class": "ranger",
+      "rank": "SSS",
+      "x": 128,
+      "y": 384,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "rogue_SSS",
+      "class": "rogue",
+      "rank": "SSS",
+      "x": 192,
+      "y": 384,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "cleric_SSS",
+      "class": "cleric",
+      "rank": "SSS",
+      "x": 256,
+      "y": 384,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    },
+    {
+      "id": "summoner_SSS",
+      "class": "summoner",
+      "rank": "SSS",
+      "x": 320,
+      "y": 384,
+      "width": 64,
+      "height": 48,
+      "origin": {
+        "x": 32,
+        "y": 45
+      }
+    }
+  ]
+}
