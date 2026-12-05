@@ -49,6 +49,8 @@ export const SERVICES: ServiceDef[] = [
         menu: (g) => combined('LOREKEEPER', [ [ 'LORE CODEX', g.ui.loreMenu() ], [ 'STORIES & CHOICES', g.ui.dialogueMenu() ], [ 'WORLD QUESTS', g.endgame.worldQuestMenu() ] ]) },
     { name: 'barber', type: 'woman_blue', line: 'A new look? A new name? An aura, perhaps?',
         menu: (g) => combined('BARBER', [ [ 'APPEARANCE', g.ui.appearanceMenu() ], [ 'SHAPESHIFT TOMES', g.endgame.formsMenu() ] ]) },
+    { name: 'yggdrasil_archivist', type: 'priest', line: 'Thirteen worlds hang on Yggdrasil\'s branches, and each hides six world items. Which wilt thou hunt?',
+        village: true, menu: (g) => g.worldItems.root() },
     { name: 'holiday_herald', type: 'noble', line: 'Festival days! Come, see what the season brings.', village: true,
         menu: (g) => g.endgame.holidayMenu(), visible: () => activeHolidays(new Date()).length > 0 },
 ];
