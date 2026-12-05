@@ -31,3 +31,5 @@ jobs:
         run: npm run build
       - name: Run tests
         run: npm run test
+      - name: Run realm server tests
+        run: npm run test:server
