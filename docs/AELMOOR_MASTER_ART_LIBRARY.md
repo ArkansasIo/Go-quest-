@@ -26,3 +26,16 @@ The new atlases are loaded and their manifests are available to game systems. Th
 ## Asset IDs
 
 Use the JSON manifests rather than hard-coding cell positions. Each record contains `id`, `category`, `x`, `y`, `width` and `height`. Canvas dimensions and grid geometry are declared at the top level.
+
+## Character and enemy sprite atlases
+
+Two additional atlases extend the library:
+
+| Atlas | Canvas / cells | Coverage |
+|---|---:|---|
+| `class_rank_characters.svg` | 384×432 / 64×48 | 54 class/rank portraits: six archetypes (warrior, mage, ranger, rogue, cleric, summoner) across nine ranks (F through SSS) |
+| `monster_boss_atlas.svg` | 384×288 / 48×48 | 48 enemy sprites: goblins, orcs, undead, beasts, trolls, ogres, slimes, swamp creatures, winged creatures, reptiles, demons, golems, nature creatures and dragons, including eight named boss-tier entries |
+
+Both have JSON manifests with stable IDs, cell rectangles and origin/pivot coordinates. The loader registers these as `classRankCharacterAtlas` and `monsterBossAtlas`.
+
+These are original static sprite concepts and atlas-ready art, not the full animation deliverable. The existing character animation pipeline contract remains the source of truth for eight directions and eight animation states. Dedicated frame animation, class-specific equipment compositing, per-monster attack/death cycles and in-game renderer selection remain follow-on integration work.
