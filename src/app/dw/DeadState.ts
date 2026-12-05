@@ -56,7 +56,8 @@ export class DeadState extends BaseState {
         ctx.restore();
     }
 
-    override update(_delta: number) {
+    override update(delta: number) {
+        void delta;
         if (!this.allowUserInput) {
             return;
         }
