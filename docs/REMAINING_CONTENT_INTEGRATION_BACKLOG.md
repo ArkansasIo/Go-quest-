@@ -14,6 +14,7 @@ These systems still require end-to-end verification. Do not recreate them as par
 ## Priority 0 — authoritative service consistency
 
 1. Verify actual backend entry points, package scripts, migrations, API client and tests against the current main tree.
+   - *Checked 2026-12-04 (commit `d4a6224`):* this repository has no backend. There is no `server/`, `backend/`, migrations, PostgreSQL or WebSocket code, and `package.json` has no `server` or `mmorpg:*` scripts. Online play is peer-to-peer only (WebRTC invite codes, or `BroadcastChannel` rooms between tabs); accounts, guilds and the auction house are stored locally in the browser. The test suite (646 tests in 55 files), typecheck, lint and Vite build all pass. Priorities 0–3 below need a server to be created or brought in first.
 2. Establish one authoritative public MMO service and a versioned client/server contract.
 3. Keep character ownership, realm, level, class, inventory, equipment, gold, XP, crafting outcomes, loot and reward eligibility server-owned.
 4. Make economic writes transactional and idempotent, with request IDs and an append-only ledger.
