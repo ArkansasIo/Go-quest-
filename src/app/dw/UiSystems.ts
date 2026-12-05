@@ -27,6 +27,7 @@ import {
     LORE, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
     keyName, loreUnlocked, modsDiff, remapTable, setUiLanguage,
 } from './aelmoor/interfaceKit';
+import { CAMPAIGN_CUTSCENES } from './aelmoor/campaignCutscenes';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -305,7 +306,7 @@ export class UiSystems {
     private cutsceneTick() {
         const s = this.state;
         const level = this.game.hero.level;
-        const due = CUTSCENES.find((c) => !s.cutscenes.includes(c.id) && (c.trigger === 'start' || c.trigger.startsWith('level:') && level >= parseInt(c.trigger.substring(6), 10)));
+        const due = [ ...CUTSCENES, ...CAMPAIGN_CUTSCENES ].find((c) => !s.cutscenes.includes(c.id) && (c.trigger === 'start' || c.trigger.startsWith('level:') && level >= parseInt(c.trigger.substring(6), 10)));
         if (due) {
             s.cutscenes.push(due.id);
             this.playCutscene(due);
@@ -1158,43 +1159,116 @@ const hintFor = (unlock: string): string => {
     return kind === 'level' ? `Unlocks at level ${arg}.` : kind === 'visit' ? 'Explore more of the world.' : kind === 'kill' ? 'Defeat a certain creature.' : 'A choice or deed unlocks this.';
 };
 
-/** Black silhouettes for cutscene shots. */
+/** Original 8-bit campaign illustration painter. Uses hard-edged pixel blocks and no external assets. */
 const paintSilhouette = (ctx: CanvasRenderingContext2D, scene: string) => {
-    ctx.beginPath();
-    switch (scene) {
-        case 'castle':
-            ctx.rect(200, 220, 240, 140);
-            [ 200, 260, 320, 380, 420 ].forEach((x) => {
-                ctx.rect(x, 200, 20, 20);
-            });
-            ctx.rect(300, 140, 40, 80);
-            break;
-        case 'tower':
-            ctx.moveTo(290, 360);
-            ctx.lineTo(305, 80);
-            ctx.lineTo(320, 50);
-            ctx.lineTo(335, 80);
-            ctx.lineTo(350, 360);
-            break;
-        case 'fire':
-            ctx.ellipse(320, 300, 30, 60, 0, 0, Math.PI * 2);
-            ctx.rect(0, 330, 640, 30);
-            break;
-        case 'sea':
-            for (let x = 0; x <= 640; x += 40) {
-                ctx.ellipse(x, 330, 30, 10, 0, 0, Math.PI * 2);
-            }
-            ctx.rect(0, 330, 640, 30);
-            break;
-        case 'stars':
-            ctx.ellipse(320, 200, 140, 26, 0, 0, Math.PI * 2);
-            ctx.rect(260, 100, 120, 100);
-            break;
-        default:
-            ctx.moveTo(0, 360);
-            ctx.quadraticCurveTo(160, 240, 320, 300);
-            ctx.quadraticCurveTo(480, 230, 640, 290);
-            ctx.lineTo(640, 360);
+    const rect = (x: number, y: number, w: number, h: number, color: string) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+    // Star field and distant mountain layers.
+    for (let i = 0; i < 42; i++) {
+        const x = (i * 97 + 23) % 640;
+        const y = (i * 53 + 17) % 205;
+        rect(x, y, i % 5 === 0 ? 3 : 2, i % 5 === 0 ? 3 : 2, i % 3 === 0 ? '#ffe9a6' : '#d5e5f2');
     }
-    ctx.fill();
+    rect(0, 250, 640, 110, '#263b42');
+    rect(0, 282, 640, 78, '#172a32');
+    // Aelmoor's horizon: pixelated hills, firs and a winding road.
+    for (let x = 0; x < 640; x += 64) {
+        rect(x, 232 + (x % 3) * 8, 70, 100, x % 2 ? '#31523d' : '#3d6045');
+        rect(x + 12, 218 + (x % 4) * 6, 10, 30, '#183c2e');
+        rect(x + 5, 226 + (x % 4) * 6, 24, 8, '#214b34');
+    }
+    rect(0, 320, 640, 40, '#17251f');
+    if (scene === 'castle' || scene === 'tower') {
+        // ShadowBane's fortress: crenellated walls, lit windows and dark spires.
+        rect(168, 204, 304, 156, '#211b31');
+        rect(194, 174, 42, 186, '#30243e');
+        rect(404, 174, 42, 186, '#30243e');
+        rect(276, 126, 88, 234, '#24182f');
+        rect(288, 102, 64, 28, '#35223f');
+        rect(304, 70, 32, 34, '#21152e');
+        rect(184, 158, 62, 18, '#382742');
+        rect(394, 158, 62, 18, '#382742');
+        for (let x = 208; x < 440; x += 38) rect(x, 248, 12, 20, '#f2a34b');
+        rect(306, 278, 28, 82, '#090b18');
+        rect(318, 146, 4, 76, '#b33c58');
+        rect(302, 190, 36, 8, '#b33c58');
+    }
+    if (scene === 'fire') {
+        // The last lantern, rendered as a bright pixel-art relic.
+        rect(0, 316, 640, 44, '#3a2119');
+        rect(282, 210, 76, 100, '#6e4428');
+        rect(294, 190, 52, 24, '#d28a37');
+        rect(302, 154, 36, 36, '#ffe58a');
+        rect(310, 126, 20, 28, '#fff4c4');
+        rect(294, 176, 52, 8, '#fff2a0');
+        rect(304, 116, 32, 10, '#ffc65d');
+        rect(272, 220, 96, 8, '#e5a64a');
+        rect(312, 86, 16, 30, '#fff1ad');
+    }
+    if (scene === 'sea') {
+        rect(0, 270, 640, 90, '#173b59');
+        for (let x = 0; x < 640; x += 48) {
+            rect(x, 286 + (x % 3) * 8, 34, 5, '#5c9db4');
+            rect(x + 14, 310 + (x % 4) * 5, 26, 4, '#2e718d');
+        }
+        rect(82, 224, 116, 12, '#4b3329');
+        rect(118, 154, 8, 70, '#68432c');
+        rect(128, 164, 54, 48, '#d6d0b7');
+        rect(140, 142, 30, 22, '#38283b');
+        rect(416, 236, 118, 12, '#4b3329');
+        rect(454, 164, 8, 72, '#68432c');
+        rect(462, 176, 54, 50, '#c6c0aa');
+    }
+    if (scene === 'stars') {
+        // Floating islands and an ancient sky citadel.
+        rect(78, 250, 132, 24, '#5b657e');
+        rect(100, 274, 88, 18, '#39445f');
+        rect(410, 224, 150, 28, '#65718a');
+        rect(438, 252, 96, 20, '#3d4a68');
+        rect(264, 164, 112, 18, '#9ba8ba');
+        rect(278, 118, 84, 46, '#677b9a');
+        rect(296, 92, 48, 26, '#c2c9d2');
+        rect(314, 54, 12, 38, '#e4d8a1');
+        rect(308, 44, 24, 10, '#fff0b2');
+    }
+    if (scene === 'hills') {
+        // Aelmoor's bright capital and the road leading to its gates.
+        rect(248, 198, 144, 130, '#9c7650');
+        rect(230, 188, 180, 20, '#c5a06b');
+        rect(270, 156, 28, 42, '#d5b77e');
+        rect(342, 156, 28, 42, '#d5b77e');
+        rect(296, 232, 48, 96, '#4b3440');
+        rect(0, 330, 640, 30, '#8b704b');
+        rect(300, 330, 40, 30, '#c9a46b');
+    }
+    // Four travelling heroes, their cloaks and weapons.
+    const hero = (x: number, color: string, weapon: string) => {
+        rect(x, 270, 18, 34, color);
+        rect(x + 3, 256, 12, 14, '#e5bd8b');
+        rect(x + 1, 250, 16, 7, '#47313b');
+        rect(x + 2, 304, 6, 18, '#302b38');
+        rect(x + 11, 304, 6, 18, '#302b38');
+        rect(x + 18, 270, 4, 36, weapon);
+        rect(x - 3, 278, 5, 20, '#d2b36e');
+    };
+    hero(224, '#426ca1', '#c7d7e5');
+    hero(252, '#8b4b52', '#d7c28d');
+    hero(380, '#4f7b56', '#d4e5a4');
+    hero(408, '#805b9b', '#e2c3f0');
+    if (scene === 'tower') {
+        // The Dusk King on the citadel balcony.
+        rect(306, 190, 28, 58, '#100d1c');
+        rect(300, 176, 40, 18, '#24152d');
+        rect(306, 160, 28, 16, '#d4b25e');
+        rect(310, 146, 20, 14, '#17101f');
+        rect(300, 140, 8, 12, '#d4b25e');
+        rect(332, 140, 8, 12, '#d4b25e');
+        rect(316, 198, 8, 16, '#b83a58');
+    }
+    // Foreground grass and cinematic letterbox.
+    for (let x = 0; x < 640; x += 24) rect(x, 350 - (x % 3) * 2, 10, 4, '#64814b');
+    rect(0, 0, 640, 8, '#080812');
+    rect(0, 352, 640, 8, '#080812');
 };
