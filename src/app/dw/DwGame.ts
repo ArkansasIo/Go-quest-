@@ -58,6 +58,7 @@ import { Endgame } from './Endgame';
 import { Social } from './Social';
 import { UiSystems } from './UiSystems';
 import { Realms } from './Realms';
+import { WorldItems } from './WorldItems';
 import { overworldServiceNpcs, serviceTalk, servicesFor } from './WorldServices';
 import type { MenuNodeFactory } from './ExtMenu';
 import { getSession } from './aelmoor/accounts';
@@ -166,6 +167,7 @@ export class DwGame extends Game {
     readonly social: Social;
     readonly ui: UiSystems;
     readonly realms: Realms;
+    readonly worldItems: WorldItems;
     /** Real multiplayer over direct links (no server). */
     readonly multiplayer: Multiplayer;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
@@ -209,6 +211,7 @@ export class DwGame extends Game {
         this.social = new Social(this);
         this.ui = new UiSystems(this);
         this.realms = new Realms(this);
+        this.worldItems = new WorldItems(this);
         this.ext.externalMods = () => this.externalMods();
     }
 
@@ -1321,7 +1324,7 @@ export class DwGame extends Game {
     /** Passive modifiers from the systems that live outside Extended. */
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
-        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms));
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms), of(this.worldItems));
     }
 
     saveAdventureLog() {

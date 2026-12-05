@@ -526,6 +526,10 @@ export class BattleState extends BaseState {
             }
             return true;
         }
+        if (im.isKeyDown(Keys.KEY_E, true) && typeof this.game.worldItems === 'object') {
+            this.useWorldPower();
+            return true;
+        }
         if (im.isKeyDown(Keys.KEY_F, true) && typeof this.game.endgame === 'object') {
             this.textBubble.addToConversation({ text: this.game.endgame.cycleForm() ?? 'Thou knowest no shapeshift forms.' }, true);
             return true;
@@ -537,6 +541,53 @@ export class BattleState extends BaseState {
             }
         }
         return false;
+    }
+
+    /** E: the attuned world item's world-class power (once per battle). */
+    private useWorldPower() {
+        const wp = this.game.worldItems.activePower();
+        if (!wp) {
+            this.textBubble.addToConversation({ text: 'No world power is ready (set one in WORLD ITEMS; once per battle).' }, true);
+            return;
+        }
+        const { item, power } = wp;
+        const hero = this.game.hero;
+        this.commandExecuting = true;
+        const lines = [ `${hero.name} invokes the ${item.name}: ${power.name}!` ];
+        let dead = false;
+        if (power.kind === 'strike') {
+            const { damage, dead: d } = this.strikeEnemy(power.amount);
+            dead = d;
+            lines.push(`The ${this.enemy.name} takes ${damage} damage.`);
+        } else if (power.kind === 'barrier') {
+            this.heroEffects.apply('barrier', 5, { pool: Math.round(hero.maxHp * power.amount / 100) });
+            lines.push('A world-class aegis surrounds thee.');
+        } else if (power.kind === 'stun') {
+            this.enemyEffects.apply('stunned', power.amount);
+            lines.push(`The ${this.enemy.name} is bound by the world itself.`);
+        } else if (power.kind === 'erase') {
+            const boss = !!this.boss || this.isBossFight();
+            const damage = boss ? Math.max(1, Math.round(this.enemy.maxHp * power.amount / 100)) : this.enemy.hp;
+            dead = this.damageEnemy(Math.min(damage, this.enemy.hp));
+            lines.push(boss ? `The ${this.enemy.name} loses ${power.amount}% of its being (${damage}).` : `The ${this.enemy.name} is erased from the world!`);
+        } else if (power.kind === 'renew') {
+            hero.hp = hero.maxHp;
+            hero.mp = hero.maxMp;
+            this.heroEffects.list().filter((x) => EFFECTS[x.id]?.kind !== 'buff').forEach((x) => {
+                this.heroEffects.remove(x.id);
+            });
+            lines.push('Thou art made whole.');
+        }
+        const spent = this.game.worldItems.spendPower(item);
+        if (spent) {
+            lines.push(spent);
+        }
+        this.textBubble.addToConversation({ text: lines.join('\n'), sound: 'castSpell' }, true);
+        if (dead) {
+            this.defeatedEnemy();
+            return;
+        }
+        this.afterHeroAction();
     }
 
     private useBarSlot(i: number) {
@@ -919,6 +970,9 @@ Thy gold increases by ${result.gold}.`;
         if (typeof game.ui === 'object') {
             game.ui.onVictory(this.enemyName);
         }
+        if (typeof game.worldItems === 'object') {
+            lines.push(...game.worldItems.onVictory(o));
+        }
         if (typeof game.social === 'object') {
             const so = game.social.onVictory(o);
             lines.push(...so.lines);
@@ -1272,6 +1326,9 @@ Thy gold increases by ${result.gold}.`;
         }
         if (typeof this.game.ui === 'object') {
             this.game.ui.showTip('battle');
+        }
+        if (typeof this.game.worldItems === 'object') {
+            this.game.worldItems.onBattleStart();
         }
         const conversation: Conversation = new Conversation(this.game);
         let intro = `A ${this.enemy.name} draws near!`;
@@ -1831,6 +1888,9 @@ Thy gold increases by ${result.gold}.`;
             }
             if (typeof game.social === 'object') {
                 game.social.onBattleEnd(false);
+            }
+            if (!this.options.arena && typeof game.combatPlus === 'object' && game.combatPlus.state.hardcore && typeof game.worldItems === 'object') {
+                game.worldItems.onHardcoreDeath();
             }
             if (!this.options.arena && typeof game.combatPlus === 'object' && game.combatPlus.hardcoreDeath()) {
                 this.textBubble.addToConversation({ text: 'HARDCORE: thy legend ends here. This save is gone.' }, true);

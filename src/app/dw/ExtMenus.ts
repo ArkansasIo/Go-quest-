@@ -139,6 +139,7 @@ export class ExtMenus {
                 item('ENDGAME & WORLD', () => this.game.endgame.root()),
                 item('SOCIAL & ECONOMY', () => this.game.social.root()),
                 item('INTERFACE & STORY', () => this.game.ui.root()),
+                item('YGGDRASIL WORLD ITEMS', () => this.game.worldItems.root()),
                 item(`MULTIPLAYER${this.game.multiplayer.connected ? ` (${this.game.multiplayer.peerList().length})` : ''}`, () => this.game.multiplayer.root()),
                 item('DAILY REWARDS & RANKS', () => () => ({
                     title: 'DAILY & RANKINGS',
