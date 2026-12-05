@@ -57,8 +57,7 @@ export class DeadState extends BaseState {
     }
 
     override update(delta: number) {
-        void delta;
-        if (!this.allowUserInput) {
+        if (delta <= 0 || !this.allowUserInput) {
             return;
         }
         const input = this.game.inputManager;
