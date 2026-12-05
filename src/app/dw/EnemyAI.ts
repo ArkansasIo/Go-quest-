@@ -57,6 +57,16 @@ aiMap['75Hurt25Attack'] = (hero: Hero, enemy: Enemy) => {
     }
     return { type: 'physical', damage: enemy.computePhysicalAttackDamage(hero) };
 };
+aiMap['25Sleep50Hurt25Attack'] = (hero: Hero, enemy: Enemy) => {
+    const roll: number = Utils.randomInt(0, 4);
+    if (roll === 0 && !hero.isAsleep()) {
+        return { type: 'magic', spellName: 'SLEEP', damage: 0 };
+    }
+    if (roll < 3) {
+        return { type: 'magic', spellName: 'HURT', damage: enemy.computeHurtSpellDamage(hero) };
+    }
+    return { type: 'physical', damage: enemy.computePhysicalAttackDamage(hero) };
+};
 aiMap.drakeemaAi = (hero: Hero, enemy: Enemy) => {
     if (enemy.hp < enemy.maxHp) {
         return { type: 'magic', spellName: 'HEAL', damage: 0 };
@@ -176,6 +186,9 @@ export type EnemyAiResult =
     | { type: 'fire'; damage: number };
 
 export type EnemyAiFunc = (hero: Hero, enemy: Enemy) => EnemyAiResult;
+
+/** Whether an AI id is registered (every enemy in res/enemies.json must use one that is). */
+export const hasEnemyAi = (id: string): boolean => !!aiMap[id];
 
 export const getEnemyAi = (id: string): EnemyAiFunc => {
     if (aiMap[id]) {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Utils } from 'gtp';
-import { getEnemyAi } from '@/app/dw/EnemyAI';
+import enemiesJson from '../../../public/res/enemies.json';
+import { getEnemyAi, hasEnemyAi } from '@/app/dw/EnemyAI';
 import { Hero } from '@/app/dw/Hero';
 import { Enemy } from '@/app/dw/Enemy';
 
@@ -596,5 +597,33 @@ describe('getEnemyAi()', () => {
             expect(result).toEqual({ type: 'physical', damage: 8 });
             expect(computePhysicalAttackDamage).toHaveBeenCalledWith(hero);
         });
+    });
+
+    describe('25Sleep50Hurt25Attack', () => {
+        it('casts SLEEP on a waking hero on a roll of 0', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(0);
+            const { enemy } = makeEnemy();
+            expect(getEnemyAi('25Sleep50Hurt25Attack')(makeHero(), enemy)).toEqual({ type: 'magic', spellName: 'SLEEP', damage: 0 });
+        });
+
+        it('casts HURT instead when the hero already sleeps, and on rolls 1-2', () => {
+            const { enemy } = makeEnemy();
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(0);
+            expect(getEnemyAi('25Sleep50Hurt25Attack')(makeHero({ isAsleep: () => true }), enemy)).toEqual({ type: 'magic', spellName: 'HURT', damage: 12 });
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(2);
+            expect(getEnemyAi('25Sleep50Hurt25Attack')(makeHero(), enemy)).toEqual({ type: 'magic', spellName: 'HURT', damage: 12 });
+        });
+
+        it('attacks on a roll of 3', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(3);
+            const { enemy } = makeEnemy();
+            expect(getEnemyAi('25Sleep50Hurt25Attack')(makeHero(), enemy)).toEqual({ type: 'physical', damage: 8 });
+        });
+    });
+
+    it('has an AI for every enemy in res/enemies.json', () => {
+        const enemies = enemiesJson as Record<string, { ai?: string }>;
+        const missing = Object.entries(enemies).filter(([ , e ]) => e.ai && !hasEnemyAi(e.ai)).map(([ id, e ]) => `${id}: ${e.ai}`);
+        expect(missing).toEqual([]);
     });
 });

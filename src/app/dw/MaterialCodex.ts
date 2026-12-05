@@ -25,7 +25,7 @@ export class MaterialCodex {
     constructor(private readonly game: DwGame) {}
 
     private get bag(): Bag {
-        return this.game.ext.save.materials as Bag;
+        return this.game.ext.save.materials;
     }
 
     private give(id: string, n: number): string {

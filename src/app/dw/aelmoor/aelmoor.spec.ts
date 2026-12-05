@@ -24,7 +24,7 @@ const world = worldJson as unknown as WorldData & { regions: { id: string }[] };
 const equipment = equipmentJson as unknown as EquipmentTables;
 const OVERWORLD_MAP = 'overworld.json';
 const enemies = enemiesJson as unknown as Record<string, unknown>;
-const territories = territoriesJson as unknown as string[][];
+const territories = territoriesJson;
 
 /** Just enough of DwGame for the map registry. */
 const fakeGame = (): DwGame => {
