@@ -193,6 +193,8 @@ describe('DwGame', () => {
 
     describe('startRandomEncounter()', () => {
 
+        let bounty: MockInstance;
+
         const stubMap = (territory: number, encounterPool: string | null = null) => {
             const map = {
                 layersByName: new Map([ [ 'enemyTerritoryLayer', { getData: () => territory } ] ]),
@@ -207,7 +209,7 @@ describe('DwGame', () => {
             game.assets.set('enemies', mockEnemies);
             game.assets.set('enemyTerritories', [ [ 'Slime' ] ]);
             vi.spyOn(game, 'currentRegion').mockReturnValue('elderwood');
-            vi.spyOn(game.worldEvents, 'bountyEncounter').mockReturnValue({ enemy: 'Drakee', options: { flag: 'wanted:x' } });
+            bounty = vi.spyOn(game.worldEvents, 'bountyEncounter').mockReturnValue({ enemy: 'Drakee', options: { flag: 'wanted:x' } });
         });
 
         it('never springs a WANTED foe on a safe tile in town', () => {
@@ -215,7 +217,7 @@ describe('DwGame', () => {
             const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
             expect(game.startRandomEncounter()).toBe(false);
             expect(start).not.toHaveBeenCalled();
-            expect(game.worldEvents.bountyEncounter).not.toHaveBeenCalled();
+            expect(bounty).not.toHaveBeenCalled();
         });
 
         it('never springs a WANTED foe on a map with an empty encounter pool', () => {
