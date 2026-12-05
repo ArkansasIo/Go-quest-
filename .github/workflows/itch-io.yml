@@ -1,0 +1,50 @@
+name: Package for itch.io
+
+# Builds the itch.io zip on every push to main and keeps it as a download on the run.
+# To upload to itch.io automatically, add a repository secret BUTLER_API_KEY (from
+# https://itch.io/user/settings/api-keys) and a repository variable ITCH_TARGET such as
+# "arkansasio/lanterns-of-aelmoor". Without them the upload step is skipped.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itch-io
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+      ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # build number comes from the commit count
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - name: Build and zip
+        run: npm run build:itch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lanterns-of-aelmoor-web
+          path: itch/lanterns-of-aelmoor-web.zip
+          if-no-files-found: error
+      - name: Upload to itch.io
+        if: env.BUTLER_API_KEY != '' && env.ITCH_TARGET != ''
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler push itch/lanterns-of-aelmoor-web.zip "$ITCH_TARGET:html5" \
+            --userversion "$(node -p "require('./package.json').version")"

@@ -260,3 +260,15 @@ kbd {
 }
 .controller-toast.show { opacity: 1; transform: translate(-50%, 0); }
 .controls-note { margin: 14px 0 0; color: #8e989b; font-size: 12px; line-height: 1.6; }
+
+/* ---------------------------------------------------------------- embedded (itch.io and other game portals)
+   The page runs inside the portal's frame: hide the site around the game and fit the canvas to the frame. */
+html.embedded, html.embedded body { height: 100%; margin: 0; overflow: hidden; background: #05080d; }
+html.embedded .app-shell { display: block; min-height: 0; height: 100%; }
+html.embedded .realm-nav, html.embedded .game-main > :not(.game-frame), html.embedded .app-shell > :not(.game-main) { display: none; }
+html.embedded .game-main { max-width: none; height: 100%; margin: 0; padding: 0; }
+html.embedded .game-frame { display: flex; flex-direction: column; height: 100%; padding: 0; border: 0; box-shadow: none; background: #05080d; }
+html.embedded #parent { flex: 1 1 auto; align-items: center; min-height: 0; }
+html.embedded canvas { width: auto; height: auto; max-width: 100%; max-height: 100%; aspect-ratio: 544 / 480; }
+html.embedded body:not(.touch-controls-on) canvas { width: min(100vw, calc(100vh * 544 / 480)); }
+html.embedded body.touch-controls-on canvas { width: min(100vw, calc((100vh - 190px) * 544 / 480)); }
