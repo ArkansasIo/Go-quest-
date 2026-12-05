@@ -14,6 +14,11 @@ export class DeadState extends BaseState {
     private readonly corpse: { map: string; row: number; col: number };
     private selected = 0;
     private allowUserInput = false;
+    /** Milliseconds spent on this screen, so the choice unlocks even if the death jingle never reports its end. */
+    private waited = 0;
+
+    /** The death jingle runs about 6.3 seconds; past this, accept input even without its "done" callback. */
+    static readonly INPUT_UNLOCK_MILLIS = 7000;
 
     constructor(game: DwGame, battleState: BattleState) {
         super(game);
@@ -25,9 +30,13 @@ export class DeadState extends BaseState {
             col: game.hero.mapCol,
         };
         this.game.audio.playMusic(null);
-        this.game.audio.playSound('dead', false, () => {
+        const soundId = this.game.audio.playSound('dead', false, () => {
             this.allowUserInput = true;
         });
+        // With no audio (muted, blocked or unsupported) the jingle never plays, so never ends either.
+        if (soundId < 0) {
+            this.allowUserInput = true;
+        }
     }
 
     override render(ctx: CanvasRenderingContext2D) {
@@ -57,7 +66,16 @@ export class DeadState extends BaseState {
     }
 
     override update(delta: number) {
-        if (delta <= 0 || !this.allowUserInput) {
+        if (delta <= 0) {
+            return;
+        }
+        this.waited += delta;
+        if (!this.allowUserInput && this.waited >= DeadState.INPUT_UNLOCK_MILLIS) {
+            this.allowUserInput = true;
+            this.game.inputManager.clearKeyStates(); // don't act on keys mashed while the jingle played
+            return;
+        }
+        if (!this.allowUserInput) {
             return;
         }
         const input = this.game.inputManager;
