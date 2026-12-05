@@ -34,6 +34,13 @@ describe('heroGear', () => {
         expect(metalForTier(11)).not.toEqual(metalForTier(1));
     });
 
+    it('adds cutscene-style plate highlights and an inset shield crest', () => {
+        const armor = gearPixels({ armorTier: 8, armorRarity: 7, glowColor: '#fff0bd' }, 'south', 0);
+        expect(armor.some((p) => p.color === '#fff0bd')).toBe(true);
+        const shield = gearPixels({ shield: true, shieldRarity: 7 }, 'south', 0);
+        expect(shield.some((p) => p.color === '#f2dfad')).toBe(true);
+    });
+
     it('puts the weapon behind the hero when facing north', () => {
         const pixels = gearPixels({ weaponClass: 'Dagger' }, 'north', 0);
         expect(pixels.length).toBeGreaterThan(0);
