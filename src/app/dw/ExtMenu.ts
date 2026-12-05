@@ -155,7 +155,11 @@ export class ExtMenu {
         const item = top.bubble.getSelectedItem();
         if (!item) { // Cancelled
             this.stack.pop();
-            if (!this.stack.length) {
+            const parent = this.stack[this.stack.length - 1];
+            if (parent) {
+                // Rebuild so labels that show a setting (e.g. "COLOURS: OFF") reflect changes made below
+                this.rebuild(parent);
+            } else {
                 this.closed = true;
             }
             return;
