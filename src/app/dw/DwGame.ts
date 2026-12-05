@@ -6,6 +6,7 @@ import {
     getProperty,
     InputManager,
     Keys,
+    State,
     TiledImagePathModifier,
     TiledLayer,
     TiledMapData,
@@ -1283,7 +1284,7 @@ export class DwGame extends Game {
         hero.armor = armorMap[log.armor];
         const shieldMap: EquipmentMap<Shield> = this.assets.get('shields');
         hero.shield = shieldMap[log.shield];
-        this.gear = { ...log.gear ?? {} } as Partial<Record<ExtraSlot, string>>;
+        this.gear = { ...log.gear ?? {} };
     }
 
     private initPartyFromAdventureLog() {
@@ -1317,8 +1318,7 @@ export class DwGame extends Game {
             this.hero.direction = dir ?? Direction.SOUTH;
             this.inputManager.clearKeyStates(); // Prevent keydown from being read in the next screen
         };
-        this.setState(new /*FadeOutInState*/MapChangeState(this.state as BaseState, this.state as BaseState,
-            updatePlayer));
+        this.setState(new /*FadeOutInState*/MapChangeState(this.runningState(), this.runningState(), updatePlayer));
     }
 
     private resetMap(map: DwMap) {
@@ -1851,10 +1851,23 @@ export class DwGame extends Game {
         return str ? str.length * font.cellW : 0;
     }
 
+    /** The state the game is running, with its real type (gtp keeps it as a plain State<Game>). */
+    private running?: BaseState;
+
+    override setState(state: State<Game>) {
+        if (state instanceof BaseState) {
+            this.running = state;
+        }
+        super.setState(state);
+    }
+
+    private runningState(): State<DwGame> {
+        this.running ??= new BaseState(this);
+        return this.running;
+    }
+
     startEncounter(enemyName: string, options: BattleOptions = {}) {
-        this.setState(new BattleTransitionState(this,
-            this.state as BaseState, new BattleState(this, enemyName, options),
-        ));
+        this.setState(new BattleTransitionState(this, this.runningState(), new BattleState(this, enemyName, options)));
     }
 
     /**

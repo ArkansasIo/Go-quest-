@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
-import {resolve} from 'path';
+import { resolve } from 'path';
+import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
 import { readFileSync } from 'fs';
 
@@ -12,7 +13,8 @@ const git = (args, fallback) => {
     }
 };
 
-const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8'));
+const root = fileURLToPath(new URL('.', import.meta.url));
+const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 
 export default defineConfig(({ mode }) => ({
     // Game version and build info, read by src/app/dw/version.ts
@@ -28,7 +30,7 @@ export default defineConfig(({ mode }) => ({
     base: './',
     resolve: {
         alias: {
-            "@": resolve(__dirname, "./src/"),
+            "@": resolve(root, "./src/"),
         },
     },
     server: {
@@ -37,7 +39,17 @@ export default defineConfig(({ mode }) => ({
     build: {
         rolldownOptions: {
             input: {
-                main: resolve(__dirname, 'index.html'),
+                main: resolve(root, 'index.html'),
+            },
+            output: {
+                // keep each chunk under the 500 kB warning: the engine, the game's data and the game itself
+                codeSplitting: {
+                    groups: [
+                        { name: 'vendor', test: /node_modules/ },
+                        { name: 'data', test: /src[\\/](data|app[\\/]dw[\\/](aelmoor|systems))[\\/]/ },
+                        { name: 'features', test: /src[\\/]app[\\/]dw[\\/](multiplayer|net|input|Endgame|Social|UiSystems|CombatPlus|WorldItems|GearProgress|GuildOps|ChatBox|ModernHud|Realms|WorldServices|Multiplayer|Skyreach|Community|CommunityMenus|HeroSystems|Workshop|WorkshopMenus)\b/ },
+                    ],
+                },
             },
         },
     },

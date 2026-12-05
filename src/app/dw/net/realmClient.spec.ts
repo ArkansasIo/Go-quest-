@@ -135,6 +135,6 @@ describe('RealmClient', () => {
         expect(logFromCloudState(null)).toBeUndefined();
         expect(logFromCloudState({ log: { hero: { name: 'A' } } })).toBeUndefined();
         expect(logFromCloudState(cloudStateFromLog(sampleLog()))?.id).toBe('save-1');
-        expect(cloudStateFromLog({ ...sampleLog(), ext: undefined } as unknown as AdventureLog).cls).toBe('HERO');
+        expect(cloudStateFromLog({ ...sampleLog(), ext: undefined }).cls).toBe('HERO');
     });
 });

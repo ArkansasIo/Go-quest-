@@ -44,7 +44,7 @@ export const FAMILY_BONUS: Record<string, StatMods> = {
     arcane: { mp: 8, fire: 6, lightning: 6 },
 };
 
-const half = (m: StatMods): StatMods => Object.fromEntries(Object.entries(m).map(([ k, v ]) => [ k, Math.floor(v / 2) ])) as StatMods;
+const half = (m: StatMods): StatMods => Object.fromEntries(Object.entries(m).map(([ k, v ]) => [ k, Math.floor(v / 2) ]));
 
 /** Combined weapon-family bonus for the held weapon and the swap weapon. */
 export const swapMods = (mainFamily: string | undefined, altFamily: string | undefined): StatMods =>
