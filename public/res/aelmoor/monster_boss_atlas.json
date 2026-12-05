@@ -1,0 +1,639 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 384,
+    "height": 288
+  },
+  "grid": {
+    "columns": 8,
+    "rows": 6,
+    "cellWidth": 48,
+    "cellHeight": 48
+  },
+  "assets": [
+    {
+      "id": "green_goblin",
+      "archetype": "goblin",
+      "x": 0,
+      "y": 0,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "cave_goblin",
+      "archetype": "goblin",
+      "x": 48,
+      "y": 0,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "orc_raider",
+      "archetype": "orc",
+      "x": 96,
+      "y": 0,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "orc_shaman",
+      "archetype": "orc",
+      "x": 144,
+      "y": 0,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "skeleton_guard",
+      "archetype": "skeleton",
+      "x": 192,
+      "y": 0,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "skeleton_archer",
+      "archetype": "skeleton",
+      "x": 240,
+      "y": 0,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "crypt_zombie",
+      "archetype": "undead",
+      "x": 288,
+      "y": 0,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "grave_wraith",
+      "archetype": "undead",
+      "x": 336,
+      "y": 0,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "dire_wolf",
+      "archetype": "beast",
+      "x": 0,
+      "y": 48,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "cave_spider",
+      "archetype": "beast",
+      "x": 48,
+      "y": 48,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "venom_spider",
+      "archetype": "beast",
+      "x": 96,
+      "y": 48,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "giant_bat",
+      "archetype": "beast",
+      "x": 144,
+      "y": 48,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "marsh_troll",
+      "archetype": "troll",
+      "x": 192,
+      "y": 48,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "stone_troll",
+      "archetype": "troll",
+      "x": 240,
+      "y": 48,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "hill_ogre",
+      "archetype": "ogre",
+      "x": 288,
+      "y": 48,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "cyclops",
+      "archetype": "ogre",
+      "x": 336,
+      "y": 48,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "forest_slime",
+      "archetype": "slime",
+      "x": 0,
+      "y": 96,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "acid_slime",
+      "archetype": "slime",
+      "x": 48,
+      "y": 96,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "mire_lurker",
+      "archetype": "swamp",
+      "x": 96,
+      "y": 96,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "bog_witch",
+      "archetype": "swamp",
+      "x": 144,
+      "y": 96,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "harpy",
+      "archetype": "winged",
+      "x": 192,
+      "y": 96,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "griffin",
+      "archetype": "winged",
+      "x": 240,
+      "y": 96,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "basilisk",
+      "archetype": "reptile",
+      "x": 288,
+      "y": 96,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "sand_serpent",
+      "archetype": "reptile",
+      "x": 336,
+      "y": 96,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "fire_imp",
+      "archetype": "demon",
+      "x": 0,
+      "y": 144,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "ash_demon",
+      "archetype": "demon",
+      "x": 48,
+      "y": 144,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "hellhound",
+      "archetype": "beast",
+      "x": 96,
+      "y": 144,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "succubus",
+      "archetype": "demon",
+      "x": 144,
+      "y": 144,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "ice_golem",
+      "archetype": "golem",
+      "x": 192,
+      "y": 144,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "stone_golem",
+      "archetype": "golem",
+      "x": 240,
+      "y": 144,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "crystal_golem",
+      "archetype": "golem",
+      "x": 288,
+      "y": 144,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "iron_construct",
+      "archetype": "golem",
+      "x": 336,
+      "y": 144,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "treant",
+      "archetype": "nature",
+      "x": 0,
+      "y": 192,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "thorn_beast",
+      "archetype": "nature",
+      "x": 48,
+      "y": 192,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "mushroom_folk",
+      "archetype": "nature",
+      "x": 96,
+      "y": 192,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "elder_dryad",
+      "archetype": "nature",
+      "x": 144,
+      "y": 192,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "frost_wolf",
+      "archetype": "beast",
+      "x": 192,
+      "y": 192,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "snow_yeti",
+      "archetype": "troll",
+      "x": 240,
+      "y": 192,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "tundra_wyrm",
+      "archetype": "reptile",
+      "x": 288,
+      "y": 192,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "ice_wraith",
+      "archetype": "undead",
+      "x": 336,
+      "y": 192,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": false
+    },
+    {
+      "id": "red_dragon",
+      "archetype": "dragon",
+      "x": 0,
+      "y": 240,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": true
+    },
+    {
+      "id": "frost_dragon",
+      "archetype": "dragon",
+      "x": 48,
+      "y": 240,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": true
+    },
+    {
+      "id": "storm_dragon",
+      "archetype": "dragon",
+      "x": 96,
+      "y": 240,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": true
+    },
+    {
+      "id": "shadow_dragon",
+      "archetype": "dragon",
+      "x": 144,
+      "y": 240,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": true
+    },
+    {
+      "id": "ancient_hydra",
+      "archetype": "dragon",
+      "x": 192,
+      "y": 240,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": true
+    },
+    {
+      "id": "lich_king",
+      "archetype": "undead",
+      "x": 240,
+      "y": 240,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": true
+    },
+    {
+      "id": "demon_overlord",
+      "archetype": "demon",
+      "x": 288,
+      "y": 240,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": true
+    },
+    {
+      "id": "malgreth_shadowbane",
+      "archetype": "dragon",
+      "x": 336,
+      "y": 240,
+      "width": 48,
+      "height": 48,
+      "origin": {
+        "x": 24,
+        "y": 43
+      },
+      "boss": true
+    }
+  ]
+}
