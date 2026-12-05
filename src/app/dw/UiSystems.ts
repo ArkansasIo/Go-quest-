@@ -8,6 +8,7 @@ import {
     COLOR_MODES, ColorMode, DISPLAY_SIZES, DisplaySize, canvasFilterCss, displayWidthCss, ensureColorFilters, isColorMode, isDisplaySize,
 } from './aelmoor/accessibility';
 import type { DwGame } from './DwGame';
+import { CLOUD_SLOTS, CloudSlot, RealmClient } from './net/realmClient';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { playSfx } from './AudioDirector';
 import { StatMods, SUBSTATS } from './systems/stats';
@@ -67,6 +68,9 @@ export class UiSystems {
     private tipCooldown = 0;
     private roamMillis = 0;
     private listening?: CoreControl;
+    /** Online accounts and cloud saves on a realm server (server/server.cjs). */
+    readonly realm = new RealmClient();
+    private cloudSlots?: (CloudSlot | null)[];
 
     constructor(private readonly game: DwGame) {
         this.loadDevice();
@@ -609,6 +613,9 @@ export class UiSystems {
     root(): MenuNodeFactory {
         return () => {
             const s = this.state;
+            if (this.realm.status === 'unknown') {
+                void this.checkRealm();
+            }
             return {
                 title: 'INTERFACE & STORY',
                 items: [
@@ -623,6 +630,7 @@ export class UiSystems {
                     }),
                     item('CONTROLS & GAMEPAD', () => this.controlsMenu()),
                     item('SAVE EXPORT & IMPORT', () => this.saveMenu()),
+                    item(`REALM SERVER: ${this.realmLabel()}`, () => this.realmMenu()),
                     item(`TUTORIAL TIPS: ${s.tutorial.includes('off') ? 'OFF' : 'ON'}`, () => this.tutorialMenu()),
                     item(`STORIES & CHOICES (${alignmentName(s.alignment)})`.substring(0, 28), () => this.dialogueMenu()),
                     item('CUTSCENES', () => () => ({
@@ -784,6 +792,177 @@ export class UiSystems {
                 }),
             ],
         });
+    }
+
+    // ------------------------------------------------------------------------------ realm server
+
+    private realmLabel(): string {
+        if (this.realm.status === 'online') {
+            return this.realm.signedIn ? 'ONLINE' : 'SIGN IN';
+        }
+        return this.realm.status === 'offline' ? 'OFF' : '...';
+    }
+
+    /** Looks for a realm server, then confirms the saved session and lists cloud saves. */
+    private async checkRealm(): Promise<void> {
+        if (!await this.realm.checkHealth()) {
+            return;
+        }
+        if (this.realm.token) {
+            await this.realm.refresh();
+        }
+        await this.refreshCloudSlots();
+    }
+
+    private async refreshCloudSlots(): Promise<void> {
+        if (!this.realm.signedIn) {
+            this.cloudSlots = undefined;
+            return;
+        }
+        const r = await this.realm.listSaves();
+        this.cloudSlots = r.ok ? r.value : undefined;
+    }
+
+    realmMenu(): MenuNodeFactory {
+        return () => {
+            const realm = this.realm;
+            if (realm.status === 'unknown' || realm.status === 'checking') {
+                if (realm.status === 'unknown') {
+                    void this.checkRealm();
+                }
+                return { title: 'REALM SERVER', items: [ item('LOOKING FOR A SERVER...', () => undefined) ] };
+            }
+            if (realm.status === 'offline') {
+                return {
+                    title: 'REALM SERVER',
+                    items: [
+                        item('NO SERVER: ABOUT', () => info('REALM SERVER', 'This copy of the game is not running from a realm server, so it plays offline.',
+                            'To play online, run npm run build and npm run server, then open http://127.0.0.1:8787.')),
+                        item('CHECK AGAIN', () => {
+                            void this.checkRealm();
+                            return undefined;
+                        }),
+                    ],
+                };
+            }
+            const name = realm.health?.realm ?? 'REALM';
+            if (!realm.signedIn) {
+                return {
+                    title: name.substring(0, 24),
+                    items: [
+                        item('LOG IN', () => this.askRealmLogin(false)),
+                        item('CREATE ONLINE ACCOUNT', () => this.askRealmLogin(true)),
+                        item('ABOUT ONLINE ACCOUNTS', () => info('ONLINE ACCOUNTS', 'Online accounts live on the realm server and are separate from the accounts kept in this browser.',
+                            'They hold 3 cloud save slots, so thy heroes can follow thee to another computer.')),
+                    ],
+                };
+            }
+            return {
+                title: name.substring(0, 24),
+                items: [
+                    item('CLOUD SAVES', () => this.cloudMenu()),
+                    item(`LOG OUT ${realm.account?.name.toUpperCase() ?? ''}`.trim().substring(0, 28), () => {
+                        void realm.logout().then(() => {
+                            this.cloudSlots = undefined;
+                            openPanel({ title: 'REALM SERVER', lines: [ 'Logged out of the realm server.' ] });
+                        });
+                        return 'close';
+                    }),
+                ],
+            };
+        };
+    }
+
+    private askRealmLogin(create: boolean): MenuResult {
+        const title = create ? 'CREATE ONLINE ACCOUNT' : 'REALM LOG IN';
+        openPanel({
+            title, lines: [ create ? 'Pick an account name (3-16 letters, digits or _).' : 'Thy online account name:' ],
+            input: { label: 'Account:', submit: 'NEXT', onSubmit: (user) => {
+                openPanel({
+                    title, lines: [ create ? 'Pick a password (8-72 characters). The realm server stores it hashed.' : `Password for ${user}:` ],
+                    input: { label: 'Password:', secret: true, submit: create ? 'CREATE' : 'LOG IN', onSubmit: (pw) => {
+                        openPanel({ title, lines: [ create ? 'Creating account...' : 'Logging in...' ] });
+                        void (async() => {
+                            const r = create ? await this.realm.register(user, pw) : await this.realm.login(user, pw);
+                            if (!r.ok) {
+                                openPanel({ title, lines: [ r.error ] });
+                                return;
+                            }
+                            await this.refreshCloudSlots();
+                            openPanel({ title, lines: [ `Signed in as ${r.value.name}. Cloud saves are under REALM SERVER > CLOUD SAVES.` ] });
+                        })();
+                    } },
+                });
+            } },
+        });
+        return 'close';
+    }
+
+    cloudMenu(): MenuNodeFactory {
+        return () => {
+            const slots = this.cloudSlots;
+            if (!slots) {
+                void this.refreshCloudSlots();
+                return { title: 'CLOUD SAVES', items: [ item('LOADING... (CHOOSE TO RETRY)', () => undefined) ] };
+            }
+            return {
+                title: 'CLOUD SAVES',
+                items: Array.from({ length: CLOUD_SLOTS }, (unused, i) => {
+                    const s = slots[i];
+                    const label = s ? `SLOT ${i + 1}: ${s.name.toUpperCase()} LV${s.lvl}` : `SLOT ${i + 1}: EMPTY`;
+                    return item(label.substring(0, 28), () => this.cloudSlotMenu(i));
+                }),
+            };
+        };
+    }
+
+    private cloudSlotMenu(slot: number): MenuNodeFactory {
+        return () => {
+            const filled = !!this.cloudSlots?.[slot];
+            const done = (title: string, line: string) => {
+                void this.refreshCloudSlots().then(() => {
+                    openPanel({ title, lines: [ line ] });
+                });
+            };
+            return {
+                title: `CLOUD SLOT ${slot + 1}`,
+                items: [
+                    item(filled ? 'REPLACE WITH THIS SAVE' : 'UPLOAD THIS SAVE', () => {
+                        this.game.saveAdventureLog();
+                        const log = loadAdventureLog(this.game.currentSaveId());
+                        void this.realm.uploadSave(slot, log).then((r) => {
+                            done('CLOUD SAVES', r.ok ? `${log.hero.name} LV${log.hero.level} is in cloud slot ${slot + 1}.` : r.error);
+                        });
+                        return 'close';
+                    }),
+                    ...filled ? [
+                        item('DOWNLOAD TO THIS BROWSER', () => {
+                            void this.realm.downloadSave(slot).then((r) => {
+                                if (!r.ok) {
+                                    openPanel({ title: 'DOWNLOAD FAILED', lines: [ r.error ] });
+                                    return;
+                                }
+                                const free = getSaveSlots(5).findIndex((x) => !x);
+                                if (free < 0) {
+                                    openPanel({ title: 'DOWNLOAD FAILED', lines: [ 'All five save slots are full. Delete one from the title screen.' ] });
+                                    return;
+                                }
+                                const log: AdventureLog = { ...r.value, id: crypto.randomUUID(), slot: free + 1 };
+                                saveAdventureLog(log);
+                                openPanel({ title: 'DOWNLOADED', lines: [ `${log.hero.name} is in slot ${free + 1}. Load it from the title screen.` ] });
+                            });
+                            return 'close';
+                        }),
+                        item('DELETE CLOUD SAVE', () => {
+                            void this.realm.deleteSave(slot).then((r) => {
+                                done('CLOUD SAVES', r.ok ? `Cloud slot ${slot + 1} is empty.` : r.error);
+                            });
+                            return 'close';
+                        }),
+                    ] : [],
+                ],
+            };
+        };
     }
 
     tutorialMenu(): MenuNodeFactory {

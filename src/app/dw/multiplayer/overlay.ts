@@ -97,11 +97,13 @@ export const openPanel = (opts: PanelOptions): void => {
         closePanel();
         opts.onClose?.();
     }));
-    // keep typing out of the game
-    for (const type of [ 'keydown', 'keyup', 'keypress' ]) {
+    // Keep typing out of the game. Key releases still reach it: a key held when the panel
+    // opened (e.g. ENTER on the menu item that opened it) would otherwise stay "down" in the
+    // game's input manager and keep repeating after the panel closes.
+    for (const type of [ 'keydown', 'keypress' ]) {
         box.addEventListener(type, (e) => {
             e.stopPropagation();
-            if ((e as KeyboardEvent).key === 'Escape') {
+            if (type === 'keydown' && (e as KeyboardEvent).key === 'Escape') {
                 closePanel();
                 opts.onClose?.();
             }

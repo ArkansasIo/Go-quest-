@@ -9,9 +9,12 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "serve": "vite preview",
+    "server": "node server/server.cjs",
+    "server:admin": "node server/admin-cli.cjs",
     "lint": "eslint src/",
     "lint:fix": "eslint --fix src/",
     "test": "vitest --coverage src/",
+    "test:server": "node --test server/*.test.cjs",
     "tsc": "tsc --noEmit"
   },
   "devDependencies": {
