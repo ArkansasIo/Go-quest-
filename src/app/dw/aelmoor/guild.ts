@@ -46,6 +46,10 @@ export interface GuildState {
     lastTick: number;
     weekly?: { week: string; goals: GuildGoal[] };
     log: string[];
+    /** Guild operations (aelmoor/guildOps.ts): the current war, the war record and bought upgrades. */
+    war?: import('./guildOps').GuildWar;
+    warRecord?: { won: number; lost: number };
+    upgrades?: Record<string, number | undefined>;
 }
 
 /** Guild XP needed to go from a level to the next. */

@@ -1,5 +1,7 @@
 # Dungeons, raids, trials and towers
 
+> **In this repository** (TypeScript): `src/app/dw/systems/instances.ts`, `Endgame.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 104 dungeons, 35 raids, 16 trials and 18 towers, from `src/data_world.js`: the 76 dungeons and 28 raids below, plus 28 dungeons and 7 raids in expansions 14-20 (listed at the end). Entries marked **new** were added in content wave 3; their bosses are generated after the original 350, so existing boss ids and saves are unchanged. Every dungeon and raid is listed in the **Activity Finder** and **Looking for Group** once you are within 6 levels; a region entrance on the map opens all of that region's dungeons (or raids).
 
 ## Dungeons (76)

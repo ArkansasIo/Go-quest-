@@ -1,5 +1,7 @@
 # Lanterns of Aelmoor — Expansion Systems
 
+> **In this repository** (TypeScript): guild operations: `src/app/dw/GuildOps.ts`, `aelmoor/guildOps.ts`, `aelmoor/guild.ts`; collections and achievements: `systems/achievements.ts`, `HeroSystems.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 This change adds a modular expansion layer without replacing the legacy 160×144 game loop.
 
 ## New runtime modules

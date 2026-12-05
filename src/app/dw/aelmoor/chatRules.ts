@@ -1,0 +1,89 @@
+/**
+ * The chat box's rules (ChatBox.ts): slash commands and channel switching, reading lines from
+ * the multiplayer log, and TAB completion. Pure and testable.
+ */
+import { ChatChannel } from './social';
+
+export type ChatLineChannel = ChatChannel | 'whisper';
+
+export interface ChatLine {
+    channel: ChatLineChannel;
+    from?: string;
+    prefix?: string;
+    text: string;
+}
+
+export const CHAT_COMMANDS = [ '/say', '/s', '/party', '/p', '/trade', '/t', '/lfg', '/l', '/guild', '/g', '/whisper', '/w', '/tell', '/reply', '/r',
+    '/who', '/roll', '/clear', '/help' ];
+
+const CHANNEL_TAGS: Record<string, ChatChannel> = { PARTY: 'party', TRADE: 'trade', LFG: 'lfg', GUILD: 'guild', SAY: 'say' };
+
+/** Reads a multiplayer log line ("[TRADE] BRAM: wts sword", "[W] BRAM: hi", "Bram joins!"). */
+export const parseLogLine = (raw: string): ChatLine => {
+    const w = /^\[W\] (to )?([^:]+): (.*)$/.exec(raw);
+    if (w) {
+        return w[1] ? { channel: 'whisper', prefix: 'To', from: w[2].toUpperCase(), text: w[3] } : { channel: 'whisper', from: w[2].toUpperCase(), text: w[3] };
+    }
+    const tagged = /^\[([A-Z]+)\] ([^:]{1,20}): (.*)$/.exec(raw);
+    if (tagged && CHANNEL_TAGS[tagged[1]]) {
+        return { channel: CHANNEL_TAGS[tagged[1]], from: tagged[2].toUpperCase(), text: tagged[3] };
+    }
+    const said = /^([A-Za-z][A-Za-z0-9 ]{0,15}): (.*)$/.exec(raw);
+    if (said) {
+        return { channel: 'say', from: said[1].toUpperCase(), text: said[2] };
+    }
+    const sys = raw.startsWith('* ') ? raw.substring(2) : raw;
+    return { channel: raw.startsWith('[LFG]') ? 'lfg' : raw.startsWith('[WORLD]') ? 'guild' : 'say', text: sys, prefix: raw.startsWith('* ') ? undefined : '*' };
+};
+
+export type ChatCommand =
+    | { kind: 'message'; channel: ChatLineChannel; to?: string; text: string; switched: boolean }
+    | { kind: 'who' } | { kind: 'help' } | { kind: 'clear' } | { kind: 'roll'; max: number }
+    | { kind: 'error'; message: string };
+
+const SWITCH = new Map<string, ChatChannel>([
+    [ '/s', 'say' ], [ '/say', 'say' ], [ '/1', 'say' ], [ '/p', 'party' ], [ '/party', 'party' ], [ '/t', 'trade' ], [ '/trade', 'trade' ], [ '/2', 'trade' ],
+    [ '/l', 'lfg' ], [ '/lfg', 'lfg' ], [ '/3', 'lfg' ], [ '/g', 'guild' ], [ '/guild', 'guild' ],
+]);
+
+/** What a line typed in the box means, given the sticky channel and whisper targets. */
+export const parseChatInput = (raw: string, channel: ChatChannel, whisperTo?: string, replyTo?: string): ChatCommand => {
+    const text = raw.trim();
+    if (!text.startsWith('/')) {
+        return whisperTo ? { kind: 'message', channel: 'whisper', to: whisperTo, text, switched: false } : { kind: 'message', channel, text, switched: false };
+    }
+    const [ cmd, ...rest ] = text.split(/\s+/);
+    const c = cmd.toLowerCase();
+    const body = rest.join(' ');
+    const sw = SWITCH.get(c);
+    if (sw) {
+        return { kind: 'message', channel: sw, text: body, switched: true };
+    }
+    if (c === '/w' || c === '/whisper' || c === '/tell') {
+        const [ to, ...msg ] = rest;
+        return to ? { kind: 'message', channel: 'whisper', to: to.toUpperCase(), text: msg.join(' '), switched: true } : { kind: 'error', message: 'Whisper whom? /w NAME message' };
+    }
+    if (c === '/r' || c === '/reply') {
+        return replyTo ? { kind: 'message', channel: 'whisper', to: replyTo, text: body, switched: true } : { kind: 'error', message: 'Nobody has whispered thee yet.' };
+    }
+    if (c === '/who') {
+        return { kind: 'who' };
+    }
+    if (c === '/help') {
+        return { kind: 'help' };
+    }
+    if (c === '/clear') {
+        return { kind: 'clear' };
+    }
+    if (c === '/roll') {
+        const max = parseInt(rest[0] ?? '100', 10);
+        return { kind: 'roll', max: Number.isFinite(max) && max > 1 ? Math.min(max, 1_000_000) : 100 };
+    }
+    return { kind: 'error', message: `Unknown command ${cmd}. Type /help.` };
+};
+
+/** Completions for a word: commands or names that start with it (case-insensitive), in order. */
+export const completeWord = (word: string, options: string[]): string[] => {
+    const w = word.toLowerCase();
+    return options.filter((o) => o.toLowerCase().startsWith(w));
+};

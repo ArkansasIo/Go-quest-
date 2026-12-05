@@ -143,6 +143,9 @@ export class Multiplayer {
     }
 
     private log(line: string) {
+        if (typeof this.game.chatBox === 'object') {
+            this.game.chatBox.push(line);
+        }
         this.chatLog.unshift(line);
         this.chatLog.length = Math.min(this.chatLog.length, 30);
     }

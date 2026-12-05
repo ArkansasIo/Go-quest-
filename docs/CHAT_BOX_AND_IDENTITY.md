@@ -1,5 +1,7 @@
 # Chat box and player identity
 
+> **In this repository** (TypeScript): chat box: `src/app/dw/ChatBox.ts`, `aelmoor/chatRules.ts`; hero tags (NAME#1234): `aelmoor/accounts.ts` (`makeHeroTag`), `DwGame.heroTag()`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 ## Chat box (`src/chatbox.js`)
 
 The chat frame works like the chat box in a classic MMO.

@@ -62,6 +62,7 @@ export class CommunityMenus {
                     item(`LEVEL ${g.level}  XP ${lvlLine}`, () => info(g.name, `Guild level ${g.level}. ${lvlLine} XP.`, `Message of the day: ${g.motd}`, ...news)),
                     item(`ROSTER (${g.members.length + 1})`, () => this.rosterMenu()),
                     item('RECRUIT', () => this.recruitMenu()),
+                    item('OPERATIONS (WAR, EVENTS, UPGRADES)', () => this.game.guildOps.root()),
                     item('WEEKLY GOALS', () => this.goalsMenu()),
                     item(`GUILD BANK ${g.bankGold}G`, () => this.guildBankMenu()),
                     item('PERKS', () => info('GUILD PERKS', ...GUILD_PERKS.map((p) => `${p.level <= g.level ? '*' : ' '} L${p.level} ${p.name}`))),

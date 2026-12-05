@@ -1,5 +1,7 @@
 # Boss Loot and Legendary Equipment Sets
 
+> **In this repository** (TypeScript): `src/app/dw/systems/bosses.ts`, `aelmoor/gearSystem.ts` (sets). The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 ## Boss rune rewards
 Boss victories can award runes in addition to the existing gear, named-item, gold, material and consumable rewards. Drop chances are category-based: world 40%, dungeon 50%, trial 60%, tower 65%, arc 75%, and raid 85%. Arc and raid bosses have a 45% chance to award a second rune after a successful rune roll. Rune tier is `ceil(itemLevel / 80)`, clamped to tiers 1–9. Family pools are themed by boss category; raids can award any family.
 

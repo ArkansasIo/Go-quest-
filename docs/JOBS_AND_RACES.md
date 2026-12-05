@@ -1,5 +1,7 @@
 # Jobs, support jobs and races
 
+> **In this repository** (TypeScript): `src/app/dw/systems/jobs.ts` (jobs, races and racial abilities). The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 Code: `src/jobs_data.js` (classes and races), `src/jobs.js` (job change, support jobs, job abilities, racial traits, monster jobs). Art: `tools/gen_jobs.py`. Tests: `tests/jobs.test.js`.
 
 ## New jobs (11, 27 classes total)

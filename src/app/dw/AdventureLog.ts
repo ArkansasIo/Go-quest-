@@ -38,6 +38,8 @@ export interface AdventureLogSummary {
     /** Account and realm the character belongs to (older saves: guest on the first realm). */
     account?: string;
     realm?: string;
+    /** The hero's tag, NAME#1234, unique across this browser's saves. */
+    tag?: string;
     /** Class and where the hero was, for the load screen. */
     job?: string;
     map?: string;
@@ -54,6 +56,7 @@ export interface AdventureLog {
     slot?: number;
     account?: string;
     realm?: string;
+    tag?: string;
     createdAt: string;
     modifiedAt: string;
     hero: {
@@ -256,6 +259,7 @@ const updateIndex = (log: AdventureLog): void => {
         slot: log.slot,
         account: log.account,
         realm: log.realm,
+        tag: log.tag,
         job: log.ext?.job,
         map: log.hero.map,
     };

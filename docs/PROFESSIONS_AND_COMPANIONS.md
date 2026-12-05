@@ -1,5 +1,7 @@
 # Professions, perk trees and companions
 
+> **In this repository** (TypeScript): `src/app/dw/systems/professions.ts`, `Workshop.ts`, `Groups.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 ## 18 professions
 
 | Gathering (9) | Crafting (9) |

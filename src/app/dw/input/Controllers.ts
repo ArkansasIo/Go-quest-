@@ -168,6 +168,11 @@ export class Controllers {
         if (isSynthetic(e) || e.repeat) {
             return;
         }
+        // never steal keys from a text box (the chat box, name and code panels)
+        const target = e.target as HTMLElement | null;
+        if (target && (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable)) {
+            return;
+        }
         const to = KEYBOARD_ALIASES.get(e.code);
         if (to !== undefined) {
             e.preventDefault();
