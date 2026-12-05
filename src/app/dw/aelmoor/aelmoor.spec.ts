@@ -7,7 +7,7 @@ import overworldJson from '../../../../public/res/maps/overworld.json';
 import equipmentJson from '../../../../public/res/equipment.json';
 import enemiesJson from '../../../../public/res/enemies.json';
 import territoriesJson from '../../../../public/res/enemyTerritories.json';
-import { ZONE_INSTANCES, startZoneActivity, zoneActivityMapName } from '../systems/zoneInstances';
+import { ZONE_INSTANCES, defeatZoneEncounter, startZoneActivity, zoneActivityMapName } from '../systems/zoneInstances';
 import { GATES, GATE_COUNTS, TOWER_FLOORS, parseGateMap, parseTowerMap, towerMapName } from './gates';
 import { MAP_PAD, allGeneratedMapNames, buildGeneratedMap, exitPointFor, isGeneratedMap } from './maps';
 import { carveFloor, DUNGEON_THEMES } from './procgen';
