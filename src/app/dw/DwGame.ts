@@ -41,6 +41,7 @@ import {
     createNewAdventureLog,
     loadAdventureLog,
     saveAdventureLog,
+    getAdventureLogSummaries,
 } from './AdventureLog';
 import { Chest, ChestContentType } from './Chest';
 import { toLocationString, LocationString } from './LocationString';
@@ -59,9 +60,13 @@ import { Social } from './Social';
 import { UiSystems } from './UiSystems';
 import { Realms } from './Realms';
 import { WorldItems } from './WorldItems';
+import { GearProgress } from './GearProgress';
+import { GuildOps } from './GuildOps';
+import { ChatBox } from './ChatBox';
+import { ModernHud } from './ModernHud';
 import { overworldServiceNpcs, serviceTalk, servicesFor } from './WorldServices';
 import type { MenuNodeFactory } from './ExtMenu';
-import { getSession } from './aelmoor/accounts';
+import { getSession, makeHeroTag } from './aelmoor/accounts';
 import { HeroSystems } from './HeroSystems';
 import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
@@ -168,6 +173,10 @@ export class DwGame extends Game {
     readonly ui: UiSystems;
     readonly realms: Realms;
     readonly worldItems: WorldItems;
+    readonly gearProgress: GearProgress;
+    readonly guildOps: GuildOps;
+    readonly chatBox: ChatBox;
+    readonly hud: ModernHud;
     /** Real multiplayer over direct links (no server). */
     readonly multiplayer: Multiplayer;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
@@ -212,6 +221,10 @@ export class DwGame extends Game {
         this.ui = new UiSystems(this);
         this.realms = new Realms(this);
         this.worldItems = new WorldItems(this);
+        this.gearProgress = new GearProgress(this);
+        this.guildOps = new GuildOps(this);
+        this.chatBox = new ChatBox(this);
+        this.hud = new ModernHud(this);
         this.ext.externalMods = () => this.externalMods();
     }
 
@@ -751,9 +764,12 @@ export class DwGame extends Game {
         return this.generated.get(name);
     }
 
-    /** Free walkable tile nearest to a point (for placing NPCs on hand-made maps). */
+    /** Free walkable tile nearest to a point (for placing NPCs on hand-made maps), never one that would cut off part of the map. */
     private findFreeTile(map: DwMap, row: number, col: number): { row: number; col: number } | undefined {
         const coll = map.getLayer('collisionLayer');
+        const warps = map.getLayer('warpLayer');
+        const ts = this.getTileSize();
+        const isWarp = (r: number, c: number) => !!warps.getObjectIntersecting(c * ts, r * ts, ts, ts);
         for (let r = 0; r < 12; r++) {
             for (let dr = -r; dr <= r; dr++) {
                 for (let dc = -r; dc <= r; dc++) {
@@ -762,14 +778,51 @@ export class DwGame extends Game {
                     if (Math.max(Math.abs(dr), Math.abs(dc)) !== r || rr < 1 || cc < 1 || rr >= map.height - 1 || cc >= map.width - 1) {
                         continue;
                     }
-                    if (coll.getData(rr, cc) === 0 && !map.npcs.some((n) => n.isAt(rr, cc)) &&
-                        !map.getLayer('warpLayer').getObjectIntersecting(cc * this.getTileSize(), rr * this.getTileSize(), this.getTileSize(), this.getTileSize())) {
+                    if (coll.getData(rr, cc) === 0 && !map.npcs.some((n) => n.isAt(rr, cc)) && !isWarp(rr, cc) && !this.isHeroSpot(rr, cc) &&
+                        !this.wouldBlockPath(map, rr, cc)) {
                         return { row: rr, col: cc };
                     }
                 }
             }
         }
         return undefined;
+    }
+
+    private isHeroSpot(row: number, col: number): boolean {
+        const h = this.hero as Partial<typeof this.hero> | undefined;
+        return h?.mapRow === row && h.mapCol === col;
+    }
+
+    /**
+     * True if standing an NPC on a tile would split the map's walkable area: the tile's open
+     * neighbours must still reach each other without it. NPCs that stand still count as walls.
+     */
+    private wouldBlockPath(map: DwMap, row: number, col: number): boolean {
+        const coll = map.getLayer('collisionLayer');
+        const open = (r: number, c: number) => r >= 0 && c >= 0 && r < map.height && c < map.width && coll.getData(r, c) === 0 &&
+            !(r === row && c === col) && !map.npcs.some((n) => !n.wanders && n.isAt(r, c));
+        const dirs = [ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ] ];
+        const neighbours = dirs.map(([ dr, dc ]) => ({ row: row + dr, col: col + dc })).filter((p) => open(p.row, p.col));
+        if (neighbours.length <= 1) {
+            return false; // a dead end: standing there cuts nothing off
+        }
+        // walk from one neighbour (within a bounded area) and check every other neighbour is reached
+        const limit = 4000;
+        const seen = new Set<string>([ `${neighbours[0].row},${neighbours[0].col}` ]);
+        const queue = [ neighbours[0] ];
+        while (queue.length && seen.size < limit) {
+            const cur = queue.shift()!;
+            for (const [ dr, dc ] of dirs) {
+                const r = cur.row + dr;
+                const c = cur.col + dc;
+                const k = `${r},${c}`;
+                if (!seen.has(k) && open(r, c)) {
+                    seen.add(k);
+                    queue.push({ row: r, col: c });
+                }
+            }
+        }
+        return seen.size < limit && neighbours.some((p) => !seen.has(`${p.row},${p.col}`));
     }
 
     /** Walkable tile farthest (by walking) from the map's first warp. */
@@ -1324,7 +1377,7 @@ export class DwGame extends Game {
     /** Passive modifiers from the systems that live outside Extended. */
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
-        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms), of(this.worldItems));
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms), of(this.worldItems), of(this.gearProgress), of(this.guildOps));
     }
 
     saveAdventureLog() {
@@ -1574,6 +1627,7 @@ export class DwGame extends Game {
         if (choice) {
             const log = this.adventureLog;
             log.slot = choice.slot;
+            log.tag = makeHeroTag(log.hero.name, getAdventureLogSummaries().map((s) => s.tag ?? ''));
             try {
                 const session = typeof localStorage === 'undefined' ? undefined : getSession(localStorage);
                 if (session) {
@@ -1603,6 +1657,12 @@ export class DwGame extends Game {
     /** Overwrites a slot: deletes the quest saved there. */
     clearSlot(id: string) {
         deleteAdventureLog(id);
+    }
+
+    /** The hero's tag (NAME#1234); older saves get one the first time it is asked for. */
+    heroTag(): string {
+        this.adventureLog.tag ??= makeHeroTag(this.hero.name, getAdventureLogSummaries().map((s) => s.tag ?? ''));
+        return this.adventureLog.tag;
     }
 
     /** Id of the quest being played. */

@@ -51,6 +51,7 @@ export const createUiState = (): UiState => ({
 });
 
 interface DeviceSettings {
+    hud?: boolean;
     language: string;
     remap: Partial<Record<CoreControl, number>>;
     gamepad: boolean;
@@ -122,6 +123,11 @@ export class UiSystems {
         setUiLanguage(this.device.language);
         this.remap = remapTable(this.device.remap);
         this.applyDisplay();
+        if (this.device.hud) {
+            setTimeout(() => {
+                this.game.hud.setEnabled(true);
+            }, 0);
+        }
     }
 
     private saveDevice() {
@@ -145,7 +151,8 @@ export class UiSystems {
 
     /** Captures keys before the game: binding a control, and translating remapped keys. */
     private onKey(e: KeyboardEvent, down: boolean) {
-        if (panelOpen()) {
+        const target = e.target as HTMLElement | null;
+        if (panelOpen() || target && /INPUT|TEXTAREA/.test(target.tagName)) {
             return;
         }
         const code = keyCodeFromCode(e.code);
@@ -620,6 +627,18 @@ export class UiSystems {
                 title: 'INTERFACE & STORY',
                 items: [
                     item(`QUEST TRACKER: ${s.tracker ? 'ON' : 'OFF'} (Y)`, () => this.trackerMenu()),
+                    item(`MODERN HUD: ${this.game.hud.enabled ? 'ON' : 'OFF'}`, () => {
+                        this.device.hud = !this.game.hud.enabled;
+                        this.game.hud.setEnabled(this.device.hud);
+                        this.saveDevice();
+                        return undefined;
+                    }),
+                    item(`CHAT BOX: ${this.game.chatBox.visible ? 'SHOWN' : 'HIDDEN'} (/)`, () => {
+                        this.game.chatBox.toggle();
+                        return undefined;
+                    }),
+                    item(`HERO TAG: ${this.game.heroTag()}`.substring(0, 28), () => info('HERO TAG', `Thy hero is ${this.game.heroTag()}.`,
+                        'The number keeps heroes of the same name apart across thy saves.')),
                     item(`MINIMAP: ${s.minimap ? 'ON' : 'OFF'} (N)`, () => {
                         s.minimap = !s.minimap;
                         return undefined;

@@ -1,5 +1,7 @@
 # GB-Quest Character Animation Pack Contract
 
+> **In this repository** (TypeScript): `src/app/dw/heroGear.ts`, `PartyMember.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 ## Purpose
 
 This defines a consistent, importable animation library for the six core character archetypes across all nine adventurer ranks. It creates manifests and a folder scaffold; it does **not** claim to generate finished animation artwork.

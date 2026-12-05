@@ -1,5 +1,7 @@
 # Multiplayer reconnect and recovery
 
+> **In this repository** (TypeScript): `src/app/dw/net/realmClient.ts`, `Multiplayer.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 The browser transport supports opt-in reconnection with exponential backoff.
 
 The same controls are exposed by `GBQuestMMOApi`, so the game can enable recovery without reaching into the transport object:

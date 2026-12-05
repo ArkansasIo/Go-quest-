@@ -1,5 +1,7 @@
 # Gem Sockets and Gem Rules
 
+> **In this repository** (TypeScript): `src/app/dw/systems/sockets.ts`, `WorkshopMenus.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 ## Scope
 
 The gem rules layer is implemented in `src/gems.js`. The player-facing socket forge is implemented in `src/gem_ui.js` and is loaded after `src/gems.js` in both the development page and generated browser build. Players can open it from an eligible weapon/armour entry in Inventory > Gear. The screen supports socket insertion, extraction, owned-gem counts, socket capacity and a fusion menu.

@@ -110,6 +110,8 @@ export interface StoryState {
     ui?: import('../UiSystems').UiState;
     /** Yggdrasil world items: hunts, owned, attuned and the battle power. */
     worldItems?: import('../WorldItems').WorldItemsState;
+    /** Combat arts loadout, specialization and rank stars per worn slot. */
+    gearProgress?: import('../GearProgress').GearProgressState;
 }
 
 export interface WorkshopState {
