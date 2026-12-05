@@ -197,6 +197,10 @@ export class LoadingState extends BaseState {
             void game.assets.addJson('worldTilesAtlasManifest', 'res/aelmoor/world_tiles_atlas.json');
             game.assets.addImage('effectsUiAtlas', 'res/aelmoor/effects_ui_atlas.svg');
             void game.assets.addJson('effectsUiAtlasManifest', 'res/aelmoor/effects_ui_atlas.json');
+            game.assets.addImage('classRankCharacterAtlas', 'res/aelmoor/class_rank_characters.svg');
+            void game.assets.addJson('classRankCharacterManifest', 'res/aelmoor/class_rank_characters.json');
+            game.assets.addImage('monsterBossAtlas', 'res/aelmoor/monster_boss_atlas.svg');
+            void game.assets.addJson('monsterBossManifest', 'res/aelmoor/monster_boss_atlas.json');
             game.assets.addSpriteSheet('hero', 'res/hero.png', 16, 16, 1, 1, true);
             game.assets.addSpriteSheet('npcs', 'res/npcs.png', 16, 16, 1, 1, true);
             game.assets.addImage('battleBG', 'res/battle_backgrounds.png');
