@@ -4,9 +4,16 @@ import { WARP_DESTINATION_CATEGORIES } from './warpCatalog';
 describe('developer warp destination catalog', () => {
     it('provides the expected nested destination groups', () => {
         expect(WARP_DESTINATION_CATEGORIES.map((category) => category.id)).toEqual([
-            'towns', 'dungeons', 'special',
+            'regions', 'towns', 'dungeons', 'towers', 'special',
         ]);
         expect(WARP_DESTINATION_CATEGORIES.every((category) => category.destinations.length > 0)).toBe(true);
+        const regions = WARP_DESTINATION_CATEGORIES.find((category) => category.id === 'regions')!;
+        const towers = WARP_DESTINATION_CATEGORIES.find((category) => category.id === 'towers')!;
+        expect(regions.destinations).toHaveLength(12);
+        expect(regions.destinations[0]).toMatch(/^REGION: /);
+        expect(towers.destinations).toHaveLength(100);
+        expect(towers.destinations[0]).toBe('Tower of Trials 1F');
+        expect(towers.destinations[99]).toBe('Tower of Trials 100F');
     });
 
     it('does not expose duplicate labels within or across categories', () => {
