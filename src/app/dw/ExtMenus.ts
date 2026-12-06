@@ -115,63 +115,82 @@ export class ExtMenus {
     /** One MMORPG-style hub that exposes the existing systems from a single entry point. */
     hubRoot(): MenuNodeFactory {
         return () => ({
-            title: 'ADVENTURER',
+            title: 'ADVENTURER HUB',
             items: [
-                item('CHARACTER', () => this.characterMenu()),
-                item('GEAR & INVENTORY', () => this.gearRoot()),
-                item('WORLD & TRAVEL', () => () => ({
-                    title: 'WORLD & TRAVEL',
+                item('CHARACTER & GEAR', () => () => ({
+                    title: 'CHARACTER & GEAR',
                     items: [
-                        item('WORLD ATLAS', () => this.atlasMenu()),
-                        item(`WORLD TIER ${this.ext.save.worldTier}`, () => this.worldTierMenu()),
-                        item('MOUNTS', () => this.mountsMenu()),
-                        item('INSTANCES & BOSSES', () => this.adventureMenu()),
-                        item('WORLD EVENTS & WANTED', () => this.communityMenus.worldRoot()),
-                        item('ADVENTURE JOURNAL', () => this.communityMenus.journalRoot()),
+                        item('CHARACTER', () => this.characterMenu()),
+                        item('GEAR & INVENTORY', () => this.gearRoot()),
+                        item('CRAFTING & PROFESSIONS', () => () => ({
+                            title: 'CRAFTING',
+                            items: [
+                                item('MATERIAL CODEX', () => this.game.materials.root()),
+                                ...this.workshopMenus.craftingRoot()().items,
+                                item('SUPPLIES', () => this.suppliesMenu()),
+                            ],
+                        })),
+                        item('AUDIO & MUSIC', () => this.audioMenus.root()),
                     ],
                 })),
-                item('QUESTS & JOURNAL', () => this.journalMenu()),
-                item('CRAFTING', () => () => ({
-                    title: 'CRAFTING',
-                    items: [ item('MATERIAL CODEX', () => this.game.materials.root()), ...this.workshopMenus.craftingRoot()().items,
-                        item('SUPPLIES', () => this.suppliesMenu()) ],
-                })),
-                item('ENDGAME & WORLD', () => this.game.endgame.root()),
-                item('SOCIAL & ECONOMY', () => this.game.social.root()),
-                item('INTERFACE & STORY', () => this.game.ui.root()),
-                item('YGGDRASIL WORLD ITEMS', () => this.game.worldItems.root()),
-                item(`MULTIPLAYER${this.game.multiplayer.connected ? ` (${this.game.multiplayer.peerList().length})` : ''}`, () => this.game.multiplayer.root()),
-                item('DAILY REWARDS & RANKS', () => () => ({
-                    title: 'DAILY & RANKINGS',
+                item('WORLD & ADVENTURE', () => () => ({
+                    title: 'WORLD & ADVENTURE',
                     items: [
-                        item('DAILY REWARDS', () => this.game.heroSystems.loginRoot()),
-                        item('LEADERBOARDS', () => this.game.heroSystems.leaderboardsRoot()),
+                        item('WORLD ATLAS & TRAVEL', () => () => ({
+                            title: 'WORLD & TRAVEL',
+                            items: [
+                                item('WORLD ATLAS', () => this.atlasMenu()),
+                                item(`WORLD TIER ${this.ext.save.worldTier}`, () => this.worldTierMenu()),
+                                item('MOUNTS', () => this.mountsMenu()),
+                                item('WORLD EVENTS & WANTED', () => this.communityMenus.worldRoot()),
+                            ],
+                        })),
+                        item('QUESTS & JOURNAL', () => this.journalMenu()),
+                        item('DUNGEONS, RAIDS & BOSSES', () => this.adventureMenu()),
+                        item('ENDGAME SYSTEMS', () => this.game.endgame.root()),
+                        item('SEASON & EVENTS', () => this.seasonMenu()),
+                        item('FACTION REPUTATION', () => this.factionMenu()),
+                        item('YGGDRASIL WORLD ITEMS', () => this.game.worldItems.root()),
                     ],
                 })),
-                item('PARTY & GROUPS', () => this.groupMenus.root()),
-                item(`GUILD, HOME & MAIL${unreadCount(this.game.community.mailbox) ? ` (${unreadCount(this.game.community.mailbox)})` : ''}`, () => () => ({
-                    title: 'GUILD, HOME & MAIL',
+                item('SOCIAL & MULTIPLAYER', () => () => ({
+                    title: 'SOCIAL & MULTIPLAYER',
                     items: [
-                        item('GUILD', () => this.communityMenus.guildRoot()),
-                        item('HOUSING', () => this.communityMenus.housingRoot()),
-                        item(`MAILBOX (${unreadCount(this.game.community.mailbox)} NEW)`, () => this.communityMenus.mailRoot()),
-                        item('FACTION SERVICES', () => this.communityMenus.factionServices()),
+                        item('SOCIAL & ECONOMY', () => this.game.social.root()),
+                        item(`MULTIPLAYER${this.game.multiplayer.connected ? ` (${this.game.multiplayer.peerList().length})` : ''}`, () => this.game.multiplayer.root()),
+                        item('PARTY & GROUP FINDER', () => this.groupMenus.root()),
+                        item(`GUILD, HOUSING & MAIL${unreadCount(this.game.community.mailbox) ? ` (${unreadCount(this.game.community.mailbox)} NEW)` : ''}`, () => () => ({
+                            title: 'GUILD, HOME & MAIL',
+                            items: [
+                                item('GUILD', () => this.communityMenus.guildRoot()),
+                                item('HOUSING', () => this.communityMenus.housingRoot()),
+                                item(`MAILBOX (${unreadCount(this.game.community.mailbox)} NEW)`, () => this.communityMenus.mailRoot()),
+                                item('FACTION SERVICES', () => this.communityMenus.factionServices()),
+                            ],
+                        })),
+                        item('SOCIAL & COMPANIONS', () => this.companionMenu()),
+                        item('TRADE & PVP ARENA', () => () => ({
+                            title: 'TRADE & ARENA',
+                            items: [ ...this.tradeMenus.tradeRoot()().items.slice(0, 5), item('PVP ARENA', () => this.tradeMenus.arenaRoot()) ],
+                        })),
                     ],
                 })),
-                item('SOCIAL & COMPANIONS', () => this.companionMenu()),
-                item('FACTION REPUTATION', () => this.factionMenu()),
-                item('SEASON & EVENTS', () => this.seasonMenu()),
-                item('MORE SYSTEMS', () => this.moreRoot()),
-                item('AUDIO & MUSIC', () => this.audioMenus.root()),
-                item('CONTROLS & KEYS', () => {
-                    (this.game.state as unknown as { showControls?: () => void }).showControls?.();
-                    return 'close';
-                }),
-                item('TRADE & ARENA', () => () => ({
-                    title: 'TRADE & ARENA',
-                    items: [ ...this.tradeMenus.tradeRoot()().items.slice(0, 5), item('PVP ARENA', () => this.tradeMenus.arenaRoot()) ],
+                item('SETTINGS & SYSTEM', () => () => ({
+                    title: 'SETTINGS & SYSTEM',
+                    items: [
+                        item('INTERFACE, HUD & ACCESSIBILITY', () => this.game.ui.root()),
+                        item('CONTROLS & CONTROLLER GUIDE', () => this.game.ui.controlsMenu()),
+                        item('DAILY REWARDS & LEADERBOARDS', () => () => ({
+                            title: 'DAILY & RANKINGS',
+                            items: [
+                                item('DAILY REWARDS', () => this.game.heroSystems.loginRoot()),
+                                item('LEADERBOARDS', () => this.game.heroSystems.leaderboardsRoot()),
+                            ],
+                        })),
+                        item('MORE SYSTEMS', () => this.moreRoot()),
+                        item('ABOUT & VERSION', () => info('ABOUT', ...aboutLines())),
+                    ],
                 })),
-                item('ABOUT & VERSION', () => info('ABOUT', ...aboutLines())),
             ],
         });
     }
