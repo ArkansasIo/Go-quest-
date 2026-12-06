@@ -2,6 +2,9 @@
  * Menus for the inventory (pack, materials, gems, runes, boonstones, items), the bank and
  * vault (every Banker), and the town vendors (weapons, armour, items).
  */
+import {
+    DAILY_SUPPLY_LIMIT, REFUSAL_LINE, SURCHARGE_PCT, VendorAccess, VendorLedger, ledgerFor, recordPurchase, remainingToday, restockLabel,
+} from './systems/vendorRules';
 import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { Trading } from './Trading';
@@ -31,8 +34,6 @@ export class InventoryMenus {
     private minRarity = 1;
     /** Pieces sold this session, for buyback. */
     private readonly buyback: (OwnedGear & { price: number })[] = [];
-    /** Vendor stock bought today, by stock id. */
-    private readonly sold = new Set<string>();
 
     constructor(private readonly game: DwGame) {}
 
@@ -289,11 +290,29 @@ export class InventoryMenus {
 
     // ------------------------------------------------------------------------------ vendors
 
+    /** Today's purchases, saved so a reload does not restock the shops. */
+    private ledger(): VendorLedger {
+        const story = this.game.story;
+        story.vendorLedger = ledgerFor(story.vendorLedger, this.day());
+        return story.vendorLedger;
+    }
+
+    private access(): VendorAccess {
+        return typeof this.game.community?.vendorAccess === 'function' ? this.game.community.vendorAccess() : 'normal';
+    }
+
     vendorRoot(kind: VendorKind, tier: number, shopId: string, items: string[]): MenuNodeFactory {
         return () => ({
             title: kind === 'weapons' ? 'WEAPONSMITH' : kind === 'armor' ? 'ARMOURER' : 'ITEM MERCHANT',
             items: [
-                item('BUY', () => kind === 'items' ? this.itemShop(items) : this.gearShop(kind, tier, shopId)),
+                item('BUY', () => {
+                    if (this.access() === 'refused') {
+                        return info(undefined, REFUSAL_LINE);
+                    }
+                    return kind === 'items' ? this.itemShop(items, shopId) : this.gearShop(kind, tier, shopId);
+                }),
+                item(`RESTOCKS IN ${restockLabel(this.game.story.clock)}`, () => info('RESTOCKING', 'Shops roll new gear and refill supplies each dawn of a new day.',
+                    `Supplies: ${DAILY_SUPPLY_LIMIT} of each a day per shop.`, this.access() === 'surcharge' ? `Thy poor standing here costs ${SURCHARGE_PCT}% more.` : 'Better faction standing here means lower prices.')),
                 item('SELL GEAR', () => this.sellMenu()),
                 item('SELL ALL POOR', () => {
                     const junk = this.game.armory.filter((g) => this.game.rarityOf(g) === 1);
@@ -317,7 +336,8 @@ export class InventoryMenus {
 
     private gearShop(kind: 'weapons' | 'armor', tier: number, shopId: string): MenuNodeFactory {
         return () => {
-            const stock = vendorStock(this.game.getEquipment(), kind, tier, shopId, this.day()).filter((s) => !this.sold.has(s.id));
+            const sold = this.ledger().sold;
+            const stock = vendorStock(this.game.getEquipment(), kind, tier, shopId, this.day()).filter((s) => !sold.includes(s.id));
             return {
                 title: `BUY  ${this.game.party.gold}G`,
                 items: stock.length ? stock.map((s) => item(`${pad(`${this.cost(s.price)}G`, 7)}${this.gearName(s)}`.substring(0, 26), () => this.stockMenu(s), rarityColor(s.rarity))) :
@@ -332,6 +352,12 @@ export class InventoryMenus {
             items: [
                 item('DETAILS', () => info(this.gearName(s), ...this.gearLines(s).slice(0, 2), `Price ${this.cost(s.price)} gold.`)),
                 item(`BUY FOR ${this.cost(s.price)}G`, () => {
+                    if (this.access() === 'refused') {
+                        return info(undefined, REFUSAL_LINE);
+                    }
+                    if (this.ledger().sold.includes(s.id)) {
+                        return info(undefined, 'Already sold. New stock comes tomorrow.');
+                    }
                     if (this.game.party.gold < this.cost(s.price)) {
                         return info(undefined, `Thou needest ${this.cost(s.price)} gold.`);
                     }
@@ -339,7 +365,7 @@ export class InventoryMenus {
                         return info(undefined, 'Thy pack is full. Sell or store something first.');
                     }
                     this.game.party.gold -= this.cost(s.price);
-                    this.sold.add(s.id);
+                    this.ledger().sold.push(s.id);
                     this.game.armory.push({ slot: s.slot, key: s.key, rarity: s.rarity });
                     return info(undefined, `Bought ${rarityName(s.rarity)} ${this.gearName(s)}. It is in thy pack.`);
                 }, 'blue'),
@@ -347,7 +373,7 @@ export class InventoryMenus {
         });
     }
 
-    private itemShop(items: string[]): MenuNodeFactory {
+    private itemShop(items: string[], shopId = 'items'): MenuNodeFactory {
         return () => {
             const b = this.bank;
             const ext = this.game.ext.save;
@@ -365,11 +391,15 @@ export class InventoryMenus {
                         this.game.party.addInventoryItem(it);
                         return info(undefined, `Bought ${it.displayName}.`);
                     })),
-                    ...(Object.entries(SUPPLY_PRICES) as [SupplyId, number][]).map(([ id, basePrice ]) => [ id, this.cost(basePrice) ] as const).map(([ id, price ]) => item(`${pad(`${price}G`, 7)}${SUPPLIES[id].name}`, () => {
+                    ...(Object.entries(SUPPLY_PRICES) as [SupplyId, number][]).map(([ id, basePrice ]) => [ id, this.cost(basePrice) ] as const).map(([ id, price ]) => item(`${pad(`${price}G`, 7)}${SUPPLIES[id].name} (${remainingToday(this.ledger(), shopId, id)})`.substring(0, 28), () => {
+                        if (remainingToday(this.ledger(), shopId, id) <= 0) {
+                            return info(undefined, `Sold out of ${SUPPLIES[id].name} until tomorrow (${restockLabel(this.game.story.clock)}).`);
+                        }
                         if (this.game.party.gold < price) {
                             return info(undefined, `Thou needest ${price} gold.`);
                         }
                         this.game.party.gold -= price;
+                        recordPurchase(this.ledger(), shopId, id);
                         ext.supplies[id] = (ext.supplies[id] ?? 0) + 1;
                         return info(undefined, `Bought ${SUPPLIES[id].name}. ${SUPPLIES[id].description}`);
                     })),
