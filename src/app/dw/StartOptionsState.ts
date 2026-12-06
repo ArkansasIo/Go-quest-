@@ -78,7 +78,7 @@ export class StartOptionsState extends BaseState {
                     'OPTIONS / MENU: ADVENTURER MENU',
                     'HOLD NO BUTTONS TO RESUME',
                 ];
-                this.game.ui.showOptionsHelp?.(lines);
+                this.game.setStatusMessage(lines.join(' | '));
                 break;
             }
             case 6:
