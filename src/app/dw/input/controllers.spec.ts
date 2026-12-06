@@ -33,6 +33,15 @@ describe('controller maps', () => {
         expect(PAD_LAYOUT.map((b) => b.index)).toEqual(Array.from({ length: 18 }, (v, i) => i));
     });
 
+    it('maps LT/L2 and RT/R2 plus face buttons to skill bar slots 1-8', () => {
+        expect([ ...padKeyCodes(buttons(0, 6), [], bindings) ].sort()).toEqual([ 49 ]);
+        expect([ ...padKeyCodes(buttons(3, 6), [], bindings) ].sort()).toEqual([ 52 ]);
+        expect([ ...padKeyCodes(buttons(0, 7), [], bindings) ].sort()).toEqual([ 53 ]);
+        expect([ ...padKeyCodes(buttons(3, 7), [], bindings) ].sort()).toEqual([ 56 ]);
+        expect([ ...padKeyCodes(buttons(6), [], bindings) ]).toEqual([ KEY('E') ]);
+        expect([ ...padKeyCodes(buttons(7), [], bindings) ]).toEqual([ KEY('C') ]);
+    });
+
     it('reads analog triggers past the threshold', () => {
         const b = buttons();
         b[6] = { pressed: false, value: 0.7 };
