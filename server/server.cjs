@@ -262,7 +262,7 @@ const server = http.createServer(async (req, res) => {
       return serveClient(res, p);
     }
 
-    if (p === '/api/health') return json(res, 200, { ok: true, game: GAME_NAME, realm: db.realmSettings.realmName, regionId: SERVER_REGION_ID, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: REALMS, regions: REGIONS.map(({ id, code, name }) => ({ id, code, name })) });
+    if (p === '/api/health') return json(res, 200, { ok: true, game: GAME_NAME, realm: db.realmSettings.realmName, regionId: SERVER_REGION_ID, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: realmDirectory(), realmCount: realmDirectory().length, maxRealms: MAX_REALMS, regions: REGIONS.map(({ id, code, name }) => ({ id, code, name })) });
     if (p === '/api/loot/tables' && req.method === 'GET') {
       if (!loot) return json(res, 503, { error: 'Loot tables are not available on this realm.' });
       return json(res, 200, { sources: loot.publicTables() });
