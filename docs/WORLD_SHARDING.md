@@ -1,27 +1,45 @@
-# Realm world instances and player capacity
+# Realm, region and world topology
 
-GB Quest's legacy realm HTTP service now exposes a bounded world directory for each configured realm.
+GB Quest's realm HTTP service exposes a bounded directory of worlds and their regional placement.
 
 ## Capacity model
 
-- A realm can be configured with **1–100 world instances** (worldCount, default 100).
-- Each world can be configured for **1–100 concurrent connections** (worldPlayerCapacity, default 100).
-- The default directory contains 100 worlds per realm. With the nine built-in realms, this is 900 addressable world instances.
-- World IDs are stable and realm-scoped: ardenhold-world-01 through ardenhold-world-100.
-- The world directory reports online player connections and marks a world full at its configured capacity.
-- New SSE live-play connections are admitted only when the selected world's current connection count is below its configured capacity. A full world returns HTTP 409 and suggests choosing another world.
-- Presence lists and live topic fan-out are isolated by realm and world, so players in different worlds do not receive each other's world-scoped events.
+- Each realm has **1–100 world instances** (default 100).
+- Each world admits **1–100 concurrent live connections** (default 100).
+- The nine built-in realms therefore expose 900 logical world instances at the default configuration.
+- World IDs are stable and realm-scoped: `ardenhold-world-01` through `ardenhold-world-100`.
+- A full world rejects a new live connection with HTTP 409.
+- Presence and live event fan-out are isolated by realm and world.
+
+## Regional topology
+
+Each realm's 100 world numbers are distributed across four regions and eleven logical data centers:
+
+| Region | World numbers | Worlds per realm | Data centers |
+|---|---:|---:|---:|
+| North America | 01–38 | 38 | 4 |
+| Europe | 39–57 | 19 | 2 |
+| Japan & Asia-Pacific | 58–95 | 38 | 4 |
+| Oceania | 96–100 | 5 | 1 |
+| **Total** | **01–100** | **100** | **11** |
+
+The world directory returns `regionId`, `regionName`, `dataCenterId` and `dataCenterName` for each world. Region summaries include world counts, online players, aggregate configured capacity and hosting status.
+
+A deployment identifies the region it actually serves with `GBQ_REGION_ID=north-america|europe|japan|oceania`. It defaults to North America for backward compatibility. Optional public regional URLs can be configured with `GBQ_REGION_ENDPOINT_NORTH_AMERICA`, `GBQ_REGION_ENDPOINT_EUROPE`, `GBQ_REGION_ENDPOINT_JAPAN` and `GBQ_REGION_ENDPOINT_OCEANIA`. Only the region matching `GBQ_REGION_ID` is marked online by that process. Other regions are marked unconfigured unless an endpoint is supplied. A join request for a world hosted in another region receives HTTP 503 with the configured regional endpoint (if present), rather than silently joining the wrong region.
 
 ## API
 
-- GET /api/realms includes worldCount and worldPlayerCapacity for each realm.
-- GET /api/worlds?realm=ardenhold returns that realm's worlds, online counts, capacity and status.
-- GET /api/stream?realm=ardenhold&world=ardenhold-world-01 opens a live session in the selected world. Existing clients that omit both query parameters continue to join the first built-in realm's first world.
+- `GET /api/realms` includes the configured world count and player cap.
+- `GET /api/regions?realm=ardenhold` returns the four regional summaries and eleven data centers for a realm.
+- `GET /api/worlds?realm=ardenhold` returns all worlds for a realm.
+- `GET /api/worlds?realm=ardenhold&region=europe` returns only worlds assigned to Europe.
+- `GET /api/stream?realm=ardenhold&world=ardenhold-world-01&region=north-america` opens a live session on the selected regional host.
+- The TypeScript `RealmClient` exposes `regions()`, `worlds()` and `regionalWorlds()` for client-side region/world discovery.
 
-Staff may change worldCount and worldPlayerCapacity through the existing PUT /api/admin/settings endpoint; both values are validated as integers from 1 through 100.
+Staff may change `worldCount` and `worldPlayerCapacity` through the existing `PUT /api/admin/settings` endpoint; both are validated as integers from 1 through 100.
 
-## Important deployment boundary
+## Production deployment boundary
 
-This implementation's live connection registry is in process memory, matching the current server/server.cjs JSON-file realm server. The capacity check is enforced for connections handled by that one process; it is **not** a distributed reservation system across multiple server replicas. Do not place multiple independent copies behind a load balancer and advertise a global 100-player cap until shared atomic reservations (PostgreSQL/Redis), lease expiry and cross-node presence/event routing are deployed. The browser's separate peer-to-peer Multiplayer rooms also retain their own mesh limits; this server world directory does not magically turn those rooms into 100-peer WebRTC meshes.
+The current live connection registry is process-local, matching the existing JSON-file realm server. Capacity admission is enforced only among connections handled by that process; it is **not** a distributed reservation service across multiple replicas. Regional endpoint metadata and world placement are implemented, but separate regional server deployments, shared atomic reservations (PostgreSQL/Redis), cross-region account/session routing, distributed presence/event fan-out, failover, measured latency selection and 100-player load tests are still required for production-grade global hosting.
 
-The 100-player setting is a configured admission ceiling, not a claim that the current game simulation has passed a 100-player load test.
+The browser's separate peer-to-peer `Multiplayer` rooms also retain their existing mesh limits. The server-side region directory does not turn those WebRTC rooms into 100-player meshes. The 100-player value is a configured admission ceiling, not a claim that the game simulation has passed a 100-player load test.
