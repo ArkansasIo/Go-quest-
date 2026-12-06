@@ -199,7 +199,7 @@ export class ExtMenus {
                         item('ABOUT & VERSION', () => info('ABOUT', ...aboutLines())),
                     ],
                 })),
-                ...(this.game.getCheatsEnabled() ? [
+                ...this.game.getCheatsEnabled() ? [
                     item('DEVELOPER TOOLS', () => this.developerRoot()),
                 ] : []),
             ],
