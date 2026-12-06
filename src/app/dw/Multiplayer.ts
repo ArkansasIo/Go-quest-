@@ -276,7 +276,8 @@ export class Multiplayer {
             return;
         }
         if (party.length >= OPEN_WORLD_MAX - 1) {
-            party.splice(party.findIndex((m) => !m.id.startsWith('peer:')), 1);
+            this.log('Thy party is full. Leave a place open before inviting another adventurer.');
+            return;
         }
         peer.partied = true;
         party.push(this.memberFor(peer));
