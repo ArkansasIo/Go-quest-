@@ -30,6 +30,7 @@ export class WardrobeState extends BaseState {
     private armorDyeIndex: number;
     private weaponDyeIndex: number;
     private weaponLookIndex: number;
+    private shieldIndex: number;
     private time = 0;
     private message = 'Choose a style, preview it, then confirm to apply';
     private readonly returnTo: BaseState;
@@ -43,6 +44,7 @@ export class WardrobeState extends BaseState {
         this.weaponDyeIndex = Math.max(0, DYES.findIndex((d) => d.id === (wardrobe.weaponDye ?? 'none')));
         const weaponLook = wardrobe.weaponLook ?? 'REAL WEAPON';
         this.weaponLookIndex = Math.max(0, [ 'REAL WEAPON', ...TRANSMOG_WEAPONS ].indexOf(weaponLook));
+        this.shieldIndex = wardrobe.hideShield ? 1 : 0;
     }
 
     private options(row: WardrobeRow): string[] {
@@ -61,7 +63,7 @@ export class WardrobeState extends BaseState {
             case 'armorDye': return this.armorDyeIndex;
             case 'weaponDye': return this.weaponDyeIndex;
             case 'weaponLook': return this.weaponLookIndex;
-            case 'shield': return this.game.heroSystems.wardrobe.hideShield ? 1 : 0;
+            case 'shield': return this.shieldIndex;
         }
     }
 
@@ -73,7 +75,7 @@ export class WardrobeState extends BaseState {
             case 'armorDye': this.armorDyeIndex = next; break;
             case 'weaponDye': this.weaponDyeIndex = next; break;
             case 'weaponLook': this.weaponLookIndex = next; break;
-            case 'shield': break;
+            case 'shield': this.shieldIndex = next; break;
         }
     }
 
@@ -121,7 +123,7 @@ export class WardrobeState extends BaseState {
                 return `Weapon appearance changed to ${look}.`;
             }
             case 'shield':
-                wardrobe.hideShield = this.currentIndex('shield') === 1;
+                wardrobe.hideShield = this.shieldIndex === 1;
                 return wardrobe.hideShield ? 'Shield hidden cosmetically.' : 'Shield appearance restored.';
         }
     }
