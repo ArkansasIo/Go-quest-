@@ -64,7 +64,7 @@ describe('RealmClient', () => {
         const client = new RealmClient({ fetch: fetchFn, store: memoryStore() });
         expect(await client.regions('ardenhold')).toEqual({ ok: true, value: directory });
         expect(await client.regionalWorlds('ardenhold', 'europe')).toEqual({ ok: true, value: worlds });
-        expect(calls.map(call => call.url)).toEqual([
+        expect(calls.map((call) => call.url)).toEqual([
             '/api/regions?realm=ardenhold',
             '/api/worlds?realm=ardenhold&region=europe',
         ]);
