@@ -58,7 +58,7 @@ export const saveOutfit = (wardrobe: WardrobeState, heroLook: number, name: stri
     wardrobe.outfits[slot] = {
         name: name.trim().slice(0, 18) || `OUTFIT ${slot + 1}`,
         heroLook,
-        slotDyes: { ...(wardrobe.slotDyes ?? {}) },
+        slotDyes: { ...wardrobe.slotDyes },
         weaponDye: wardrobe.weaponDye,
         weaponLook: wardrobe.weaponLook,
         hideShield: wardrobe.hideShield ?? false,
