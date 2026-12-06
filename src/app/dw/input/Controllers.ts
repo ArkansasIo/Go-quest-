@@ -219,7 +219,7 @@ export class Controllers {
 
     /** Reads the first connected gamepad and presses or releases keys to match it. */
     pollPad(): void {
-        if (!this.settings.gamepad || !this.settings.rumble || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+        if (!this.settings.gamepad || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
             return;
         }
         let pad: Gamepad | null | undefined;
