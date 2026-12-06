@@ -47,6 +47,16 @@ describe('zone-owned dungeon and raid activities', () => {
         expect(() => defeatZoneEncounter(run, activity.encounters[2].id)).toThrow(/already complete/);
     });
 
+    it('refuses to start a run while another is still going', () => {
+        const activity = ZONE_INSTANCES[0].dungeon;
+        let run = startZoneActivity(activity.id, 1, 100);
+        expect(() => startZoneActivity(activity.id, 1, 200, run)).toThrow(/current zone activity/);
+        for (const encounter of activity.encounters) {
+            run = defeatZoneEncounter(run, encounter.id);
+        }
+        expect(startZoneActivity(activity.id, 1, 300, run).startedAt).toBe(300);
+    });
+
     it('exposes stable activity lookups by id', () => {
         const activity = ZONE_INSTANCES[0].raid;
         expect(getZoneActivity(activity.id)).toBe(activity);
