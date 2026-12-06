@@ -4,16 +4,24 @@
  * the generated town/dungeon map registry.
  */
 import { DUNGEONS, TOWNS } from '../aelmoor/regions';
+import { TOWER_FLOORS } from './gates';
 
 export interface WarpDestinationCategory {
-    id: 'towns' | 'dungeons' | 'special';
+    id: 'regions' | 'towns' | 'dungeons' | 'towers' | 'special';
     title: string;
     destinations: string[];
 }
 
 const unique = (labels: string[]): string[] => [ ...new Set(labels) ];
+const regionIds = unique([ ...TOWNS.map((town) => town.region), ...DUNGEONS.map((dungeon) => dungeon.region) ]).sort();
+const regionTitle = (region: string): string => region[0].toUpperCase() + region.slice(1);
 
 export const WARP_DESTINATION_CATEGORIES: WarpDestinationCategory[] = [
+    {
+        id: 'regions',
+        title: 'REGIONS',
+        destinations: regionIds.map((region) => `REGION: ${regionTitle(region)}`),
+    },
     {
         id: 'towns',
         title: 'TOWNS & SETTLEMENTS',
@@ -26,6 +34,11 @@ export const WARP_DESTINATION_CATEGORIES: WarpDestinationCategory[] = [
             .map((dungeon) => dungeon.name)),
     },
     {
+        id: 'towers',
+        title: 'TOWERS & TRIAL FLOORS',
+        destinations: Array.from({ length: TOWER_FLOORS }, (_, index) => `Tower of Trials ${index + 1}F`),
+    },
+    {
         id: 'special',
         title: 'SPECIAL LOCATIONS',
         destinations: [
@@ -36,7 +49,6 @@ export const WARP_DESTINATION_CATEGORIES: WarpDestinationCategory[] = [
             'Goblin Warren',
             'Kolvane Oasis',
             'The Gatehall',
-            'Tower of Trials 1F',
         ],
     },
 ];
