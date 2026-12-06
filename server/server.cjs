@@ -312,7 +312,7 @@ const server = http.createServer(async (req, res) => {
         });
       if (candidates.length) {
         const world = candidates[0];
-        return json(res, 200, { status: 'available', selected: world, reason: world.realmId === preferredRealmId ? 'preferred-realm-available' : 'overflow-realm-or-world', alternativesChecked: realms.length * db.realmSettings.worldCount });
+        return json(res, 200, { status: 'available', selected: { ...world, endpoint: REGION_ENDPOINTS[world.regionId] || null }, reason: world.realmId === preferredRealmId ? 'preferred-realm-available' : 'overflow-realm-or-world', alternativesChecked: realms.length * db.realmSettings.worldCount });
       }
       if (realms.length < MAX_REALMS) {
         const nextNumber = db.customRealms.length + 1;
