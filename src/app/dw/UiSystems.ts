@@ -21,7 +21,7 @@ import { AdventureLog, getSaveSlots, loadAdventureLog, saveAdventureLog } from '
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { keyCodeFromCode } from './aelmoor/keybinds';
 import { controllers } from './input/Controllers';
-import { PAD_LAYOUT, RIGHT_STICK, buttonName } from './input/controllerMaps';
+import { PAD_ACTIONS, PAD_LAYOUT, REMAPPABLE_BUTTONS, RIGHT_STICK, buttonName, padAction, swapConfirmCancel } from './input/controllerMaps';
 import {
     AURAS, BIOME_COLORS, BLOCKED_COLOR, CORE_CONTROLS, CORE_KEYCODE, CUTSCENES, CoreControl, Cutscene, DIALOGUES, HERO_LOOKS, LANGUAGES, LOOT_FILTERS,
     LORE, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
@@ -55,6 +55,9 @@ export interface UiState {
 
 /** Overworld tiles shown across the minimap at each zoom level. */
 export const MINIMAP_SPANS = [ 24, 40, 72 ];
+
+/** Panel and HUD text sizes. */
+export const OVERLAY_SCALES = [ 1, 1.25, 1.5 ];
 
 export type HudSection = 'effects' | 'abilities' | 'party' | 'quest' | 'tooltips';
 export const HUD_SECTIONS: HudSection[] = [ 'effects', 'abilities', 'party', 'quest', 'tooltips' ];
@@ -90,6 +93,10 @@ interface DeviceSettings {
     gamepad: boolean;
     colorMode: ColorMode;
     displaySize: DisplaySize;
+    /** No screen shake, flashing or sliding bars. */
+    reduceMotion?: boolean;
+    /** Size of the text in panels, the modern HUD and the chat box (1, 1.25 or 1.5). */
+    overlayScale?: number;
 }
 
 export class UiSystems {
@@ -302,6 +309,39 @@ export class UiSystems {
         }
         canvas.style.filter = canvasFilterCss(this.device.colorMode, this.photo ? PHOTO_FILTERS[this.photoFilter].css : '');
         canvas.style.width = displayWidthCss(this.device.displaySize);
+        if (typeof document !== 'undefined') {
+            // panels, the modern HUD and the chat box read these
+            document.documentElement.style.setProperty('--aelmoor-ui-zoom', String(this.overlayScale));
+            document.documentElement.classList.toggle('aelmoor-reduce-motion', this.reduceMotion);
+            if (!document.getElementById('aelmoor-a11y-style')) {
+                const style = document.createElement('style');
+                style.id = 'aelmoor-a11y-style';
+                style.textContent = '.aelmoor-reduce-motion *{transition:none!important;animation:none!important;}';
+                document.head.appendChild(style);
+            }
+        }
+    }
+
+    /** No screen shake, flashing or sliding bars (accessibility). */
+    get reduceMotion(): boolean {
+        return !!this.device.reduceMotion;
+    }
+
+    /** Text size of the HTML panels, modern HUD and chat box. */
+    get overlayScale(): number {
+        return OVERLAY_SCALES.includes(this.device.overlayScale ?? 1) ? this.device.overlayScale ?? 1 : 1;
+    }
+
+    setReduceMotion(on: boolean) {
+        this.device.reduceMotion = on;
+        this.saveDevice();
+        this.applyDisplay();
+    }
+
+    setOverlayScale(scale: number) {
+        this.device.overlayScale = OVERLAY_SCALES.includes(scale) ? scale : 1;
+        this.saveDevice();
+        this.applyDisplay();
     }
 
     get colorMode(): ColorMode {
@@ -808,6 +848,16 @@ export class UiSystems {
                         return info(undefined, m.help);
                     })),
                 })),
+                item(`MENU TEXT SIZE: ${Math.round(this.overlayScale * 100)}%`, () => {
+                    const next = OVERLAY_SCALES[(OVERLAY_SCALES.indexOf(this.overlayScale) + 1) % OVERLAY_SCALES.length];
+                    this.setOverlayScale(next);
+                    return info(undefined, `Panels, the modern HUD and the chat box are now ${Math.round(next * 100)}% size.`,
+                        'For bigger game text, use SCREEN SIZE.');
+                }),
+                item(`REDUCE MOTION: ${this.reduceMotion ? 'ON' : 'OFF'}`, () => {
+                    this.setReduceMotion(!this.reduceMotion);
+                    return info(undefined, this.reduceMotion ? 'No screen shake, flashing foes or sliding bars.' : 'Motion effects back on.');
+                }),
                 item(`SCREEN SIZE: ${DISPLAY_SIZES.find((d) => d.id === this.device.displaySize)?.name ?? 'NORMAL'}`, () => () => ({
                     title: 'SCREEN SIZE',
                     items: DISPLAY_SIZES.map((d) => item(`${d.id === this.device.displaySize ? '*' : ' '}${d.name}`, () => {
@@ -839,6 +889,35 @@ export class UiSystems {
         };
     }
 
+    /** Reassign pad buttons: each choice cycles the button to the next action. */
+    padRemapMenu(): MenuNodeFactory {
+        return () => {
+            const family = controllers.connectedPad?.family === 'xbox' ? 'xbox' : 'playstation';
+            const remap = controllers.current.padRemap ?? {};
+            return {
+                title: 'PAD BUTTONS',
+                items: [
+                    ...PAD_LAYOUT.filter((b) => REMAPPABLE_BUTTONS.includes(b.index)).map((b) => {
+                        const action = padAction(b, remap);
+                        return item(`${pad(buttonName(b, family), 9)} ${action.toUpperCase()}`, () => {
+                            const next = PAD_ACTIONS[(PAD_ACTIONS.indexOf(action) + 1) % PAD_ACTIONS.length];
+                            controllers.set('padRemap', { ...remap, [b.index]: next === b.action ? undefined : next });
+                            return undefined;
+                        }, remap[b.index] ? 'blue' : undefined);
+                    }),
+                    item('SWAP CONFIRM / CANCEL', () => {
+                        controllers.set('padRemap', swapConfirmCancel(remap));
+                        return info(undefined, `${buttonName(PAD_LAYOUT[0], family)} and ${buttonName(PAD_LAYOUT[1], family)} swapped.`);
+                    }),
+                    item('RESET PAD BUTTONS', () => {
+                        controllers.set('padRemap', {});
+                        return info(undefined, 'Pad buttons back to the default layout.');
+                    }),
+                ],
+            };
+        };
+    }
+
     controlsMenu(): MenuNodeFactory {
         return () => ({
             title: 'CONTROLS',
@@ -860,6 +939,7 @@ export class UiSystems {
                     return info(undefined, `Gamepad ${this.device.gamepad ? 'on' : 'off'}.`,
                         pad ? `Connected: ${pad.dualSense ? 'PS5 DualSense' : pad.id.split('(')[0].trim()}` : 'No controller connected: press a button on it.');
                 }),
+                item('PAD BUTTONS (REMAP)', () => this.padRemapMenu()),
                 item('PS5 CONTROLLER LAYOUT', () => {
                     const family = controllers.connectedPad?.family === 'xbox' ? 'xbox' : 'playstation';
                     return info('PS5 CONTROLLER',

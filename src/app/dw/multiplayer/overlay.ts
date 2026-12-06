@@ -31,7 +31,7 @@ export const openPanel = (opts: PanelOptions): void => {
     const box = document.createElement('div');
     box.setAttribute('role', 'dialog');
     box.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;width:min(92vw,520px);'
-        + 'background:#000;color:#fff;border:3px solid #fff;border-radius:6px;padding:14px;font:14px monospace;box-shadow:0 0 0 3px #000;';
+        + 'background:#000;color:#fff;border:3px solid #fff;border-radius:6px;padding:14px;font:14px monospace;box-shadow:0 0 0 3px #000;zoom:var(--aelmoor-ui-zoom,1);';
     const h = document.createElement('div');
     h.textContent = opts.title;
     h.style.cssText = 'font-weight:bold;margin-bottom:8px;letter-spacing:1px;';

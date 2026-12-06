@@ -110,8 +110,30 @@ export interface PadButtonState {
     value?: number;
 }
 
+/** Player's own button assignments: pad button index to action. */
+export type PadRemap = Partial<Record<number, ControlAction>>;
+
+/** Buttons the player may reassign (face buttons, shoulders, sticks, CREATE/OPTIONS). */
+export const REMAPPABLE_BUTTONS = [ 0, 1, 2, 3, 4, 5, 8, 9, 10, 11 ];
+
+/** Actions a pad button can be given. */
+export const PAD_ACTIONS: ControlAction[] = [ 'confirm', 'cancel', 'talk', 'start', 'items', 'spells', 'equip', 'status', 'map', 'hub', 'codex', 'minimap' ];
+
+/** The action a button does, with the player's remap applied. */
+export const padAction = (def: PadButtonDef, remap?: PadRemap): ControlAction => remap?.[def.index] ?? def.action;
+
+/** Swaps CONFIRM and CANCEL (the Nintendo-style layout), keeping other remaps. */
+export const swapConfirmCancel = (remap: PadRemap): PadRemap => {
+    const out = { ...remap };
+    const confirm = padAction(PAD_LAYOUT[0], remap);
+    const cancel = padAction(PAD_LAYOUT[1], remap);
+    out[0] = cancel;
+    out[1] = confirm;
+    return out;
+};
+
 /** Every game key code a pad is holding right now. */
-export const padKeyCodes = (buttons: readonly (PadButtonState | undefined)[], axes: readonly number[], bindings: Bindings): Set<number> => {
+export const padKeyCodes = (buttons: readonly (PadButtonState | undefined)[], axes: readonly number[], bindings: Bindings, remap?: PadRemap): Set<number> => {
     const out = new Set<number>();
     const held = (index: number): boolean => {
         const b = buttons[index];
@@ -139,7 +161,7 @@ export const padKeyCodes = (buttons: readonly (PadButtonState | undefined)[], ax
             out.add(49 + def.index + (rightSkillLayer ? 4 : 0));
             continue;
         }
-        out.add(keyCodeFor(def.action, bindings));
+        out.add(keyCodeFor(padAction(def, remap), bindings));
     }
     const move = stickToDirection(axes[0] ?? 0, axes[1] ?? 0);
     if (move) {

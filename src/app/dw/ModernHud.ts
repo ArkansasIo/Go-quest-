@@ -78,6 +78,7 @@ const bar = (label: string, color: string): { row: HTMLDivElement; fill: HTMLDiv
     row.style.cssText = 'position:relative;height:14px;background:#222;border:1px solid #555;margin:3px 0;';
     const fill = document.createElement('div');
     fill.style.cssText = `height:100%;width:0;background:${color};transition:width .3s;`;
+    fill.className = 'aelmoor-bar-fill';
     const text = document.createElement('span');
     text.style.cssText = 'position:absolute;inset:0;font:10px/14px monospace;color:#fff;text-align:center;text-shadow:0 1px 1px #000;';
     text.textContent = label;
@@ -126,7 +127,7 @@ export class ModernHud {
         const root = document.createElement('div');
         root.setAttribute('aria-label', 'Hero status');
         root.style.cssText = 'position:fixed;width:200px;padding:8px;background:rgba(12,10,8,0.9);border:2px solid #8c6a2c;border-radius:6px;' +
-            'color:#eee;font:12px/1.3 monospace;z-index:800;pointer-events:none;';
+            'color:#eee;font:12px/1.3 monospace;z-index:800;pointer-events:none;zoom:var(--aelmoor-ui-zoom,1);';
         const head = document.createElement('div');
         head.style.cssText = 'font-weight:bold;color:#ffd860;';
         const hp = bar('HP', '#c0392b');
