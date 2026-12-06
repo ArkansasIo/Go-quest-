@@ -87,7 +87,7 @@ export class ExtMenus {
     /** Guild, housing, mail, factions, world events and the journal. */
     readonly communityMenus: CommunityMenus;
 
-    constructor(private readonly game: DwGame, private readonly openCharacterSheet?: () => void) {
+    constructor(private readonly game: DwGame, private readonly openCharacterSheet?: () => void, private readonly openWardrobe?: () => void) {
         this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
         this.questMenus = new QuestMenus(game);
         this.tradeMenus = new TradeMenus(game);
@@ -435,7 +435,13 @@ export class ExtMenus {
                 item('STATS & GEAR POWER', () => this.game.gearMastery.root()),
                 item('TALENTS', () => this.game.heroSystems.talentsRoot()),
                 item('PETS', () => this.game.heroSystems.petsRoot()),
-                item('WARDROBE & DYES', () => this.game.heroSystems.wardrobeRoot()),
+                item('WARDROBE & DYES', () => {
+                    if (this.openWardrobe) {
+                        this.openWardrobe();
+                        return 'close';
+                    }
+                    return this.game.heroSystems.wardrobeRoot();
+                }),
                 item('GEAR LOADOUTS', () => this.game.heroSystems.loadoutsRoot()),
                 item(`COMBAT: ${this.game.story.combat?.mode === 'realtime' ? 'REAL-TIME' : 'TURN'}`, () => this.questMenus.rulesMenu()),
                 item('D20 ABILITY SCORES', () => this.attributesInfo()),
