@@ -25,6 +25,7 @@ import { Door } from './Door';
 import { Party } from './Party';
 import { MapChangeState } from './MapChangeState';
 import { RoamingState } from './RoamingState';
+import { GearMastery } from './GearMastery';
 import { DwMap } from './DwMap';
 import { BattleState } from './BattleState';
 import { BattleTransitionState } from './BattleTransitionState';
@@ -169,6 +170,8 @@ export class DwGame extends Game {
     /** Talents, pets, wardrobe, loadouts, daily rewards and leaderboards. */
     readonly heroSystems: HeroSystems;
     readonly combatPlus: CombatPlus;
+    /** Stat sheet, slot enhancement +0-100 and legendary gear powers. */
+    readonly gearMastery: GearMastery;
     readonly endgame: Endgame;
     readonly social: Social;
     readonly ui: UiSystems;
@@ -217,6 +220,7 @@ export class DwGame extends Game {
         this.heroSystems = new HeroSystems(this);
         this.multiplayer = new Multiplayer(this);
         this.combatPlus = new CombatPlus(this);
+        this.gearMastery = new GearMastery(this);
         this.endgame = new Endgame(this);
         this.social = new Social(this);
         this.ui = new UiSystems(this);
@@ -256,8 +260,17 @@ export class DwGame extends Game {
      * Returns every passive modifier from the extended systems for the hero.
      */
     getExtMods(): StatMods {
-        return addMods(this.ext.derivedMods(this.hero), this.gearMods(), armorClassMods(this.bodyArmorClass()), this.progressionMods(), this.workshop.mods());
+        return this.ext.derivedMods(this.hero);
     }
+
+    /**
+     * Gear, armour class, weapon mastery and the forge.
+     * Part of the hero's derived stats (so gear HP and STAMINA raise max HP too).
+     */
+    private gearAndProgressMods(): StatMods {
+        return addMods(this.gearMods(), armorClassMods(this.bodyArmorClass()), this.progressionMods(), this.workshop.mods());
+    }
+
 
     // ------------------------------------------------------------------------------ living world
 
@@ -1424,7 +1437,8 @@ export class DwGame extends Game {
     /** Passive modifiers from the systems that live outside Extended. */
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
-        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms), of(this.worldItems), of(this.gearProgress), of(this.guildOps));
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms), of(this.worldItems), of(this.gearProgress), of(this.guildOps), of(this.gearMastery),
+            this.gearAndProgressMods());
     }
 
     saveAdventureLog() {

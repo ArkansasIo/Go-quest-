@@ -80,6 +80,22 @@ export const TEMPERS: AffixDef[] = [
     { id: 'mending', name: 'MENDING', category: 'jewelry', stat: 'heal', base: 4 },
     { id: 'keenness', name: 'KEENNESS', category: 'jewelry', stat: 'crit', base: 1 },
     { id: 'vitality', name: 'VITALITY', category: 'jewelry', stat: 'hp', base: 10, flat: true },
+    // the stat overhaul (docs/STATS_AND_EFFECTS.md)
+    { id: 'overwhelm', name: 'OVERWHELM', category: 'weapon', stat: 'overpowerDmg', base: 6 },
+    { id: 'exploit', name: 'EXPLOIT', category: 'weapon', stat: 'vulnDmg', base: 5 },
+    { id: 'culling', name: 'CULLING', category: 'weapon', stat: 'injuredDmg', base: 5 },
+    { id: 'piercing', name: 'PIERCING', category: 'weapon', stat: 'armorPen', base: 3 },
+    { id: 'fortunes', name: "FORTUNE'S EDGE", category: 'weapon', stat: 'luckyHit', base: 1 },
+    { id: 'tyrantbane', name: 'TYRANTBANE', category: 'weapon', stat: 'bossDmg', base: 4 },
+    { id: 'stalwart', name: 'STALWART', category: 'armor', stat: 'drClose', base: 1 },
+    { id: 'spellward', name: 'SPELLWARD', category: 'armor', stat: 'drDistant', base: 1 },
+    { id: 'fortress', name: 'FORTRESS', category: 'armor', stat: 'fortify', base: 4 },
+    { id: 'tenacious', name: 'TENACIOUS', category: 'armor', stat: 'tenacity', base: 2 },
+    { id: 'parrying', name: 'PARRYING', category: 'armor', stat: 'parry', base: 1 },
+    { id: 'mastery', name: 'MASTERY', category: 'jewelry', stat: 'mastery', base: 1 },
+    { id: 'versatile', name: 'VERSATILE', category: 'jewelry', stat: 'versatility', base: 1 },
+    { id: 'quickening', name: 'QUICKENING', category: 'jewelry', stat: 'cdr', base: 1 },
+    { id: 'wellspring', name: 'WELLSPRING', category: 'jewelry', stat: 'resourceGen', base: 4 },
 ];
 
 /** Enchantments (enchanting profession), by gear category. */
@@ -94,6 +110,23 @@ export const ENCHANTS: AffixDef[] = [
     { id: 'e_luck', name: 'LUCK', category: 'jewelry', stat: 'mf', base: 5 },
     { id: 'e_wisdom', name: 'WISDOM', category: 'jewelry', stat: 'xp', base: 2 },
     { id: 'e_wealth', name: 'WEALTH', category: 'jewelry', stat: 'gf', base: 5 },
+    // attributes, resistances and the new offence stats
+    { id: 'e_strength', name: 'STRENGTH', category: 'weapon', stat: 'str', base: 4, flat: true },
+    { id: 'e_agility', name: 'AGILITY', category: 'weapon', stat: 'agi', base: 4, flat: true },
+    { id: 'e_intellect', name: 'INTELLECT', category: 'weapon', stat: 'int', base: 4, flat: true },
+    { id: 'e_overpower', name: 'OVERPOWER', category: 'weapon', stat: 'overpower', base: 1 },
+    { id: 'e_venom', name: 'VENOM', category: 'weapon', stat: 'poison', base: 3 },
+    { id: 'e_stamina', name: 'STAMINA', category: 'armor', stat: 'sta', base: 4, flat: true },
+    { id: 'e_willpower', name: 'WILLPOWER', category: 'armor', stat: 'wil', base: 4, flat: true },
+    { id: 'e_fireward', name: 'FIREWARD', category: 'armor', stat: 'resFire', base: 3 },
+    { id: 'e_frostward', name: 'FROSTWARD', category: 'armor', stat: 'resCold', base: 3 },
+    { id: 'e_stormward', name: 'STORMWARD', category: 'armor', stat: 'resShock', base: 3 },
+    { id: 'e_shadowward', name: 'SHADOWWARD', category: 'armor', stat: 'resShadow', base: 3 },
+    { id: 'e_lightward', name: 'LIGHTWARD', category: 'armor', stat: 'resHoly', base: 3 },
+    { id: 'e_antidote', name: 'ANTIDOTE', category: 'armor', stat: 'resPoison', base: 3 },
+    { id: 'e_faith', name: 'FAITH', category: 'jewelry', stat: 'fai', base: 4, flat: true },
+    { id: 'e_spellpower', name: 'SPELL POWER', category: 'jewelry', stat: 'spellPower', base: 3 },
+    { id: 'e_regen', name: 'REGENERATION', category: 'jewelry', stat: 'regen', base: 1 },
 ];
 
 export const getAffix = (id: string): AffixDef | undefined => TEMPERS.find((t) => t.id === id) ?? ENCHANTS.find((e) => e.id === id);
