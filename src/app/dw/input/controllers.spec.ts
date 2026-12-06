@@ -168,6 +168,7 @@ describe('controller settings and gamepad polling', () => {
         pad.buttons = buttons(1);
         c.pollPad();
         expect(playEffect).toHaveBeenCalledTimes(1);
+        expect(heldKeys()).toContain(KEY('X')); // vibration OFF must not disable gamepad input
     });
 
     it('presses and releases keys as the PS5 pad changes', () => {
