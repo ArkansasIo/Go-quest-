@@ -82,7 +82,7 @@ export function gearPixels(look: WornLook, facing: Facing, step: number): { x: n
     const hands = HANDS[facing];
 
     // Cloak is drawn behind the hero body so its silhouette remains readable.
-    if (look.armorTier !== undefined && behind) {
+    if (look.armorTier !== undefined) {
         const cloak = look.slotColors?.cloak;
         if (cloak) {
             for (let y = 7; y <= 13; y++) {
@@ -95,7 +95,7 @@ export function gearPixels(look: WornLook, facing: Facing, step: number): { x: n
     }
 
     // Armour: chest, shoulders, helm, gloves, legs and belt each accept their own dye.
-    if (look.armorTier !== undefined && !behind) {
+    if (look.armorTier !== undefined) {
         const metal = metalForTier(look.armorTier);
         const trim = RARITY_TINT[clampRarity(look.armorRarity ?? 2) - 1];
         const plate = look.slotColors?.armor ?? look.plateColor ?? rgb(metal);
