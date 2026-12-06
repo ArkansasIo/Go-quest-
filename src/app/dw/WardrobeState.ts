@@ -80,7 +80,12 @@ export class WardrobeState extends BaseState {
             case 'gauntletsDye':
             case 'greavesDye':
             case 'cloakDye':
-            case 'beltDye': return this.armorDyeIndex;
+            case 'beltDye': {
+                const slot = SLOT_DYE_ROWS[row];
+                const id = slot ? this.game.heroSystems.wardrobe.slotDyes?.[slot] : undefined;
+                const savedIndex = id ? DYES.findIndex((d) => d.id === id) : -1;
+                return savedIndex >= 0 ? savedIndex : this.armorDyeIndex;
+            }
             case 'weaponDye': return this.weaponDyeIndex;
             case 'weaponLook': return this.weaponLookIndex;
             case 'shield': return this.shieldIndex;
