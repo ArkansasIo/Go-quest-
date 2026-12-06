@@ -19,7 +19,8 @@ import { closePanel, openPanel } from './multiplayer/overlay';
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
 
-export const MAX_PEERS = 3;
+/** Seven remote adventurers plus the local hero make an eight-player room. */
+export const MAX_PEERS = 7;
 const POS_INTERVAL_MS = 150;
 const HELLO_INTERVAL_MS = 5000;
 
@@ -36,7 +37,11 @@ interface Peer {
     emote?: { text: string; until: number };
     partied: boolean;
     invitedUs: boolean;
+    /** We invited them to our party (only then does their accept add them). */
+    invitedThem?: boolean;
     duelFrom: boolean;
+    /** We challenged them to a duel, or attacked them in war mode, and await their answer. */
+    duelSent?: boolean;
     lastSeen: number;
 }
 
@@ -76,12 +81,58 @@ export class Multiplayer {
         this.log(line);
     }
 
-    /** Starts a duel with a peer (war-mode attacks). */
+    /**
+     * Attacks a peer in war mode. Their game checks the PvP rules with its own state and answers
+     * accept (the fight starts) or decline (with the reason).
+     */
     attackPeer(id: string) {
         const p = this.peers.get(id);
         if (p) {
-            this.send({ t: 'duel', op: 'accept' }, p);
-            this.startDuel(p);
+            p.duelSent = true;
+            this.send({ t: 'duel', op: 'attack' }, p);
+            this.log(`Thou attackest ${p.profile.name}!`);
+        }
+    }
+
+    /** Where a peer is and whether they are in our party (PvP rules, inspect privacy). */
+    peerInfo(id: string): { map?: string; partied: boolean } | undefined {
+        const p = this.peers.get(id);
+        return p ? { map: p.map, partied: p.partied } : undefined;
+    }
+
+    /** Invites a peer to our party. */
+    invitePeer(id: string) {
+        const p = this.peers.get(id);
+        if (p) {
+            p.invitedThem = true;
+            this.send({ t: 'party', op: 'invite' }, p);
+        }
+    }
+
+    /** Accepts a peer's party invitation. Returns whether there was one. */
+    acceptInvite(id: string): boolean {
+        const p = this.peers.get(id);
+        if (!p?.invitedUs) {
+            return false;
+        }
+        p.invitedUs = false;
+        this.send({ t: 'party', op: 'accept' }, p);
+        this.joinParty(p);
+        return true;
+    }
+
+    declineInvite(id: string) {
+        const p = this.peers.get(id);
+        if (p) {
+            p.invitedUs = false;
+        }
+    }
+
+    /** Asks a peer for their worn gear; the answer opens an inspect window. */
+    inspectPeer(id: string) {
+        const p = this.peers.get(id);
+        if (p) {
+            this.send({ t: 'inspect', op: 'request' }, p);
         }
     }
 
@@ -220,10 +271,17 @@ export class Multiplayer {
             case 'party':
                 if (msg.op === 'invite') {
                     peer.invitedUs = true;
+                    if (typeof this.game.social === 'object' && this.game.social.onPartyInvite(peer.profile)) {
+                        break; // a ready group's leader: accepted automatically
+                    }
                     this.game.setStatusMessage(`${name} invites thee to party!`.substring(0, 33));
-                    this.log(`${name} invites thee to a party (MULTIPLAYER > PLAYERS).`);
+                    this.log(`${name} invites thee to a party (SOCIAL > GROUP FINDER > INVITES).`);
                 } else if (msg.op === 'accept') {
-                    this.joinParty(peer);
+                    // only someone we invited: a stray accept cannot push a player into our party
+                    if (peer.invitedThem) {
+                        peer.invitedThem = false;
+                        this.joinParty(peer);
+                    }
                 } else {
                     peer.partied = false;
                     this.removeFromParty(peer.profile.id);
@@ -242,11 +300,35 @@ export class Multiplayer {
                     this.game.setStatusMessage(`${name} challenges thee!`.substring(0, 33));
                     this.log(`${name} challenges thee to a duel (MULTIPLAYER > PLAYERS).`);
                 } else if (msg.op === 'accept') {
-                    this.startDuel(peer);
+                    // only a fight we asked for: a stray accept cannot force a duel on us
+                    if (peer.duelSent) {
+                        peer.duelSent = false;
+                        this.startDuel(peer);
+                    }
+                } else if (msg.op === 'attack') {
+                    const verdict = typeof this.game.social === 'object' ? this.game.social.checkIncomingAttack(peer.profile) : { ok: false, reason: 'No war mode here.' };
+                    if (verdict.ok) {
+                        this.log(`${name} attacks thee!`);
+                        this.game.setStatusMessage(`${name} attacks thee!`.substring(0, 33));
+                        this.send({ t: 'duel', op: 'accept' }, peer);
+                        this.startDuel(peer);
+                    } else {
+                        this.send({ t: 'duel', op: 'decline', reason: verdict.reason }, peer);
+                    }
                 } else if (msg.op === 'decline') {
-                    this.log(`${name} declines the duel.`);
+                    peer.duelSent = false;
+                    this.log(msg.reason ? `${name} cannot be attacked: ${msg.reason}` : `${name} declines the duel.`);
                 } else if (msg.op === 'result') {
                     this.log(`${name} ${msg.won ? 'won' : 'lost'} their side of the duel.`);
+                }
+                break;
+            case 'inspect':
+                if (msg.op === 'request') {
+                    if (typeof this.game.social === 'object') {
+                        this.send(this.game.social.inspectReply(peer.partied), peer);
+                    }
+                } else if (typeof this.game.social === 'object') {
+                    this.game.social.showInspect(peer.profile, msg.hidden, msg.pieces);
                 }
                 break;
             case 'whisper':
@@ -279,7 +361,8 @@ export class Multiplayer {
             return;
         }
         if (party.length >= OPEN_WORLD_MAX - 1) {
-            party.splice(party.findIndex((m) => !m.id.startsWith('peer:')), 1);
+            this.log('Thy party is full. Leave a place open before inviting another adventurer.');
+            return;
         }
         peer.partied = true;
         party.push(this.memberFor(peer));
@@ -551,10 +634,12 @@ export class Multiplayer {
                     this.send({ t: 'party', op: 'leave' }, p);
                     return info(undefined, 'Thou leavest the party.');
                 }) : item('INVITE TO PARTY', () => {
+                    p.invitedThem = true;
                     this.send({ t: 'party', op: 'invite' }, p);
                     return info(undefined, `Invite sent to ${p.profile.name}.`);
                 }),
                 ...p.duelFrom ? [ item('ACCEPT DUEL', () => {
+                    p.duelFrom = false;
                     this.send({ t: 'duel', op: 'accept' }, p);
                     this.startDuel(p);
                     return 'close';
@@ -563,6 +648,7 @@ export class Multiplayer {
                     this.send({ t: 'duel', op: 'decline' }, p);
                     return info(undefined, 'Duel declined.');
                 }) ] : [ item('CHALLENGE TO DUEL', () => {
+                    p.duelSent = true;
                     this.send({ t: 'duel', op: 'challenge' }, p);
                     return info(undefined, `Challenge sent. When ${p.profile.name} accepts, the duel begins.`);
                 }) ],

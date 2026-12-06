@@ -15,7 +15,8 @@ other. Open the ADVENTURER menu (ENTER) and choose **MULTIPLAYER**.
 - **LOCAL ROOM (TABS):** every tab of this browser that opens the same room name joins
   together. Use it for trying multiplayer on one machine. In a local room, messages meant for
   one player reach every tab in the room.
-- **Group size:** up to 3 other players at a time, so a group of 4.
+- **Group size:** up to 7 direct peers per browser, allowing a host and seven guests (8 players total). Each guest must connect to the host with their own invite/reply exchange. The current peer-to-peer topology does not automatically relay guest-to-guest movement or chat; each browser only sees peers to which it has a direct link.
+- **Eight-player parties:** the open-world party supports the hero plus seven members. Directly connected players can be added to the party and fight as real-stat companions; the existing world and save remain local to each player.
 - **Your own world:** each player keeps their own world and save. Only the messages below
   travel between you, and everything received is checked and cleaned first.
 

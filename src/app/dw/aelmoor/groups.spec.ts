@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seededRng } from '../systems/rng';
 import {
-    GROUP_FORMATS, GroupMember, SIZES_FOR, findGroup, foeStrikesGroup, generateMember, groupHpScale, groupRound, groupWiped, heroAggroShare,
+    GROUP_FORMATS, GroupMember, OPEN_WORLD_MAX, SIZES_FOR, findGroup, foeStrikesGroup, generateMember, groupHpScale, groupRound, groupWiped, heroAggroShare,
     lootRoll, openRoles, partyXpBonus, readyCheck, reviveGroup,
 } from './groups';
 
@@ -92,6 +92,8 @@ describe('groups', () => {
         const weak = { ...member('dps'), itemLevel: 10 };
         expect(readyCheck([ member('tank'), weak ], 100).notReady).toEqual([ 'DPS' ]);
         expect(partyXpBonus(1)).toBeCloseTo(0.1);
-        expect(partyXpBonus(10)).toBeCloseTo(0.3);
+        expect(OPEN_WORLD_MAX).toEqual(8);
+        expect(partyXpBonus(7)).toBeCloseTo(0.7);
+        expect(partyXpBonus(10)).toBeCloseTo(0.7);
     });
 });

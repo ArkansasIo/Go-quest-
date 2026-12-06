@@ -25,6 +25,7 @@ import { Door } from './Door';
 import { Party } from './Party';
 import { MapChangeState } from './MapChangeState';
 import { RoamingState } from './RoamingState';
+import { GearMastery } from './GearMastery';
 import { DwMap } from './DwMap';
 import { BattleState } from './BattleState';
 import { BattleTransitionState } from './BattleTransitionState';
@@ -174,6 +175,8 @@ export class DwGame extends Game {
     /** Talents, pets, wardrobe, loadouts, daily rewards and leaderboards. */
     readonly heroSystems: HeroSystems;
     readonly combatPlus: CombatPlus;
+    /** Stat sheet, slot enhancement +0-100 and legendary gear powers. */
+    readonly gearMastery: GearMastery;
     readonly endgame: Endgame;
     readonly social: Social;
     readonly ui: UiSystems;
@@ -194,6 +197,8 @@ export class DwGame extends Game {
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
     private glowSteps = 0;
+    /** Steps after a resurrection during which no random monster attacks (so a weak hero is not killed again at once). */
+    private graceSteps = 0;
     private afterTalk?: () => void;
     private readonly generated = new Map<string, GeneratedMap>();
     private readonly extraTalks = new Map<string, Record<string, NpcTextGenerator>>();
@@ -227,6 +232,7 @@ export class DwGame extends Game {
         this.heroSystems = new HeroSystems(this);
         this.multiplayer = new Multiplayer(this);
         this.combatPlus = new CombatPlus(this);
+        this.gearMastery = new GearMastery(this);
         this.endgame = new Endgame(this);
         this.social = new Social(this);
         this.ui = new UiSystems(this);
@@ -271,8 +277,17 @@ export class DwGame extends Game {
      * Returns every passive modifier from the extended systems for the hero.
      */
     getExtMods(): StatMods {
-        return addMods(this.ext.derivedMods(this.hero), this.gearMods(), armorClassMods(this.bodyArmorClass()), this.progressionMods(), this.workshop.mods());
+        return this.ext.derivedMods(this.hero);
     }
+
+    /**
+     * Gear, armour class, weapon mastery and the forge.
+     * Part of the hero's derived stats (so gear HP and STAMINA raise max HP too).
+     */
+    private gearAndProgressMods(): StatMods {
+        return addMods(this.gearMods(), armorClassMods(this.bodyArmorClass()), this.progressionMods(), this.workshop.mods());
+    }
+
 
     // ------------------------------------------------------------------------------ living world
 
@@ -359,7 +374,7 @@ export class DwGame extends Game {
 
     /** Starts a local zone activity after validating its party-size requirement. */
     startZoneInstance(activityId: string, playerCount: number, now = Date.now()): ZoneInstanceRun {
-        const run = startZoneActivity(activityId, playerCount, now);
+        const run = startZoneActivity(activityId, playerCount, now, this.zoneInstanceRun);
         this.zoneInstanceRun = run;
         return run;
     }
@@ -702,6 +717,23 @@ export class DwGame extends Game {
 
     getGlowSteps(): number {
         return this.glowSteps;
+    }
+
+    /** Steps left in which a resurrected hero is safe from random monsters. */
+    getGraceSteps(): number {
+        return this.graceSteps;
+    }
+
+    /** Uses up one step of resurrection grace. Returns whether a random encounter must be skipped. */
+    consumeGraceStep(): boolean {
+        if (this.graceSteps <= 0) {
+            return false;
+        }
+        this.graceSteps--;
+        if (this.graceSteps === 0) {
+            this.setStatusMessage('The spirit\'s protection fades.');
+        }
+        return true;
     }
 
     getEncounterRate(): number {
@@ -1356,8 +1388,43 @@ export class DwGame extends Game {
             this.hero.direction = dir ?? Direction.SOUTH;
             this.inputManager.clearKeyStates(); // Prevent keydown from being read in the next screen
         };
-        this.setState(new /*FadeOutInState*/MapChangeState(this.runningState(), this.runningState(), updatePlayer));
+        this.setState(new /*FadeOutInState*/MapChangeState(this.runningState(), this.fieldState(), updatePlayer));
     }
+
+    /**
+     * Brings the hero back to life on a map: no fade, straight back to walking. Falls back to
+     * Brecconary if the map cannot be loaded, so a respawn can never leave the hero stuck.
+     */
+    /** Steps of protection from random monsters after resurrecting. */
+    static readonly RESPAWN_GRACE_STEPS = 24;
+
+    /**
+     * Puts a resurrected hero on a map and goes straight to walking. Tries the requested spot,
+     * then the Brecconary spirit healer; throws only if even Brecconary cannot be entered.
+     */
+    respawnAt(mapName: string, row: number, col: number) {
+        const place = (name: string, r: number, c: number) => {
+            if (!this.ensureMap(name)) {
+                throw new Error(`Map not found: ${name}`);
+            }
+            this.hero.setMapLocation(-1, -1);
+            this.setMap(`${name}.json`);
+            this.hero.setMapLocation(r, c);
+        };
+        try {
+            place(mapName, row, col);
+        } catch (e) {
+            console.error('Respawn failed, returning to Brecconary', e);
+            place(DwGame.SPIRIT_HEALER.map, DwGame.SPIRIT_HEALER.row, DwGame.SPIRIT_HEALER.col);
+        }
+        this.hero.direction = Direction.SOUTH;
+        this.graceSteps = DwGame.RESPAWN_GRACE_STEPS;
+        this.inputManager.clearKeyStates();
+        this.setState(new RoamingState(this));
+    }
+
+    /** Where the spirit healer brings the dead back. */
+    static readonly SPIRIT_HEALER = { map: 'brecconary', row: 7, col: 6 };
 
     private resetMap(map: DwMap) {
         map.npcs.forEach((npc) => {
@@ -1372,6 +1439,9 @@ export class DwGame extends Game {
         this.resetMap(this.map);
         this.recordMapVisit(this.map.name);
         this.refreshMapState(this.map);
+        if (typeof this.social === 'object' && this.story) {
+            this.social.onMapEntered();
+        }
         if (prevMap && prevMap.getProperty('requiresTorch', false) !==
             this.getMap().getProperty('requiresTorch', false)) {
             // You blow your torch out leaving a dungeon, but it stays lit
@@ -1415,7 +1485,8 @@ export class DwGame extends Game {
     /** Passive modifiers from the systems that live outside Extended. */
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
-        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms), of(this.worldItems), of(this.gearProgress), of(this.guildOps), of(this.angling), of(this.reforging));
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms), of(this.worldItems), of(this.gearProgress), of(this.guildOps), of(this.gearMastery),
+            of(this.angling), of(this.reforging), this.gearAndProgressMods());
     }
 
     saveAdventureLog() {
@@ -1904,6 +1975,15 @@ export class DwGame extends Game {
         return this.running;
     }
 
+    /**
+     * The field screen to show once a map has loaded: the current one when the hero is already
+     * walking about, otherwise a fresh one (e.g. when respawning from the death screen, which must
+     * not fade back into itself).
+     */
+    private fieldState(): RoamingState {
+        return this.running instanceof RoamingState ? this.running : new RoamingState(this);
+    }
+
     startEncounter(enemyName: string, options: BattleOptions = {}) {
         this.setState(new BattleTransitionState(this, this.runningState(), new BattleState(this, enemyName, options)));
     }
@@ -1969,7 +2049,7 @@ export class DwGame extends Game {
         // A WANTED foe only turns up where an ordinary monster could; towns and other safe tiles stay safe.
         const wanted = this.randomEncounters && this.heroOnHostileTile() ? this.worldEvents.bountyEncounter(region) : undefined;
         if (wanted && this.getEnemy(wanted.enemy)) {
-            this.setStatusMessage('A WANTED foe appears!');
+            this.setStatusMessage(wanted.message ?? 'A WANTED foe appears!');
             this.startEncounter(wanted.enemy, wanted.options);
             return true;
         }

@@ -122,6 +122,10 @@ export interface StoryState {
     reforging?: import('./reforging').ReforgeState;
     /** Ignore list, emotes used and the friends feed. */
     socialTools?: import('./socialTools').SocialToolsState;
+    /** Slot enhancement +0-100, legendary gear powers and enhancement stones. */
+    gearMastery?: import('../GearMastery').GearMasteryState;
+    /** Vendor purchases today (daily limits, bought gear stock). */
+    vendorLedger?: import('../systems/vendorRules').VendorLedger;
 }
 
 export interface WorkshopState {

@@ -33,6 +33,15 @@ describe('controller maps', () => {
         expect(PAD_LAYOUT.map((b) => b.index)).toEqual(Array.from({ length: 18 }, (v, i) => i));
     });
 
+    it('maps LT/L2 and RT/R2 plus face buttons to skill bar slots 1-8', () => {
+        expect([ ...padKeyCodes(buttons(0, 6), [], bindings) ].sort()).toEqual([ 49 ]);
+        expect([ ...padKeyCodes(buttons(3, 6), [], bindings) ].sort()).toEqual([ 52 ]);
+        expect([ ...padKeyCodes(buttons(0, 7), [], bindings) ].sort()).toEqual([ 53 ]);
+        expect([ ...padKeyCodes(buttons(3, 7), [], bindings) ].sort()).toEqual([ 56 ]);
+        expect([ ...padKeyCodes(buttons(6), [], bindings) ]).toEqual([ KEY('E') ]);
+        expect([ ...padKeyCodes(buttons(7), [], bindings) ]).toEqual([ KEY('C') ]);
+    });
+
     it('reads analog triggers past the threshold', () => {
         const b = buttons();
         b[6] = { pressed: false, value: 0.7 };
@@ -136,13 +145,39 @@ describe('controller settings and gamepad polling', () => {
     });
 
     it('defaults, saves and honours the old gamepad switch', () => {
-        expect(loadControllerSettings()).toEqual({ gamepad: true, touch: 'auto', mouse: true });
+        expect(loadControllerSettings()).toEqual({ gamepad: true, touch: 'auto', mouse: true, rumble: true });
         localStorage.setItem('aelmoor.device', JSON.stringify({ gamepad: false }));
         expect(loadControllerSettings().gamepad).toBe(false);
         const c = new Controllers();
         c.set('touch', 'off');
         c.set('mouse', false);
-        expect(loadControllerSettings()).toMatchObject({ touch: 'off', mouse: false });
+        c.set('rumble', false);
+        expect(loadControllerSettings()).toMatchObject({ touch: 'off', mouse: false, rumble: false });
+    });
+
+    it('vibrates briefly on confirm and cancel only when vibration is enabled', () => {
+        const playEffect = vi.fn(() => Promise.resolve());
+        const pad = {
+            id: 'DualSense Wireless Controller',
+            connected: true,
+            buttons: buttons(),
+            axes: [ 0, 0, 0, 0 ],
+            vibrationActuator: { playEffect },
+        };
+        vi.stubGlobal('navigator', { getGamepads: () => [ pad ] });
+        const c = new Controllers();
+        pad.buttons = buttons(0);
+        c.pollPad();
+        expect(playEffect).toHaveBeenCalledWith('dual-rumble', {
+            duration: 45, strongMagnitude: 0.18, weakMagnitude: 0.18,
+        });
+        c.set('rumble', false);
+        pad.buttons = buttons();
+        c.pollPad();
+        pad.buttons = buttons(1);
+        c.pollPad();
+        expect(playEffect).toHaveBeenCalledTimes(1);
+        expect(heldKeys()).toContain(KEY('X')); // vibration OFF must not disable gamepad input
     });
 
     it('presses and releases keys as the PS5 pad changes', () => {

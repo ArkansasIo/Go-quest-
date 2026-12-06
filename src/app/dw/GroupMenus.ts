@@ -7,6 +7,7 @@ import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { Groups } from './Groups';
 import { getJob } from './systems/jobs';
 import { InstanceDef, InstanceKind, availableInstances, isLockedOut } from './systems/instances';
+import { MAPPED_KINDS, instanceMapName } from './aelmoor/instanceMaps';
 import { GROUP_FORMATS, GroupMember, GroupSize, OPEN_WORLD_MAX, SIZES_FOR, groupHpScale, partyXpBonus } from './aelmoor/groups';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
@@ -162,6 +163,10 @@ export class GroupMenus {
                     return () => ({
                         title: `${f.name} READY`,
                         items: [
+                            ...MAPPED_KINDS.includes(inst.kind) ? [ item('WALK IN', () => {
+                                this.game.loadMapAtEntry(instanceMapName(inst.id));
+                                return 'close';
+                            }, 'yellow') ] : [],
                             item('BEGIN', () => this.startRunFight()),
                             item('READY CHECK', () => info(f.name, ...r.message.split('\n'))),
                             ...group.map((m) => item(memberLabel(m), () => this.memberMenu(m, false))),

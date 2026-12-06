@@ -48,9 +48,15 @@ before(async () => {
   throw new Error('realm server did not start');
 });
 
-after(() => {
-  proc?.kill();
-  fs.rmSync(tmp, { recursive: true, force: true });
+after(async () => {
+  // The server saves its data and logs when it shuts down, so wait for it to exit before
+  // removing the folder; otherwise a late write races the delete (ENOTEMPTY).
+  if (proc && proc.exitCode === null && proc.signalCode === null) {
+    const exited = new Promise((resolve) => proc.once('exit', resolve));
+    proc.kill();
+    await Promise.race([ exited, new Promise((r) => setTimeout(r, 5000)) ]);
+  }
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 test('reports health for this game', async () => {
@@ -114,3 +120,26 @@ test('registers, logs in, and keeps cloud saves per account', async () => {
   assert.equal((await api('POST', '/api/logout', { token })).status, 200);
   assert.equal((await api('GET', '/api/me', { token })).status, 401);
 });
+
+test('serves the season calendar and keeps season claims and rankings per account', async () => {
+  const cal = await api('GET', '/api/season');
+  assert.equal(cal.status, 200);
+  assert.match(cal.json.week.key, /^\d{4}-W\d{2}$/);
+  assert.equal(cal.json.week.objectives.length, 3);
+  const reg = await api('POST', '/api/register', { body: { username: 'season_one', password: 'correct horse' } });
+  const token = reg.json.token;
+  assert.equal((await api('POST', '/api/season/claim', { body: { kind: 'weekly', id: cal.json.week.objectives[0] } })).status, 401);
+  const first = await api('POST', '/api/season/claim', { token, body: { kind: 'weekly', id: cal.json.week.objectives[0] } });
+  assert.equal(first.status, 200);
+  assert.equal(first.json.duplicate, false);
+  const again = await api('POST', '/api/season/claim', { token, body: { kind: 'weekly', id: cal.json.week.objectives[0] } });
+  assert.equal(again.json.duplicate, true);
+  assert.equal((await api('POST', '/api/season/claim', { token, body: { kind: 'weekly', id: 'w_nope' } })).status, 400);
+  assert.equal((await api('PUT', '/api/season/scores', { token, body: { scores: { renown: 321 } } })).status, 200);
+  assert.equal((await api('PUT', '/api/season/scores', { token, body: { scores: { renown: 999 } } })).status, 429);
+  const board = await api('GET', '/api/season/rankings?category=renown', { token });
+  assert.equal(board.json.you.score, 321);
+  assert.equal((await api('POST', '/api/season/privacy', { token, body: { hidden: true } })).json.hidden, true);
+  assert.equal((await api('GET', '/api/season/rankings?category=renown', { token })).json.you, undefined);
+});
+

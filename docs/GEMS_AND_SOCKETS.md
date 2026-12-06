@@ -49,3 +49,16 @@ Each family has nine tiers (`ruby_t1` through `ruby_t9`, etc.). The modifier sca
 ## Tests
 
 Gem fusion is available from the socket forge: three identical gems of tiers 1–8 produce one gem of the next tier. `tests/gems.test.js` covers catalog bounds, socket capacity, immutable insertion/extraction, inventory consumption/refund and modifier aggregation. Run with `npm test`.
+## More sources (jeweler, pity, raid chests, gathering)
+
+- **Jeweler:** GEAR > JEWELER (GEMS & RUNES). Each in-game day it sells four gems and two runes
+  near the tier your level finds, each once a day. You can only buy in towns and the Gatehall.
+  Runes cost more than gems.
+- **Rune pity:** if a boss drops no rune 4 kills in a row, the next kill always drops one (from
+  that boss's rune families). Any rune resets the count.
+- **Weekly raid chest:** your first kill of each raid boss in an ISO week also opens a chest
+  with 2 gems and a rune, one tier above the boss's normal drops.
+- **Gathering:** a lucky gather now finds a gem one tier higher for every 50 profession skill,
+  up to tier 6. Before, it was always tier 1. Mining also has a 2% chance of turning up a rune.
+
+Code: `src/app/dw/systems/socketSources.ts`.

@@ -14,20 +14,21 @@ import { playSfx } from './AudioDirector';
 import { StatMods, SUBSTATS } from './systems/stats';
 import { biomeForTile, getLandmarks, getRegion, getWorldData, landmarkForMap } from './systems/world';
 import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
-import { currentMainQuests, getQuest, QuestDef } from './aelmoor/quests';
+import { currentMainQuests, getQuest, QuestDef , actDone, campaign } from './aelmoor/quests';
 import { sellPrice } from './aelmoor/vendors';
 import { rarityName } from './aelmoor/rarity';
 import { AdventureLog, getSaveSlots, loadAdventureLog, saveAdventureLog } from './AdventureLog';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { keyCodeFromCode } from './aelmoor/keybinds';
 import { controllers } from './input/Controllers';
-import { PAD_LAYOUT, RIGHT_STICK, buttonName } from './input/controllerMaps';
+import { PAD_ACTIONS, PAD_LAYOUT, REMAPPABLE_BUTTONS, RIGHT_STICK, buttonName, padAction, swapConfirmCancel } from './input/controllerMaps';
 import {
     AURAS, BIOME_COLORS, BLOCKED_COLOR, CORE_CONTROLS, CORE_KEYCODE, CUTSCENES, CoreControl, Cutscene, DIALOGUES, HERO_LOOKS, LANGUAGES, LOOT_FILTERS,
     LORE, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
     keyName, loreUnlocked, modsDiff, remapTable, setUiLanguage,
 } from './aelmoor/interfaceKit';
 import { CAMPAIGN_CUTSCENES } from './aelmoor/campaignCutscenes';
+import { CutsceneContext, EXPANSION_CUTSCENES, cutsceneDue } from './aelmoor/expansionCutscenes';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -45,7 +46,42 @@ export interface UiState {
     aura: string;
     kills: string[];
     tracked: string[];
+    /** Minimap zoom: index into MINIMAP_SPANS. */
+    minimapZoom?: number;
+    /** A spot the player marked on the minimap; the tracker points to it. */
+    waypoint?: { row: number; col: number };
+    /** Which parts of the modern HUD are shown, and whether its icons have tooltips. */
+    hudLayout?: Partial<Record<HudSection, boolean>>;
 }
+
+/** Overworld tiles shown across the minimap at each zoom level. */
+export const MINIMAP_SPANS = [ 24, 40, 72 ];
+
+/** Panel and HUD text sizes. */
+export const OVERLAY_SCALES = [ 1, 1.25, 1.5 ];
+
+export type HudSection = 'effects' | 'abilities' | 'party' | 'quest' | 'tooltips';
+export const HUD_SECTIONS: HudSection[] = [ 'effects', 'abilities', 'party', 'quest', 'tooltips' ];
+
+/** Turns a click on the minimap into a map tile, or a zoom button. */
+export const minimapHit = (rect: { x: number; y: number; size: number; span: number; row: number; col: number; button: number },
+    x: number, y: number): { zoom: -1 | 1 } | { row: number; col: number } | undefined => {
+    const by = rect.y + rect.size + 2;
+    if (y >= by && y <= by + rect.button) {
+        if (x >= rect.x && x <= rect.x + rect.button) {
+            return { zoom: 1 };
+        }
+        if (x >= rect.x + rect.size - rect.button && x <= rect.x + rect.size) {
+            return { zoom: -1 };
+        }
+        return undefined;
+    }
+    if (x < rect.x || x > rect.x + rect.size || y < rect.y || y > rect.y + rect.size) {
+        return undefined;
+    }
+    const scale = rect.span / rect.size;
+    return { row: Math.round(rect.row + (y - rect.y - rect.size / 2) * scale), col: Math.round(rect.col + (x - rect.x - rect.size / 2) * scale) };
+};
 
 export const createUiState = (): UiState => ({
     tracker: true, minimap: true, lootFilter: 0, alignment: 0, dialogues: [], cutscenes: [], tutorial: [], aura: 'none', kills: [], tracked: [],
@@ -58,6 +94,10 @@ interface DeviceSettings {
     gamepad: boolean;
     colorMode: ColorMode;
     displaySize: DisplaySize;
+    /** No screen shake, flashing or sliding bars. */
+    reduceMotion?: boolean;
+    /** Size of the text in panels, the modern HUD and the chat box (1, 1.25 or 1.5). */
+    overlayScale?: number;
 }
 
 export class UiSystems {
@@ -67,6 +107,8 @@ export class UiSystems {
     private photo = false;
     private photoFilter = 0;
     private minimapCache?: { map: string; canvas: HTMLCanvasElement };
+    /** Where the minimap was last drawn, in canvas pixels, for clicks. */
+    private minimapRect?: { x: number; y: number; size: number; span: number; row: number; col: number; button: number };
     private tipCooldown = 0;
     private roamMillis = 0;
     private listening?: CoreControl;
@@ -83,7 +125,49 @@ export class UiSystems {
             window.addEventListener('keyup', (e) => {
                 this.onKey(e, false);
             }, true);
+            window.addEventListener('pointerdown', (e) => {
+                this.onPointer(e);
+            });
         }
+    }
+
+    /** Clicks on the minimap: set or clear a waypoint, or zoom. */
+    private onPointer(e: PointerEvent) {
+        const canvas = (this.game as Partial<DwGame>).canvas;
+        const rect = this.minimapRect;
+        if (!canvas || !rect || e.target !== canvas || !this.hasStory() || !this.state.minimap) {
+            return;
+        }
+        const box = canvas.getBoundingClientRect();
+        if (!box.width || !box.height) {
+            return;
+        }
+        const hit = minimapHit(rect, (e.clientX - box.left) * canvas.width / box.width, (e.clientY - box.top) * canvas.height / box.height);
+        if (hit) {
+            this.applyMinimapHit(hit);
+        }
+    }
+
+    /** Zooms the minimap, or sets (clicking it again clears) a waypoint. */
+    applyMinimapHit(hit: { zoom: -1 | 1 } | { row: number; col: number }) {
+        const s = this.state;
+        if ('zoom' in hit) {
+            s.minimapZoom = Math.max(0, Math.min(MINIMAP_SPANS.length - 1, (s.minimapZoom ?? 1) - hit.zoom));
+            return;
+        }
+        const w = s.waypoint;
+        if (w && Math.abs(w.row - hit.row) <= 2 && Math.abs(w.col - hit.col) <= 2) {
+            s.waypoint = undefined;
+            this.game.setStatusMessage('Waypoint cleared.');
+            return;
+        }
+        s.waypoint = { row: hit.row, col: hit.col };
+        this.game.setStatusMessage('Waypoint set.');
+    }
+
+    /** Whether a HUD part is shown (all are by default). */
+    hudShows(section: HudSection): boolean {
+        return !this.hasStory() || this.state.hudLayout?.[section] !== false;
     }
 
     private hasStory(): boolean {
@@ -226,6 +310,39 @@ export class UiSystems {
         }
         canvas.style.filter = canvasFilterCss(this.device.colorMode, this.photo ? PHOTO_FILTERS[this.photoFilter].css : '');
         canvas.style.width = displayWidthCss(this.device.displaySize);
+        if (typeof document !== 'undefined') {
+            // panels, the modern HUD and the chat box read these
+            document.documentElement.style.setProperty('--aelmoor-ui-zoom', String(this.overlayScale));
+            document.documentElement.classList.toggle('aelmoor-reduce-motion', this.reduceMotion);
+            if (!document.getElementById('aelmoor-a11y-style')) {
+                const style = document.createElement('style');
+                style.id = 'aelmoor-a11y-style';
+                style.textContent = '.aelmoor-reduce-motion *{transition:none!important;animation:none!important;}';
+                document.head.appendChild(style);
+            }
+        }
+    }
+
+    /** No screen shake, flashing or sliding bars (accessibility). */
+    get reduceMotion(): boolean {
+        return !!this.device.reduceMotion;
+    }
+
+    /** Text size of the HTML panels, modern HUD and chat box. */
+    get overlayScale(): number {
+        return OVERLAY_SCALES.includes(this.device.overlayScale ?? 1) ? this.device.overlayScale ?? 1 : 1;
+    }
+
+    setReduceMotion(on: boolean) {
+        this.device.reduceMotion = on;
+        this.saveDevice();
+        this.applyDisplay();
+    }
+
+    setOverlayScale(scale: number) {
+        this.device.overlayScale = OVERLAY_SCALES.includes(scale) ? scale : 1;
+        this.saveDevice();
+        this.applyDisplay();
     }
 
     get colorMode(): ColorMode {
@@ -303,14 +420,44 @@ export class UiSystems {
 
     // ------------------------------------------------------------------------------ cutscenes
 
+    /** Where the hero is in the story, for cutscene triggers. */
+    private cutsceneContext(): CutsceneContext {
+        const quests = this.game.quests as Partial<DwGame['quests']> | undefined;
+        const acts = (id: string) => campaign().acts.filter((a) => a.campaign === id);
+        return {
+            level: this.game.hero.level,
+            campaignOpen: (id) => typeof quests?.actOpen === 'function' && acts(id).some((a) => quests.actOpen!(a)),
+            campaignDone: (id) => {
+                const list = acts(id);
+                const done = quests?.log?.done ?? [];
+                return list.length > 0 && list.every((a) => actDone(a, done));
+            },
+        };
+    }
+
     private cutsceneTick() {
         const s = this.state;
-        const level = this.game.hero.level;
-        const due = [ ...CUTSCENES, ...CAMPAIGN_CUTSCENES ].find((c) => !s.cutscenes.includes(c.id) && (c.trigger === 'start' || c.trigger.startsWith('level:') && level >= parseInt(c.trigger.substring(6), 10)));
+        const ctx = this.cutsceneContext();
+        const due = [ ...CUTSCENES, ...CAMPAIGN_CUTSCENES, ...EXPANSION_CUTSCENES ].find((c) => !s.cutscenes.includes(c.id) && cutsceneDue(c.trigger, ctx));
         if (due) {
             s.cutscenes.push(due.id);
             this.playCutscene(due);
         }
+    }
+
+    /** Replay cutscenes already seen; unseen ones show as '?'. */
+    private cutsceneGallery(title: string, list: Cutscene[]): MenuNodeFactory {
+        const s = this.state;
+        return () => ({
+            title: `${title} ${list.filter((c) => s.cutscenes.includes(c.id)).length}/${list.length}`,
+            items: list.map((c) => item(`${s.cutscenes.includes(c.id) ? ' ' : '?'}${c.title}`.substring(0, 28), () => {
+                if (!s.cutscenes.includes(c.id)) {
+                    return info(undefined, 'Not yet seen.');
+                }
+                this.playCutscene(c);
+                return 'close';
+            })),
+        });
     }
 
     playCutscene(c: Cutscene) {
@@ -455,6 +602,15 @@ export class UiSystems {
             ctx.strokeText(text, x, y);
             ctx.fillText(text, x, y);
         };
+        if (s.waypoint && onOverworld) {
+            const dir = arrowTo(g.hero.mapRow, g.hero.mapCol, s.waypoint.row, s.waypoint.col);
+            if (dir.dist <= 1) {
+                s.waypoint = undefined;
+                g.setStatusMessage('Thou hast reached thy waypoint.');
+            } else {
+                label(`WAYPOINT  ${dir.arrow} ${dir.dist}`, 6 * sc, (s.tracker ? 10 + this.trackedQuests().length * 16 : 10) * sc, '#7fe8ff');
+            }
+        }
         if (s.tracker) {
             const quests = this.trackedQuests();
             quests.forEach((q, i) => {
@@ -466,6 +622,7 @@ export class UiSystems {
                 label(line.substring(0, 34), 9 * sc, y + 6 * sc, '#ffffff');
             });
         }
+        this.minimapRect = undefined;
         if (s.minimap && onOverworld) {
             this.renderMinimap(ctx);
         }
@@ -519,7 +676,7 @@ export class UiSystems {
         const g = this.game;
         const sc = g.scale;
         const size = 56 * sc;
-        const span = 40; // tiles shown across
+        const span = MINIMAP_SPANS[this.state.minimapZoom ?? 1] ?? 40; // tiles shown across
         const x0 = g.getWidth() - size - 6 * sc;
         const y0 = 6 * sc;
         const hr = g.hero.mapRow;
@@ -542,7 +699,26 @@ export class UiSystems {
             ctx.fillStyle = '#ffd860';
             ctx.fillRect(x0 + size / 2 + dx * size / span - 2 * sc, y0 + size / 2 + dy * size / span - 2 * sc, 4 * sc, 4 * sc);
         }
+        const wp = this.state.waypoint;
+        if (wp) {
+            const dx = Math.max(-span / 2, Math.min(span / 2, wp.col - hc));
+            const dy = Math.max(-span / 2, Math.min(span / 2, wp.row - hr));
+            ctx.fillStyle = '#7fe8ff';
+            ctx.fillRect(x0 + size / 2 + dx * size / span - 2 * sc, y0 + size / 2 + dy * size / span - 2 * sc, 4 * sc, 4 * sc);
+        }
+        // zoom buttons under the map
+        const button = 7 * sc;
+        const by = y0 + size + 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillRect(x0, by, button, button);
+        ctx.fillRect(x0 + size - button, by, button, button);
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${6 * sc}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('+', x0 + button / 2, by + button * 0.8);
+        ctx.fillText('-', x0 + size - button / 2, by + button * 0.8);
         ctx.restore();
+        this.minimapRect = { x: x0, y: y0, size, span, row: hr, col: hc, button };
     }
 
     // ------------------------------------------------------------------------------ loot and compare
@@ -644,6 +820,17 @@ export class UiSystems {
                         s.minimap = !s.minimap;
                         return undefined;
                     }),
+                    item(`MINIMAP ZOOM: ${MINIMAP_SPANS[s.minimapZoom ?? 1]} TILES`, () => {
+                        s.minimapZoom = ((s.minimapZoom ?? 1) + 1) % MINIMAP_SPANS.length;
+                        return undefined;
+                    }),
+                    item('HUD LAYOUT', () => () => ({
+                        title: 'HUD LAYOUT',
+                        items: HUD_SECTIONS.map((sec) => item(`${sec.toUpperCase()}: ${this.hudShows(sec) ? 'ON' : 'OFF'}`, () => {
+                            s.hudLayout = { ...s.hudLayout, [sec]: !this.hudShows(sec) };
+                            return undefined;
+                        })),
+                    })),
                     item(`LOOT FILTER: ${LOOT_FILTERS[s.lootFilter]}`, () => {
                         s.lootFilter = (s.lootFilter + 1) % LOOT_FILTERS.length;
                         return undefined;
@@ -655,13 +842,11 @@ export class UiSystems {
                     item(`STORIES & CHOICES (${alignmentName(s.alignment)})`.substring(0, 28), () => this.dialogueMenu()),
                     item('CUTSCENES', () => () => ({
                         title: 'CUTSCENES',
-                        items: CUTSCENES.map((c) => item(`${s.cutscenes.includes(c.id) ? ' ' : '?'}${c.title}`, () => {
-                            if (!s.cutscenes.includes(c.id)) {
-                                return info(undefined, 'Not yet seen.');
-                            }
-                            this.playCutscene(c);
-                            return 'close';
-                        })),
+                        items: [
+                            item('PROLOGUE', () => this.cutsceneGallery('PROLOGUE', CUTSCENES)),
+                            item('CAMPAIGN', () => this.cutsceneGallery('CAMPAIGN', CAMPAIGN_CUTSCENES)),
+                            item('EXPANSIONS', () => this.cutsceneGallery('EXPANSIONS', EXPANSION_CUTSCENES)),
+                        ],
                     })),
                     item('APPEARANCE', () => this.appearanceMenu()),
                     item('ACCESSIBILITY', () => this.accessibilityMenu()),
@@ -692,6 +877,16 @@ export class UiSystems {
                         return info(undefined, m.help);
                     })),
                 })),
+                item(`MENU TEXT SIZE: ${Math.round(this.overlayScale * 100)}%`, () => {
+                    const next = OVERLAY_SCALES[(OVERLAY_SCALES.indexOf(this.overlayScale) + 1) % OVERLAY_SCALES.length];
+                    this.setOverlayScale(next);
+                    return info(undefined, `Panels, the modern HUD and the chat box are now ${Math.round(next * 100)}% size.`,
+                        'For bigger game text, use SCREEN SIZE.');
+                }),
+                item(`REDUCE MOTION: ${this.reduceMotion ? 'ON' : 'OFF'}`, () => {
+                    this.setReduceMotion(!this.reduceMotion);
+                    return info(undefined, this.reduceMotion ? 'No screen shake, flashing foes or sliding bars.' : 'Motion effects back on.');
+                }),
                 item(`SCREEN SIZE: ${DISPLAY_SIZES.find((d) => d.id === this.device.displaySize)?.name ?? 'NORMAL'}`, () => () => ({
                     title: 'SCREEN SIZE',
                     items: DISPLAY_SIZES.map((d) => item(`${d.id === this.device.displaySize ? '*' : ' '}${d.name}`, () => {
@@ -723,6 +918,35 @@ export class UiSystems {
         };
     }
 
+    /** Reassign pad buttons: each choice cycles the button to the next action. */
+    padRemapMenu(): MenuNodeFactory {
+        return () => {
+            const family = controllers.connectedPad?.family === 'xbox' ? 'xbox' : 'playstation';
+            const remap = controllers.current.padRemap ?? {};
+            return {
+                title: 'PAD BUTTONS',
+                items: [
+                    ...PAD_LAYOUT.filter((b) => REMAPPABLE_BUTTONS.includes(b.index)).map((b) => {
+                        const action = padAction(b, remap);
+                        return item(`${pad(buttonName(b, family), 9)} ${action.toUpperCase()}`, () => {
+                            const next = PAD_ACTIONS[(PAD_ACTIONS.indexOf(action) + 1) % PAD_ACTIONS.length];
+                            controllers.set('padRemap', { ...remap, [b.index]: next === b.action ? undefined : next });
+                            return undefined;
+                        }, remap[b.index] ? 'blue' : undefined);
+                    }),
+                    item('SWAP CONFIRM / CANCEL', () => {
+                        controllers.set('padRemap', swapConfirmCancel(remap));
+                        return info(undefined, `${buttonName(PAD_LAYOUT[0], family)} and ${buttonName(PAD_LAYOUT[1], family)} swapped.`);
+                    }),
+                    item('RESET PAD BUTTONS', () => {
+                        controllers.set('padRemap', {});
+                        return info(undefined, 'Pad buttons back to the default layout.');
+                    }),
+                ],
+            };
+        };
+    }
+
     controlsMenu(): MenuNodeFactory {
         return () => ({
             title: 'CONTROLS',
@@ -744,6 +968,7 @@ export class UiSystems {
                     return info(undefined, `Gamepad ${this.device.gamepad ? 'on' : 'off'}.`,
                         pad ? `Connected: ${pad.dualSense ? 'PS5 DualSense' : pad.id.split('(')[0].trim()}` : 'No controller connected: press a button on it.');
                 }),
+                item('PAD BUTTONS (REMAP)', () => this.padRemapMenu()),
                 item('PS5 CONTROLLER LAYOUT', () => {
                     const family = controllers.connectedPad?.family === 'xbox' ? 'xbox' : 'playstation';
                     return info('PS5 CONTROLLER',
