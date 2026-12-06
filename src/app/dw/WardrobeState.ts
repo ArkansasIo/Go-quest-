@@ -80,15 +80,20 @@ export class WardrobeState extends BaseState {
             case 'gauntletsDye':
             case 'greavesDye':
             case 'cloakDye':
-            case 'beltDye': {
-                const slot = SLOT_DYE_ROWS[row];
-                const id = slot ? this.game.heroSystems.wardrobe.slotDyes?.[slot] : undefined;
-                const savedIndex = id ? DYES.findIndex((d) => d.id === id) : -1;
-                return savedIndex >= 0 ? savedIndex : this.armorDyeIndex;
-            }
+            case 'beltDye': return this.armorDyeIndex;
             case 'weaponDye': return this.weaponDyeIndex;
             case 'weaponLook': return this.weaponLookIndex;
             case 'shield': return this.shieldIndex;
+        }
+    }
+
+    private syncDyeSelection() {
+        const row = ROWS[this.selected].id;
+        const slot = SLOT_DYE_ROWS[row];
+        if (slot) {
+            const id = this.game.heroSystems.wardrobe.slotDyes?.[slot] ?? (slot === 'armor' ? this.game.heroSystems.wardrobe.armorDye : undefined);
+            const index = DYES.findIndex((d) => d.id === id);
+            this.armorDyeIndex = Math.max(0, index);
         }
     }
 
@@ -209,8 +214,10 @@ export class WardrobeState extends BaseState {
         const im = this.game.inputManager;
         if (im.up(true)) {
             this.selected = (this.selected - 1 + ROWS.length) % ROWS.length;
+            this.syncDyeSelection();
         } else if (im.down(true)) {
             this.selected = (this.selected + 1) % ROWS.length;
+            this.syncDyeSelection();
         } else if (im.left(true)) {
             const row = ROWS[this.selected].id;
             this.setIndex(row, this.currentIndex(row) - 1);
