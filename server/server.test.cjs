@@ -48,9 +48,15 @@ before(async () => {
   throw new Error('realm server did not start');
 });
 
-after(() => {
-  proc?.kill();
-  fs.rmSync(tmp, { recursive: true, force: true });
+after(async () => {
+  // The server saves its data and logs when it shuts down, so wait for it to exit before
+  // removing the folder; otherwise a late write races the delete (ENOTEMPTY).
+  if (proc && proc.exitCode === null && proc.signalCode === null) {
+    const exited = new Promise((resolve) => proc.once('exit', resolve));
+    proc.kill();
+    await Promise.race([ exited, new Promise((r) => setTimeout(r, 5000)) ]);
+  }
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 test('reports health for this game', async () => {
