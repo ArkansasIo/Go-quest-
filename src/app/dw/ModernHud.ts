@@ -7,6 +7,7 @@
 import type { DwGame } from './DwGame';
 import { xpForLevel } from './systems/progression';
 import { describeLocation, getRegion } from './systems/world';
+import { ZONE_LABEL } from './systems/pvpRules';
 
 const bar = (label: string, color: string): { row: HTMLDivElement; fill: HTMLDivElement; text: HTMLSpanElement } => {
     const row = document.createElement('div');
@@ -121,11 +122,23 @@ export class ModernHud {
         } catch {
             where = '';
         }
-        p.info.textContent = `${g.party.gold} gold  ${where}`.trim();
+        const pvp = typeof g.social === 'object' ? this.pvpLine() : '';
+        p.info.textContent = `${g.party.gold} gold  ${where}${pvp ? `\n${pvp}` : ''}`.trim();
+        p.info.style.whiteSpace = 'pre-line';
         const party = typeof g.groups === 'object' ? g.groups.party : [];
         p.party.textContent = party.length ? party.map((m) => `${m.name} ${m.hp}/${m.maxHp}`).join('\n') : 'Solo';
         p.party.style.whiteSpace = 'pre-line';
         const q = typeof g.ui === 'object' ? g.ui.trackedQuests()[0] : undefined;
         p.quest.textContent = q ? q.title : '';
+    }
+
+    /** "WAR MODE - CONTESTED" when the hero can be attacked, so PvP risk is always visible. */
+    private pvpLine(): string {
+        const zone = this.game.social.currentZone();
+        const war = this.game.social.state.warMode;
+        if (zone === 'hostile') {
+            return 'PVP: HOSTILE ZONE';
+        }
+        return war ? `WAR MODE: ${ZONE_LABEL[zone]}` : '';
     }
 }

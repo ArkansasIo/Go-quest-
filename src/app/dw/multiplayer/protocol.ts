@@ -4,6 +4,8 @@
  * comes from another player's browser.
  */
 
+import type { InspectPiece } from '../systems/pvpRules';
+
 export const PROTOCOL_VERSION = 1;
 
 export type Facing = 'north' | 'south' | 'east' | 'west';
@@ -50,7 +52,9 @@ export type Message =
     | { t: 'emote'; emote: Emote }
     | { t: 'party'; op: 'invite' | 'accept' | 'leave' }
     | { t: 'gift'; gold: number }
-    | { t: 'duel'; op: 'challenge' | 'accept' | 'decline' | 'result'; won?: boolean }
+    | { t: 'duel'; op: 'challenge' | 'accept' | 'decline' | 'result' | 'attack'; won?: boolean; reason?: string }
+    | { t: 'inspect'; op: 'request' }
+    | { t: 'inspect'; op: 'reply'; hidden: boolean; pieces: InspectPiece[] }
     | { t: 'bye' };
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -73,6 +77,16 @@ const parseItem = (x: unknown): WireItem | undefined => {
     const key = cleanText(x.key, 40);
     const rarity = num(x.rarity, 1, 8);
     return slot && key && rarity !== undefined ? { slot, key, rarity } : undefined;
+};
+
+const parseInspectPiece = (x: unknown): InspectPiece | undefined => {
+    if (!isObj(x)) {
+        return undefined;
+    }
+    const slot = cleanText(x.slot, 12);
+    const name = cleanText(x.name, 32);
+    const rarity = num(x.rarity, 1, 9);
+    return slot && name && rarity !== undefined ? { slot, name, rarity } : undefined;
 };
 
 const parseItems = (x: unknown): WireItem[] => Array.isArray(x) ? x.slice(0, 6).map(parseItem).filter((i): i is WireItem => !!i) : [];
@@ -182,8 +196,19 @@ export const parseMessage = (raw: unknown): Message | undefined => {
             return gold ? { t: 'gift', gold } : undefined;
         }
         case 'duel': {
-            const op = oneOf(x.op, [ 'challenge', 'accept', 'decline', 'result' ] as const);
-            return op ? { t: 'duel', op, ...typeof x.won === 'boolean' ? { won: x.won } : {} } : undefined;
+            const op = oneOf(x.op, [ 'challenge', 'accept', 'decline', 'result', 'attack' ] as const);
+            const reason = cleanText(x.reason, 60);
+            return op ? { t: 'duel', op, ...typeof x.won === 'boolean' ? { won: x.won } : {}, ...reason ? { reason } : {} } : undefined;
+        }
+        case 'inspect': {
+            if (x.op === 'request') {
+                return { t: 'inspect', op: 'request' };
+            }
+            if (x.op !== 'reply') {
+                return undefined;
+            }
+            const pieces = Array.isArray(x.pieces) ? x.pieces.slice(0, 12).map(parseInspectPiece).filter((p): p is InspectPiece => !!p) : [];
+            return { t: 'inspect', op: 'reply', hidden: x.hidden === true, pieces };
         }
         case 'bye':
             return { t: 'bye' };

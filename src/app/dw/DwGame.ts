@@ -1424,6 +1424,9 @@ export class DwGame extends Game {
         this.resetMap(this.map);
         this.recordMapVisit(this.map.name);
         this.refreshMapState(this.map);
+        if (typeof this.social === 'object' && this.story) {
+            this.social.onMapEntered();
+        }
         if (prevMap && prevMap.getProperty('requiresTorch', false) !==
             this.getMap().getProperty('requiresTorch', false)) {
             // You blow your torch out leaving a dungeon, but it stays lit
