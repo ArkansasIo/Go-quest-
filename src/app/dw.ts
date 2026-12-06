@@ -4,6 +4,7 @@
 import { DwGame } from './dw/DwGame';
 import { LoadingState } from './dw/LoadingState';
 import { controllers } from './dw/input/Controllers';
+import { installEmbedFocus, installErrorReporter } from './dw/embedHelpers';
 import { BUILD_DATE, DEVELOPER, ENGINE_NAME, ENGINE_VERSION, GAME_TITLE, versionLabel } from './dw/version';
 
 const SCALE = 2;
@@ -16,6 +17,10 @@ const game = new DwGame({ parent: 'parent', scale: SCALE, width: CANVAS_WIDTH, h
 game.setState(new LoadingState(game));
 // PS5 / gamepad, touch, mouse and extra keyboard controls
 controllers.install(game);
+// on itch.io and other portals: a prompt when the game loses keyboard focus
+installEmbedFocus();
+// show unexpected errors in the game instead of freezing silently
+installErrorReporter(game);
 const buildInfo = document.getElementById('build-info');
 if (buildInfo) {
     buildInfo.textContent = versionLabel();

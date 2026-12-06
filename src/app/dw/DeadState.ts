@@ -93,13 +93,13 @@ export class DeadState extends BaseState {
             hero.hp = Math.max(1, Math.ceil(hero.maxHp * 0.5));
             hero.mp = 0;
             this.game.setStatusMessage('You have reclaimed your corpse. Health restored; mana remains depleted.');
-            this.game.loadMap(this.corpse.map, this.corpse.row, this.corpse.col);
+            this.game.respawnAt(this.corpse.map, this.corpse.row, this.corpse.col);
         } else {
             // Safe fallback graveyard until regional spirit-healer locations are authored.
             hero.hp = Math.max(1, Math.ceil(hero.maxHp * 0.5));
             hero.mp = Math.max(0, Math.floor(hero.maxMp * 0.25));
             this.game.setStatusMessage('The spirit healer in Brecconary has returned you to life.');
-            this.game.loadMap('brecconary', 7, 6);
+            this.game.respawnAt('brecconary', 7, 6);
         }
         this.game.saveAdventureLog();
     }
