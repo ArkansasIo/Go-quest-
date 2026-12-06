@@ -48,6 +48,10 @@ For play over the internet, put the server behind an HTTPS reverse proxy. Set `G
 
 `npm run server:admin -- list|create|promote|demote` manages staff accounts while the server is stopped.
 
+## Seasons
+
+The server owns the season calendar (UTC season, ISO week and monthly event), records seasonal claims once per account, and keeps season rankings with fixed tie-breaks and a hide-me option. See [docs/SEASONAL_SYSTEMS.md](../docs/SEASONAL_SYSTEMS.md#realm-server-season-api).
+
 ## Trust model
 
 This server stores what the client sends. Cloud saves, leaderboard entries and auction gold are not checked against game rules, so a modified client can cheat. It is fine for friends and LAN play. A public MMO needs the server-authoritative work in `docs/REMAINING_CONTENT_INTEGRATION_BACKLOG.md`.

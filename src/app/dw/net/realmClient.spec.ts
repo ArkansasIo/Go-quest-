@@ -137,4 +137,39 @@ describe('RealmClient', () => {
         expect(logFromCloudState(cloudStateFromLog(sampleLog()))?.id).toBe('save-1');
         expect(cloudStateFromLog({ ...sampleLog(), ext: undefined }).cls).toBe('HERO');
     });
+
+    describe('seasons', () => {
+        const signedIn = (routes: [ string, (call: Call) => Promise<Response> ][]) => {
+            const store = memoryStore();
+            store.setItem(REALM_TOKEN_KEY, TOKEN);
+            const ff = fakeFetch(routes);
+            return { client: new RealmClient({ fetch: ff.fetchFn, store }), calls: ff.calls };
+        };
+
+        it('claims with the kind and id, and reports duplicates', async() => {
+            const { client, calls } = signedIn([ [ 'POST /api/season/claim', () => respond(200, { ok: true, duplicate: true }) ] ]);
+            const r = await client.claimSeason('weekly', 'w_kills');
+            expect(r).toEqual({ ok: true, value: { ok: true, duplicate: true } });
+            expect(calls[0]).toMatchObject({ body: { kind: 'weekly', id: 'w_kills' }, auth: `Bearer ${TOKEN}` });
+        });
+
+        it('sends scores, reads rankings and sets privacy', async() => {
+            const board = { category: 'renown', season: 'Y2026_suncrown', top: [ { rank: 1, name: 'ALF', score: 9 } ], hidden: false };
+            const { client, calls } = signedIn([
+                [ 'PUT /api/season/scores', () => respond(200, { ok: true }) ],
+                [ 'GET /api/season/rankings?category=renown', () => respond(200, board) ],
+                [ 'POST /api/season/privacy', () => respond(200, { hidden: true }) ],
+            ]);
+            expect((await client.sendSeasonScores({ renown: 9 })).ok).toBe(true);
+            expect(calls[0].body).toEqual({ scores: { renown: 9 } });
+            expect(await client.seasonRankings('renown')).toEqual({ ok: true, value: board });
+            expect(await client.setSeasonHidden(true)).toEqual({ ok: true, value: { hidden: true } });
+        });
+
+        it('passes on the server\'s error message', async() => {
+            const { client } = signedIn([ [ 'PUT /api/season/scores', () => respond(429, { error: 'Scores were just sent.' }) ] ]);
+            expect(await client.sendSeasonScores({})).toEqual({ ok: false, status: 429, error: 'Scores were just sent.' });
+        });
+    });
 });
+

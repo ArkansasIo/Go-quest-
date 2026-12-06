@@ -49,6 +49,21 @@ export interface CloudSaveState {
     log: AdventureLog;
 }
 
+export interface RealmSeason {
+    serverTime: number;
+    season: { id: string; name: string; key: string; start: number; end: number };
+    week: { key: string; start: number; end: number; objectives: string[] };
+    event: { name: string; key: string; start: number; end: number };
+}
+
+export interface RealmRankings {
+    category: string;
+    season: string;
+    top: { rank: number; name: string; score: number }[];
+    you?: { rank: number; score: number };
+    hidden: boolean;
+}
+
 export type RealmResult<T> = { ok: true; value: T } | { ok: false; error: string; status?: number };
 
 export type RealmStatus = 'unknown' | 'checking' | 'online' | 'offline';
@@ -198,6 +213,30 @@ export class RealmClient {
     async deleteSave(slot: number): Promise<RealmResult<true>> {
         const r = await this.request('DELETE', `/api/saves/${slot}`);
         return r.ok ? { ok: true, value: true } : r;
+    }
+
+    // ------------------------------------------------------------------ seasons
+
+    /** The season calendar from the server's clock. */
+    async season(): Promise<RealmResult<RealmSeason>> {
+        return this.request<RealmSeason>('GET', '/api/season');
+    }
+
+    /** Claims a seasonal reward once per account; `duplicate` means it was already claimed. */
+    async claimSeason(kind: 'weekly' | 'event' | 'pass', id: string): Promise<RealmResult<{ duplicate: boolean }>> {
+        return this.request<{ duplicate: boolean }>('POST', '/api/season/claim', { kind, id });
+    }
+
+    async sendSeasonScores(scores: Record<string, number>): Promise<RealmResult<unknown>> {
+        return this.request('PUT', '/api/season/scores', { scores });
+    }
+
+    async seasonRankings(category: string): Promise<RealmResult<RealmRankings>> {
+        return this.request<RealmRankings>('GET', `/api/season/rankings?category=${encodeURIComponent(category)}`);
+    }
+
+    async setSeasonHidden(hidden: boolean): Promise<RealmResult<{ hidden: boolean }>> {
+        return this.request<{ hidden: boolean }>('POST', '/api/season/privacy', { hidden });
     }
 
     private async signIn(path: string, username: string, password: string): Promise<RealmResult<RealmAccount>> {
