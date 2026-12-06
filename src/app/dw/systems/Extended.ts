@@ -4,10 +4,11 @@
  * achievements. It works on plain hero/party shapes so it can be unit tested without a
  * canvas or the gtp engine.
  */
+import { MINING_RUNE_CHANCE, applyRunePity, gatherGemTier, openRaidChest } from './socketSources';
 import { withAttributes } from './attributes';
 import { AchievementDef, CounterKey, bump, checkAchievements, titlesFor } from './achievements';
 import {
-    BossDef, SET_PIECE_CHANCE, getBoss, recordBossVictory, rollBossGem, rollBossRunes,
+    BossDef, SET_PIECE_CHANCE, getBoss, recordBossVictory, rollBossGem, rollBossRunes, runePoolFor,
 } from './bosses';
 import {
     COMPANIONS, CompanionState, MountDef, Stance, addAffinity, affinityForGift, affinityForVictory, bondTier,
@@ -31,7 +32,7 @@ import { Rng, chance, defaultRng, pick } from './rng';
 import { SeasonObjective, recordSeasonProgress, refreshSeason , weekKey } from './seasons';
 import { FactionId, FactionStanding, changeFactionReputation as adjustFactionReputation, factionById, factionStanding } from './factions';
 import {
-    GEM_FAMILIES, RUNE_FAMILIES, SocketKind, addToBag, fuse, socketFromBag, socketableId, socketableName,
+    GEM_FAMILIES, RUNE_FAMILIES, SocketKind, addToBag, fuse, parseSocketable, socketFromBag, socketableId, socketableName,
     tierForItemLevel, unsocketToBag, emptySockets, socketCapacity,
 } from './sockets';
 import { StatMods, addMods, capMods } from './stats';
@@ -633,9 +634,25 @@ export class Extended {
             this.addGold(ctx.party, result.gold);
             lines.push(`First clear! Thou hast earned ${result.gold} gold and ${result.sigils} sigil${result.sigils > 1 ? 's' : ''}.`);
         }
-        for (const rune of rollBossRunes(this.rng, boss, mf)) {
+        const runes = rollBossRunes(this.rng, boss, mf);
+        for (const rune of runes) {
             addToBag(this.save.runes, rune);
             lines.push(`The ${boss.name} dropped a ${socketableName(rune)} rune.`);
+        }
+        // bad luck protection: enough kills without a rune guarantee the next one
+        const pityRune = applyRunePity(this.save.runePity ??= {}, boss.id, runes.length, this.rng, boss.level, runePoolFor(boss.category));
+        if (pityRune) {
+            addToBag(this.save.runes, pityRune);
+            lines.push(`Persistence pays: the ${boss.name} yields a ${socketableName(pityRune)} rune.`);
+        }
+        if (boss.category === 'raid') {
+            const chest = openRaidChest(this.save.raidChests ??= {}, boss.id, weekKey(new Date()), this.rng, boss.level);
+            if (chest) {
+                chest.forEach((id) => {
+                    addToBag(parseSocketable(id)?.kind === 'rune' ? this.save.runes : this.save.gems, id);
+                });
+                lines.push(`The weekly raid chest holds ${chest.map(socketableName).join(', ')}.`);
+            }
         }
         const gem = rollBossGem(this.rng, boss);
         addToBag(this.save.gems, gem);
@@ -887,9 +904,14 @@ export class Extended {
             lines.push(`${prof.name} skill is now ${state.skill}.`);
         }
         if (result.rareBonus) {
-            const gem = socketableId(pick(this.rng, GEM_FAMILIES).id, 1);
+            const gem = socketableId(pick(this.rng, GEM_FAMILIES).id, gatherGemTier(state.skill));
             addToBag(this.save.gems, gem);
             lines.push(`A glimmer! Thou hast found a ${socketableName(gem)}.`);
+        }
+        if (profId === 'mining' && chance(this.rng, MINING_RUNE_CHANCE)) {
+            const rune = socketableId(pick(this.rng, RUNE_FAMILIES).id, gatherGemTier(state.skill));
+            addToBag(this.save.runes, rune);
+            lines.push(`Carved into the ore: a ${socketableName(rune)} rune!`);
         }
         if (result.heroXp > 0) {
             lines.push(...this.gainExperience(hero, result.heroXp));

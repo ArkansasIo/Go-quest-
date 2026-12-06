@@ -2,6 +2,9 @@
  * Menu trees for the extended systems: GEAR (equipment, gem/rune forges, bag, repairs)
  * and MORE (journals, jobs, professions, supplies, companions, mounts, season).
  */
+import { RUNE_PITY, jewelerStock } from './systems/socketSources';
+import { ledgerFor, restockLabel } from './systems/vendorRules';
+import { timeOfDay } from './aelmoor/features';
 import { DwGame } from './DwGame';
 import { HERB } from './Item';
 import { WorkshopMenus } from './WorkshopMenus';
@@ -41,7 +44,7 @@ import {
     eventKey, monthlyEvent, passTier, passTierReward, refreshSeason, seasonFor, seasonRank, seasonScores, weeklyProgress, weeklyQuests,
 } from './systems/seasons';
 import { openPanel } from './multiplayer/overlay';
-import { SocketKind, parseSocketable, socketableName } from './systems/sockets';
+import { SocketKind, addToBag, parseSocketable, socketableName } from './systems/sockets';
 import { SUBSTATS, describeMods } from './systems/stats';
 import {
     ARMOR_CLASSES, ATTRIBUTES, ATTRIBUTE_INFO, CLASSES, CORE_RACES, GEAR_TIERS, ITEM_CATEGORIES, SKILL_CORES, WEAPON_TYPES,
@@ -210,10 +213,46 @@ export class ExtMenus {
                     item('EQUIPMENT', () => this.equipmentInfo()),
                     item('GEM FORGE', () => this.forgeSlots('gem')),
                     item('RUNE FORGE', () => this.forgeSlots('rune')),
+                    item('JEWELER (GEMS & RUNES)', () => this.jewelerMenu()),
                     item(`BAG (${this.ext.save.bag.length})`, () => this.bagMenu()),
                     item('ARTIFACT & RELIC', () => this.wondrousMenu()),
                     item('REPAIR', () => this.repair()),
                     item('ALL BONUSES', () => this.bonusInfo()),
+                ],
+            };
+        };
+    }
+
+    /** The jeweler: a daily stock of gems and runes for gold, in towns. */
+    private jewelerMenu(): MenuNodeFactory {
+        return () => {
+            const story = this.game.story;
+            const day = timeOfDay(story.clock).day;
+            story.vendorLedger = ledgerFor(story.vendorLedger, day);
+            const ledger = story.vendorLedger;
+            const stock = jewelerStock(this.game.hero.level, day).filter((s) => !ledger.sold.includes(s.id));
+            return {
+                title: `JEWELER  ${this.game.party.gold}G`,
+                items: [
+                    ...stock.map((s) => item(`${pad(`${s.price}G`, 7)}${socketableName(s.socketable)} ${s.kind.toUpperCase()}`.substring(0, 28), () => {
+                        if (!this.game.workshop.atSettlement()) {
+                            return info(undefined, 'The jeweler keeps shop in towns and the Gatehall.');
+                        }
+                        if (ledger.sold.includes(s.id)) {
+                            return info(undefined, 'Already sold. New stock tomorrow.');
+                        }
+                        if (this.game.party.gold < s.price) {
+                            return info(undefined, `Thou needest ${s.price} gold.`);
+                        }
+                        this.game.party.gold -= s.price;
+                        ledger.sold.push(s.id);
+                        addToBag(s.kind === 'gem' ? this.ext.save.gems : this.ext.save.runes, s.socketable);
+                        return info(undefined, `Bought ${socketableName(s.socketable)}. Socket it at the ${s.kind === 'gem' ? 'GEM' : 'RUNE'} FORGE.`);
+                    })),
+                    ...stock.length ? [] : [ item('Sold out until tomorrow.', () => undefined) ],
+                    item(`RESTOCKS IN ${restockLabel(story.clock)}`, () => info('JEWELER', 'Four gems and two runes each day, near the tier thy level finds.',
+                        `Bosses that drop no rune ${RUNE_PITY} times in a row always drop one next.`, 'Each raid boss opens a weekly chest: 2 gems and a rune, a tier higher.',
+                        'Lucky gathers find better gems as thy skill grows; mining can turn up runes.')),
                 ],
             };
         };
