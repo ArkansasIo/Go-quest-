@@ -36,6 +36,7 @@ import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { seededRng, hashString } from '@/app/dw/systems/rng';
 import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
 import { WorldMapState } from '@/app/dw/WorldMapState';
+import { EquipmentState } from '@/app/dw/EquipmentState';
 import { CharacterSheetState } from '@/app/dw/CharacterSheetState';
 import { WardrobeState } from '@/app/dw/WardrobeState';
 import {
@@ -686,7 +687,7 @@ export class RoamingState extends BaseState {
 
     showEquipment() {
         this.startRoaming();
-        this.game.setState(new CharacterSheetState(this.game, this));
+        this.game.setState(new EquipmentState(this.game, this));
     }
 
     /** The Codex journal: story, contracts, mastery, collection, skill cores and the world. */
