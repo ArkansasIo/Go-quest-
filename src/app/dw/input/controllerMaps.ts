@@ -127,7 +127,9 @@ export const padKeyCodes = (buttons: readonly (PadButtonState | undefined)[], ax
             continue;
         }
         if (def.index === 6 || def.index === 7) {
-            if (!leftSkillLayer && !rightSkillLayer) {
+            // A trigger is a modifier only when the opposite trigger is not held.
+            // Holding L2/LT alone remains EQUIPMENT; holding R2/RT alone remains STATUS.
+            if (def.index === 6 ? !rightSkillLayer : !leftSkillLayer) {
                 out.add(keyCodeFor(def.action, bindings));
             }
             continue;
