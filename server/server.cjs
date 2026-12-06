@@ -403,7 +403,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/admin/realms' && req.method === 'POST') {
         if (!hasPermission(sess.acct, 'settings.manage')) return deny();
         const input = await body(req);
-        const name = String(input.name || '').trim().replace(/[\\u0000-\\u001F\\u007F]/g, '').slice(0, 40);
+        const name = String(input.name || '').trim().replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 40);
         const id = String(input.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')).slice(0, 40);
         if (!name || !/^[a-z0-9-]{3,40}$/.test(id)) return json(res, 400, { error: 'Provide a realm name and a 3–40 character lowercase realm id.' });
         const realms = realmDirectory();
