@@ -36,6 +36,9 @@ What's in the game, and how the world and content are generated, is described in
 * Item levels and combat power, with recommended power on all content
 * Weapon mastery 1-200 for all 23 weapon classes, with Throne and Liberty-style point trees and
   56 specializations ([docs](docs/MASTERY_AND_TRADING.md))
+* Six attributes with sub-attributes, 64 stats (offence, conditional damage buckets, defence,
+  resistances), slot implicits and affix pools for all 12 slots, slot enhancement +0 to +100,
+  legendary gear powers, and crowd control with diminishing returns ([docs](docs/STATS_AND_EFFECTS.md))
 * Rarity 1-9 on every piece of gear, a pack inventory, a Banker with a shared vault in every town,
   and vendors with daily stock, selling and buyback ([docs](docs/INVENTORY_BANK_VENDORS.md))
 * Turn-based or real-time battles, stances, Fury and EMBER BURST, and 35 buffs, debuffs and

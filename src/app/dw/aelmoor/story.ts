@@ -112,6 +112,8 @@ export interface StoryState {
     worldItems?: import('../WorldItems').WorldItemsState;
     /** Combat arts loadout, specialization and rank stars per worn slot. */
     gearProgress?: import('../GearProgress').GearProgressState;
+    /** Slot enhancement +0-100, legendary gear powers and enhancement stones. */
+    gearMastery?: import('../GearMastery').GearMasteryState;
 }
 
 export interface WorkshopState {

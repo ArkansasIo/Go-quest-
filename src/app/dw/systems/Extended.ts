@@ -4,6 +4,7 @@
  * achievements. It works on plain hero/party shapes so it can be unit tested without a
  * canvas or the gtp engine.
  */
+import { withAttributes } from './attributes';
 import { AchievementDef, CounterKey, bump, checkAchievements, titlesFor } from './achievements';
 import {
     BossDef, SET_PIECE_CHANCE, getBoss, recordBossVictory, rollBossGem, rollBossRunes,
@@ -114,7 +115,7 @@ export class Extended {
                 // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete this.save.enhancements[slot];
             } else if (current?.baseName !== item.name) {
-                const enh = createEnhancement(this.rng, Math.max(1, Math.round(contentLevel(hero.level))), 'Common');
+                const enh = createEnhancement(this.rng, Math.max(1, Math.round(contentLevel(hero.level))), 'Common', 0, 1, slot);
                 this.save.enhancements[slot] = { ...enh, baseName: item.name };
             }
         }
@@ -160,7 +161,8 @@ export class Extended {
     externalMods: () => StatMods = () => ({});
 
     derivedMods(hero: HeroLike): StatMods {
-        return capMods(addMods(
+        // primary attribute points (STR, AGI, INT, WIL, STA, FAI) become their sub-attributes
+        return withAttributes(capMods(addMods(
             this.externalMods(),
             getRace(this.save.race).mods,
             this.jobMods(hero),
@@ -169,7 +171,7 @@ export class Extended {
             ...this.save.equippedCores.map((id) => getCore(id)?.mods),
             aggregateEquipmentStats(this.equippedPieces()),
             this.companionMods(),
-        ));
+        )));
     }
 
     // -----------------------------------------------------------------------
@@ -913,7 +915,7 @@ export class Extended {
                 const base = hero[output.slot];
                 if (base) {
                     const masterwork = perkValue(state, 'crafting', 'extra') > 0 && chance(this.rng, 0.2);
-                    const enh = createEnhancement(this.rng, recipe.skill + 10, masterwork ? 'Epic' : 'Rare');
+                    const enh = createEnhancement(this.rng, recipe.skill + 10, masterwork ? 'Epic' : 'Rare', 0, 1, output.slot);
                     const old = this.save.enhancements[output.slot];
                     enh.gems = old?.gems.length ? [ ...old.gems, ...enh.gems ].slice(0, enh.gems.length) : enh.gems;
                     this.save.enhancements[output.slot] = { ...enh, baseName: base.name };
