@@ -2,6 +2,7 @@
  * Runs the guild, housing, the mailbox and faction services in the game.
  * See aelmoor/guild.ts, housing.ts, mail.ts and factionServices.ts.
  */
+import { VendorAccess, surchargedPrice, vendorAccess } from './systems/vendorRules';
 import type { DwGame } from './DwGame';
 import type { BattleOptions } from './BattleState';
 import { playSfx } from './AudioDirector';
@@ -371,7 +372,16 @@ export class Community {
     }
 
     discountedPrice(price: number): number {
-        return discounted(price, this.vendorDiscount());
+        return surchargedPrice(discounted(price, this.vendorDiscount()), this.vendorAccess());
+    }
+
+    /** Whether local vendors serve the hero (by the region faction's standing). */
+    vendorAccess(): VendorAccess {
+        if (!this.hasStory()) {
+            return 'normal';
+        }
+        const f = factionForRegion(this.game.currentRegion());
+        return f ? vendorAccess(factionStanding(this.game.ext.factionReputation(f))) : 'normal';
     }
 
     quartermasterGoods(faction: FactionId): { good: QuartermasterGood; unlocked: boolean; price: number }[] {

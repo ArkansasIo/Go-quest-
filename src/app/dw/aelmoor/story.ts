@@ -114,6 +114,8 @@ export interface StoryState {
     gearProgress?: import('../GearProgress').GearProgressState;
     /** Slot enhancement +0-100, legendary gear powers and enhancement stones. */
     gearMastery?: import('../GearMastery').GearMasteryState;
+    /** Vendor purchases today (daily limits, bought gear stock). */
+    vendorLedger?: import('../systems/vendorRules').VendorLedger;
 }
 
 export interface WorkshopState {
