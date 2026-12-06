@@ -36,7 +36,6 @@ import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { seededRng, hashString } from '@/app/dw/systems/rng';
 import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
 import { WorldMapState } from '@/app/dw/WorldMapState';
-import { EquipmentState } from '@/app/dw/EquipmentState';
 import { CharacterSheetState } from '@/app/dw/CharacterSheetState';
 import {
     GATES, GateKind, MAX_ASCENSION, TOWER_FLOORS, ascensionCheck, ascensionUnlockLevel, gateMapName, gateUnlockLevel, towerLevel,
