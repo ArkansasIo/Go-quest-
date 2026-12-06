@@ -298,11 +298,56 @@ export class CommunityMenus {
                         const t = x.start % 1440;
                         return `Day ${Math.floor(x.start / 1440) + 1} ${String(Math.floor(t / 60)).padStart(2, '0')}:00 ${x.def.name} - ${this.w.regionName(x.region)}`;
                     }))),
+                    item('WORLD BOSSES', () => this.worldBossInfo()),
                     item('WANTED BOARD', () => this.wantedMenu()),
-                    item('RECORD', () => info('WORLD RECORD', `Events completed: ${this.w.state.eventsCompleted}`, `Bounties collected: ${this.w.state.bountiesClaimed}`)),
+                    item('WEEKLY TARGET', () => this.weeklyInfo()),
+                    item('RARE HUNTS', () => this.raresMenu()),
+                    item('RECORD', () => {
+                        const h = this.w.hunts;
+                        return info('WORLD RECORD', `Events completed: ${this.w.state.eventsCompleted}`, `Bounties collected: ${this.w.state.bountiesClaimed}`,
+                            `Weekly targets: ${h.weekliesClaimed}`, `World bosses slain: ${h.worldBossKills}`,
+                            `Rares felled: ${Object.keys(h.rareKills).length}/${this.w.rares().length}`);
+                    }),
                 ],
             };
         };
+    }
+
+    private clockText(minute: number): string {
+        const t = minute % 1440;
+        return `Day ${Math.floor(minute / 1440) + 1} ${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    }
+
+    private worldBossInfo(): MenuInfo {
+        const now = this.w.worldBoss();
+        const claimed = this.w.hunts.bossesClaimed;
+        return info('WORLD BOSSES',
+            now ? `UP NOW: ${now.name} in ${this.w.regionName(now.region)}${claimed.includes(now.key) ? ' (SLAIN)' : ''}` : 'No world boss is up right now.',
+            ...this.w.upcomingBosses().filter((b) => b.key !== now?.key).map((b) => `${this.clockText(b.start)} ${b.name} - ${this.w.regionName(b.region)}`),
+            'Bosses rise at 12:00 and 20:00 for two hours.',
+            'Fight in that region to meet one (about 1 fight in 4).');
+    }
+
+    private weeklyInfo(): MenuInfo {
+        const b = this.w.weekly();
+        return info(b.name, b.title,
+            `Prowls: ${this.w.regionName(b.region)}.`,
+            `Reward: ${b.gold} gold, ${b.xp} XP, 20 Valor.`,
+            b.claimed ? 'COLLECTED. A new target comes next week.' : b.found ? 'Spotted! Keep fighting there.' : 'Rare to find: about 1 fight in 16 there.');
+    }
+
+    private raresMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'RARE HUNTS',
+            items: this.w.rares().map((r) => {
+                const wait = this.w.rareRespawn(r.region);
+                const felled = this.w.hunts.rareKills[r.region] !== undefined;
+                return item(`${felled ? '*' : ' '}${pad(r.name, 10)} ${wait ? 'GONE' : 'UP'}`, () => info(r.name,
+                    `Haunts: ${this.w.regionName(r.region)}.`,
+                    wait ? `Slain. Back in ${Math.floor(wait / 60)}h ${wait % 60}m.` : 'Out there now (about 1 fight in 25).',
+                    felled ? 'In thy hunt log.' : 'First kill pays double.'));
+            }),
+        });
     }
 
     private wantedMenu(): MenuNodeFactory {

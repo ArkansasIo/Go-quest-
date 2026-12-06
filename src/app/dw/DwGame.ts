@@ -2034,7 +2034,7 @@ export class DwGame extends Game {
         // A WANTED foe only turns up where an ordinary monster could; towns and other safe tiles stay safe.
         const wanted = this.randomEncounters && this.heroOnHostileTile() ? this.worldEvents.bountyEncounter(region) : undefined;
         if (wanted && this.getEnemy(wanted.enemy)) {
-            this.setStatusMessage('A WANTED foe appears!');
+            this.setStatusMessage(wanted.message ?? 'A WANTED foe appears!');
             this.startEncounter(wanted.enemy, wanted.options);
             return true;
         }
