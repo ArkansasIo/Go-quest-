@@ -221,7 +221,7 @@ export class RealmClient {
 
     /** Creates an additional realm; the caller must hold realm settings administration permission. */
     async createRealm(name: string, type: 'PvE' | 'PvP' | 'Roleplay' | 'Seasonal' = 'PvE', id?: string): Promise<RealmResult<{ realm: { id: string; name: string; type: string }; worldCount: number; worldPlayerCapacity: number }>> {
-        return this.request('POST', '/api/admin/realms', { name, type, ...(id ? { id } : {}) });
+        return this.request('POST', '/api/admin/realms', { name, type, ...id ? { id } : {} });
     }
 
     /** Selects the least-populated available world, falling back across realms and creating an overflow realm when needed. */
