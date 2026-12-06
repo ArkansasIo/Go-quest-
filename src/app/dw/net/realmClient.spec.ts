@@ -54,6 +54,22 @@ describe('RealmClient', () => {
         expect(unreachable.status).toBe('offline');
     });
 
+    it('loads regional server locations and region-filtered world directories', async() => {
+        const directory = { realmId: 'ardenhold', activeRegionId: 'north-america', regions: [], totalWorlds: 100, dataCenterCount: 11 };
+        const worlds = { realmId: 'ardenhold', regionId: 'europe', worlds: [], worldCount: 19, totalWorldsPerRealm: 100, maxPlayersPerWorld: 100 };
+        const { fetchFn, calls } = fakeFetch([
+            [ 'GET /api/regions?realm=ardenhold', () => respond(200, directory) ],
+            [ 'GET /api/worlds?realm=ardenhold&region=europe', () => respond(200, worlds) ],
+        ]);
+        const client = new RealmClient({ fetch: fetchFn, store: memoryStore() });
+        expect(await client.regions('ardenhold')).toEqual({ ok: true, value: directory });
+        expect(await client.regionalWorlds('ardenhold', 'europe')).toEqual({ ok: true, value: worlds });
+        expect(calls.map(call => call.url)).toEqual([
+            '/api/regions?realm=ardenhold',
+            '/api/worlds?realm=ardenhold&region=europe',
+        ]);
+    });
+
     it('keeps the session token after logging in and sends it on later calls', async() => {
         const store = memoryStore();
         const { fetchFn, calls } = fakeFetch([
