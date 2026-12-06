@@ -23,6 +23,7 @@ export class StartOptionsState extends BaseState {
             `GAMEPAD: ${controllers.current.gamepad ? 'ON' : 'OFF'}`,
             `TOUCH CONTROLS: ${controllers.current.touch.toUpperCase()}`,
             `MOUSE: ${controllers.current.mouse ? 'ON' : 'OFF'}`,
+            `CONTROLLER VIBRATION: ${controllers.current.rumble ? 'ON' : 'OFF'}`,
             `COLOUR MODE: ${COLOR_MODES.find((m) => m.id === g.ui.colorMode)?.name ?? 'OFF'}`,
             `SCREEN SIZE: ${DISPLAY_SIZES.find((d) => d.id === g.ui.displaySize)?.name ?? 'NORMAL'}`,
             'CONTROLLER BUTTON GUIDE',
@@ -44,7 +45,7 @@ export class StartOptionsState extends BaseState {
         const selected = this.bubble.getSelectedIndex();
         switch (selected) {
             case -1:
-            case 7:
+            case 8:
                 this.game.setState(new InitialMenuState(this.game));
                 return;
             case 0:
@@ -56,19 +57,22 @@ export class StartOptionsState extends BaseState {
             case 2:
                 controllers.set('mouse', !controllers.current.mouse);
                 break;
-            case 3: {
+            case 3:
+                controllers.set('rumble', !controllers.current.rumble);
+                break;
+            case 4: {
                 const modes = COLOR_MODES;
                 const index = modes.findIndex((m) => m.id === this.game.ui.colorMode);
                 this.game.ui.setColorMode(modes[(index + 1) % modes.length].id);
                 break;
             }
-            case 4: {
+            case 5: {
                 const sizes = DISPLAY_SIZES;
                 const index = sizes.findIndex((d) => d.id === this.game.ui.displaySize);
                 this.game.ui.setDisplaySize(sizes[(index + 1) % sizes.length].id);
                 break;
             }
-            case 5: {
+            case 6: {
                 const family = controllers.connectedPad?.family ?? 'playstation';
                 const lines = [
                     'D-PAD / LEFT STICK: NAVIGATE',
@@ -80,7 +84,7 @@ export class StartOptionsState extends BaseState {
                 this.game.setStatusMessage(lines.join(' | '));
                 break;
             }
-            case 6:
+            case 7:
                 if (typeof document !== 'undefined') {
                     if (!document.fullscreenElement) {
                         void Promise.resolve(document.documentElement.requestFullscreen?.()).catch(() => undefined);
