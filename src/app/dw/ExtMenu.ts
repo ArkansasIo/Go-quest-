@@ -4,6 +4,8 @@ import { cueFor } from './aelmoor/soundtrack';
 import { ChoiceBubble } from './ChoiceBubble';
 import { DwGame } from './DwGame';
 import { InfoBubble } from './InfoBubble';
+import { controllers } from './input/Controllers';
+import { padFamily } from './input/controllerMaps';
 
 /** Text shown after a menu action, optionally titled. */
 export interface MenuInfo {
@@ -193,5 +195,23 @@ export class ExtMenu {
         const visible = active && active !== root ? [ root, active ] : root ? [ root ] : [];
         visible.forEach((entry) => entry.bubble?.paint(ctx));
         this.info?.paint(ctx);
+
+        // Keep console navigation discoverable on every menu depth.
+        const pad = controllers.connectedPad;
+        const family = pad ? padFamily(pad.id) : 'playstation';
+        const confirm = family === 'xbox' ? 'A SELECT' : 'CROSS SELECT';
+        const back = family === 'xbox' ? 'B BACK' : 'CIRCLE BACK';
+        const left = Math.max(4, this.game.getTileSize() / 2);
+        const y = this.game.getHeight() - Math.max(5, this.game.scale * 5);
+        ctx.save();
+        ctx.font = 'bold ' + Math.max(7, this.game.scale * 5) + 'px monospace';
+        ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#080706';
+        ctx.fillStyle = '#fff1c2';
+        const hint = confirm + '   ' + back + '   D-PAD / LEFT STICK NAVIGATE';
+        ctx.strokeText(hint, left, y);
+        ctx.fillText(hint, left, y);
+        ctx.restore();
     }
 }
