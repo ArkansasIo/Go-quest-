@@ -5,7 +5,7 @@ import { EquipmentState } from './EquipmentState';
 import { paintGear, weaponShapeFor } from './heroGear';
 import { GearSlot, SCREEN_SLOTS, ScreenSlot, SLOT_LABEL, gearTable } from './aelmoor/gearSystem';
 import { rarityColor } from './aelmoor/rarity';
-import { gearDisplayName } from './systems/gear';
+import { gearDisplayName, rarityGrade } from './systems/gear';
 import { computeAttributes } from './systems/characters';
 import { getJob, getRace } from './systems/jobs';
 import { levelProgress, MAX_LEVEL, xpToNextLevel } from './systems/progression';
@@ -52,7 +52,7 @@ export class CharacterSheetState extends BaseState {
             return this.game.getWorn(slot) ? rarityColor(this.game.wornRarityOf(slot)) : MUTED;
         }
         const item = this.game.ext.save[slot];
-        return item ? rarityColor(item.rarity) : MUTED;
+        return item ? rarityColor(rarityGrade(item.quality)) : MUTED;
     }
 
     private openEquipment() {
