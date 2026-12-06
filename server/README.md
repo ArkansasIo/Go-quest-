@@ -10,6 +10,7 @@ It serves the built game and an API on the same origin. The API covers:
 - **Social:** friends and invite codes.
 - **Live play:** presence and chat, with updates pushed to the browser over Server-Sent Events.
 - **Auction house:** listings and proceeds.
+- **Loot tables:** the dungeon, raid, world boss and arch-boss tables, and server-side loot rolls (see `docs/LOOT_TABLES.md`).
 - **Admin API:** off unless `GBQ_ENABLE_ADMIN=1`.
 
 ## Run it
@@ -36,6 +37,8 @@ For play over the internet, put the server behind an HTTPS reverse proxy. Set `G
 | `GBQ_CLIENT_DIR` | `dist` | Folder of the built game to serve |
 | `GBQ_LOG_DIR`, `GBQ_LOG_LEVEL`, `GBQ_LOG_QUIET` | `<data>/logs`, `info`, off | Logs (see below) |
 | `GBQ_ENABLE_ADMIN`, `GBQ_ADMIN_ID`, `GBQ_ROOT_ID` | off | Staff API access |
+| `GBQ_LOOT_TABLES`, `GBQ_EQUIPMENT` | the repository's copies | Loot tables and gear data for `/api/loot` |
+| `GBQ_LOOT_ROLLS_PER_MINUTE` | `60` | Server loot rolls allowed per account per minute |
 
 `server/data/` is git-ignored.
 

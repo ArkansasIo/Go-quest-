@@ -25,13 +25,15 @@ import { ELEMENT_SUBSTAT, SchoolSpell, getSchool , castableSpells } from './aelm
 import { companionAssist, getCompanion } from './systems/companions';
 import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
-import { worldTierScaling } from './systems/instances';
+import { getInstance, worldTierScaling } from './systems/instances';
+import { lootSourceFor, rollLootTable } from './systems/lootTables';
+import { addToBag, socketableName } from './systems/sockets';
+import { getItemByName } from './Item';
 import { Spell } from './Spell';
 import { BAR_SLOTS, SWAP_COMBO } from './aelmoor/combatPlus';
 import { artMultiplier, getArtByName } from './aelmoor/combatArts';
-import { EquipmentTables, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
+import { EquipmentTables, legendaryFor, rollWeaponProc } from './aelmoor/gearSystem';
 import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
-import { rollRarity } from './aelmoor/rarity';
 import {
     CombatSettings, EMBER_BURST, FOE_DEBUFF_CHANCE, FURY_MAX, STANCE_MODS, createCombatSettings, foeDebuff, furyGain, gaugeGain, gaugeSpeed,
 } from './systems/combat';
@@ -1042,6 +1044,79 @@ Thy gold increases by ${result.gold}.`;
         this.commandExecuting = false;
     }
 
+    /**
+     * Rolls this victory's loot table (dungeon and raid trash, elites, bosses, world and
+     * arch-bosses; see systems/lootTables.ts) and hands the drops out. Returns lines to show.
+     */
+    private rollVictoryLoot(eq: EquipmentTables | undefined): string[] {
+        const game = this.game;
+        const o = this.options;
+        let mapName: string | undefined;
+        try {
+            mapName = game.getMap().name;
+        } catch {
+            mapName = undefined;
+        }
+        const ext = typeof game.ext === 'object' ? game.ext : undefined;
+        const runId = ext?.save?.activeRun?.instanceId;
+        const source = lootSourceFor(o, { mapName, bossCategory: this.boss?.category, runKind: runId ? getInstance(runId)?.kind : undefined });
+        if (!source) {
+            return [];
+        }
+        let partySize = 1;
+        try {
+            partySize = game.zoneInstancePartySize;
+        } catch {
+            partySize = 1;
+        }
+        const drops = rollLootTable(source, {
+            rng: this.rng,
+            level: o.loot?.level ?? game.hero.level,
+            eq,
+            magicFind: (game.getExtMods?.().mf ?? 0) / 100,
+            paragon: o.paragon,
+            set: o.loot?.set,
+            setBias: o.loot?.setBias,
+            minGear: o.loot ? o.loot.count ?? 1 : 0,
+            partySize,
+            // catalogue bosses already drop their gems and runes (Extended.bossRewards)
+            skipSocketables: !!this.boss,
+        });
+        const lines: string[] = [];
+        for (const drop of drops) {
+            switch (drop.kind) {
+                case 'gear': {
+                    const line = typeof game.ui === 'object' ? game.ui.lootDrop(drop.key, drop.rarity) :
+                        game.grantGear(drop.key, drop.rarity) && `Thou foundest ${drop.key}!`;
+                    if (line) {
+                        lines.push(line);
+                    }
+                    break;
+                }
+                case 'gold':
+                    game.party.gold += drop.amount;
+                    lines.push(`Thou foundest ${drop.amount} more gold.`);
+                    break;
+                case 'item': {
+                    const item = getItemByName(drop.name);
+                    if (item) {
+                        game.party.addInventoryItem(item);
+                        lines.push(`Thou foundest a ${item.displayName}.`);
+                    }
+                    break;
+                }
+                case 'gem':
+                case 'rune':
+                    if (ext?.save) {
+                        addToBag(drop.kind === 'gem' ? ext.save.gems : ext.save.runes, drop.id);
+                        lines.push(`Thou foundest a ${socketableName(drop.id)} ${drop.kind}.`);
+                    }
+                    break;
+            }
+        }
+        return lines;
+    }
+
     /** Pages, flags, loot and the final battle's chain. Returns lines to show. */
     private applyStoryRewards(): string[] {
         const game = this.game;
@@ -1108,19 +1183,7 @@ Thy gold increases by ${result.gold}.`;
                 }
             }
         }
-        if (o.loot && eq) {
-            // tougher foes and magic find push rarity up
-            const mf = (game.getExtMods?.().mf ?? 0) / 100;
-            const rarityBonus = (o.archBoss || o.riftGuardian ? 2.5 : o.zoneBoss || o.pageId ? 1.5 : 1) + mf + (o.paragon ? Math.log2(o.paragon) : 0);
-            for (let i = 0; i < (o.loot.count ?? 1); i++) {
-                const gear = rollLoot(eq, this.rng, o.loot.level, o.loot.setBias ?? 0, o.loot.set);
-                const rarity = rollRarity(this.rng, rarityBonus);
-                const line = gear ? typeof game.ui === 'object' ? game.ui.lootDrop(gear.key, rarity) : game.grantGear(gear.key, rarity) && `Thou foundest ${gear.key}!` : undefined;
-                if (line) {
-                    lines.push(line);
-                }
-            }
-        }
+        lines.push(...this.rollVictoryLoot(eq));
         if (typeof game.quests?.onVictory === 'function' && typeof game.questLocation === 'function') {
             game.quests.onVictory(game.questLocation());
         }

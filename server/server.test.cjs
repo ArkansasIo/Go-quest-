@@ -121,6 +121,33 @@ test('registers, logs in, and keeps cloud saves per account', async () => {
   assert.equal((await api('GET', '/api/me', { token })).status, 401);
 });
 
+test('publishes the loot tables', async () => {
+  const r = await api('GET', '/api/loot/tables');
+  assert.equal(r.status, 200);
+  for (const id of [ 'dungeonMob', 'raidMob', 'elite', 'dungeonBoss', 'raidBoss', 'raidFinal', 'worldBoss', 'archBoss' ]) {
+    assert.ok(r.json.sources[id], id);
+    const odds = Object.values(r.json.sources[id].odds).reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(odds - 1) < 0.01, `${id} odds add up to 1`);
+  }
+  assert.deepEqual(r.json.sources.raidFinal.guaranteed, [ 'gear', 'gear', 'gold', 'rune' ]);
+});
+
+test('rolls loot on the server for signed-in players only', async () => {
+  assert.equal((await api('POST', '/api/loot/roll', { body: { source: 'raidFinal', level: 20 } })).status, 401);
+  const { json } = await api('POST', '/api/register', { body: { username: 'looter', password: 'correct horse' } });
+  const token = json.token;
+  assert.equal((await api('POST', '/api/loot/roll', { token, body: { source: 'nope', level: 20 } })).status, 400);
+  assert.equal((await api('POST', '/api/loot/roll', { token, body: { source: 'raidFinal', level: 0 } })).status, 400);
+  const r = await api('POST', '/api/loot/roll', { token, body: { source: 'raidFinal', level: 20, partySize: 10 } });
+  assert.equal(r.status, 200);
+  assert.ok(r.json.drops.filter((d) => d.kind === 'gear').length >= 2);
+  assert.equal(r.json.drops.filter((d) => d.kind === 'gold').length, 1);
+  for (const d of r.json.drops) {
+    if (d.kind === 'gear') assert.ok(d.rarity >= 1 && d.rarity <= 9 && typeof d.key === 'string');
+    if (d.kind === 'rune' || d.kind === 'gem') assert.match(d.id, /^[a-z]+_t[1-9]$/);
+  }
+});
+
 test('serves the season calendar and keeps season claims and rankings per account', async () => {
   const cal = await api('GET', '/api/season');
   assert.equal(cal.status, 200);
