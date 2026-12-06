@@ -134,7 +134,7 @@ export class ExtMenus {
                 item('CRAFTING', () => () => ({
                     title: 'CRAFTING',
                     items: [ item('MATERIAL CODEX', () => this.game.materials.root()), ...this.workshopMenus.craftingRoot()().items,
-                        item('SUPPLIES', () => this.suppliesMenu()) ],
+                        item('FISHING & COOKING', () => this.game.angling.root()), item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
                 item('ENDGAME & WORLD', () => this.game.endgame.root()),
                 item('SOCIAL & ECONOMY', () => this.game.social.root()),
@@ -193,6 +193,7 @@ export class ExtMenus {
                     item(`BAG (${this.ext.save.bag.length})`, () => this.bagMenu()),
                     item('ARTIFACT & RELIC', () => this.wondrousMenu()),
                     item('REPAIR', () => this.repair()),
+                    item('REFORGE', () => this.game.reforging.root()),
                     item('ALL BONUSES', () => this.bonusInfo()),
                 ],
             };
@@ -384,7 +385,8 @@ export class ExtMenus {
                 item('ADVENTURE', () => this.adventureMenu()),
                 item('CRAFT', () => () => ({
                     title: 'CRAFT',
-                    items: [ ...this.workshopMenus.craftingRoot()().items, item('SUPPLIES', () => this.suppliesMenu()) ],
+                    items: [ ...this.workshopMenus.craftingRoot()().items, item('FISHING & COOKING', () => this.game.angling.root()),
+                        item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
                 item('SOCIAL', () => this.companionMenu()),
                 item('JOURNAL', () => this.journalMenu()),
@@ -410,6 +412,7 @@ export class ExtMenus {
                 item('TALENTS', () => this.game.heroSystems.talentsRoot()),
                 item('PETS', () => this.game.heroSystems.petsRoot()),
                 item('WARDROBE & DYES', () => this.game.heroSystems.wardrobeRoot()),
+                item('APPEARANCE & TRANSMOG', () => this.game.appearance.root()),
                 item('GEAR LOADOUTS', () => this.game.heroSystems.loadoutsRoot()),
                 item(`COMBAT: ${this.game.story.combat?.mode === 'realtime' ? 'REAL-TIME' : 'TURN'}`, () => this.questMenus.rulesMenu()),
                 item('ATTRIBUTES', () => this.attributesInfo()),
@@ -915,6 +918,7 @@ export class ExtMenus {
                 }
                 return this.companionBoard();
             }));
+            items.push(item('SOCIAL TOOLS', () => this.game.socialTools.root()));
             return { title: active ? active.name : 'COMPANION', items };
         };
     }

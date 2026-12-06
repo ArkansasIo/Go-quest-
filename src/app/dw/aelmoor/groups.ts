@@ -146,7 +146,7 @@ export const overfilledRoles = (format: GroupFormat, heroRole: Role, seated: Gro
  * level and item level. Pre-made members (party, companions) keep their seats if they fit.
  */
 export const findGroup = (size: GroupSize, heroRole: Role, heroLevel: number, heroItemLevel: number,
-    premade: GroupMember[], seed: number): GroupMember[] => {
+    premade: GroupMember[], seed: number, skip?: (name: string) => boolean): GroupMember[] => {
     const format = GROUP_FORMATS[size];
     const seated: GroupMember[] = [];
     for (const m of premade) {
@@ -156,7 +156,12 @@ export const findGroup = (size: GroupSize, heroRole: Role, heroLevel: number, he
     }
     const rng = seededRng(seed);
     for (const role of openRoles(format, heroRole, seated)) {
-        seated.push(generateMember(rng, role, heroLevel, heroItemLevel));
+        let m = generateMember(rng, role, heroLevel, heroItemLevel);
+        // someone thou hast ignored is never matched with thee
+        for (let tries = 0; tries < 8 && skip?.(m.name); tries++) {
+            m = generateMember(rng, role, heroLevel, heroItemLevel);
+        }
+        seated.push(m);
     }
     return seated;
 };
