@@ -66,6 +66,19 @@ test('reports health for this game', async () => {
   assert.equal(r.json.game, 'LANTERNS OF AELMOOR');
 });
 
+test('publishes 100 worlds per realm with a 100-player default cap', async () => {
+  const r = await api('GET', '/api/worlds?realm=ardenhold');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.worldCount, 100);
+  assert.equal(r.json.maxPlayersPerWorld, 100);
+  assert.equal(r.json.worlds.length, 100);
+  assert.equal(r.json.worlds[0].id, 'ardenhold-world-01');
+  assert.equal(r.json.worlds[99].id, 'ardenhold-world-100');
+  assert.equal(r.json.worlds[0].players, 0);
+  assert.equal(r.json.worlds[0].status, 'online');
+  assert.equal((await api('GET', '/api/worlds?realm=not-a-realm')).status, 400);
+});
+
 test('serves the built client and its assets', async () => {
   const page = await api('GET', '/');
   assert.equal(page.status, 200);
