@@ -121,15 +121,16 @@ export const padKeyCodes = (buttons: readonly (PadButtonState | undefined)[], ax
     // A trigger modifier suppresses its normal EQUIPMENT/STATUS action while held.
     const leftSkillLayer = held(6);
     const rightSkillLayer = held(7);
+    const faceButtonHeld = [ 0, 1, 2, 3 ].some(held);
     for (const def of PAD_LAYOUT) {
         const b = buttons[def.index];
         if (!b || !(b.pressed || (b.value ?? 0) >= TRIGGER_THRESHOLD)) {
             continue;
         }
         if (def.index === 6 || def.index === 7) {
-            // A trigger is a modifier only when the opposite trigger is not held.
-            // Holding L2/LT alone remains EQUIPMENT; holding R2/RT alone remains STATUS.
-            if (def.index === 6 ? !rightSkillLayer : !leftSkillLayer) {
+            // Triggers are modifiers while any face button is held; on their own they
+            // retain their normal EQUIPMENT / STATUS action.
+            if (!faceButtonHeld) {
                 out.add(keyCodeFor(def.action, bindings));
             }
             continue;
