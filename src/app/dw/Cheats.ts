@@ -7,8 +7,7 @@ import { Armor } from './Armor';
 import { Shield } from './Shield';
 import { Weapon } from './Weapon';
 import { DUNGEONS, TOWNS } from './aelmoor/regions';
-import { WARP_DESTINATION_CATEGORIES } from './aelmoor/warpCatalog';
-import { mapForWarpDestination } from './aelmoor/warpCatalog';
+import { mapForWarpDestination, WARP_DESTINATION_CATEGORIES } from './aelmoor/warpCatalog';
 
 export type CheatOption =
     'Change Gold...' |
