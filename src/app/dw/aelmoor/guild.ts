@@ -50,6 +50,8 @@ export interface GuildState {
     war?: import('./guildOps').GuildWar;
     warRecord?: { won: number; lost: number };
     upgrades?: Record<string, number | undefined>;
+    /** Guild hall level, bank tabs, rank permissions and the bank audit log (guildBank.ts). */
+    bank?: import('./guildBank').GuildBankState;
 }
 
 /** Guild XP needed to go from a level to the next. */
