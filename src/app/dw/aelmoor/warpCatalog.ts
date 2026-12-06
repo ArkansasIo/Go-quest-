@@ -36,7 +36,7 @@ export const WARP_DESTINATION_CATEGORIES: WarpDestinationCategory[] = [
     {
         id: 'towers',
         title: 'TOWERS & TRIAL FLOORS',
-        destinations: Array.from({ length: TOWER_FLOORS }, (_, index) => `Tower of Trials ${index + 1}F`),
+        destinations: Array.from({ length: TOWER_FLOORS }, (floorIndex) => `Tower of Trials ${floorIndex + 1}F`),
     },
     {
         id: 'special',
