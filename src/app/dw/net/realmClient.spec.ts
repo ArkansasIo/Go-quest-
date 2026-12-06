@@ -70,6 +70,19 @@ describe('RealmClient', () => {
         ]);
     });
 
+    it('uses automatic overflow matchmaking and can request an additional realm', async() => {
+        const selected = { status: 'available', selected: { id: 'ardenhold-world-02', realmId: 'ardenhold', index: 2, name: 'Ardenhold 2', regionId: 'north-america', regionName: 'North America', dataCenterId: 'na-east', dataCenterName: 'North America East', players: 12, maxPlayers: 100, status: 'online' } };
+        const created = { realm: { id: 'moonrise', name: 'Moonrise', type: 'PvE' }, worldCount: 100, worldPlayerCapacity: 100 };
+        const { fetchFn, calls } = fakeFetch([
+            [ 'GET /api/matchmaking?realm=ardenhold&region=north-america', () => respond(200, selected) ],
+            [ 'POST /api/admin/realms', () => respond(201, created) ],
+        ]);
+        const client = new RealmClient({ fetch: fetchFn, store: memoryStore() });
+        expect(await client.matchmaking('ardenhold', 'north-america')).toEqual({ ok: true, value: selected });
+        expect(await client.createRealm('Moonrise', 'PvE')).toEqual({ ok: true, value: created });
+        expect(calls[1].body).toEqual({ name: 'Moonrise', type: 'PvE' });
+    });
+
     it('keeps the session token after logging in and sends it on later calls', async() => {
         const store = memoryStore();
         const { fetchFn, calls } = fakeFetch([
