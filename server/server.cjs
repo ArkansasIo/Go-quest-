@@ -295,6 +295,38 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { realmId, regionId: regionId || null, worlds, worldCount: worlds.length, totalWorldsPerRealm: db.realmSettings.worldCount, maxPlayersPerWorld: db.realmSettings.worldPlayerCapacity });
     }
 
+    if (p === '/api/matchmaking' && req.method === 'GET') {
+      const preferredRealmId = url.searchParams.get('realm');
+      const preferredRegionId = url.searchParams.get('region');
+      if (preferredRegionId && !REGION_IDS.has(preferredRegionId)) return json(res, 400, { error: 'Choose a valid region.' });
+      const realms = realmDirectory();
+      if (preferredRealmId && !realms.some(realm => realm.id === preferredRealmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+      const counts = worldCounts();
+      const candidates = listWorlds(realms, db.realmSettings, counts)
+        .filter(world => world.players < world.maxPlayers)
+        .filter(world => world.regionId === SERVER_REGION_ID || REGION_ENDPOINTS[world.regionId])
+        .sort((a, b) => {
+          const aPreferred = Number(a.realmId === preferredRealmId) * 2 + Number(a.regionId === preferredRegionId);
+          const bPreferred = Number(b.realmId === preferredRealmId) * 2 + Number(b.regionId === preferredRegionId);
+          return bPreferred - aPreferred || a.players / a.maxPlayers - b.players / b.maxPlayers || a.index - b.index;
+        });
+      if (candidates.length) {
+        const world = candidates[0];
+        return json(res, 200, { status: 'available', selected: world, reason: world.realmId === preferredRealmId ? 'preferred-realm-available' : 'overflow-realm-or-world', alternativesChecked: realms.length * db.realmSettings.worldCount });
+      }
+      if (realms.length < MAX_REALMS) {
+        const nextNumber = db.customRealms.length + 1;
+        let id = 'overflow-' + String(nextNumber).padStart(3, '0');
+        while (realms.some(realm => realm.id === id)) id = 'overflow-' + String(Number(id.slice(-3)) + 1).padStart(3, '0');
+        const realm = { id, name: 'Frontier Realm ' + String(nextNumber).padStart(3, '0'), type: 'PvE', status: 'online', createdAt: Date.now(), generated: true, overflow: true };
+        db.customRealms.push(realm);
+        save();
+        const world = listWorlds([realm], db.realmSettings, counts).find(item => item.regionId === SERVER_REGION_ID);
+        if (world) return json(res, 201, { status: 'overflow-created', selected: world, createdRealm: realm, reason: 'all-existing-worlds-full' });
+      }
+      return json(res, 503, { status: 'full', error: 'All hosted worlds and realms are full. Please wait for a place or try again shortly.', queueRecommended: true, retryAfterSeconds: 15, maxRealms: MAX_REALMS });
+    }
+
     if (p === '/api/register' && req.method === 'POST') {
       if (!db.realmSettings.registrationOpen || db.realmSettings.maintenance) return json(res, 503, { error: 'New account registration is currently unavailable.' });
       const { username, password } = await body(req);
