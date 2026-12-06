@@ -22,7 +22,8 @@ describe('developer warp destination catalog', () => {
     });
 
     it('resolves region and tower labels to valid entry maps', () => {
-        expect(mapForWarpDestination('REGION: Elderwood')).toBe('brecconary');
+        expect(mapForWarpDestination('REGION: Elderwood')).toBe('erdricksCave1');
+        expect(mapForWarpDestination('REGION: Hollowmere')).toBe('hollowmereTown');
         expect(mapForWarpDestination('Tower of Trials 1F')).toBe('tower1');
         expect(mapForWarpDestination('Tower of Trials 100F')).toBe('tower100');
         expect(mapForWarpDestination('Tower of Trials 101F')).toBeUndefined();
