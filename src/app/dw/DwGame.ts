@@ -1341,7 +1341,7 @@ export class DwGame extends Game {
             this.hero.direction = dir ?? Direction.SOUTH;
             this.inputManager.clearKeyStates(); // Prevent keydown from being read in the next screen
         };
-        this.setState(new /*FadeOutInState*/MapChangeState(this.runningState(), this.runningState(), updatePlayer));
+        this.setState(new /*FadeOutInState*/MapChangeState(this.runningState(), this.fieldState(), updatePlayer));
     }
 
     private resetMap(map: DwMap) {
@@ -1887,6 +1887,15 @@ export class DwGame extends Game {
     private runningState(): State<DwGame> {
         this.running ??= new BaseState(this);
         return this.running;
+    }
+
+    /**
+     * The field screen to show once a map has loaded: the current one when the hero is already
+     * walking about, otherwise a fresh one (e.g. when respawning from the death screen, which must
+     * not fade back into itself).
+     */
+    private fieldState(): RoamingState {
+        return this.running instanceof RoamingState ? this.running : new RoamingState(this);
     }
 
     startEncounter(enemyName: string, options: BattleOptions = {}) {
