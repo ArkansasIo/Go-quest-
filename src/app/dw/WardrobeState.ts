@@ -2,7 +2,7 @@ import { SpriteSheet } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { paintGear, WornLook } from './heroGear';
-import { DYES, Dye, LOOK_CHANGE_PRICE, TRANSMOG_WEAPONS, dyeColor } from './aelmoor/wardrobe';
+import { ArmorCosmeticSlot, DYES, Dye, LOOK_CHANGE_PRICE, TRANSMOG_WEAPONS, dyeColor } from './aelmoor/wardrobe';
 import { HERO_LOOKS } from './aelmoor/creation';
 import { gearTable } from './aelmoor/gearSystem';
 import { playSfx } from './AudioDirector';
@@ -12,11 +12,21 @@ const BRIGHT = '#f4d99a';
 const PANEL = 'rgba(10, 15, 22, 0.95)';
 const MUTED = '#929da5';
 
-type WardrobeRow = 'look' | 'armorDye' | 'weaponDye' | 'weaponLook' | 'shield';
+type WardrobeRow = 'look' | 'armorDye' | 'helmDye' | 'gauntletsDye' | 'greavesDye' | 'cloakDye' | 'beltDye' | 'weaponDye' | 'weaponLook' | 'shield';
+
+const SLOT_DYE_ROWS: Partial<Record<WardrobeRow, ArmorCosmeticSlot>> = {
+    helmDye: 'helm', armorDye: 'armor', gauntletsDye: 'gauntlets',
+    greavesDye: 'greaves', cloakDye: 'cloak', beltDye: 'belt',
+};
 
 const ROWS: { id: WardrobeRow; label: string }[] = [
     { id: 'look', label: 'HERO APPEARANCE' },
-    { id: 'armorDye', label: 'ARMOUR DYE' },
+    { id: 'helmDye', label: 'HELM DYE' },
+    { id: 'armorDye', label: 'CHEST ARMOUR DYE' },
+    { id: 'gauntletsDye', label: 'GLOVES / SHOULDERS DYE' },
+    { id: 'greavesDye', label: 'GREAVES DYE' },
+    { id: 'cloakDye', label: 'CLOAK DYE' },
+    { id: 'beltDye', label: 'BELT DYE' },
     { id: 'weaponDye', label: 'WEAPON DYE' },
     { id: 'weaponLook', label: 'WEAPON TRANSMOG' },
     { id: 'shield', label: 'SHIELD VISIBILITY' },
@@ -51,6 +61,11 @@ export class WardrobeState extends BaseState {
         switch (row) {
             case 'look': return HERO_LOOKS;
             case 'armorDye':
+            case 'helmDye':
+            case 'gauntletsDye':
+            case 'greavesDye':
+            case 'cloakDye':
+            case 'beltDye':
             case 'weaponDye': return DYES.map((d) => d.name);
             case 'weaponLook': return [ 'REAL WEAPON', ...TRANSMOG_WEAPONS ];
             case 'shield': return [ 'SHOW SHIELD', 'HIDE SHIELD' ];
@@ -60,7 +75,12 @@ export class WardrobeState extends BaseState {
     private currentIndex(row: WardrobeRow): number {
         switch (row) {
             case 'look': return this.lookIndex;
-            case 'armorDye': return this.armorDyeIndex;
+            case 'armorDye':
+            case 'helmDye':
+            case 'gauntletsDye':
+            case 'greavesDye':
+            case 'cloakDye':
+            case 'beltDye': return this.armorDyeIndex;
             case 'weaponDye': return this.weaponDyeIndex;
             case 'weaponLook': return this.weaponLookIndex;
             case 'shield': return this.shieldIndex;
@@ -72,15 +92,20 @@ export class WardrobeState extends BaseState {
         const next = (value + count) % count;
         switch (row) {
             case 'look': this.lookIndex = next; break;
-            case 'armorDye': this.armorDyeIndex = next; break;
+            case 'armorDye':
+            case 'helmDye':
+            case 'gauntletsDye':
+            case 'greavesDye':
+            case 'cloakDye':
+            case 'beltDye': this.armorDyeIndex = next; break;
             case 'weaponDye': this.weaponDyeIndex = next; break;
             case 'weaponLook': this.weaponLookIndex = next; break;
             case 'shield': this.shieldIndex = next; break;
         }
     }
 
-    private selectedDye(row: 'armorDye' | 'weaponDye'): Dye {
-        return DYES[row === 'armorDye' ? this.armorDyeIndex : this.weaponDyeIndex];
+    private selectedDye(row: WardrobeRow): Dye {
+        return DYES[row === 'weaponDye' ? this.weaponDyeIndex : this.armorDyeIndex];
     }
 
     private applySelection() {
@@ -99,6 +124,11 @@ export class WardrobeState extends BaseState {
                 playSfx(this.game, 'equip');
                 return `${HERO_LOOKS[this.lookIndex]} appearance applied.`;
             case 'armorDye':
+            case 'helmDye':
+            case 'gauntletsDye':
+            case 'greavesDye':
+            case 'cloakDye':
+            case 'beltDye':
             case 'weaponDye': {
                 const dye = this.selectedDye(row);
                 if (!wardrobe.dyes.includes(dye.id)) {
@@ -108,9 +138,16 @@ export class WardrobeState extends BaseState {
                     this.game.party.gold -= dye.price;
                     wardrobe.dyes.push(dye.id);
                 }
-                wardrobe[row] = dye.id === 'none' ? undefined : dye.id;
+                const slot = SLOT_DYE_ROWS[row];
+                if (slot) {
+                    wardrobe.slotDyes ??= {};
+                    if (dye.id === 'none') delete wardrobe.slotDyes[slot];
+                    else wardrobe.slotDyes[slot] = dye.id;
+                } else {
+                    wardrobe.weaponDye = dye.id === 'none' ? undefined : dye.id;
+                }
                 playSfx(this.game, 'equip');
-                return dye.id === 'none' ? 'Dye washed out.' : `${dye.name} dye applied.`;
+                return dye.id === 'none' ? 'Dye removed from this slot.' : `${dye.name} dye applied.`;
             }
             case 'weaponLook': {
                 const look = this.options(row)[this.weaponLookIndex];
@@ -148,8 +185,16 @@ export class WardrobeState extends BaseState {
             armorRarity: game.wornRarityOf('armor'),
             shield: !!shield && (selectedRow === 'shield' ? this.currentIndex('shield') === 0 : !wardrobe.hideShield),
             shieldRarity: game.wornRarityOf('shield'),
-            plateColor: selectedRow === 'armorDye' ? dyeColor(armorDye.id) : game.heroSystems.plateColor(),
+            plateColor: dyeColor(wardrobe.slotDyes?.armor ?? wardrobe.armorDye),
             glowColor: selectedRow === 'weaponDye' ? dyeColor(weaponDye.id) : game.heroSystems.glowColor(),
+            slotColors: {
+                helm: selectedRow === 'helmDye' ? dyeColor(armorDye.id) : dyeColor(wardrobe.slotDyes?.helm),
+                armor: selectedRow === 'armorDye' ? dyeColor(armorDye.id) : dyeColor(wardrobe.slotDyes?.armor ?? wardrobe.armorDye),
+                gauntlets: selectedRow === 'gauntletsDye' ? dyeColor(armorDye.id) : dyeColor(wardrobe.slotDyes?.gauntlets),
+                greaves: selectedRow === 'greavesDye' ? dyeColor(armorDye.id) : dyeColor(wardrobe.slotDyes?.greaves),
+                cloak: selectedRow === 'cloakDye' ? dyeColor(armorDye.id) : dyeColor(wardrobe.slotDyes?.cloak),
+                belt: selectedRow === 'beltDye' ? dyeColor(armorDye.id) : dyeColor(wardrobe.slotDyes?.belt),
+            },
         };
     }
 
@@ -228,15 +273,15 @@ export class WardrobeState extends BaseState {
         const listW = Math.min(228 * sc, w * 0.48);
         this.panel(ctx, listX, 52 * sc, listW, 314 * sc, 'CUSTOMIZATION');
         ROWS.forEach((row, i) => {
-            const y = listY + i * 55 * sc;
+            const y = listY + i * 29 * sc;
             const active = i === this.selected;
             ctx.fillStyle = active ? 'rgba(216, 176, 72, 0.22)' : 'rgba(30, 39, 48, 0.82)';
-            ctx.fillRect(listX + 4 * sc, y, listW - 8 * sc, 47 * sc);
+            ctx.fillRect(listX + 4 * sc, y, listW - 8 * sc, 26 * sc);
             ctx.strokeStyle = active ? BRIGHT : 'rgba(216, 176, 72, 0.24)';
-            ctx.strokeRect(listX + 4 * sc, y, listW - 8 * sc, 47 * sc);
-            game.drawString(row.label, listX + 12 * sc, y + 5 * sc, active ? 'blue' : undefined);
+            ctx.strokeRect(listX + 4 * sc, y, listW - 8 * sc, 26 * sc);
+            game.drawString(row.label, listX + 12 * sc, y + 1 * sc, active ? 'blue' : undefined);
             const value = this.options(row.id)[this.currentIndex(row.id)];
-            game.drawString(`< ${value.toUpperCase().substring(0, 22)} >`, listX + 12 * sc, y + 25 * sc, active ? 'gold' : MUTED);
+            game.drawString(`< ${value.toUpperCase().substring(0, 22)} >`, listX + 12 * sc, y + 14 * sc, active ? 'gold' : MUTED);
         });
 
         const previewX = listX + listW + 12 * sc;
@@ -247,7 +292,7 @@ export class WardrobeState extends BaseState {
         const activeRow = ROWS[this.selected].id;
         let cost = 0;
         if (activeRow === 'look' && this.lookIndex !== game.heroLook) cost = LOOK_CHANGE_PRICE;
-        if (activeRow === 'armorDye' || activeRow === 'weaponDye') {
+        if (activeRow !== 'look' && activeRow !== 'weaponLook' && activeRow !== 'shield') {
             const dye = this.selectedDye(activeRow);
             cost = wardrobe.dyes.includes(dye.id) ? 0 : dye.price;
         }
