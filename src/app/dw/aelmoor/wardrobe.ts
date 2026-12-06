@@ -34,10 +34,15 @@ export const TRANSMOG_WEAPONS = [ 'Straight Sword', 'Greatsword', 'Katana', 'Dag
 
 export const LOOK_CHANGE_PRICE = 50;
 
+export type ArmorCosmeticSlot = 'helm' | 'armor' | 'gauntlets' | 'greaves' | 'cloak' | 'belt';
+
 export interface WardrobeState {
     /** Dyes bought (can be applied freely afterwards). */
     dyes: string[];
+    /** Legacy all-armour dye, used when a slot has no individual dye. */
     armorDye?: string;
+    /** Per-slot armour dyes; cosmetic only and independent of equipped stats. */
+    slotDyes?: Partial<Record<ArmorCosmeticSlot, string>>;
     weaponDye?: string;
     /** Weapon class shown instead of the real one. */
     weaponLook?: string;
