@@ -59,6 +59,17 @@ export interface RealmRegionDirectory {
     totalWorlds: number;
     dataCenterCount: number;
 }
+export interface RealmMatchmakingResult {
+    status: 'available' | 'overflow-created' | 'full';
+    selected?: RealmWorld;
+    createdRealm?: { id: string; name: string; type: string };
+    reason?: string;
+    alternativesChecked?: number;
+    queueRecommended?: boolean;
+    retryAfterSeconds?: number;
+    maxRealms?: number;
+}
+
 
 export interface RealmHealth {
     ok: boolean;
@@ -205,6 +216,15 @@ export class RealmClient {
     /** Lists the available world instances and their current process-local population. */
     async worlds(realmId: string): Promise<RealmResult<RealmWorldDirectory>> {
         return this.request<RealmWorldDirectory>('GET', `/api/worlds?realm=${encodeURIComponent(realmId)}`);
+    }
+
+    /** Selects the least-populated available world, falling back across realms and creating an overflow realm when needed. */
+    async matchmaking(realmId?: string, regionId?: string): Promise<RealmResult<RealmMatchmakingResult>> {
+        const params = new URLSearchParams();
+        if (realmId) params.set('realm', realmId);
+        if (regionId) params.set('region', regionId);
+        const query = params.toString();
+        return this.request<RealmMatchmakingResult>('GET', `/api/matchmaking${query ? `?${query}` : ''}`);
     }
 
     /** Lists regional server locations and their realm-specific world placement. */
