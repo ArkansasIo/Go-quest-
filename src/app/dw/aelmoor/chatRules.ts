@@ -2,6 +2,7 @@
  * The chat box's rules (ChatBox.ts): slash commands and channel switching, reading lines from
  * the multiplayer log, and TAB completion. Pure and testable.
  */
+import { EMOTE_WHEEL } from './socialTools';
 import { ChatChannel } from './social';
 
 export type ChatLineChannel = ChatChannel | 'whisper';
@@ -14,7 +15,7 @@ export interface ChatLine {
 }
 
 export const CHAT_COMMANDS = [ '/say', '/s', '/party', '/p', '/trade', '/t', '/lfg', '/l', '/guild', '/g', '/whisper', '/w', '/tell', '/reply', '/r',
-    '/who', '/roll', '/clear', '/help' ];
+    '/who', '/roll', '/ignore', '/unignore', '/clear', '/help', ...EMOTE_WHEEL.map((e) => `/${e.id}`) ];
 
 const CHANNEL_TAGS: Record<string, ChatChannel> = { PARTY: 'party', TRADE: 'trade', LFG: 'lfg', GUILD: 'guild', SAY: 'say' };
 
@@ -39,6 +40,7 @@ export const parseLogLine = (raw: string): ChatLine => {
 export type ChatCommand =
     | { kind: 'message'; channel: ChatLineChannel; to?: string; text: string; switched: boolean }
     | { kind: 'who' } | { kind: 'help' } | { kind: 'clear' } | { kind: 'roll'; max: number }
+    | { kind: 'ignore'; name: string } | { kind: 'unignore'; name: string } | { kind: 'emote'; id: string }
     | { kind: 'error'; message: string };
 
 const SWITCH = new Map<string, ChatChannel>([
@@ -78,6 +80,13 @@ export const parseChatInput = (raw: string, channel: ChatChannel, whisperTo?: st
     if (c === '/roll') {
         const max = parseInt(rest[0] ?? '100', 10);
         return { kind: 'roll', max: Number.isFinite(max) && max > 1 ? Math.min(max, 1_000_000) : 100 };
+    }
+    if (c === '/ignore' || c === '/unignore') {
+        return rest[0] ? { kind: c === '/ignore' ? 'ignore' : 'unignore', name: rest[0].toUpperCase() } : { kind: 'error', message: `${c} NAME` };
+    }
+    const emote = EMOTE_WHEEL.find((e) => `/${e.id}` === c);
+    if (emote) {
+        return { kind: 'emote', id: emote.id };
     }
     return { kind: 'error', message: `Unknown command ${cmd}. Type /help.` };
 };

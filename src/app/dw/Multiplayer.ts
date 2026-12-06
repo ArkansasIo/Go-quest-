@@ -191,6 +191,10 @@ export class Multiplayer {
         }
         peer.lastSeen = Date.now();
         const name = peer.profile.name;
+        // the ignore list: their chat, emotes, whispers and invites never reach us
+        if (typeof this.game.socialTools === 'object' && this.game.socialTools.blocks(name, msg)) {
+            return;
+        }
         switch (msg.t) {
             case 'pos': {
                 const jump = peer.map !== msg.map || Math.abs(peer.row - msg.row) + Math.abs(peer.col - msg.col) > 2;

@@ -1028,6 +1028,12 @@ Thy gold increases by ${result.gold}.`;
         if (typeof game.community?.onVictory === 'function') {
             lines.push(...game.community.onVictory(o, game.currentRegion(), this.isBossFight() || !!o.zoneBoss || !!o.archBoss));
         }
+        if (typeof game.angling?.onVictory === 'function' && !o.arena) {
+            lines.push(...game.angling.onVictory());
+        }
+        if (typeof game.appearance?.onVictory === 'function') {
+            lines.push(...game.appearance.onVictory());
+        }
         if (o.finalBoss) {
             lines.push('The Dusk King laughs as his crown cracks. "Did you think the night had only one face?"');
             this.nextFight = { enemy: 'DuskKingUnbound', options: { finalForm: true, flag: 'boss:DuskKingUnbound' } };
