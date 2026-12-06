@@ -18,6 +18,7 @@ const { createDebugLog, createAuditLog } = require('./logs.cjs');
 const { createLootRoller } = require('./loot.cjs');
 const season = require('./season.cjs');
 const { DEFAULT_WORLD_CAPACITY, DEFAULT_WORLD_COUNT, MAX_PLAYERS_PER_WORLD, MAX_WORLDS_PER_REALM, listWorlds, resolveWorld } = require('./worlds.cjs');
+const { REGIONS, listRegions } = require('./regions.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const GAME_NAME = 'LANTERNS OF AELMOOR';
@@ -36,6 +37,9 @@ const ROOT_ACCOUNT_ID = String(process.env.GBQ_ROOT_ID || '').toLowerCase();
 const ADMIN_ACCOUNT_ID = String(process.env.GBQ_ADMIN_ID || '').toLowerCase();
 // Privileged realm administration is opt-in; public/default deployments keep it disabled.
 const ADMIN_ENABLED = process.env.GBQ_ENABLE_ADMIN === '1';
+const REGION_IDS = new Set(REGIONS.map(region => region.id));
+const SERVER_REGION_ID = REGION_IDS.has(process.env.GBQ_REGION_ID) ? process.env.GBQ_REGION_ID : 'north-america';
+const REGION_ENDPOINTS = Object.fromEntries(REGIONS.map(region => [region.id, process.env['GBQ_REGION_ENDPOINT_' + region.id.replace(/-/g, '_').toUpperCase()] || null]));
 const TOKEN_DAYS = 30, MAX_BODY = 64 * 1024, MAX_SAVE = 1024 * 1024, SLOTS = 3, MAX_PRESENCE = 2048;
 const TOPICS = new Set(['srv_join', 'srv_char', 'srv_battle', 'srv_turn', 'srv_act', 'srv_end', 'chat', 'trade']);
 
@@ -252,7 +256,7 @@ const server = http.createServer(async (req, res) => {
       return serveClient(res, p);
     }
 
-    if (p === '/api/health') return json(res, 200, { ok: true, game: GAME_NAME, realm: db.realmSettings.realmName, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: REALMS });
+    if (p === '/api/health') return json(res, 200, { ok: true, game: GAME_NAME, realm: db.realmSettings.realmName, regionId: SERVER_REGION_ID, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: REALMS, regions: REGIONS.map(({ id, code, name }) => ({ id, code, name })) });
     if (p === '/api/loot/tables' && req.method === 'GET') {
       if (!loot) return json(res, 503, { error: 'Loot tables are not available on this realm.' });
       return json(res, 200, { sources: loot.publicTables() });
@@ -260,12 +264,20 @@ const server = http.createServer(async (req, res) => {
     // season calendar from the server's clock: season, ISO week and its objectives, monthly event
     if (p === '/api/season' && req.method === 'GET') return json(res, 200, season.schedule());
     if (p === '/api/realms' && req.method === 'GET') return json(res, 200, { realms: REALMS.map((realm, index) => ({ ...(index === 0 ? { ...realm, name: db.realmSettings.realmName } : realm), worldCount: db.realmSettings.worldCount, worldPlayerCapacity: db.realmSettings.worldPlayerCapacity })) });
+    if (p === '/api/regions' && req.method === 'GET') {
+      const realmId = String(url.searchParams.get('realm') || '');
+      if (!REALMS.some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+      const regions = listRegions(realmId, db.realmSettings, worldCounts(), SERVER_REGION_ID, REGION_ENDPOINTS);
+      return json(res, 200, { realmId, activeRegionId: SERVER_REGION_ID, regions, totalWorlds: regions.reduce((sum, region) => sum + region.worldCount, 0), dataCenterCount: REGIONS.reduce((sum, region) => sum + region.dataCenters.length, 0) });
+    }
     if (p === '/api/worlds' && req.method === 'GET') {
       const realmId = String(url.searchParams.get('realm') || '');
       if (!REALMS.some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
       const realmList = REALMS.map((realm, index) => index === 0 ? { ...realm, name: db.realmSettings.realmName } : realm);
-      const worlds = listWorlds(realmList, db.realmSettings, worldCounts()).filter(world => world.realmId === realmId);
-      return json(res, 200, { realmId, worlds, worldCount: db.realmSettings.worldCount, maxPlayersPerWorld: db.realmSettings.worldPlayerCapacity });
+      const regionId = url.searchParams.get('region');
+      if (regionId && !REGION_IDS.has(regionId)) return json(res, 400, { error: 'Choose a valid region.' });
+      const worlds = listWorlds(realmList, db.realmSettings, worldCounts()).filter(world => world.realmId === realmId && (!regionId || world.regionId === regionId));
+      return json(res, 200, { realmId, regionId: regionId || null, worlds, worldCount: worlds.length, totalWorldsPerRealm: db.realmSettings.worldCount, maxPlayersPerWorld: db.realmSettings.worldPlayerCapacity });
     }
 
     if (p === '/api/register' && req.method === 'POST') {
@@ -671,13 +683,16 @@ const server = http.createServer(async (req, res) => {
       const realmList = REALMS.map((item, index) => index === 0 ? { ...item, name: db.realmSettings.realmName } : item);
       const world = resolveWorld(realmList, db.realmSettings, realmId, requestedWorldId);
       if (!world) return json(res, 400, { error: 'Invalid realm or world selection.' });
+      const requestedRegionId = url.searchParams.get('region') || world.regionId;
+      if (!REGION_IDS.has(requestedRegionId) || requestedRegionId !== world.regionId) return json(res, 400, { error: 'The selected world does not belong to that region.', worldRegionId: world.regionId });
+      if (requestedRegionId !== SERVER_REGION_ID) return json(res, 503, { error: 'This region is not hosted by the connected server.', regionId: requestedRegionId, endpoint: REGION_ENDPOINTS[requestedRegionId] || null, activeRegionId: SERVER_REGION_ID });
       const players = [...clients.values()].filter(client => client.realmId === realmId && client.worldId === world.id).length;
       if (players >= world.maxPlayers) return json(res, 409, { error: 'That world is full. Choose another world.', worldId: world.id, players, maxPlayers: world.maxPlayers });
       const peer = crypto.randomBytes(6).toString('hex');
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no', ...SEC });
       res.write('retry: 3000\n\n');
-      clients.set(peer, { res, uid, name: sess.acct.name, presence: {}, realmId, worldId: world.id });
-      send(res, 'hello', { peer, account: publicAcct(sess.acct), realmId, worldId: world.id, worldName: world.name, players: players + 1, maxPlayers: world.maxPlayers });
+      clients.set(peer, { res, uid, name: sess.acct.name, presence: {}, realmId, worldId: world.id, regionId: world.regionId, dataCenterId: world.dataCenterId });
+      send(res, 'hello', { peer, account: publicAcct(sess.acct), realmId, worldId: world.id, worldName: world.name, regionId: world.regionId, regionName: world.regionName, dataCenterId: world.dataCenterId, dataCenterName: world.dataCenterName, players: players + 1, maxPlayers: world.maxPlayers });
       broadcastPeers();
       log.debug('live stream opened', { reqId, peer, account: sess.acct.name, ip, online: clients.size });
       req.on('close', () => { clients.delete(peer); broadcastPeers([peer]); log.debug('live stream closed', { peer, account: sess.acct.name, online: clients.size }); });
