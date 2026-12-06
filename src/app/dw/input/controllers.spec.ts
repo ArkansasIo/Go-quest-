@@ -146,6 +146,30 @@ describe('controller settings and gamepad polling', () => {
         expect(loadControllerSettings()).toMatchObject({ touch: 'off', mouse: false, rumble: false });
     });
 
+    it('vibrates briefly on confirm and cancel only when vibration is enabled', () => {
+        const playEffect = vi.fn(() => Promise.resolve());
+        const pad = {
+            id: 'DualSense Wireless Controller',
+            connected: true,
+            buttons: buttons(),
+            axes: [ 0, 0, 0, 0 ],
+            vibrationActuator: { playEffect },
+        };
+        vi.stubGlobal('navigator', { getGamepads: () => [ pad ] });
+        const c = new Controllers();
+        pad.buttons = buttons(0);
+        c.pollPad();
+        expect(playEffect).toHaveBeenCalledWith('dual-rumble', {
+            duration: 45, strongMagnitude: 0.18, weakMagnitude: 0.18,
+        });
+        c.set('rumble', false);
+        pad.buttons = buttons();
+        c.pollPad();
+        pad.buttons = buttons(1);
+        c.pollPad();
+        expect(playEffect).toHaveBeenCalledTimes(1);
+    });
+
     it('presses and releases keys as the PS5 pad changes', () => {
         const pad = { id: 'DualSense Wireless Controller', connected: true, buttons: buttons(0), axes: [ 0, 0, 0, 0 ] };
         vi.stubGlobal('navigator', { getGamepads: () => [ pad ] });
