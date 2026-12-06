@@ -169,16 +169,19 @@ export class CharacterSheetState extends BaseState {
 
         game.drawString('CHARACTER', 12 * sc, 9 * sc, 'blue');
         game.drawString(`LEVEL ${hero.level}/${MAX_LEVEL}  ${job.name.toUpperCase()}`, 12 * sc, 27 * sc);
-        game.drawString(`${race.name.toUpperCase()}  •  ${save.title || 'ADVENTURER'}`, 12 * sc, 43 * sc);
+        game.drawString(`${race.name.toUpperCase()}  •  ${save.title ?? 'ADVENTURER'}`, 12 * sc, 43 * sc);
 
         const leftX = 10 * sc;
         const rightX = w - 160 * sc;
         const slotY = 74 * sc;
         this.panel(ctx, leftX, 63 * sc, 154 * sc, 333 * sc, 'ARMOUR');
         this.panel(ctx, rightX, 63 * sc, 154 * sc, 333 * sc, 'WEAPONS & ACCESSORIES');
-        LEFT_SLOTS.forEach((slot, i) => this.drawSlot(ctx, slot, leftX + 2 * sc, slotY + i * 51 * sc, SCREEN_SLOTS[this.selection] === slot));
-        RIGHT_SLOTS.forEach((slot, i) => this.drawSlot(ctx, slot, rightX + 2 * sc, slotY + i * 51 * sc,
-            SCREEN_SLOTS[this.selection] === slot));
+        LEFT_SLOTS.forEach((slot, i) => {
+            this.drawSlot(ctx, slot, leftX + 2 * sc, slotY + i * 51 * sc, SCREEN_SLOTS[this.selection] === slot);
+        });
+        RIGHT_SLOTS.forEach((slot, i) => {
+            this.drawSlot(ctx, slot, rightX + 2 * sc, slotY + i * 51 * sc, SCREEN_SLOTS[this.selection] === slot);
+        });
 
         const centerX = 174 * sc;
         const centerW = w - 348 * sc;
