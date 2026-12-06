@@ -52,9 +52,11 @@ import {
 } from './systems/characters';
 import { BIOMES, CONTINENTS, COUNTRIES, SETTLEMENTS, UNDERGROUND, ZONES, getBiome, getCountry } from './systems/world';
 import {
+    InstanceDef, heroContentLevel,
     INSTANCE_COUNTS, InstanceKind, WORLD_TIER_NAMES, availableInstances, instanceBoss, instanceClearGold, isLockedOut,
     worldTierScaling, worldTierUnlockLevel,
 } from './systems/instances';
+import { MAPPED_KINDS, instanceMapName, instancesInZone } from './aelmoor/instanceMaps';
 import { EFFECTS } from './systems/effects';
 import { FACTIONS, factionStanding, factionVendorDiscount } from './systems/factions';
 import { ZoneActivityDef, zoneActivityMapName } from './systems/zoneInstances';
@@ -631,6 +633,11 @@ export class ExtMenus {
                 items.push(item(`ZONE DUNGEON: ${zone.dungeon.name}`.substring(0, 30), () => this.zoneActivityMenu(zone.dungeon)));
                 items.push(item(`ZONE RAID: ${zone.raid.name}`.substring(0, 30), () => this.zoneActivityMenu(zone.raid)));
             }
+            const region = this.game.currentRegion();
+            const here = region ? instancesInZone(region) : [];
+            if (here.length) {
+                items.push(item(`THIS ZONE'S INSTANCES (${here.length})`, () => this.zoneInstancesMenu(region ?? '')));
+            }
             (Object.keys(INSTANCE_COUNTS) as InstanceKind[]).forEach((kind) => {
                 items.push(item(`${kind.toUpperCase()}S (${INSTANCE_COUNTS[kind]})`, () => this.instanceList(kind)));
             });
@@ -665,6 +672,51 @@ export class ExtMenus {
         });
     }
 
+    /** Every dungeon, raid and trial whose entrance is in a zone, to walk into. */
+    private zoneInstancesMenu(zoneId: string): MenuNodeFactory {
+        return () => ({
+            title: (getCountry(zoneId)?.name ?? zoneId).toUpperCase().substring(0, 24),
+            items: instancesInZone(zoneId).map((inst) => {
+                const reach = heroContentLevel(this.game.hero.level) + 20 >= inst.level;
+                const locked = isLockedOut(this.ext.save.lockouts, inst);
+                const tag = inst.kind === 'dungeon' ? 'D' : inst.kind === 'raid' ? 'R' : 'T';
+                return item(`${tag} ${pad(inst.name, 21)}${inst.level}`, () => this.instanceDoor(inst), locked || !reach ? 'blue' : undefined);
+            }),
+        });
+    }
+
+    /** The menu at an instance's door: walk in alone or with a group, or read about it. */
+    private instanceDoor(inst: InstanceDef): MenuNodeFactory {
+        return () => ({
+            title: inst.name.substring(0, 22),
+            items: [
+                item('WALK IN', () => {
+                    if (this.ext.save.activeRun?.instanceId !== inst.id) {
+                        const r = this.ext.startRun(inst.id, this.game.hero);
+                        if (!r.ok) {
+                            return info(undefined, r.message);
+                        }
+                    }
+                    this.game.loadMapAtEntry(instanceMapName(inst.id));
+                    return 'close';
+                }, 'yellow'),
+                item('WALK IN WITH GROUP', () => this.groupMenus.sizeMenu(inst)),
+                item('QUICK RUN (MENU FIGHTS)', () => {
+                    const r = this.ext.startRun(inst.id, this.game.hero);
+                    return r.ok ? this.startRunFight() : info(undefined, r.message);
+                }),
+                item('DETAILS', () => {
+                    const boss = instanceBoss(inst);
+                    return info(inst.name, `${inst.kind.toUpperCase()} level ${inst.level}, ${getCountry(inst.country)?.name ?? ''}`,
+                        inst.stages ? `${inst.stages} guardians, then ${boss.name} (${bossRank(boss.level)})` : `One fight against ${boss.name} (${bossRank(boss.level)})`,
+                        `First clear chest: ${instanceClearGold(inst)} gold`,
+                        `Cleared ${this.ext.save.instances[inst.id]?.clears ?? 0} times`,
+                        inst.kind === 'raid' ? 'Raids lock for the week after a clear.' : '');
+                }),
+            ],
+        });
+    }
+
     private instanceList(kind: InstanceKind): MenuNodeFactory {
         return () => ({
             title: `${kind.toUpperCase()}S`,
@@ -679,6 +731,7 @@ export class ExtMenus {
                     return () => ({
                         title: inst.name.substring(0, 22),
                         items: [
+                            ...MAPPED_KINDS.includes(inst.kind) ? [ item('WALK IN (THE MAP)', () => this.instanceDoor(inst)().items[0].run()) ] : [],
                             item('ENTER', () => {
                                 const r = this.ext.startRun(inst.id, this.game.hero);
                                 return r.ok ? this.startRunFight() : info(undefined, r.message);

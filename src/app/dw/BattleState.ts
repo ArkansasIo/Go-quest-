@@ -56,6 +56,8 @@ export interface BattleOptions {
     name?: string;
     /** Part of a dungeon / raid / trial / tower run. */
     instance?: boolean;
+    /** An instance fight started on the instance's map: the run waits for the hero to walk to the next guardian. */
+    instanceMap?: boolean;
     /** Multiplies the foe's HP, strength, experience and gold (instances, bosses, guardians). */
     scale?: number;
     /**
@@ -1023,9 +1025,15 @@ Thy gold increases by ${result.gold}.`;
                 });
             }
             const next = run.done ? undefined : ext.currentRunEncounter();
-            if (next) {
+            if (next && this.options.instanceMap) {
+                // on the map, the next guardian appears in its chamber instead of attacking at once
+                this.textBubble.addToConversation({ text: `The way deeper opens: ${next.label} awaits.` });
+                this.game.refreshCurrentMap();
+            } else if (next) {
                 this.textBubble.addToConversation({ text: `Onward: ${next.label}.` });
                 this.nextInstanceFight = next;
+            } else if (this.options.instanceMap) {
+                this.game.refreshCurrentMap();
             }
         }
         if (members.length && !this.options.instance) {
