@@ -152,144 +152,233 @@ export const getMapState = (log: AdventureLog, mapName: string): MapState => {
 };
 
 const KEY_PREFIX = 'dw:adventureLog:';
-const BACKUP_PREFIX = 'dw:adventureLogBackup:';
+const BACKUP_SUFFIX = ':backup';
+/** Where an earlier version kept the recovery copy; still read so those backups are not lost. */
+const LEGACY_BACKUP_PREFIX = 'dw:adventureLogBackup:';
 const INDEX_KEY = 'dw:adventureLogIndex';
 
-/** Browser storage can be unavailable (private mode, quota, sandbox or disabled cookies). */
-const storageGet = (key: string): string | null => {
-    try {
-        return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
-    } catch {
-        return null;
+export class SaveLoadError extends Error {
+    constructor(message: string, readonly code: 'not-found' | 'corrupt' | 'storage') {
+        super(message);
+        this.name = 'SaveLoadError';
     }
+}
+
+const storage = (): Storage => {
+    try {
+        if (typeof localStorage !== 'undefined') return localStorage;
+    } catch {
+        // Access can throw in private or restricted browser contexts.
+    }
+    throw new SaveLoadError('Browser storage is unavailable. Enable site storage to save or load characters.', 'storage');
 };
 
-const storageSet = (key: string, value: string): boolean => {
-    try {
-        if (typeof localStorage === 'undefined') {
-            return false;
-        }
-        localStorage.setItem(key, value);
-        return true;
-    } catch {
-        return false;
-    }
-};
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const storageRemove = (key: string): void => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.removeItem(key);
-        }
-    } catch {
-        // Storage is optional; keep the game playable when it is blocked.
-    }
-};
+const numberOr = (value: unknown, fallback: number): number =>
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
-const parseJson = (json: string | null): unknown => {
-    if (!json) {
+const stringOr = (value: unknown, fallback: string): string =>
+    typeof value === 'string' && value.length > 0 ? value : fallback;
+
+/** Validates and fills fields introduced after older saves were created. */
+const normalizeAdventureLog = (value: unknown, requestedId?: string): AdventureLog | undefined => {
+    if (!isRecord(value) || !isRecord(value.hero) || !isRecord(value.party) || typeof value.id !== 'string') {
         return undefined;
     }
-    try {
-        return JSON.parse(json) as unknown;
-    } catch {
-        return undefined;
+    if (requestedId && value.id !== requestedId) return undefined;
+    const fresh = createNewAdventureLog();
+    const hero = value.hero;
+    const party = value.party;
+    const rawMapStates = isRecord(value.mapStates) ? value.mapStates : {};
+    const mapStates: MapStateMap = {};
+    for (const [ name, state ] of Object.entries(rawMapStates)) {
+        if (!isRecord(state)) continue;
+        mapStates[name] = {
+            obtainedHiddenItems: Array.isArray(state.obtainedHiddenItems) ? state.obtainedHiddenItems.filter((x): x is string => typeof x === 'string') : [],
+            openedChests: Array.isArray(state.openedChests) ? state.openedChests.filter((x): x is string => typeof x === 'string') : [],
+            unlockedDoors: Array.isArray(state.unlockedDoors) ? state.unlockedDoors.filter((x): x is string => typeof x === 'string') : [],
+        };
     }
-};
-
-const isAdventureLog = (value: unknown): value is AdventureLog => {
-    if (!value || typeof value !== 'object') {
-        return false;
-    }
-    const log = value as Partial<AdventureLog>;
-    return typeof log.id === 'string' && !!log.hero && typeof log.hero === 'object'
-        && typeof log.hero.name === 'string' && typeof log.hero.level === 'number'
-        && !!log.party && typeof log.party === 'object' && Array.isArray(log.party.inventory)
-        && !!log.mapStates && typeof log.mapStates === 'object';
-};
-
-/**
- * Loads an adventure log from localStorage by ID, or creates a new one if no
- * ID is given or the ID is not found in storage.
- */
-export const loadAdventureLog = (id?: string): AdventureLog => {
-    if (id) {
-        const key = KEY_PREFIX + id;
-        const current = parseJson(storageGet(key));
-        if (isAdventureLog(current)) {
-            return current;
-        }
-        // Recover the last known-good copy if a save was interrupted or corrupted.
-        const backup = parseJson(storageGet(BACKUP_PREFIX + id));
-        if (isAdventureLog(backup)) {
-            storageSet(key, JSON.stringify(backup));
-            updateIndex(backup);
-            return backup;
-        }
-    }
-    return createNewAdventureLog();
-};
-
-/**
- * Persists an adventure log to localStorage and updates the summary index.
- * Mutates {@link AdventureLog.modifiedAt} to the current time.
- */
-export const saveAdventureLog = (log: AdventureLog): void => {
-    log.modifiedAt = new Date().toISOString();
-    const key = KEY_PREFIX + log.id;
-    const previous = storageGet(key);
-    if (previous && isAdventureLog(parseJson(previous))) {
-        storageSet(BACKUP_PREFIX + log.id, previous);
-    }
-    if (storageSet(key, JSON.stringify(log))) {
-        updateIndex(log);
-    }
-};
-
-const updateIndex = (log: AdventureLog): void => {
-    const parsed = parseJson(storageGet(INDEX_KEY));
-    const summaries: AdventureLogSummary[] = Array.isArray(parsed) ? parsed.filter((s): s is AdventureLogSummary =>
-        !!s && typeof s === 'object' && typeof (s as AdventureLogSummary).id === 'string') : [];
-    const summary: AdventureLogSummary = {
-        id: log.id,
-        heroName: log.hero.name,
-        level: log.hero.level,
-        createdAt: log.createdAt,
-        modifiedAt: log.modifiedAt,
-        slot: log.slot,
-        account: log.account,
-        realm: log.realm,
-        tag: log.tag,
-        job: log.ext?.job,
-        map: log.hero.map,
+    for (const [ name, state ] of Object.entries(fresh.mapStates)) mapStates[name] ??= state;
+    const normalized: AdventureLog = {
+        ...fresh,
+        ...value,
+        id: value.id,
+        version: numberOr(value.version, 1),
+        slot: numberOr(value.slot, 0) || undefined,
+        account: typeof value.account === 'string' ? value.account : undefined,
+        realm: typeof value.realm === 'string' ? value.realm : undefined,
+        tag: typeof value.tag === 'string' ? value.tag : undefined,
+        story: isRecord(value.story) ? value.story as unknown as StoryState : undefined,
+        ext: isRecord(value.ext) ? value.ext as unknown as ExtSave : undefined,
+        createdAt: stringOr(value.createdAt, fresh.createdAt),
+        modifiedAt: stringOr(value.modifiedAt, stringOr(value.createdAt, fresh.modifiedAt)),
+        hero: {
+            ...fresh.hero,
+            ...hero,
+            name: stringOr(hero.name, fresh.hero.name),
+            hp: numberOr(hero.hp, fresh.hero.hp),
+            mp: numberOr(hero.mp, fresh.hero.mp),
+            maxHp: Math.max(1, numberOr(hero.maxHp, fresh.hero.maxHp)),
+            maxMp: Math.max(0, numberOr(hero.maxMp, fresh.hero.maxMp)),
+            level: Math.max(1, numberOr(hero.level, fresh.hero.level)),
+            exp: Math.max(0, numberOr(hero.exp, fresh.hero.exp)),
+            strength: numberOr(hero.strength, fresh.hero.strength),
+            agility: numberOr(hero.agility, fresh.hero.agility),
+            sword: stringOr(hero.sword, fresh.hero.sword),
+            armor: stringOr(hero.armor, fresh.hero.armor),
+            shield: stringOr(hero.shield, fresh.hero.shield),
+            map: stringOr(hero.map, fresh.hero.map),
+            row: numberOr(hero.row, fresh.hero.row),
+            col: numberOr(hero.col, fresh.hero.col),
+            direction: numberOr(hero.direction, fresh.hero.direction),
+            look: numberOr(hero.look, 0),
+            gear: isRecord(hero.gear) ? Object.fromEntries(Object.entries(hero.gear).filter((entry): entry is [ string, string ] => typeof entry[1] === 'string')) : undefined,
+        },
+        party: {
+            ...fresh.party,
+            ...party,
+            gold: Math.max(0, numberOr(party.gold, fresh.party.gold)),
+            inventory: Array.isArray(party.inventory) ? party.inventory.filter((x): x is string => typeof x === 'string') : [ ...fresh.party.inventory ],
+            armory: Array.isArray(party.armory) ? party.armory as OwnedGear[] : undefined,
+        },
+        mapStates,
+        savedGwaelin: typeof value.savedGwaelin === 'boolean' ? value.savedGwaelin : false,
     };
-    const existingIndex = summaries.findIndex((s) => s.id === log.id);
-    if (existingIndex >= 0) {
-        summaries[existingIndex] = summary;
-    } else {
-        summaries.push(summary);
+    if (!Array.isArray(normalized.party.armory)) delete normalized.party.armory;
+    return normalized;
+};
+
+const parseStoredLog = (json: string | null, id: string): AdventureLog | undefined => {
+    if (!json) return undefined;
+    try {
+        return normalizeAdventureLog(JSON.parse(json) as unknown, id);
+    } catch {
+        return undefined;
     }
-    storageSet(INDEX_KEY, JSON.stringify(summaries));
 };
 
-/**
- * Returns summary metadata for all saved adventure logs, suitable for
- * populating a save-select screen.
- */
+const summaryFor = (log: AdventureLog): AdventureLogSummary => ({
+    id: log.id,
+    heroName: log.hero.name,
+    level: log.hero.level,
+    createdAt: log.createdAt,
+    modifiedAt: log.modifiedAt,
+    slot: log.slot,
+    account: log.account,
+    realm: log.realm,
+    tag: log.tag,
+    job: log.ext?.job,
+    map: log.hero.map,
+});
+
+/** Loads a save, recovering from its last known-good copy when the main record is damaged. */
+export const loadAdventureLog = (id?: string): AdventureLog => {
+    if (!id) return createNewAdventureLog();
+    const store = storage();
+    const key = KEY_PREFIX + id;
+    let primaryRaw: string | null;
+    let backupRaw: string | null;
+    try {
+        primaryRaw = store.getItem(key);
+        backupRaw = store.getItem(key + BACKUP_SUFFIX) ?? store.getItem(LEGACY_BACKUP_PREFIX + id);
+    } catch {
+        throw new SaveLoadError('Browser storage could not be read. Check site storage permissions and try again.', 'storage');
+    }
+    const primary = parseStoredLog(primaryRaw, id);
+    if (primary) {
+        // Persist safe defaults for fields added by later game versions.
+        const normalized = JSON.stringify(primary);
+        if (normalized !== primaryRaw) {
+            try {
+                store.setItem(key, normalized);
+            } catch { /* Loading remains possible even when storage is read-only. */ }
+        }
+        return primary;
+    }
+    const backup = parseStoredLog(backupRaw, id);
+    if (backup) {
+        try {
+            store.setItem(key, JSON.stringify(backup));
+        } catch { /* Keep the in-memory recovery usable. */ }
+        return backup;
+    }
+    if (primaryRaw === null && backupRaw === null) {
+        throw new SaveLoadError('This save could not be found. It may have been moved or deleted.', 'not-found');
+    }
+    throw new SaveLoadError('This save is damaged and no valid recovery copy was found. Import a backup save code if available.', 'corrupt');
+};
+
+/** Persist the character first; the summary index is rebuildable and never blocks a valid save. */
+export const saveAdventureLog = (log: AdventureLog): void => {
+    const store = storage();
+    const key = KEY_PREFIX + log.id;
+    let previous: string | null;
+    const modifiedAt = new Date().toISOString();
+    const snapshot = { ...log, modifiedAt };
+    const serialized = JSON.stringify(snapshot);
+    try {
+        previous = store.getItem(key);
+        store.setItem(key, serialized);
+    } catch {
+        throw new SaveLoadError('The game could not save. Browser storage may be full or disabled; export a save code and free storage space.', 'storage');
+    }
+    log.modifiedAt = modifiedAt;
+    if (previous && parseStoredLog(previous, log.id)) {
+        try {
+            store.setItem(key + BACKUP_SUFFIX, previous);
+        } catch { /* Primary save is already safely committed. */ }
+    }
+    try {
+        store.setItem(INDEX_KEY, JSON.stringify(scanSaveSummaries(store)));
+    } catch {
+        // The index is only a cache. It is reconstructed from character records on next load.
+    }
+};
+
+/** Rebuild the slot index from the actual character records, not from a potentially stale cache. */
+const scanSaveSummaries = (store: Storage): AdventureLogSummary[] => {
+    const summaries: AdventureLogSummary[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
+        if (!key?.startsWith(KEY_PREFIX)) continue;
+        const storedId = key.slice(KEY_PREFIX.length);
+        const id = storedId.endsWith(BACKUP_SUFFIX) ? storedId.slice(0, -BACKUP_SUFFIX.length) : storedId;
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const primaryKey = KEY_PREFIX + id;
+        const log = parseStoredLog(store.getItem(primaryKey), id) ?? parseStoredLog(store.getItem(primaryKey + BACKUP_SUFFIX), id);
+        if (log) summaries.push(summaryFor(log));
+    }
+    return summaries.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+};
+
+/** Returns summary metadata for every valid saved character, rebuilding a stale index automatically. */
 export const getAdventureLogSummaries = (): AdventureLogSummary[] => {
-    const parsed = parseJson(storageGet(INDEX_KEY));
-    return Array.isArray(parsed) ? parsed.filter((s): s is AdventureLogSummary =>
-        !!s && typeof s === 'object' && typeof (s as AdventureLogSummary).id === 'string') : [];
+    try {
+        const store = storage();
+        const summaries = scanSaveSummaries(store);
+        try {
+            store.setItem(INDEX_KEY, JSON.stringify(summaries));
+        } catch { /* Read-only storage can still list saves. */ }
+        return summaries;
+    } catch {
+        return [];
+    }
 };
 
-/**
- * Deletes a saved adventure log and its summary.
- */
+/** Deletes a saved adventure log and its recovery copy. */
 export const deleteAdventureLog = (id: string): void => {
-    storageRemove(KEY_PREFIX + id);
-    storageRemove(BACKUP_PREFIX + id);
-    const summaries = getAdventureLogSummaries().filter((s) => s.id !== id);
-    storageSet(INDEX_KEY, JSON.stringify(summaries));
+    const store = storage();
+    store.removeItem(KEY_PREFIX + id);
+    store.removeItem(KEY_PREFIX + id + BACKUP_SUFFIX);
+    store.removeItem(LEGACY_BACKUP_PREFIX + id);
+    try {
+        store.setItem(INDEX_KEY, JSON.stringify(scanSaveSummaries(store)));
+    } catch { /* Index is rebuildable. */ }
 };
 
 /**
@@ -341,17 +430,16 @@ export const unclaimedSaves = (): AdventureLogSummary[] => getAdventureLogSummar
 export const claimSaves = (account: string, ids: string[]): number => {
     let n = 0;
     for (const id of ids) {
-        const log = parseJson(storageGet(KEY_PREFIX + id));
-        if (!isAdventureLog(log)) {
+        let log: AdventureLog;
+        try {
+            log = loadAdventureLog(id);
+        } catch {
             continue;
         }
-        if ((log.account ?? GUEST) !== GUEST) {
-            continue;
-        }
+        if ((log.account ?? GUEST) !== GUEST) continue;
         log.account = account;
         log.realm ??= REALMS[0].id;
-        storageSet(KEY_PREFIX + log.id, JSON.stringify(log));
-        updateIndex(log);
+        saveAdventureLog(log);
         n++;
     }
     return n;

@@ -26,7 +26,7 @@ describe('DeadState', () => {
         battleState = Object.create(BattleState.prototype) as BattleState;
         playSoundSpy = vi.spyOn(game.audio, 'playSound');
         respawnSpy = vi.spyOn(game, 'respawnAt').mockImplementation(() => {});
-        vi.spyOn(game, 'saveAdventureLog').mockImplementation(() => {});
+        vi.spyOn(game, 'saveAdventureLog').mockImplementation(() => true);
         pressed = [];
         vi.spyOn(game.inputManager, 'isKeyDown').mockImplementation((key: number) => pressed.includes(key));
     });

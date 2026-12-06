@@ -147,13 +147,10 @@ describe('DwGame', () => {
         });
 
         describe('when called with an ID that does not exist in localStorage', () => {
-            beforeEach(() => {
-                game.loadAdventureLog('nonexistent-uuid');
-            });
-
-            it('falls back to a new adventure log', () => {
-                expect(game.hero.hp).toBe(15);
-                expect(game.hero.level).toBe(1);
+            it('reports the missing save so the title screen can show it', () => {
+                expect(() => {
+                    game.loadAdventureLog('nonexistent-uuid');
+                }).toThrow(/could not be found/);
             });
         });
     });
