@@ -70,7 +70,6 @@ export class StartOptionsState extends BaseState {
             }
             case 5: {
                 const family = controllers.connectedPad?.family ?? 'playstation';
-                this.game.setStatusMessage('');
                 const lines = [
                     'D-PAD / LEFT STICK: NAVIGATE',
                     ...PAD_LAYOUT.filter((b) => b.index < 12 || b.index > 15).map((b) => `${buttonName(b, family)}: ${b.label}`),
@@ -83,8 +82,11 @@ export class StartOptionsState extends BaseState {
             }
             case 6:
                 if (typeof document !== 'undefined') {
-                    if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => undefined);
-                    else void document.exitFullscreen?.().catch(() => undefined);
+                    if (!document.fullscreenElement) {
+                        void Promise.resolve(document.documentElement.requestFullscreen?.()).catch(() => undefined);
+                    } else {
+                        void Promise.resolve(document.exitFullscreen?.()).catch(() => undefined);
+                    }
                 }
                 break;
         }
