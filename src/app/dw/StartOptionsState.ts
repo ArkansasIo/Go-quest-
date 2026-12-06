@@ -29,7 +29,7 @@ export class StartOptionsState extends BaseState {
             'FULL SCREEN',
             'BACK',
         ];
-        return new ChoiceBubble(g, ts, 3 * ts, w, 12 * 18 * g.scale, labels, undefined, true, 'OPTIONS & SETTINGS');
+        return new ChoiceBubble(g, ts, 3 * ts, w, 9 * 18 * g.scale, labels, undefined, true, 'OPTIONS & SETTINGS');
     }
 
     override enter() {
