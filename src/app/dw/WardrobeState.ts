@@ -151,7 +151,7 @@ export class WardrobeState extends BaseState {
                 const slot = SLOT_DYE_ROWS[row];
                 if (slot) {
                     wardrobe.slotDyes ??= {};
-                    if (dye.id === 'none') delete wardrobe.slotDyes[slot];
+                    if (dye.id === 'none') wardrobe.slotDyes[slot] = undefined;
                     else wardrobe.slotDyes[slot] = dye.id;
                 } else {
                     wardrobe.weaponDye = dye.id === 'none' ? undefined : dye.id;
