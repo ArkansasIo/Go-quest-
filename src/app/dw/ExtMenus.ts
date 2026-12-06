@@ -17,6 +17,7 @@ import { AudioMenus } from './AudioMenus';
 import { CommunityMenus } from './CommunityMenus';
 import { unreadCount } from './aelmoor/mail';
 import { playSfx } from './AudioDirector';
+import { guideBook } from './GuideMenus';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
 import { BOSSES, BOSS_CATEGORIES, bossCompletion, bossRank } from './systems/bosses';
@@ -195,9 +196,11 @@ export class ExtMenus {
                             ],
                         })),
                         item('MORE SYSTEMS', () => this.moreRoot()),
+                        item('GAME GUIDE', () => guideBook(), 'blue'),
                         item('ABOUT & VERSION', () => info('ABOUT', ...aboutLines())),
                     ],
                 })),
+                item('GAME GUIDE', () => guideBook(), 'blue'),
             ],
         });
     }
