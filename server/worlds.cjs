@@ -1,5 +1,7 @@
 'use strict';
 
+const { dataCenterForWorld, regionForWorld } = require('./regions.cjs');
+
 const MAX_WORLDS_PER_REALM = 100;
 const MAX_PLAYERS_PER_WORLD = 100;
 const DEFAULT_WORLD_COUNT = 100;
@@ -24,8 +26,14 @@ function resolveWorld(realms, settings, realmId, requestedWorldId) {
   if (!Number.isInteger(index) || index < 1 || index > worldCount || requestedWorldId && requestedWorldId !== worldIdFor(realmId, index)) {
     return null;
   }
+  const region = regionForWorld(index);
+  const dataCenter = dataCenterForWorld(region, index);
   return {
     id: worldIdFor(realmId, index),
+    regionId: region?.id,
+    regionName: region?.name,
+    dataCenterId: dataCenter?.id,
+    dataCenterName: dataCenter?.name,
     realmId,
     index,
     name: `${realm.name} ${index}`,
@@ -40,8 +48,14 @@ function listWorlds(realms, settings, onlineByWorld = {}) {
     const index = offset + 1;
     const id = worldIdFor(realm.id, index);
     const players = Math.max(0, Number(onlineByWorld[id]) || 0);
+    const region = regionForWorld(index);
+    const dataCenter = dataCenterForWorld(region, index);
     return {
       id,
+      regionId: region?.id,
+      regionName: region?.name,
+      dataCenterId: dataCenter?.id,
+      dataCenterName: dataCenter?.name,
       realmId: realm.id,
       index,
       name: `${realm.name} ${index}`,
