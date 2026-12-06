@@ -203,3 +203,29 @@ Bosses every 10 floors, mini-bosses every 5. Progress is saved per tower; the Sp
 | PANTHEON RUINS | TWILIGHT OF THE GODS | GODFALL RIFT | temple | 695 | 3 |
 | LAST DAWN UNDERCROFT | TWILIGHT OF THE GODS | LAST DAWN | void | 710 | 3 |
 | **THE FALL OF HEAVEN** (raid) | TWILIGHT OF THE GODS | LAST DAWN | void | 710 | 5 |
+
+## Instance maps
+
+Every dungeon (104), raid (35) and trial (16) has a walkable map in the zone (region) it
+belongs to: each region has 8 to 9 dungeons, 2 to 3 raids and 1 to 2 trials. Towers already
+climb floor by floor and are left as they are. See `aelmoor/instanceMaps.ts` and
+`buildInstanceMap` in `aelmoor/maps.ts`.
+
+- **Getting in:** in a region, **ADVENTURE > THIS ZONE'S INSTANCES** lists its instances.
+  Pick one to **WALK IN** alone, **WALK IN WITH GROUP** (the group's ready screen also has
+  **WALK IN**), or do a **QUICK RUN** with the old menu fights. The global lists
+  (DUNGEONS, RAIDS, TRIALS) offer **WALK IN (THE MAP)** too.
+- **Inside:** the warden at the entrance explains the run, and can start it or end it and lead
+  thee out. One guardian per stage stands in its own chamber and only appears on its turn.
+  Talk to it to fight. The boss waits on the red carpet in the last chamber. Side chambers
+  hold a little gold (once per save).
+- **Runs:** fights on the map use the same run as the menus, so lockouts, Valor, clear chests
+  and loot rolls are unchanged. Winning a stage no longer chains straight into the next fight
+  on the map: the next guardian appears instead.
+- **Looks:** the theme comes from the instance's name (FROZEN is icy, MINES a cave,
+  CATACOMBS a crypt, SPIRE a tower), else from the region's dungeon. Trials are arenas.
+  Instances are lit, so no torch is needed.
+- **Leaving:** the stairs at the entrance (stairs key) lead back to the region, beside its
+  dungeon entrance.
+- **Size:** dungeons are 42×34 with 7 chambers, raids 58×46 with 11 chambers, and trials are a
+  single arena.

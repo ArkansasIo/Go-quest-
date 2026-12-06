@@ -13,9 +13,10 @@ import { NpcText } from '../mapLogic/MapLogic';
 import { NpcTextGenerator } from '../mapLogic/AbstractMapLogic';
 import { REGIONS, SITES, SiteDef, ZONES, getBiome, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
-import { instanceBoss } from '../systems/instances';
+import { INSTANCES, InstanceDef, instanceBoss } from '../systems/instances';
 import { getZoneActivityForMapName, zoneActivityMapName } from '../systems/zoneInstances';
 import { serviceTalk, servicesFor } from '../WorldServices';
+import { MAPPED_KINDS, instanceLayout, instanceMapName, instanceTheme, parseInstanceMap } from './instanceMaps';
 import { dungeonTrack, townTrack } from './soundtrack';
 import { RIFT_FLOORS, RIFT_THEMES, parseRiftMap, riftLabel, riftMapName, riftParagon } from './rifts';
 import {
@@ -367,6 +368,113 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
     b.properties.encounterPool = territoryPool(game, def.region, 1).join(',');
     b.properties.battleBg = theme.backdrop;
     if (theme.dark) b.properties.requiresTorch = 'true';
+    return { name, data: b.build(), entry: plan.up, talks, npcConditions };
+};
+
+// ---------------------------------------------------------------------------------- group instances
+
+/** The run in progress in this instance, if any. */
+const runIn = (g: DwGame, inst: InstanceDef) => {
+    const run = g.ext.save.activeRun;
+    return run?.instanceId === inst.id ? run : undefined;
+};
+
+/**
+ * A group dungeon, raid or trial as a walkable map: the warden at the entrance starts or ends
+ * the run, one guardian per stage appears in turn, and the boss waits in the last chamber.
+ */
+const buildInstanceMap = (game: DwGame, inst: InstanceDef): GeneratedMap => {
+    const name = instanceMapName(inst.id);
+    const region = DUNGEONS.find((d) => d.region === inst.country) ?? DUNGEONS[0];
+    const theme = DUNGEON_THEMES[instanceTheme(inst)] ?? DUNGEON_THEMES.stone;
+    const layout = instanceLayout(inst);
+    const plan = inst.kind === 'trial' ? buildArena(`instance:${inst.id}`, theme) :
+        carveFloor(`instance:${inst.id}`, layout.width, layout.height, theme, layout.rooms, layout.wide);
+    const b = plan.builder;
+    const talks: Record<string, NpcTextGenerator> = {};
+    const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    const centre = (i: number): Point => {
+        const room = plan.rooms[i];
+        return room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
+    };
+
+    // the way out leads back to the zone, beside the region's dungeon entrance
+    const exit = exitPointFor(game, `${region.prefix}1`);
+    b.set(plan.up.row, plan.up.col, TILE.stairsUp, false);
+    b.warps.push({ name: 'exit', row: plan.up.row, col: plan.up.col, map: exit.map, toRow: exit.row, toCol: exit.col, dir: 'south' });
+
+    // the warden: starts the run for those who walk in, and tells how far it has come
+    const warden = freeNeighbour(b, plan.up);
+    if (warden) {
+        b.npcs.push({ name: 'instance_warden', type: 'man_blue', row: warden.row, col: warden.col, wanders: false });
+        talks.instance_warden = (g) => {
+            const run = runIn(g, inst);
+            if (run) {
+                const enc = g.ext.currentRunEncounter();
+                return [
+                    { text: `${inst.name}: ${run.stage >= inst.stages ? 'only the master of this place remains' : `guardian ${run.stage + 1} of ${inst.stages} awaits`}.` },
+                    { text: `Seek out ${enc?.label ?? 'the next foe'} deeper within. Shall I lead thee out and end the run?`, choices: [ { text: 'Stay', next: 'stay' }, { text: 'Leave', next: 'leave' } ] },
+                    { id: 'stay', text: 'Then go with the light.', next: Conversation.DONE },
+                    { id: 'leave', text: 'Thou leavest the instance.', action: () => {
+                        g.ext.abandonRun();
+                        g.queueAfterTalk(() => {
+                            g.loadMap(exit.map, exit.row, exit.col);
+                        });
+                    }, next: Conversation.DONE },
+                ];
+            }
+            return [
+                { text: `This is ${inst.name}, a ${inst.kind} of ${getRegion(inst.country)?.name ?? inst.country}.` },
+                { text: `${inst.stages ? `${inst.stages} guardians, then ` : ''}${instanceBoss(inst).name}. Shall I open the way?`,
+                    choices: [ { text: 'Yes', next: 'begin' }, { text: 'No', next: 'later' } ] },
+                { id: 'begin', text: 'The way is open. The first guardian awaits.', action: () => {
+                    const r = g.ext.startRun(inst.id, g.hero);
+                    g.setStatusMessage(r.message.substring(0, 33));
+                    g.refreshCurrentMap();
+                }, next: Conversation.DONE },
+                { id: 'later', text: 'Return when thou art ready.', next: Conversation.DONE },
+            ];
+        };
+    }
+
+    // a guardian per stage, each in its own chamber, shown only while it is its turn
+    const fight = (g: DwGame, lines: string[]): NpcText => {
+        const enc = g.ext.currentRunEncounter();
+        return enc ? guardianTalk(g, lines, enc.enemy, { bossId: enc.bossId, instance: true, instanceMap: true }) : [ { text: 'Nothing stirs.' } ];
+    };
+    for (let stage = 0; stage < inst.stages; stage++) {
+        const spot = centre(Math.min(stage + 1, plan.rooms.length - 2));
+        const npcName = `instance_stage_${stage}`;
+        b.npcs.push({ name: npcName, type: region.bossType, row: spot.row, col: spot.col, wanders: false });
+        talks[npcName] = (g) => fight(g, [ `Guardian ${stage + 1} of ${inst.stages} bars the way!` ]);
+        npcConditions[npcName] = (g) => runIn(g, inst)?.stage === stage;
+    }
+
+    // the boss's chamber
+    const bossSpot = plan.down;
+    b.set(bossSpot.row, bossSpot.col, TILE.redCarpet, false);
+    const boss = instanceBoss(inst);
+    b.npcs.push({ name: 'instance_boss', type: region.bossType, row: bossSpot.row, col: bossSpot.col, wanders: false });
+    talks.instance_boss = (g) => fight(g, [ `${boss.name} rises before thee.`, inst.kind === 'raid' ? 'The raid begins!' : 'Steel thyself!' ]);
+    npcConditions.instance_boss = (g) => runIn(g, inst)?.stage === inst.stages;
+
+    // side chambers hold a little gold, once per save
+    const used = new Set([ 0, plan.rooms.length - 1, ...[ ...Array(inst.stages).keys() ].map((i) => Math.min(i + 1, plan.rooms.length - 2)) ]);
+    plan.rooms.forEach((room, i) => {
+        if (used.has(i)) return;
+        const spot = freeNeighbour(b, centre(i));
+        if (spot) {
+            const rng = seededRng(hashString(`instance-cache:${inst.id}:${i}`));
+            b.chests.push({ name: `instance_cache_${i}`, row: spot.row, col: spot.col, contentType: 'gold', contents: goldFor(Math.min(30, Math.round(inst.level / 24)), rng) });
+        }
+    });
+
+    b.properties.logicFile = name;
+    b.properties.music = dungeonTrack(theme.id);
+    b.properties.displayName = inst.name;
+    b.properties.encounterPool = poolForLevel(game, Math.max(1, Math.round(inst.level / 24))).join(',');
+    b.properties.battleBg = theme.backdrop;
+    // instances are lit by braziers: no torch needed, even in caves and crypts
     return { name, data: b.build(), entry: plan.up, talks, npcConditions };
 };
 
@@ -1239,7 +1347,7 @@ const buildWorldTowerFloor = (game: DwGame, t: WorldTower, floor: number): Gener
 
 /** Whether a map name is generated rather than loaded from a JSON file. */
 export const isGeneratedMap = (name: string): boolean =>
-    !!getZoneActivityForMapName(name) || /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined || parseRiftMap(name) !== undefined ||
+    !!getZoneActivityForMapName(name) || !!parseInstanceMap(name) || /^site\d+(_f\d+)?$/.test(name) || !!getTown(name) || !!dungeonForMap(name) && !name.startsWith('erdricksCave') || name === 'gatehall' || !!parseGateMap(name) || parseTowerMap(name) !== undefined || parseRiftMap(name) !== undefined ||
     parseSkyMap(name) !== undefined || !!parseWorldTowerMap(name);
 
 export const buildGeneratedMap = (game: DwGame, name: string): GeneratedMap | undefined => {
@@ -1251,6 +1359,10 @@ const buildUnpadded = (game: DwGame, name: string): GeneratedMap | undefined => 
     const zoneActivity = getZoneActivityForMapName(name);
     if (zoneActivity) {
         return buildZoneActivityMap(game, zoneActivity);
+    }
+    const instance = parseInstanceMap(name);
+    if (instance) {
+        return buildInstanceMap(game, instance);
     }
     if (name.startsWith('site')) {
         return buildSite(game, name);
@@ -1342,6 +1454,7 @@ export const allGeneratedMapNames = (): string[] => [
     ...SITES.flatMap((site) => site.floors ? Array.from({ length: site.floors }, (u, i) => siteFloorName(site, i + 1)) : [ site.map ]),
     ...Array.from({ length: SKY_FLOORS }, (u, i) => skyMapName(i + 1)),
     ...worldTowers().flatMap((t) => Array.from({ length: t.floors }, (u, i) => towerMapNameFor(t.index, i + 1))),
+    ...INSTANCES.filter((i) => MAPPED_KINDS.includes(i.kind)).map((i) => instanceMapName(i.id)),
 ];
 
 export { GATES, gateUnlockLevel, getRegion };
