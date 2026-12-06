@@ -37,6 +37,7 @@ import { seededRng, hashString } from '@/app/dw/systems/rng';
 import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
 import { WorldMapState } from '@/app/dw/WorldMapState';
 import { CharacterSheetState } from '@/app/dw/CharacterSheetState';
+import { WardrobeState } from '@/app/dw/WardrobeState';
 import {
     GATES, GateKind, MAX_ASCENSION, TOWER_FLOORS, ascensionCheck, ascensionUnlockLevel, gateMapName, gateUnlockLevel, towerLevel,
     towerMapName,
@@ -140,6 +141,9 @@ export class RoamingState extends BaseState {
         this.extMenus = new ExtMenus(game, () => {
             this.startRoaming();
             this.game.setState(new CharacterSheetState(this.game, this));
+        }, () => {
+            this.startRoaming();
+            this.game.setState(new WardrobeState(this.game, this));
         });
 
         this.textBubble = new TextBubble(this.game);
