@@ -1,7 +1,7 @@
 import { SpriteSheet } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
-import { Facing, paintGear, WornLook } from './heroGear';
+import { paintGear, WornLook } from './heroGear';
 import { DYES, Dye, LOOK_CHANGE_PRICE, TRANSMOG_WEAPONS, dyeColor } from './aelmoor/wardrobe';
 import { HERO_LOOKS } from './aelmoor/creation';
 import { gearTable } from './aelmoor/gearSystem';
@@ -141,8 +141,8 @@ export class WardrobeState extends BaseState {
         const weaponDye = DYES[this.weaponDyeIndex];
         const selectedRow = ROWS[this.selected].id;
         return {
-            weaponClass: weapon ? (this.weaponLookIndex === 0 ? wardrobe.weaponLook ?? weapon.class ?? weapon.subclass :
-                this.options('weaponLook')[this.weaponLookIndex]) : undefined,
+            weaponClass: weapon ? this.weaponLookIndex === 0 ? wardrobe.weaponLook ?? weapon.class ?? weapon.subclass :
+                this.options('weaponLook')[this.weaponLookIndex] : undefined,
             weaponRarity: game.wornRarityOf('weapon'),
             armorTier: armor?.tier,
             armorRarity: game.wornRarityOf('armor'),
@@ -201,9 +201,9 @@ export class WardrobeState extends BaseState {
         ctx.restore();
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        paintGear(ctx, x + 16 * sc, y + 18 * sc, 96 * sc, look, 'south' as Facing, Math.floor(this.time / 300) % 2, true);
+        paintGear(ctx, x + 16 * sc, y + 18 * sc, 96 * sc, look, 'south', Math.floor(this.time / 300) % 2, true);
         sprite.drawSprite(ctx, x + 16 * sc, y + 18 * sc, this.lookIndex, 0);
-        paintGear(ctx, x + 16 * sc, y + 18 * sc, 96 * sc, look, 'south' as Facing, Math.floor(this.time / 300) % 2, false);
+        paintGear(ctx, x + 16 * sc, y + 18 * sc, 96 * sc, look, 'south', Math.floor(this.time / 300) % 2, false);
         ctx.restore();
         game.drawString(game.hero.name.toUpperCase().substring(0, 20), x + 6 * sc, y + 140 * sc, 'blue');
     }
