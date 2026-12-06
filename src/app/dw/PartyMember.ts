@@ -8,6 +8,7 @@ import { Weapon } from './Weapon';
 import { Armor } from './Armor';
 import { Enemy } from './Enemy';
 import { DwGame } from './DwGame';
+import { dyeColor } from './aelmoor/wardrobe';
 import { Spell, spellsForLevel } from '@/app/dw/Spell';
 import { StatMods } from '@/app/dw/systems/stats';
 
@@ -175,8 +176,16 @@ export class PartyMember extends RoamingEntity {
         const hs = typeof this.game.heroSystems === 'object' && (this.game.story as unknown) ? this.game.heroSystems : undefined;
         const wardrobe = hs?.wardrobe;
         return {
-            plateColor: hs?.plateColor(),
+            plateColor: dyeColor(wardrobe?.slotDyes?.armor ?? wardrobe?.armorDye),
             glowColor: hs?.glowColor(),
+            slotColors: {
+                helm: dyeColor(wardrobe?.slotDyes?.helm),
+                armor: dyeColor(wardrobe?.slotDyes?.armor ?? wardrobe?.armorDye),
+                gauntlets: dyeColor(wardrobe?.slotDyes?.gauntlets),
+                greaves: dyeColor(wardrobe?.slotDyes?.greaves),
+                cloak: dyeColor(wardrobe?.slotDyes?.cloak),
+                belt: dyeColor(wardrobe?.slotDyes?.belt),
+            },
             weaponClass: this.weapon ? wardrobe?.weaponLook ?? this.weapon.weaponClass : undefined,
             weaponRarity: this.weapon ? rarity('weapon') : undefined,
             armorTier: this.armor ? Math.max(1, this.armor.tier) : undefined,
