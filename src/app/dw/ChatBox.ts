@@ -101,7 +101,7 @@ export class ChatBox {
         root.setAttribute('aria-label', 'Chat');
         root.style.cssText = 'position:fixed;left:12px;bottom:12px;width:360px;height:220px;min-width:240px;min-height:140px;resize:both;overflow:hidden;' +
             'display:flex;flex-direction:column;background:rgba(10,12,20,0.88);border:2px solid #b08a3c;border-radius:6px;z-index:900;' +
-            'font:13px/1.35 monospace;color:#eee;transition:opacity .4s;';
+            'font:13px/1.35 monospace;color:#eee;transition:opacity .4s;zoom:var(--aelmoor-ui-zoom,1);';
         const bar = document.createElement('div');
         bar.style.cssText = 'display:flex;align-items:center;gap:4px;padding:3px 6px;background:#1b1f2c;cursor:move;user-select:none;';
         const title = document.createElement('span');

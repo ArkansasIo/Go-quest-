@@ -123,7 +123,10 @@ export interface ZoneInstanceRun {
     partySize: number;
 }
 
-export const startZoneActivity = (activityId: string, partySize: number, now: number): ZoneInstanceRun => {
+export const startZoneActivity = (activityId: string, partySize: number, now: number, activeRun?: ZoneInstanceRun): ZoneInstanceRun => {
+    if (activeRun && !activeRun.completed) {
+        throw new Error('Finish or leave the current zone activity before starting another.');
+    }
     const activity = getZoneActivity(activityId);
     if (!activity) throw new Error('Unknown zone activity.');
     if (!Number.isInteger(partySize) || partySize < activity.minPlayers || partySize > activity.maxPlayers) {

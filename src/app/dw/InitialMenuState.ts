@@ -9,6 +9,7 @@ import { describeLocation } from './systems/world';
 import { GUEST, getRealm, getSession, loadAccounts } from './aelmoor/accounts';
 import { RealmSelectState } from './RealmSelectState';
 import { accountStore } from './AccountState';
+import { StartOptionsState } from './StartOptionsState';
 
 /** The account and realm whose characters this menu shows. */
 const currentScope = (): { account: string; realm: string } => {
@@ -19,7 +20,7 @@ const currentScope = (): { account: string; realm: string } => {
 type Substate = 'mainMenu' | 'slots' | 'confirm';
 type SlotMode = 'new' | 'load' | 'delete';
 
-const MENU = [ 'CONTINUE', 'NEW GAME', 'LOAD GAME', 'DELETE GAME', 'CHANGE REALM' ] as const;
+const MENU = [ 'CONTINUE', 'NEW GAME', 'LOAD GAME', 'DELETE GAME', 'CHANGE REALM', 'OPTIONS & SETTINGS' ] as const;
 
 /**
  * The menu after the title screen: CONTINUE the latest quest, start a NEW GAME (choose one of
@@ -45,7 +46,7 @@ export class InitialMenuState extends BaseState {
         const game: DwGame = this.game;
         const tileSize: number = game.getTileSize();
         const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 6 * tileSize;
+        const h: number = 7 * tileSize;
         const x: number = (game.getWidth() - w) / 2;
         const y: number = 2 * tileSize;
         return new ChoiceBubble<string>(this.game, x, y, w, h, [ ...MENU ]);
@@ -148,6 +149,10 @@ export class InitialMenuState extends BaseState {
             case 'CHANGE REALM':
                 this.game.audio.playSound('menu');
                 this.game.setState(new RealmSelectState(this.game));
+                break;
+            case 'OPTIONS & SETTINGS':
+                this.game.audio.playSound('menu');
+                this.game.setState(new StartOptionsState(this.game));
                 break;
         }
     }

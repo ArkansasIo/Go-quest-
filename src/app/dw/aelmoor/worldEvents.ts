@@ -15,6 +15,7 @@
  */
 import { REGIONS } from '../systems/world';
 import { hashString, pick, seededRng } from '../systems/rng';
+import type { HuntState } from './worldHunts';
 
 export const MINUTES_PER_WINDOW = 240;
 export const WINDOWS_PER_DAY = 6;
@@ -112,6 +113,8 @@ export interface WorldState {
     /** Event keys whose start has been announced. */
     announced?: string;
     bounties?: { day: number; list: Bounty[] };
+    /** World bosses, the weekly target and rare elites (aelmoor/worldHunts.ts). */
+    hunts?: HuntState;
     eventsCompleted: number;
     bountiesClaimed: number;
 }

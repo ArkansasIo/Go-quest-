@@ -13,6 +13,18 @@ import {
     ActiveEvent, BOUNTY_FIND_CHANCE, Bounty, WorldState, bountyFlag, contribute, createWorldState, currentEvent, dailyBounties, eventPayout,
     progressFor, upcomingEvents,
 } from './aelmoor/worldEvents';
+import {
+    HuntState, RARE_FIND_CHANCE, RARE_SCALE, RareElite, WEEKLY_FIND_CHANCE, WEEKLY_SCALE, WORLD_BOSS_FIND_CHANCE, WORLD_BOSS_SCALE, WeeklyBounty,
+    WorldBossSpawn, claimWorldBoss, createHuntState, enemyFor, rareElites, rareFlag, rareRespawnIn, rareReward, upcomingWorldBosses, weekOf, weeklyBounty,
+    weeklyFlag, worldBossAt, worldBossFlag, worldBossReward,
+} from './aelmoor/worldHunts';
+
+export interface SpecialEncounter {
+    enemy: string;
+    options: BattleOptions;
+    /** Status line when it appears. */
+    message?: string;
+}
 
 export class WorldEvents {
 
@@ -110,32 +122,132 @@ export class WorldEvents {
 
     // ------------------------------------------------------------------------------ bounties
 
+    /** Monsters strong enough to dress up as elites, weakest first. */
+    private eliteBases(): string[] {
+        const enemies = INSTANCE_ENEMIES.filter((e) => {
+            try {
+                return !!this.game.getEnemy(e);
+            } catch {
+                return false;
+            }
+        });
+        return enemies.length ? enemies : INSTANCE_ENEMIES;
+    }
+
+    get hunts(): HuntState {
+        this.state.hunts ??= createHuntState();
+        return this.state.hunts;
+    }
+
+    worldBoss(): WorldBossSpawn | undefined {
+        return this.hasStory() ? worldBossAt(this.clock()) : undefined;
+    }
+
+    upcomingBosses(): WorldBossSpawn[] {
+        return upcomingWorldBosses(this.clock());
+    }
+
+    weekly(): WeeklyBounty {
+        const week = weekOf(this.clock());
+        if (this.hunts.weekly?.week !== week) {
+            this.hunts.weekly = weeklyBounty(week, this.game.hero.level, this.eliteBases());
+        }
+        return this.hunts.weekly;
+    }
+
+    rares(): RareElite[] {
+        return rareElites(this.eliteBases());
+    }
+
+    /** Minutes until a region's rare is back (0 when it is up). */
+    rareRespawn(region: string): number {
+        return rareRespawnIn(this.hunts.rareKills[region], this.clock());
+    }
+
     bounties(): Bounty[] {
         const day = timeOfDay(this.clock()).day;
         if (this.state.bounties?.day !== day) {
-            const enemies = INSTANCE_ENEMIES.filter((e) => {
-                try {
-                    return !!this.game.getEnemy(e);
-                } catch {
-                    return false;
-                }
-            });
-            this.state.bounties = { day, list: dailyBounties(day, this.game.hero.level, enemies.length ? enemies : INSTANCE_ENEMIES) };
+            this.state.bounties = { day, list: dailyBounties(day, this.game.hero.level, this.eliteBases()) };
         }
         return this.state.bounties.list;
     }
 
-    /** Maybe turn a fight in this region into a WANTED target. */
-    bountyEncounter(region: string | undefined, rng: Rng = defaultRng): { enemy: string; options: BattleOptions } | undefined {
+    /**
+     * Maybe turn a fight in this region into something special: the world boss, the weekly
+     * target, the region's rare or a daily WANTED target, in that order.
+     */
+    bountyEncounter(region: string | undefined, rng: Rng = defaultRng): SpecialEncounter | undefined {
         if (!this.hasStory() || !region) {
             return undefined;
+        }
+        const name = (s: string) => s.substring(0, 24);
+        const boss = this.worldBoss();
+        if (boss?.region === region && !this.hunts.bossesClaimed.includes(boss.key) && rng() < WORLD_BOSS_FIND_CHANCE) {
+            const where = getRegion(region);
+            const bases = this.eliteBases();
+            return {
+                enemy: where ? enemyFor(where, bases, 3) : bases[0],
+                options: { scale: WORLD_BOSS_SCALE, bossName: name(boss.name), flag: worldBossFlag(boss) },
+                message: `WORLD BOSS: ${boss.name}!`,
+            };
+        }
+        const w = this.weekly();
+        if (w.region === region && !w.claimed && rng() < WEEKLY_FIND_CHANCE) {
+            w.found = true;
+            return { enemy: w.enemy, options: { scale: WEEKLY_SCALE, bossName: name(w.name), flag: weeklyFlag(w) }, message: 'The WEEKLY target appears!' };
+        }
+        const rare = this.rares().find((r) => r.region === region);
+        if (rare && this.rareRespawn(region) === 0 && rng() < RARE_FIND_CHANCE) {
+            return { enemy: rare.enemy, options: { scale: RARE_SCALE, bossName: name(rare.name), flag: rareFlag(region) }, message: `A rare foe: ${rare.name}!` };
         }
         const b = this.bounties().find((x) => x.region === region && !x.claimed);
         if (!b || rng() >= BOUNTY_FIND_CHANCE) {
             return undefined;
         }
         b.found = true;
-        return { enemy: b.enemy, options: { scale: b.scale, bossName: `${b.name} ${b.title}`.substring(0, 24), flag: bountyFlag(b) } };
+        return { enemy: b.enemy, options: { scale: b.scale, bossName: name(`${b.name} ${b.title}`), flag: bountyFlag(b) }, message: 'A WANTED foe appears!' };
+    }
+
+    private addValor(n: number): string[] {
+        return typeof this.game.trading?.addValor === 'function' ? [ this.game.trading.addValor(n) ] : [];
+    }
+
+    private payHunt(flag: string): string[] {
+        const lvl = this.game.hero.level;
+        const pay = (gold: number, xp: number) => {
+            this.game.ext.addGold(this.game.party, gold);
+            return this.game.ext.gainExperience(this.game.hero, xp);
+        };
+        if (flag.startsWith('worldboss:')) {
+            const boss = this.worldBoss();
+            if (!boss || worldBossFlag(boss) !== flag || !claimWorldBoss(this.hunts, boss)) {
+                return [];
+            }
+            const r = worldBossReward(lvl);
+            playSfx(this.game, 'questComplete');
+            return [ `WORLD BOSS SLAIN: ${boss.name}! ${r.gold} gold.`, ...pay(r.gold, r.xp), ...this.addValor(r.valor) ];
+        }
+        if (flag.startsWith('weekly:')) {
+            const w = this.weekly();
+            if (weeklyFlag(w) !== flag || w.claimed) {
+                return [];
+            }
+            w.claimed = true;
+            this.hunts.weekliesClaimed++;
+            return [ `WEEKLY BOUNTY: ${w.name}! ${w.gold} gold.`, ...pay(w.gold, w.xp), ...this.addValor(20) ];
+        }
+        if (flag.startsWith('rare:')) {
+            const region = flag.substring(5);
+            const rare = this.rares().find((r) => r.region === region);
+            if (!rare) {
+                return [];
+            }
+            const first = this.hunts.rareKills[region] === undefined;
+            this.hunts.rareKills[region] = this.clock();
+            const r = rareReward(lvl, first);
+            return [ `RARE SLAIN: ${rare.name}${first ? ' (first time!)' : ''}. ${r.gold} gold.`, ...pay(r.gold, r.xp) ];
+        }
+        return [];
     }
 
     // ------------------------------------------------------------------------------ hooks
@@ -146,6 +258,7 @@ export class WorldEvents {
         }
         const lines: string[] = [];
         const flag = options.flag ?? '';
+        lines.push(...this.payHunt(flag));
         if (flag.startsWith('wanted:')) {
             const b = this.bounties().find((x) => bountyFlag(x) === flag);
             if (b && !b.claimed) {
@@ -153,9 +266,7 @@ export class WorldEvents {
                 this.state.bountiesClaimed++;
                 this.game.ext.addGold(this.game.party, b.gold);
                 lines.push(`BOUNTY COLLECTED: ${b.name}! ${b.gold} gold.`, ...this.game.ext.gainExperience(this.game.hero, b.xp));
-                if (typeof this.game.trading?.addValor === 'function') {
-                    lines.push(this.game.trading.addValor(8));
-                }
+                lines.push(...this.addValor(8));
             }
         }
         const e = this.eventIn(region);

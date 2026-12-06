@@ -11,6 +11,8 @@ export interface PanelOptions {
     /** Show a text box: its label and what to do with the text. */
     input?: { label: string; multiline?: boolean; secret?: boolean; submit: string; onSubmit: (text: string) => void };
     onClose?: () => void;
+    /** Extra buttons (each closes the panel, then runs). */
+    actions?: { label: string; run: () => void }[];
 }
 
 let current: HTMLElement | undefined;
@@ -31,7 +33,7 @@ export const openPanel = (opts: PanelOptions): void => {
     const box = document.createElement('div');
     box.setAttribute('role', 'dialog');
     box.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;width:min(92vw,520px);'
-        + 'background:#000;color:#fff;border:3px solid #fff;border-radius:6px;padding:14px;font:14px monospace;box-shadow:0 0 0 3px #000;';
+        + 'background:#000;color:#fff;border:3px solid #fff;border-radius:6px;padding:14px;font:14px monospace;box-shadow:0 0 0 3px #000;zoom:var(--aelmoor-ui-zoom,1);';
     const h = document.createElement('div');
     h.textContent = opts.title;
     h.style.cssText = 'font-weight:bold;margin-bottom:8px;letter-spacing:1px;';
@@ -92,6 +94,12 @@ export const openPanel = (opts: PanelOptions): void => {
             });
         }
         box.appendChild(button(opts.input.submit, submit));
+    }
+    for (const action of opts.actions ?? []) {
+        box.appendChild(button(action.label, () => {
+            closePanel();
+            action.run();
+        }));
     }
     box.appendChild(button('CLOSE', () => {
         closePanel();

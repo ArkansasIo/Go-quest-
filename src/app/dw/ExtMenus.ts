@@ -2,6 +2,9 @@
  * Menu trees for the extended systems: GEAR (equipment, gem/rune forges, bag, repairs)
  * and MORE (journals, jobs, professions, supplies, companions, mounts, season).
  */
+import { RUNE_PITY, jewelerStock } from './systems/socketSources';
+import { ledgerFor, restockLabel } from './systems/vendorRules';
+import { timeOfDay } from './aelmoor/features';
 import { DwGame } from './DwGame';
 import { HERB } from './Item';
 import { WorkshopMenus } from './WorkshopMenus';
@@ -37,10 +40,11 @@ import {
     xpToNextLevel,
 } from './systems/progression';
 import {
-    JOURNEY, PASS_TIERS, chapterComplete, claimChapter, claimEventCache, claimWeekly, monthlyEvent, passTier,
-    passTierReward, refreshSeason, seasonFor, seasonRank, weeklyProgress, weeklyQuests,
+    JOURNEY, PASS_TIERS, RANKING_CATEGORIES, RANKING_LABEL, RankingCategory, chapterComplete, claimChapter, claimEventCache, claimWeekly,
+    eventKey, monthlyEvent, passTier, passTierReward, refreshSeason, seasonFor, seasonRank, seasonScores, weeklyProgress, weeklyQuests,
 } from './systems/seasons';
-import { SocketKind, parseSocketable, socketableName } from './systems/sockets';
+import { openPanel } from './multiplayer/overlay';
+import { SocketKind, addToBag, parseSocketable, socketableName } from './systems/sockets';
 import { SUBSTATS, describeMods } from './systems/stats';
 import {
     ARMOR_CLASSES, ATTRIBUTES, ATTRIBUTE_INFO, CLASSES, CORE_RACES, GEAR_TIERS, ITEM_CATEGORIES, SKILL_CORES, WEAPON_TYPES,
@@ -48,9 +52,11 @@ import {
 } from './systems/characters';
 import { BIOMES, CONTINENTS, COUNTRIES, SETTLEMENTS, UNDERGROUND, ZONES, getBiome, getCountry } from './systems/world';
 import {
+    InstanceDef, heroContentLevel,
     INSTANCE_COUNTS, InstanceKind, WORLD_TIER_NAMES, availableInstances, instanceBoss, instanceClearGold, isLockedOut,
     worldTierScaling, worldTierUnlockLevel,
 } from './systems/instances';
+import { MAPPED_KINDS, instanceMapName, instancesInZone } from './aelmoor/instanceMaps';
 import { EFFECTS } from './systems/effects';
 import { FACTIONS, factionStanding, factionVendorDiscount } from './systems/factions';
 import { ZoneActivityDef, zoneActivityMapName } from './systems/zoneInstances';
@@ -87,7 +93,7 @@ export class ExtMenus {
     /** Guild, housing, mail, factions, world events and the journal. */
     readonly communityMenus: CommunityMenus;
 
-    constructor(private readonly game: DwGame) {
+    constructor(private readonly game: DwGame, private readonly openCharacterSheet?: () => void, private readonly openWardrobe?: () => void) {
         this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
         this.questMenus = new QuestMenus(game);
         this.tradeMenus = new TradeMenus(game);
@@ -115,63 +121,82 @@ export class ExtMenus {
     /** One MMORPG-style hub that exposes the existing systems from a single entry point. */
     hubRoot(): MenuNodeFactory {
         return () => ({
-            title: 'ADVENTURER',
+            title: 'ADVENTURER HUB',
             items: [
-                item('CHARACTER', () => this.characterMenu()),
-                item('GEAR & INVENTORY', () => this.gearRoot()),
-                item('WORLD & TRAVEL', () => () => ({
-                    title: 'WORLD & TRAVEL',
+                item('CHARACTER & GEAR', () => () => ({
+                    title: 'CHARACTER & GEAR',
                     items: [
-                        item('WORLD ATLAS', () => this.atlasMenu()),
-                        item(`WORLD TIER ${this.ext.save.worldTier}`, () => this.worldTierMenu()),
-                        item('MOUNTS', () => this.mountsMenu()),
-                        item('INSTANCES & BOSSES', () => this.adventureMenu()),
-                        item('WORLD EVENTS & WANTED', () => this.communityMenus.worldRoot()),
-                        item('ADVENTURE JOURNAL', () => this.communityMenus.journalRoot()),
+                        item('CHARACTER', () => this.characterMenu()),
+                        item('GEAR & INVENTORY', () => this.gearRoot()),
+                        item('CRAFTING & PROFESSIONS', () => () => ({
+                            title: 'CRAFTING',
+                            items: [
+                                item('MATERIAL CODEX', () => this.game.materials.root()),
+                                ...this.workshopMenus.craftingRoot()().items,
+                                item('SUPPLIES', () => this.suppliesMenu()),
+                            ],
+                        })),
+                        item('AUDIO & MUSIC', () => this.audioMenus.root()),
                     ],
                 })),
-                item('QUESTS & JOURNAL', () => this.journalMenu()),
-                item('CRAFTING', () => () => ({
-                    title: 'CRAFTING',
-                    items: [ item('MATERIAL CODEX', () => this.game.materials.root()), ...this.workshopMenus.craftingRoot()().items,
-                        item('SUPPLIES', () => this.suppliesMenu()) ],
-                })),
-                item('ENDGAME & WORLD', () => this.game.endgame.root()),
-                item('SOCIAL & ECONOMY', () => this.game.social.root()),
-                item('INTERFACE & STORY', () => this.game.ui.root()),
-                item('YGGDRASIL WORLD ITEMS', () => this.game.worldItems.root()),
-                item(`MULTIPLAYER${this.game.multiplayer.connected ? ` (${this.game.multiplayer.peerList().length})` : ''}`, () => this.game.multiplayer.root()),
-                item('DAILY REWARDS & RANKS', () => () => ({
-                    title: 'DAILY & RANKINGS',
+                item('WORLD & ADVENTURE', () => () => ({
+                    title: 'WORLD & ADVENTURE',
                     items: [
-                        item('DAILY REWARDS', () => this.game.heroSystems.loginRoot()),
-                        item('LEADERBOARDS', () => this.game.heroSystems.leaderboardsRoot()),
+                        item('WORLD ATLAS & TRAVEL', () => () => ({
+                            title: 'WORLD & TRAVEL',
+                            items: [
+                                item('WORLD ATLAS', () => this.atlasMenu()),
+                                item(`WORLD TIER ${this.ext.save.worldTier}`, () => this.worldTierMenu()),
+                                item('MOUNTS', () => this.mountsMenu()),
+                                item('WORLD EVENTS & WANTED', () => this.communityMenus.worldRoot()),
+                            ],
+                        })),
+                        item('QUESTS & JOURNAL', () => this.journalMenu()),
+                        item('DUNGEONS, RAIDS & BOSSES', () => this.adventureMenu()),
+                        item('ENDGAME SYSTEMS', () => this.game.endgame.root()),
+                        item('SEASON & EVENTS', () => this.seasonMenu()),
+                        item('FACTION REPUTATION', () => this.factionMenu()),
+                        item('YGGDRASIL WORLD ITEMS', () => this.game.worldItems.root()),
                     ],
                 })),
-                item('PARTY & GROUPS', () => this.groupMenus.root()),
-                item(`GUILD, HOME & MAIL${unreadCount(this.game.community.mailbox) ? ` (${unreadCount(this.game.community.mailbox)})` : ''}`, () => () => ({
-                    title: 'GUILD, HOME & MAIL',
+                item('SOCIAL & MULTIPLAYER', () => () => ({
+                    title: 'SOCIAL & MULTIPLAYER',
                     items: [
-                        item('GUILD', () => this.communityMenus.guildRoot()),
-                        item('HOUSING', () => this.communityMenus.housingRoot()),
-                        item(`MAILBOX (${unreadCount(this.game.community.mailbox)} NEW)`, () => this.communityMenus.mailRoot()),
-                        item('FACTION SERVICES', () => this.communityMenus.factionServices()),
+                        item('SOCIAL & ECONOMY', () => this.game.social.root()),
+                        item(`MULTIPLAYER${this.game.multiplayer.connected ? ` (${this.game.multiplayer.peerList().length})` : ''}`, () => this.game.multiplayer.root()),
+                        item('PARTY & GROUP FINDER', () => this.groupMenus.root()),
+                        item(`GUILD, HOUSING & MAIL${unreadCount(this.game.community.mailbox) ? ` (${unreadCount(this.game.community.mailbox)} NEW)` : ''}`, () => () => ({
+                            title: 'GUILD, HOME & MAIL',
+                            items: [
+                                item('GUILD', () => this.communityMenus.guildRoot()),
+                                item('HOUSING', () => this.communityMenus.housingRoot()),
+                                item(`MAILBOX (${unreadCount(this.game.community.mailbox)} NEW)`, () => this.communityMenus.mailRoot()),
+                                item('FACTION SERVICES', () => this.communityMenus.factionServices()),
+                            ],
+                        })),
+                        item('SOCIAL & COMPANIONS', () => this.companionMenu()),
+                        item('TRADE & PVP ARENA', () => () => ({
+                            title: 'TRADE & ARENA',
+                            items: [ ...this.tradeMenus.tradeRoot()().items.slice(0, 5), item('PVP ARENA', () => this.tradeMenus.arenaRoot()) ],
+                        })),
                     ],
                 })),
-                item('SOCIAL & COMPANIONS', () => this.companionMenu()),
-                item('FACTION REPUTATION', () => this.factionMenu()),
-                item('SEASON & EVENTS', () => this.seasonMenu()),
-                item('MORE SYSTEMS', () => this.moreRoot()),
-                item('AUDIO & MUSIC', () => this.audioMenus.root()),
-                item('CONTROLS & KEYS', () => {
-                    (this.game.state as unknown as { showControls?: () => void }).showControls?.();
-                    return 'close';
-                }),
-                item('TRADE & ARENA', () => () => ({
-                    title: 'TRADE & ARENA',
-                    items: [ ...this.tradeMenus.tradeRoot()().items.slice(0, 5), item('PVP ARENA', () => this.tradeMenus.arenaRoot()) ],
+                item('SETTINGS & SYSTEM', () => () => ({
+                    title: 'SETTINGS & SYSTEM',
+                    items: [
+                        item('INTERFACE, HUD & ACCESSIBILITY', () => this.game.ui.root()),
+                        item('CONTROLS & CONTROLLER GUIDE', () => this.game.ui.controlsMenu()),
+                        item('DAILY REWARDS & LEADERBOARDS', () => () => ({
+                            title: 'DAILY & RANKINGS',
+                            items: [
+                                item('DAILY REWARDS', () => this.game.heroSystems.loginRoot()),
+                                item('LEADERBOARDS', () => this.game.heroSystems.leaderboardsRoot()),
+                            ],
+                        })),
+                        item('MORE SYSTEMS', () => this.moreRoot()),
+                        item('ABOUT & VERSION', () => info('ABOUT', ...aboutLines())),
+                    ],
                 })),
-                item('ABOUT & VERSION', () => info('ABOUT', ...aboutLines())),
             ],
         });
     }
@@ -190,10 +215,46 @@ export class ExtMenus {
                     item('EQUIPMENT', () => this.equipmentInfo()),
                     item('GEM FORGE', () => this.forgeSlots('gem')),
                     item('RUNE FORGE', () => this.forgeSlots('rune')),
+                    item('JEWELER (GEMS & RUNES)', () => this.jewelerMenu()),
                     item(`BAG (${this.ext.save.bag.length})`, () => this.bagMenu()),
                     item('ARTIFACT & RELIC', () => this.wondrousMenu()),
                     item('REPAIR', () => this.repair()),
                     item('ALL BONUSES', () => this.bonusInfo()),
+                ],
+            };
+        };
+    }
+
+    /** The jeweler: a daily stock of gems and runes for gold, in towns. */
+    private jewelerMenu(): MenuNodeFactory {
+        return () => {
+            const story = this.game.story;
+            const day = timeOfDay(story.clock).day;
+            story.vendorLedger = ledgerFor(story.vendorLedger, day);
+            const ledger = story.vendorLedger;
+            const stock = jewelerStock(this.game.hero.level, day).filter((s) => !ledger.sold.includes(s.id));
+            return {
+                title: `JEWELER  ${this.game.party.gold}G`,
+                items: [
+                    ...stock.map((s) => item(`${pad(`${s.price}G`, 7)}${socketableName(s.socketable)} ${s.kind.toUpperCase()}`.substring(0, 28), () => {
+                        if (!this.game.workshop.atSettlement()) {
+                            return info(undefined, 'The jeweler keeps shop in towns and the Gatehall.');
+                        }
+                        if (ledger.sold.includes(s.id)) {
+                            return info(undefined, 'Already sold. New stock tomorrow.');
+                        }
+                        if (this.game.party.gold < s.price) {
+                            return info(undefined, `Thou needest ${s.price} gold.`);
+                        }
+                        this.game.party.gold -= s.price;
+                        ledger.sold.push(s.id);
+                        addToBag(s.kind === 'gem' ? this.ext.save.gems : this.ext.save.runes, s.socketable);
+                        return info(undefined, `Bought ${socketableName(s.socketable)}. Socket it at the ${s.kind === 'gem' ? 'GEM' : 'RUNE'} FORGE.`);
+                    })),
+                    ...stock.length ? [] : [ item('Sold out until tomorrow.', () => undefined) ],
+                    item(`RESTOCKS IN ${restockLabel(story.clock)}`, () => info('JEWELER', 'Four gems and two runes each day, near the tier thy level finds.',
+                        `Bosses that drop no rune ${RUNE_PITY} times in a row always drop one next.`, 'Each raid boss opens a weekly chest: 2 gems and a rune, a tier higher.',
+                        'Lucky gathers find better gems as thy skill grows; mining can turn up runes.')),
                 ],
             };
         };
@@ -401,18 +462,31 @@ export class ExtMenus {
         return () => ({
             title: 'CHARACTER',
             items: [
-                item('PROFILE', () => this.heroInfo()),
+                item('PROFILE', () => {
+                    if (this.openCharacterSheet) {
+                        this.openCharacterSheet();
+                        return 'close';
+                    }
+                    return this.heroInfo();
+                }),
                 item(`LEVEL ${this.game.hero.level}/${MAX_LEVEL}`, () => this.levelMenu()),
                 item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
                 item('WEAPON MASTERY', () => this.tradeMenus.masteryRoot()),
                 item(`SPELL SCHOOLS ${this.game.spellSchools.book.attuned.length}/3`, () => this.game.spellSchools.root()),
                 item('COMBAT & PROGRESS', () => this.game.combatPlus.root()),
+                item('STATS & GEAR POWER', () => this.game.gearMastery.root()),
                 item('TALENTS', () => this.game.heroSystems.talentsRoot()),
                 item('PETS', () => this.game.heroSystems.petsRoot()),
-                item('WARDROBE & DYES', () => this.game.heroSystems.wardrobeRoot()),
+                item('WARDROBE & DYES', () => {
+                    if (this.openWardrobe) {
+                        this.openWardrobe();
+                        return 'close';
+                    }
+                    return this.game.heroSystems.wardrobeRoot();
+                }),
                 item('GEAR LOADOUTS', () => this.game.heroSystems.loadoutsRoot()),
                 item(`COMBAT: ${this.game.story.combat?.mode === 'realtime' ? 'REAL-TIME' : 'TURN'}`, () => this.questMenus.rulesMenu()),
-                item('ATTRIBUTES', () => this.attributesInfo()),
+                item('D20 ABILITY SCORES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
                 item('SUBCLASS', () => this.subclassMenu()),
                 item(`SKILL CORES ${this.ext.save.equippedCores.length}/${coreSlotsFor(this.game.hero.level)}`, () => this.coresMenu()),
@@ -559,6 +633,11 @@ export class ExtMenus {
                 items.push(item(`ZONE DUNGEON: ${zone.dungeon.name}`.substring(0, 30), () => this.zoneActivityMenu(zone.dungeon)));
                 items.push(item(`ZONE RAID: ${zone.raid.name}`.substring(0, 30), () => this.zoneActivityMenu(zone.raid)));
             }
+            const region = this.game.currentRegion();
+            const here = region ? instancesInZone(region) : [];
+            if (here.length) {
+                items.push(item(`THIS ZONE'S INSTANCES (${here.length})`, () => this.zoneInstancesMenu(region ?? '')));
+            }
             (Object.keys(INSTANCE_COUNTS) as InstanceKind[]).forEach((kind) => {
                 items.push(item(`${kind.toUpperCase()}S (${INSTANCE_COUNTS[kind]})`, () => this.instanceList(kind)));
             });
@@ -593,6 +672,51 @@ export class ExtMenus {
         });
     }
 
+    /** Every dungeon, raid and trial whose entrance is in a zone, to walk into. */
+    private zoneInstancesMenu(zoneId: string): MenuNodeFactory {
+        return () => ({
+            title: (getCountry(zoneId)?.name ?? zoneId).toUpperCase().substring(0, 24),
+            items: instancesInZone(zoneId).map((inst) => {
+                const reach = heroContentLevel(this.game.hero.level) + 20 >= inst.level;
+                const locked = isLockedOut(this.ext.save.lockouts, inst);
+                const tag = inst.kind === 'dungeon' ? 'D' : inst.kind === 'raid' ? 'R' : 'T';
+                return item(`${tag} ${pad(inst.name, 21)}${inst.level}`, () => this.instanceDoor(inst), locked || !reach ? 'blue' : undefined);
+            }),
+        });
+    }
+
+    /** The menu at an instance's door: walk in alone or with a group, or read about it. */
+    private instanceDoor(inst: InstanceDef): MenuNodeFactory {
+        return () => ({
+            title: inst.name.substring(0, 22),
+            items: [
+                item('WALK IN', () => {
+                    if (this.ext.save.activeRun?.instanceId !== inst.id) {
+                        const r = this.ext.startRun(inst.id, this.game.hero);
+                        if (!r.ok) {
+                            return info(undefined, r.message);
+                        }
+                    }
+                    this.game.loadMapAtEntry(instanceMapName(inst.id));
+                    return 'close';
+                }, 'yellow'),
+                item('WALK IN WITH GROUP', () => this.groupMenus.sizeMenu(inst)),
+                item('QUICK RUN (MENU FIGHTS)', () => {
+                    const r = this.ext.startRun(inst.id, this.game.hero);
+                    return r.ok ? this.startRunFight() : info(undefined, r.message);
+                }),
+                item('DETAILS', () => {
+                    const boss = instanceBoss(inst);
+                    return info(inst.name, `${inst.kind.toUpperCase()} level ${inst.level}, ${getCountry(inst.country)?.name ?? ''}`,
+                        inst.stages ? `${inst.stages} guardians, then ${boss.name} (${bossRank(boss.level)})` : `One fight against ${boss.name} (${bossRank(boss.level)})`,
+                        `First clear chest: ${instanceClearGold(inst)} gold`,
+                        `Cleared ${this.ext.save.instances[inst.id]?.clears ?? 0} times`,
+                        inst.kind === 'raid' ? 'Raids lock for the week after a clear.' : '');
+                }),
+            ],
+        });
+    }
+
     private instanceList(kind: InstanceKind): MenuNodeFactory {
         return () => ({
             title: `${kind.toUpperCase()}S`,
@@ -607,6 +731,7 @@ export class ExtMenus {
                     return () => ({
                         title: inst.name.substring(0, 22),
                         items: [
+                            ...MAPPED_KINDS.includes(inst.kind) ? [ item('WALK IN (THE MAP)', () => this.instanceDoor(inst)().items[0].run()) ] : [],
                             item('ENTER', () => {
                                 const r = this.ext.startRun(inst.id, this.game.hero);
                                 return r.ok ? this.startRunFight() : info(undefined, r.message);
@@ -1026,37 +1151,141 @@ export class ExtMenus {
                     item('WEEKLY QUESTS', () => () => ({
                         title: 'WEEKLY',
                         items: weeklyQuests(now).map((q) => item(`${st.weekClaimed.includes(q.id) ? '*' : ' '}${q.text} ${Math.min(q.target, weeklyProgress(st, q))}/${q.target}`.substring(0, 30), () => {
-                            if (claimWeekly(st, q)) {
-                                this.ext.addGold(this.game.party, 300);
-                                return info(undefined, 'Weekly quest complete! +300 gold, +5 currency, +15 renown.');
+                            if (st.weekClaimed.includes(q.id)) {
+                                return info(undefined, 'Already claimed this week.');
                             }
-                            return info(undefined, st.weekClaimed.includes(q.id) ? 'Already claimed this week.' : 'Not finished yet.');
+                            if (weeklyProgress(st, q) < q.target) {
+                                return info(undefined, 'Not finished yet.');
+                            }
+                            return this.realmClaim('WEEKLY QUEST', 'weekly', q.id, () => {
+                                claimWeekly(st, q);
+                                this.ext.addGold(this.game.party, 300);
+                                return [ 'Weekly quest complete! +300 gold, +5 currency, +15 renown.' ];
+                            }, () => {
+                                st.weekClaimed.push(q.id);
+                            });
                         })),
                     })),
                     item('EVENT CACHE', () => {
-                        if (claimEventCache(st, now)) {
-                            this.ext.addGold(this.game.party, 1000);
-                            return info(undefined, `${monthlyEvent(now)} cache opened! +1000 gold, +15 ${season.currency}.`);
+                        const key = eventKey(now);
+                        if (st.eventClaims.includes(key) || !(st.eventBossKills[key] ?? 0)) {
+                            return info(undefined, 'Defeat a world boss this month to open the event cache (once a month).');
                         }
-                        return info(undefined, 'Defeat a world boss this month to open the event cache (once a month).');
+                        return this.realmClaim('EVENT CACHE', 'event', key, () => {
+                            claimEventCache(st, now);
+                            this.ext.addGold(this.game.party, 1000);
+                            return [ `${monthlyEvent(now)} cache opened! +1000 gold, +15 ${season.currency}.` ];
+                        }, () => {
+                            st.eventClaims.push(key);
+                        });
                     }),
                     item('SEASON PASS', () => {
                         const tier = passTier(st);
-                        const lines: string[] = [];
-                        for (let t = 1; t <= tier; t++) {
-                            if (!st.claimedPassTiers.includes(t)) {
-                                st.claimedPassTiers.push(t);
-                                const reward = passTierReward(t);
-                                this.ext.addGold(this.game.party, reward.gold);
-                                st.currency += reward.currency;
-                                lines.push(`Tier ${t}: +${reward.gold} gold, +${reward.currency} ${season.currency}`);
-                            }
+                        const open = Array.from({ length: tier }, (u, i) => i + 1).filter((t) => !st.claimedPassTiers.includes(t));
+                        if (!open.length) {
+                            return info('SEASON PASS', `Tier ${tier}/${PASS_TIERS}. Fight and craft to earn pass XP.`);
                         }
-                        return info('SEASON PASS', ...lines.length ? lines : [ `Tier ${tier}/${PASS_TIERS}. Fight and craft to earn pass XP.` ]);
+                        const grant = (t: number): string => {
+                            st.claimedPassTiers.push(t);
+                            const reward = passTierReward(t);
+                            this.ext.addGold(this.game.party, reward.gold);
+                            st.currency += reward.currency;
+                            return `Tier ${t}: +${reward.gold} gold, +${reward.currency} ${season.currency}`;
+                        };
+                        const realm = this.game.ui.realm;
+                        if (!realm.signedIn) {
+                            return info('SEASON PASS', ...open.map(grant));
+                        }
+                        void Promise.all(open.map(async(t) => ({ t, r: await realm.claimSeason('pass', String(t)) }))).then((results) => {
+                            const lines = results.map(({ t, r }) => {
+                                if (r.ok && r.value.duplicate) {
+                                    st.claimedPassTiers.push(t);
+                                    return `Tier ${t}: already claimed on this realm account.`;
+                                }
+                                return grant(t);
+                            });
+                            openPanel({ title: 'SEASON PASS', lines });
+                        });
+                        return info(undefined, 'Checking thy claims with the realm...');
+                    }),
+                    item('REALM RANKINGS', () => this.rankingsMenu()),
+                ],
+            };
+        };
+    }
+
+    /**
+     * Claims a seasonal reward. Signed in to a realm, the server records the claim first, so the
+     * same reward cannot be taken again from another device; offline the claim is local only.
+     */
+    private realmClaim(title: string, kind: 'weekly' | 'event', id: string, grant: () => string[], markOnly: () => void): MenuResult {
+        const realm = this.game.ui.realm;
+        if (!realm.signedIn) {
+            return info(undefined, ...grant());
+        }
+        void realm.claimSeason(kind, id).then((r) => {
+            if (r.ok && r.value.duplicate) {
+                markOnly();
+                openPanel({ title, lines: [ 'Already claimed on this realm account (perhaps on another device).' ] });
+                return;
+            }
+            const lines = grant();
+            openPanel({ title, lines: r.ok ? lines : [ ...lines, '(The realm could not be reached; claimed on this device only.)' ] });
+        });
+        return info(undefined, 'Checking thy claim with the realm...');
+    }
+
+    private rankingsMenu(): MenuNodeFactory {
+        return () => {
+            const realm = this.game.ui.realm;
+            if (!realm.signedIn) {
+                return {
+                    title: 'REALM RANKINGS',
+                    items: [ item('Sign in to a realm first', () => info('REALM RANKINGS', 'Rankings live on a realm server.',
+                        'Sign in under INTERFACE & STORY > REALM SERVER.')) ],
+                };
+            }
+            const st = this.ext.save.season;
+            return {
+                title: 'REALM RANKINGS',
+                items: [
+                    item('SEND MY SCORES', () => {
+                        void realm.sendSeasonScores(seasonScores(st)).then((r) => {
+                            openPanel({ title: 'REALM RANKINGS', lines: [ r.ok ? 'Thy season scores are on the realm board.' : r.error ] });
+                        });
+                        return info(undefined, 'Sending...');
+                    }),
+                    ...RANKING_CATEGORIES.map((cat) => item(RANKING_LABEL[cat], () => this.showRanking(cat))),
+                    item('HIDE ME FROM RANKINGS', () => {
+                        void realm.setSeasonHidden(true).then((r) => {
+                            openPanel({ title: 'REALM RANKINGS', lines: [ r.ok ? 'Thou art hidden from the season rankings.' : r.error ] });
+                        });
+                        return info(undefined, 'Updating...');
+                    }),
+                    item('SHOW ME IN RANKINGS', () => {
+                        void realm.setSeasonHidden(false).then((r) => {
+                            openPanel({ title: 'REALM RANKINGS', lines: [ r.ok ? 'Thou art shown in the season rankings.' : r.error ] });
+                        });
+                        return info(undefined, 'Updating...');
                     }),
                 ],
             };
         };
+    }
+
+    private showRanking(cat: RankingCategory): MenuResult {
+        void this.game.ui.realm.seasonRankings(cat).then((r) => {
+            if (!r.ok) {
+                openPanel({ title: RANKING_LABEL[cat], lines: [ r.error ] });
+                return;
+            }
+            const v = r.value;
+            openPanel({ title: `${RANKING_LABEL[cat]} - ${v.season}`, lines: [
+                ...v.top.length ? v.top.slice(0, 10).map((row) => `${String(row.rank).padStart(2)}. ${row.name.padEnd(12)} ${row.score}`) : [ 'No scores yet this season.' ],
+                v.you ? `Thou art #${v.you.rank} with ${v.you.score}.` : v.hidden ? 'Thou art hidden from this board.' : 'Send thy scores to appear here.',
+            ] });
+        });
+        return info(undefined, 'Fetching the board...');
     }
 
     // ---- Title ----

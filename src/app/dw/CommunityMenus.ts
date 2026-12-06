@@ -8,7 +8,9 @@ import { Community } from './Community';
 import { WorldEvents } from './WorldEvents';
 import { FACTIONS, FactionId, factionStanding } from './systems/factions';
 import { hashString, pick, seededRng } from './systems/rng';
-import { GOAL_NAMES, GUILD_FOUND_COST, GUILD_PERKS, GuildMember, MAX_GUILD_LEVEL, guildXpFor } from './aelmoor/guild';
+import { GOAL_NAMES, GUILD_FOUND_COST, GUILD_PERKS, GUILD_RANKS, GuildMember, MAX_GUILD_LEVEL, guildXpFor } from './aelmoor/guild';
+import { HALL_LEVELS, canUseTab, hallLevel } from './aelmoor/guildBank';
+import { rarityColor } from './aelmoor/rarity';
 import { HOUSE_COST, MAX_ROOM_LEVEL, ROOMS, dailyYield, roomLevel, trophyBonus, upgradeCost } from './aelmoor/housing';
 import { describeAttachment, unreadCount } from './aelmoor/mail';
 import { factionForRegion } from './aelmoor/factionServices';
@@ -23,6 +25,9 @@ const pad = (text: string, width: number): string => text.length >= width ? text
 
 const GUILD_WORDS_A = [ 'LANTERN', 'EMBER', 'IRON', 'SILVER', 'DAWN', 'STORM', 'OAK', 'RAVEN', 'STAR', 'WOLF' ];
 const GUILD_WORDS_B = [ 'BEARERS', 'GUARD', 'COMPANY', 'ORDER', 'WARDENS', 'BLADES', 'CIRCLE', 'LEGION', 'HAND', 'PACT' ];
+
+const TAB_NAMES = [ 'GENERAL', 'VETERANS', 'OFFICERS', 'RESERVE', 'VAULT', 'MASTER' ];
+const GOLD_STEPS = [ 0, 200, 500, 2000, -1 ];
 
 export class CommunityMenus {
 
@@ -60,7 +65,8 @@ export class CommunityMenus {
                 title: `<${g.tag}> ${g.name}`.substring(0, 24),
                 items: [
                     item(`LEVEL ${g.level}  XP ${lvlLine}`, () => info(g.name, `Guild level ${g.level}. ${lvlLine} XP.`, `Message of the day: ${g.motd}`, ...news)),
-                    item(`ROSTER (${g.members.length + 1})`, () => this.rosterMenu()),
+                    item(`ROSTER (${g.members.length + 1}, ${this.c.online().length + 1} ONLINE)`, () => this.rosterMenu()),
+                    item(`GUILD HALL: ${this.c.bank ? hallLevel(this.c.bank).name : HALL_LEVELS[0].name}`, () => this.hallMenu()),
                     item('RECRUIT', () => this.recruitMenu()),
                     item('OPERATIONS (WAR, EVENTS, UPGRADES)', () => this.game.guildOps.root()),
                     item('WEEKLY GOALS', () => this.goalsMenu()),
@@ -83,19 +89,22 @@ export class CommunityMenus {
     private rosterMenu(): MenuNodeFactory {
         return () => {
             const g = this.c.guild;
+            const online = new Set(this.c.online().map((m) => m.id));
             return {
                 title: 'ROSTER',
                 items: [
                     item(`${pad(this.game.hero.name.toUpperCase(), 12)} GUILD MASTER`, () => info(undefined, 'That is thee.')),
-                    ...(g?.members ?? []).map((m) => item(this.memberLabel(m), () => () => ({
-                        title: m.name,
-                        items: [
-                            item('DETAILS', () => info(m.name, `${m.rank}, level ${m.level}`, `Adds ${m.activity} guild XP a day.`, `Joined on day ${m.joinedDay}.`)),
-                            item('PROMOTE', () => info(undefined, this.c.promote(m))),
-                            item('DEMOTE', () => info(undefined, this.c.demote(m))),
-                            item('REMOVE', () => info(undefined, this.c.kick(m))),
-                        ],
-                    }))),
+                    ...[ ...g?.members ?? [] ].sort((a, b) => GUILD_RANKS.indexOf(b.rank) - GUILD_RANKS.indexOf(a.rank) || b.level - a.level)
+                        .map((m) => item(`${online.has(m.id) ? '*' : ' '}${this.memberLabel(m)}`, () => () => ({
+                            title: m.name,
+                            items: [
+                                item('DETAILS', () => info(m.name, `${m.rank}, level ${m.level}`, `Adds ${m.activity} guild XP a day.`, `Joined on day ${m.joinedDay}.`,
+                                    online.has(m.id) ? 'Online now.' : 'Offline.')),
+                                item('PROMOTE', () => info(undefined, this.c.promote(m))),
+                                item('DEMOTE', () => info(undefined, this.c.demote(m))),
+                                item('REMOVE', () => info(undefined, this.c.kick(m))),
+                            ],
+                        }))),
                 ],
             };
         };
@@ -120,13 +129,85 @@ export class CommunityMenus {
     }
 
     private guildBankMenu(): MenuNodeFactory {
-        return () => ({
-            title: `GUILD BANK ${this.c.guild?.bankGold ?? 0}G`,
-            items: [ 100, 500, 1000 ].flatMap((n) => [
-                item(`DEPOSIT ${n}`, () => info(undefined, this.c.deposit(n))),
-                item(`WITHDRAW ${n}`, () => info(undefined, this.c.withdraw(n))),
-            ]),
-        });
+        return () => {
+            const b = this.c.bank;
+            const hall = b ? hallLevel(b) : undefined;
+            return {
+                title: `GUILD BANK ${this.c.guild?.bankGold ?? 0}G`,
+                items: [
+                    ...[ 100, 500, 1000 ].flatMap((n) => [
+                        item(`DEPOSIT ${n}G`, () => info(undefined, this.c.deposit(n))),
+                        item(`WITHDRAW ${n}G`, () => info(undefined, this.c.withdraw(n))),
+                    ]),
+                    ...(b?.tabs ?? []).map((tab, t) => item(`TAB ${t + 1} (${tab.length}/${hall?.slotsPerTab ?? 0}) ${TAB_NAMES[t] ?? ''}`.substring(0, 28), () => this.bankTabMenu(t))),
+                    item('AUDIT LOG', () => info('GUILD BANK LOG', ...b?.log.length ? b.log.slice(0, 14).map((e) => `Day ${e.day} ${e.who}: ${e.action.toUpperCase()} ${e.what}`.substring(0, 44)) : [ 'Nothing yet.' ])),
+                    item('RANK PERMISSIONS', () => this.permissionsMenu()),
+                ],
+            };
+        };
+    }
+
+    private bankTabMenu(tab: number): MenuNodeFactory {
+        return () => {
+            const b = this.c.bank;
+            const items = b?.tabs[tab] ?? [];
+            return {
+                title: `TAB ${tab + 1}`,
+                items: [
+                    item('DEPOSIT FROM PACK', () => () => ({
+                        title: 'DEPOSIT',
+                        items: this.game.armory.length ? this.game.armory.map((gear, i) => item(this.c.bankGearName(gear).substring(0, 26), () => info(undefined, this.c.depositGear(i, tab)), rarityColor(this.game.rarityOf(gear)))) :
+                            [ item('Thy pack is empty.', () => undefined) ],
+                    })),
+                    ...items.map((gear, i) => item(`TAKE ${this.c.bankGearName(gear)}`.substring(0, 28), () => info(undefined, this.c.withdrawGear(tab, i)), rarityColor(this.game.rarityOf(gear)))),
+                    item('WHO MAY USE IT', () => info(`TAB ${tab + 1}`, ...GUILD_RANKS.map((r) => `${pad(r, 13)}${b && canUseTab(b, r, tab) ? 'YES' : 'NO'}`))),
+                ],
+            };
+        };
+    }
+
+    private permissionsMenu(): MenuNodeFactory {
+        return () => {
+            const b = this.c.bank;
+            return {
+                title: 'RANK PERMISSIONS',
+                items: GUILD_RANKS.filter((r) => r !== 'GUILD MASTER').map((rank) => {
+                    const p = b?.permissions[rank];
+                    return item(`${pad(rank, 9)} ${p ? `${p.goldPerDay < 0 ? 'ANY' : p.goldPerDay}G T${p.tabs}` : ''}`, () => () => {
+                        const cur = this.c.bank?.permissions[rank];
+                        return {
+                            title: rank,
+                            items: cur ? [
+                                item(`GOLD A DAY: ${cur.goldPerDay < 0 ? 'NO LIMIT' : cur.goldPerDay}`, () => {
+                                    const next = GOLD_STEPS[(GOLD_STEPS.indexOf(cur.goldPerDay) + 1) % GOLD_STEPS.length];
+                                    return info(undefined, this.c.setPermission(rank, 'goldPerDay', next));
+                                }),
+                                item(`BANK TABS: ${cur.tabs}`, () => info(undefined, this.c.setPermission(rank, 'tabs', cur.tabs % 6 + 1))),
+                                item(`INVITE: ${cur.invite ? 'YES' : 'NO'}`, () => info(undefined, this.c.setPermission(rank, 'invite', !cur.invite))),
+                                item(`REMOVE: ${cur.remove ? 'YES' : 'NO'}`, () => info(undefined, this.c.setPermission(rank, 'remove', !cur.remove))),
+                                item(`PROMOTE: ${cur.promote ? 'YES' : 'NO'}`, () => info(undefined, this.c.setPermission(rank, 'promote', !cur.promote))),
+                            ] : [],
+                        };
+                    });
+                }),
+            };
+        };
+    }
+
+    private hallMenu(): MenuNodeFactory {
+        return () => {
+            const b = this.c.bank;
+            const cur = b ? hallLevel(b) : HALL_LEVELS[0];
+            const next = HALL_LEVELS[cur.level + 1] as typeof cur | undefined;
+            return {
+                title: cur.name,
+                items: [
+                    item('ABOUT THE HALL', () => info(cur.name, cur.perk, `Bank: ${cur.tabs} tabs of ${cur.slotsPerTab} slots.`,
+                        ...HALL_LEVELS.filter((h) => h.level > 0).map((h) => `${h.level <= cur.level ? '*' : ' '}${h.name} ${h.cost}G: ${h.perk}`.substring(0, 44)))),
+                    next ? item(`BUILD ${next.name} (${next.cost}G)`, () => info(undefined, this.c.upgradeHall()), 'blue') : item('THE HALL IS COMPLETE', () => undefined),
+                ],
+            };
+        };
     }
 
     // ------------------------------------------------------------------------------ housing
@@ -298,11 +379,56 @@ export class CommunityMenus {
                         const t = x.start % 1440;
                         return `Day ${Math.floor(x.start / 1440) + 1} ${String(Math.floor(t / 60)).padStart(2, '0')}:00 ${x.def.name} - ${this.w.regionName(x.region)}`;
                     }))),
+                    item('WORLD BOSSES', () => this.worldBossInfo()),
                     item('WANTED BOARD', () => this.wantedMenu()),
-                    item('RECORD', () => info('WORLD RECORD', `Events completed: ${this.w.state.eventsCompleted}`, `Bounties collected: ${this.w.state.bountiesClaimed}`)),
+                    item('WEEKLY TARGET', () => this.weeklyInfo()),
+                    item('RARE HUNTS', () => this.raresMenu()),
+                    item('RECORD', () => {
+                        const h = this.w.hunts;
+                        return info('WORLD RECORD', `Events completed: ${this.w.state.eventsCompleted}`, `Bounties collected: ${this.w.state.bountiesClaimed}`,
+                            `Weekly targets: ${h.weekliesClaimed}`, `World bosses slain: ${h.worldBossKills}`,
+                            `Rares felled: ${Object.keys(h.rareKills).length}/${this.w.rares().length}`);
+                    }),
                 ],
             };
         };
+    }
+
+    private clockText(minute: number): string {
+        const t = minute % 1440;
+        return `Day ${Math.floor(minute / 1440) + 1} ${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    }
+
+    private worldBossInfo(): MenuInfo {
+        const now = this.w.worldBoss();
+        const claimed = this.w.hunts.bossesClaimed;
+        return info('WORLD BOSSES',
+            now ? `UP NOW: ${now.name} in ${this.w.regionName(now.region)}${claimed.includes(now.key) ? ' (SLAIN)' : ''}` : 'No world boss is up right now.',
+            ...this.w.upcomingBosses().filter((b) => b.key !== now?.key).map((b) => `${this.clockText(b.start)} ${b.name} - ${this.w.regionName(b.region)}`),
+            'Bosses rise at 12:00 and 20:00 for two hours.',
+            'Fight in that region to meet one (about 1 fight in 4).');
+    }
+
+    private weeklyInfo(): MenuInfo {
+        const b = this.w.weekly();
+        return info(b.name, b.title,
+            `Prowls: ${this.w.regionName(b.region)}.`,
+            `Reward: ${b.gold} gold, ${b.xp} XP, 20 Valor.`,
+            b.claimed ? 'COLLECTED. A new target comes next week.' : b.found ? 'Spotted! Keep fighting there.' : 'Rare to find: about 1 fight in 16 there.');
+    }
+
+    private raresMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'RARE HUNTS',
+            items: this.w.rares().map((r) => {
+                const wait = this.w.rareRespawn(r.region);
+                const felled = this.w.hunts.rareKills[r.region] !== undefined;
+                return item(`${felled ? '*' : ' '}${pad(r.name, 10)} ${wait ? 'GONE' : 'UP'}`, () => info(r.name,
+                    `Haunts: ${this.w.regionName(r.region)}.`,
+                    wait ? `Slain. Back in ${Math.floor(wait / 60)}h ${wait % 60}m.` : 'Out there now (about 1 fight in 25).',
+                    felled ? 'In thy hunt log.' : 'First kill pays double.'));
+            }),
+        });
     }
 
     private wantedMenu(): MenuNodeFactory {

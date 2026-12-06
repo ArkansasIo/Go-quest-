@@ -3,19 +3,25 @@
 Open the ADVENTURER menu (ENTER) and choose **PARTY & GROUPS**. Instance lists also offer
 **ENTER WITH GROUP**.
 
-Aelmoor runs in the browser with no server, so the other adventurers are simulated. Each
-one has a name, class, role, level, item level, look and skill rating, and acts on their own
-in battle.
+Aelmoor supports simulated Group Finder members and direct WebRTC friends. Simulated
+adventurers have a name, class, role, level, item level, look and skill rating, and act on
+their own in battle. Directly connected friends appear as remote players and can join the
+open-world party; this peer-to-peer mode does not provide an authoritative shared-world
+server or relay traffic between guests.
 
 ## Open-world party
 
-- Up to 4 with the hero. Invite from the **Group Finder**, thy hired companions, or friends.
+- Up to 8 total (the hero plus seven members). Invite from the **Group Finder**, thy hired companions, or connected friends.
   **QUICK PARTY** seats a tank, a healer and a damage dealer at once.
 - Party members follow the hero on the map, each drawn with their own look and with a weapon,
   armour and shield that suit their class and item level.
-- They fight in every battle. Each member adds 10% experience (up to +30%), and foes get
+- They fight in every battle. Each member adds 10% experience (up to +70%), and foes get
   60% more health per member to match.
 - Members knocked out in a fight stand back up afterwards at half health.
+
+Connected browser multiplayer accepts up to seven direct peers per player. The host can
+therefore connect to seven guests, but guests are not automatically meshed together; use a
+dedicated authoritative room server for a fully shared eight-player world.
 
 ## Group content
 

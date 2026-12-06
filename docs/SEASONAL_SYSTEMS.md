@@ -38,11 +38,13 @@ Migration `019_world_mob_rank.sql` adds `world_mobs.mob_rank` with `normal`, `el
 
 ## Weekly seasonal quests
 
-The browser game presents three deterministic weekly objectives selected from a pool of nine. The local weekly baseline and claims remain part of the client save. They are not yet a PostgreSQL-backed weekly quest ledger.
+The game offers three weekly objectives, picked the same way every time from a pool of nine. Weeks are **ISO weeks** that start on Monday 00:00 UTC, with keys like `2026-W49`. The game and the realm server pick the objectives the same way, so both always show the same three. Weekly progress is kept in your save. When you're signed in to a realm, the realm server records each claim (see [Realm server season API](#realm-server-season-api)).
+
+Weekly raid lockouts and guild weekly goals use the same week key. Updating to the ISO weeks starts one new week early, for weekly quests and raid lockouts alike.
 
 ## Monthly events
 
-Each three-month season has three monthly event themes. The event calendar changes on the first day of each month. Event caches can be claimed once per event month after defeating a world boss during that month. Monthly event claims are still client-save state; server-authoritative event participation and cache claims remain future work.
+Each three-month season has three monthly event themes. The event calendar changes on the first day of each month. Event caches can be claimed once per event month after defeating a world boss during that month. When you're signed in to a realm, the realm server records each event cache claim, so each account can open an event's cache only once. The realm server can't confirm that you actually defeated a world boss.
 
 ## Renown and seasonal currency
 
@@ -60,7 +62,7 @@ Existing fortified/tyrannical and rotating weekly affixes remain active.
 
 ## Seasonal rank
 
-The season journey displays a personal activity score and rank: Initiate, Adventurer, Champion, Veteran or Paragon. This is a local character score, not a server-wide competitive leaderboard.
+The season journey displays a personal activity score and rank: Initiate, Adventurer, Champion, Veteran or Paragon. This rank comes from your own save. Signed in to a realm, you can also send your season scores to the realm's **season rankings**: **SEASON > REALM RANKINGS**.
 
 ## Persistence and multiplayer API
 
@@ -71,3 +73,21 @@ The authoritative MMO API is documented in the [seasonal progression pull reques
 - `POST /api/characters/:characterId/season/progress` is an internal-only progress hook protected by `GBQ_INTERNAL_SECRET`. Never expose that secret in browser code.
 
 Apply migration `018_seasonal_progression.sql` with `npm run mmorpg:migrate` before deploying the MMO service. Back up PostgreSQL first. The client seasonal UI may remain useful for presentation, but server currency, objective progress and reward eligibility must come from the authoritative API.
+
+## Realm server season API
+
+The realm server in `server/` (code in `server/season.cjs`) owns the season calendar and makes claims idempotent. Every route except `GET /api/season` needs you to be signed in.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/season` | The calendar from the server's clock: season (key, start, end), ISO week (key, start, end, the three objectives) and monthly event (key, start, end). |
+| `POST /api/season/claim` `{ kind, id }` | `kind` is `weekly` (an objective id from this week), `event` (this month's key) or `pass` (tier 1-50). The server records each claim once per account and cycle, and says `duplicate: true` if you claim it again. The server sets the reward; any reward value the client sends is ignored. |
+| `PUT /api/season/scores` `{ scores }` | Scores for `renown`, `journey`, `pass` and `bosses`. Each score is clamped to a range, and the server keeps only your best. You can send scores at most once every 5 seconds. |
+| `GET /api/season/rankings?category=` | The top 50 and your own rank. Ties go to whoever reached the score first, then to the lower account id. Accounts hidden from rankings are left out. |
+| `POST /api/season/privacy` `{ hidden }` | Hides you from, or shows you in, the season rankings. |
+| `GET /api/season/snapshot?season=` | Final standings of a season that has ended. The server freezes them once, the first time a season route is called after that season ends. |
+
+In the game, when you're signed in, WEEKLY QUESTS, EVENT CACHE and SEASON PASS check with the realm server before granting a reward. If the server says you already claimed it, perhaps on another device, the game marks it claimed without granting it again. When the server can't be reached, or you aren't signed in, claims stay on this device as before.
+
+**Limits:** progress still comes from your own game. The realm server checks claims against the calendar, records each one once, and clamps scores, but it can't prove an objective was completed, because no combat runs on the server.
+

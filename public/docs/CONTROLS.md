@@ -41,7 +41,7 @@ Use **START → SETTINGS → FULL SCREEN** to switch the regular browser build t
 | SHOW ON GAME MAP | (in game) jump the world map to that zone |
 | Esc | close details, then return to the game |
 
-Settings include **SWAP A/B** for players who prefer the other layout.
+Settings include **SWAP A/B** for players who prefer the other layout. On PlayStation, hold L2 and press CROSS, CIRCLE, SQUARE or TRIANGLE to use skill-bar slots 1–4; hold R2 with those face buttons for slots 5–8. On Xbox, use LT + A/B/X/Y for slots 1–4 and RT + A/B/X/Y for slots 5–8. Releasing the trigger restores the face buttons' normal actions.
 
 ## Real-time combat
 
