@@ -37,6 +37,7 @@ import { seededRng, hashString } from '@/app/dw/systems/rng';
 import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
 import { WorldMapState } from '@/app/dw/WorldMapState';
 import { EquipmentState } from '@/app/dw/EquipmentState';
+import { CharacterSheetState } from '@/app/dw/CharacterSheetState';
 import {
     GATES, GateKind, MAX_ASCENSION, TOWER_FLOORS, ascensionCheck, ascensionUnlockLevel, gateMapName, gateUnlockLevel, towerLevel,
     towerMapName,
@@ -137,7 +138,10 @@ export class RoamingState extends BaseState {
         this.updateMethods.set('SHIELD_SELECTION', this.updateShieldSelection.bind(this));
         this.updateMethods.set('GOLD_SELECTION', this.updateGoldSelection.bind(this));
         this.updateMethods.set('EXT_MENU', this.updateExtMenu.bind(this));
-        this.extMenus = new ExtMenus(game);
+        this.extMenus = new ExtMenus(game, () => {
+            this.startRoaming();
+            this.game.setState(new CharacterSheetState(this.game, this));
+        });
 
         this.textBubble = new TextBubble(this.game);
         this.showTextBubble = false;
@@ -679,7 +683,7 @@ export class RoamingState extends BaseState {
 
     showEquipment() {
         this.startRoaming();
-        this.game.setState(new EquipmentState(this.game, this));
+        this.game.setState(new CharacterSheetState(this.game, this));
     }
 
     /** The Codex journal: story, contracts, mastery, collection, skill cores and the world. */
