@@ -43,7 +43,7 @@ The title's **OPTIONS & SETTINGS** screen is available before loading a characte
 
 ## PlayStation and Xbox controller layouts
 
-The browser uses the standard Gamepad API mapping. On PlayStation controllers, CROSS confirms and CIRCLE cancels; on Xbox controllers, A confirms and B cancels. The directional pad or left stick navigates menus and moves the hero. OPTIONS / MENU opens the adventurer menu. The controller guide in title-screen Options displays the connected controller's button names. Connect the controller before opening the guide so the correct family can be detected.
+The browser uses the standard Gamepad API mapping. On PlayStation controllers, CROSS confirms and CIRCLE cancels; on Xbox controllers, A confirms and B cancels. The directional pad or left stick navigates menus and moves the hero. OPTIONS / MENU opens the adventurer menu. In battle, hold L2 / LT and press CROSS, CIRCLE, SQUARE or TRIANGLE (Xbox A, B, X, Y) to activate skill-bar slots 1–4; hold R2 / RT with those same face buttons for slots 5–8. Releasing the trigger returns the face buttons to their normal actions. The controller guide in title-screen Options displays the connected controller's button names. Connect the controller before opening the guide so the correct family can be detected.
 
 Settings include **SWAP A/B** for players who prefer the other layout.
 
