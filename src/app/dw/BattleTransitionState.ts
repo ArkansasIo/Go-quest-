@@ -14,7 +14,7 @@ export class BattleTransitionState extends BaseState {
 
     private static readonly TICK_COUNT: number = 25;
 
-    constructor(game: DwGame, leavingState: BaseState, enteringState: BaseState) {
+    constructor(game: DwGame, leavingState: State<DwGame>, enteringState: BaseState) {
         super(game);
         this.enteringState = enteringState;
         this.enteringStateScreenshot = enteringState.createScreenshot();

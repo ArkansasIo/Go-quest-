@@ -14,6 +14,7 @@ These systems still require end-to-end verification. Do not recreate them as par
 ## Priority 0 — authoritative service consistency
 
 1. Verify actual backend entry points, package scripts, migrations, API client and tests against the current main tree.
+   - *Checked 2026-12-06:* this repository includes `server/server.cjs`, a dependency-free Node realm service with scrypt-hashed accounts, sessions, three cloud-save slots, leaderboard, friends/invites, SSE presence/chat, auction listings/proceeds, admin controls and append-only audit logs. The browser client has a same-origin realm API client. The service still stores client-submitted saves, leaderboard values and auction item/gold payloads without validating them against authoritative character state; it is suitable for friend/LAN play, not a production MMO economy or combat authority (see `server/README.md`). There is no PostgreSQL migration layer, durable transaction ledger, zone simulation owner, or authoritative encounter runtime. Priorities 0–3 therefore remain server-hardening and authority work, not a server-from-zero task.
 2. Establish one authoritative public MMO service and a versioned client/server contract.
 3. Keep character ownership, realm, level, class, inventory, equipment, gold, XP, crafting outcomes, loot and reward eligibility server-owned.
 4. Make economic writes transactional and idempotent, with request IDs and an append-only ledger.

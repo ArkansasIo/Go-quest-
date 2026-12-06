@@ -1,6 +1,6 @@
 /**
  * Group play (docs/PARTY_AND_GROUPS.md): 4-player dungeons, 6-player trials and towers,
- * 12-player raids, and an open-world party of up to four.
+ * 12-player raids, and an open-world party of up to eight.
  *
  * Aelmoor runs in the browser with no server, so the other adventurers in a group are
  * simulated: generated players with a name, class, role, level and item level, filled
@@ -41,8 +41,8 @@ export const SIZES_FOR: Record<InstanceKind, GroupSize[]> = {
     raid: [ 12, 6 ],
 };
 
-/** The open-world party: the hero plus up to three. */
-export const OPEN_WORLD_MAX = 4;
+/** The open-world party: the hero plus up to seven remote or simulated members. */
+export const OPEN_WORLD_MAX = 8;
 
 // ------------------------------------------------------------------------------ members
 

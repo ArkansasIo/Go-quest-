@@ -67,13 +67,12 @@ describe('pets', () => {
     it('hatches only missing pets and drops rarely', () => {
         const s = createPetState();
         const ids = new Set<string>();
-        for (const unused of PETS) {
-            void unused;
+        PETS.forEach(() => {
             const id = hatchEgg(s, 'ark')!;
             expect(ids.has(id)).toBe(false);
             ids.add(id);
             addPet(s, id);
-        }
+        });
         expect(hatchEgg(s, 'ark')).toBeUndefined();
         const fresh = createPetState();
         const rng = seededRng(3);

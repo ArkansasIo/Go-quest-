@@ -1,5 +1,7 @@
 # Hidden World Secrets
 
+> **In this repository** (TypeScript): `src/app/dw/systems/discoveries.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 The world contains **100 concealed discoveries distributed across the world zones**. The original six named encounters remain fixed; the other discoveries are generated from a curated title, clue and encounter catalog and assigned deterministically across the zone list. Every generated entry has its own reward amount, and secret bosses have individual relic names. They are not marked on the map. Each location is derived deterministically from its zone map and stable secret ID, avoiding generated points of interest, boss positions, gathering nodes, exits and other secret locations. A faint glimmer appears only when the player is within three tiles.
 
 | Secret | Region | Encounter | Requirement |

@@ -1,5 +1,7 @@
 # Equipment progression: gear level, power level, item level and rank stars
 
+> **In this repository** (TypeScript): gear tiers, rank stars, gear and power levels: `src/app/dw/aelmoor/gearTiers.ts`, `GearProgress.ts`; item level: `Workshop.itemLevelOf`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 Every generated weapon, armour piece and wondrous equipment item now carries four separate progression values.
 
 | Field | Display | Range | Meaning |

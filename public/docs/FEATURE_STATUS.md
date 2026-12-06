@@ -1,12 +1,14 @@
 # Feature status
 
+> **Note (2026-12-04):** This page describes *Lost Kingdom of Shadowbane Chronicles*, a separate plain-JavaScript project. Paths it mentions, such as `backend/`, `client/`, `server/server.cjs`, `tools/build.py` and `npm run build:itch`, do not exist in this repository. This repo is a TypeScript game built with Vite: see the root `README.md` and `package.json` (`npm run dev`, `npm run build`, `npm test`). Treat this page as design reference, not as a description of the code here.
+
 What is in the game today, what is still missing, and the trade-offs of building each missing piece. Last updated with commit `43cefdf`.
 
 ## In the game
 
 | Area | What exists |
 |---|---|
-| Core | 160×144 browser engine, 64-bit video mode, chip and 64-bit audio, desktop build, debug panel, bug sweep and 166 tests |
+| Core | 160×144 browser engine, 64-bit video mode, chip and 64-bit audio, desktop build, debug panel, bug sweep and tests (646 tests in 55 files as of 2026-12-04) |
 | Rules | d20 / 5e-style attributes, saves, proficiency, 16 classes with subclasses, species, backgrounds, feats, levels 1-720 with paragon |
 | Combat | turn-based and realtime modes, 36 combat arts (physical and casting), tier powers, companions with stances, clean battle scenes |
 | World | Valendria (base game + expansions 1-5) and 8 expansion worlds with their own maps: 154 zones, dungeons, raids, tower, trials, world bosses, weather and waypoints |

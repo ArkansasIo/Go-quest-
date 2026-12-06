@@ -32,11 +32,18 @@ export const monthlyEvent = (date: Date): string => seasonFor(date).events[date.
 
 export const eventKey = (date: Date): string => `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}`;
 
-/** ISO-ish week number used for weekly quest rotation. */
+/**
+ * The ISO 8601 week, e.g. "2026-W49": weeks start Monday 00:00 UTC and week 1 holds the year's
+ * first Thursday. The realm server uses the same key (server/season.cjs), so weekly quests,
+ * raid lockouts and claims reset at the same moment everywhere.
+ */
 export const weekKey = (date: Date): string => {
-    const start = Date.UTC(date.getUTCFullYear(), 0, 1);
-    const week = Math.floor((date.getTime() - start) / (7 * 86400000));
-    return `${date.getUTCFullYear()}-W${week}`;
+    const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    const day = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - day);
+    const year = d.getUTCFullYear();
+    const week = Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7);
+    return `${year}-W${String(week).padStart(2, '0')}`;
 };
 
 export type SeasonObjective = 'kills' | 'eliteKills' | 'dungeons' | 'quests' | 'worldBosses' | 'raids' | 'trials' | 'crafts' | 'keystones';
@@ -198,6 +205,22 @@ export const claimEventCache = (state: SeasonState, date: Date): boolean => {
     state.currency += 15;
     return true;
 };
+
+/** Ranking categories shared with the realm server. */
+export const RANKING_CATEGORIES = [ 'renown', 'journey', 'pass', 'bosses' ] as const;
+export type RankingCategory = typeof RANKING_CATEGORIES[number];
+
+export const RANKING_LABEL: Record<RankingCategory, string> = {
+    renown: 'RENOWN', journey: 'JOURNEY CHAPTERS', pass: 'PASS TIER', bosses: 'BOSSES',
+};
+
+/** This season's scores in each ranking category. */
+export const seasonScores = (state: SeasonState): Record<RankingCategory, number> => ({
+    renown: state.renown,
+    journey: state.claimedChapters.length,
+    pass: passTier(state),
+    bosses: (state.progress.worldBosses ?? 0) + (state.progress.raids ?? 0) + (state.progress.trials ?? 0),
+});
 
 export const SEASON_RANKS: [string, number][] = [
     [ 'INITIATE', 0 ], [ 'ADVENTURER', 100 ], [ 'CHAMPION', 300 ], [ 'VETERAN', 600 ], [ 'PARAGON', 1000 ],

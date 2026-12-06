@@ -53,6 +53,10 @@ export interface OverworldBossNpc {
     visible: (game: DwGame) => boolean;
 }
 
+/** Towns, settlements and the Gatehall: where trainers are, and where no player may be attacked. */
+export const isSettlementMap = (name: string): boolean =>
+    name === 'gatehall' || TOWN_MAPS.includes(name) || SETTLEMENTS.some((s) => s.map === name);
+
 export class Workshop {
 
     private readonly rng: Rng = defaultRng;
@@ -175,8 +179,7 @@ export class Workshop {
 
     /** The forge, rune forge and trainers are found in settlements and the Gatehall. */
     atSettlement(): boolean {
-        const name = this.game.getMap().name;
-        return name === 'gatehall' || TOWN_MAPS.includes(name) || SETTLEMENTS.some((s) => s.map === name);
+        return isSettlementMap(this.game.getMap().name);
     }
 
     // ------------------------------------------------------------------------------ costs

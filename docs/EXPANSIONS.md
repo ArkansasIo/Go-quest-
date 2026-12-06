@@ -1,5 +1,7 @@
 # Expansions
 
+> **In this repository** (TypeScript): `src/app/dw/systems/world.ts`, `aelmoor/regions.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 20 expansions, from `src/data_world.js`. Expansions 1-5 sit on the VALENDRIA map and are reached by ship from Ardenhold; 6-20 are worlds of their own, each with a painted map, reached through the portal (open from 5 levels below the expansion's range). Every expansion has three regions (8 zones), a town at its first region, dungeons, a raid, a 4-step campaign (EXPANSIONS in the menu), a story trailer, an emblem and its own theme, battle and boss music.
 
 Expansions 14-20 were added in expansion wave 4 (`v: 4`). Their bosses come from their own seed after every earlier boss, so existing boss ids, names and saves are unchanged.

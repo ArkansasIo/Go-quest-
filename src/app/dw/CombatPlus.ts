@@ -12,6 +12,7 @@ import { getJob } from './systems/jobs';
 import { WEAPON_FAMILY } from './aelmoor/mastery';
 import { GEAR_SLOTS, GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
 import { castableSpells, getSchool } from './aelmoor/spellSchools';
+import { getArt } from './aelmoor/combatArts';
 import {
     ASPECTS, AspectSlot, AspectState, ActiveConsumables, BAR_SLOTS, BarSlot, CLASS_MECHANICS, CONSUMABLES, ClassMechanic, GLYPHS, IMPRINT_COST,
     MAX_SKILL_RANK, MAX_TRAIT, PARAGON_BOARDS, ParagonState, RANK_USES, SLOT_TRAITS, WORLD_TIERS, allocateNode, aspectMods, consumableMods,
@@ -204,6 +205,9 @@ export class CombatPlus {
                 title: 'COMBAT & PROGRESS',
                 items: [
                     item('SKILL BAR', () => this.barMenu()),
+                    item(`COMBAT ARTS ${this.game.gearProgress.state.arts.length}/4`, () => this.game.gearProgress.artsMenu()),
+                    item('SPECIALIZATION', () => this.game.gearProgress.specMenu()),
+                    item('GEAR TIERS & STARS', () => this.game.gearProgress.tiersMenu()),
                     item(`SWAP WEAPON: ${s.altWeapon ? this.gearName('weapon', s.altWeapon.key).substring(0, 12) : 'NONE'}`, () => this.swapMenu()),
                     item(`PARAGON ${paragonSpent(s.paragon)}/${paragonPoints(level)}`, () => this.paragonMenu()),
                     item(`ASPECTS ${s.aspects.codex.length}/${ASPECTS.length}`, () => this.aspectsMenu()),
@@ -226,6 +230,12 @@ export class CombatPlus {
         const save = this.game.ext.save;
         for (const a of getJob(save.job).abilities.filter((x) => x.level <= this.game.ext.jobLevel(save.job))) {
             out.push({ slot: { kind: 'ability', ref: a.name }, label: `${a.name} (SKILL)` });
+        }
+        for (const id of this.game.gearProgress.state.arts) {
+            const art = getArt(id);
+            if (art) {
+                out.push({ slot: { kind: 'ability', ref: art.name }, label: `${art.name} (ART)` });
+            }
         }
         for (const sp of castableSpells(this.game.spellSchools.book)) {
             out.push({ slot: { kind: 'school', ref: sp.id }, label: `${sp.name} ${sp.cost}MP` });

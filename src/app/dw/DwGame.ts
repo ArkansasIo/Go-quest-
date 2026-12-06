@@ -6,6 +6,7 @@ import {
     getProperty,
     InputManager,
     Keys,
+    State,
     TiledImagePathModifier,
     TiledLayer,
     TiledMapData,
@@ -24,6 +25,7 @@ import { Door } from './Door';
 import { Party } from './Party';
 import { MapChangeState } from './MapChangeState';
 import { RoamingState } from './RoamingState';
+import { GearMastery } from './GearMastery';
 import { DwMap } from './DwMap';
 import { BattleState } from './BattleState';
 import { BattleTransitionState } from './BattleTransitionState';
@@ -41,6 +43,7 @@ import {
     createNewAdventureLog,
     loadAdventureLog,
     saveAdventureLog,
+    getAdventureLogSummaries,
 } from './AdventureLog';
 import { Chest, ChestContentType } from './Chest';
 import { toLocationString, LocationString } from './LocationString';
@@ -58,9 +61,14 @@ import { Endgame } from './Endgame';
 import { Social } from './Social';
 import { UiSystems } from './UiSystems';
 import { Realms } from './Realms';
+import { WorldItems } from './WorldItems';
+import { GearProgress } from './GearProgress';
+import { GuildOps } from './GuildOps';
+import { ChatBox } from './ChatBox';
+import { ModernHud } from './ModernHud';
 import { overworldServiceNpcs, serviceTalk, servicesFor } from './WorldServices';
 import type { MenuNodeFactory } from './ExtMenu';
-import { getSession } from './aelmoor/accounts';
+import { getSession, makeHeroTag } from './aelmoor/accounts';
 import { HeroSystems } from './HeroSystems';
 import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
@@ -162,16 +170,25 @@ export class DwGame extends Game {
     /** Talents, pets, wardrobe, loadouts, daily rewards and leaderboards. */
     readonly heroSystems: HeroSystems;
     readonly combatPlus: CombatPlus;
+    /** Stat sheet, slot enhancement +0-100 and legendary gear powers. */
+    readonly gearMastery: GearMastery;
     readonly endgame: Endgame;
     readonly social: Social;
     readonly ui: UiSystems;
     readonly realms: Realms;
+    readonly worldItems: WorldItems;
+    readonly gearProgress: GearProgress;
+    readonly guildOps: GuildOps;
+    readonly chatBox: ChatBox;
+    readonly hud: ModernHud;
     /** Real multiplayer over direct links (no server). */
     readonly multiplayer: Multiplayer;
     /** Keys of the gear in the helm, gauntlets, greaves, cloak, belt, amulet and ring slots. */
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
     private glowSteps = 0;
+    /** Steps after a resurrection during which no random monster attacks (so a weak hero is not killed again at once). */
+    private graceSteps = 0;
     private afterTalk?: () => void;
     private readonly generated = new Map<string, GeneratedMap>();
     private readonly extraTalks = new Map<string, Record<string, NpcTextGenerator>>();
@@ -207,10 +224,16 @@ export class DwGame extends Game {
         this.heroSystems = new HeroSystems(this);
         this.multiplayer = new Multiplayer(this);
         this.combatPlus = new CombatPlus(this);
+        this.gearMastery = new GearMastery(this);
         this.endgame = new Endgame(this);
         this.social = new Social(this);
         this.ui = new UiSystems(this);
         this.realms = new Realms(this);
+        this.worldItems = new WorldItems(this);
+        this.gearProgress = new GearProgress(this);
+        this.guildOps = new GuildOps(this);
+        this.chatBox = new ChatBox(this);
+        this.hud = new ModernHud(this);
         this.ext.externalMods = () => this.externalMods();
         if (typeof window !== 'undefined') {
             window.addEventListener('pagehide', () => {
@@ -222,14 +245,46 @@ export class DwGame extends Game {
                 });
             }
         }
+        this.quietKeyRelease();
+    }
+
+    /**
+     * A key held across a map change or the start of a battle loses its repeat timer (the game
+     * clears key states then), and gtp logs an error when it is released. Treat that release as
+     * an ordinary one.
+     */
+    private quietKeyRelease() {
+        const im = this.inputManager as unknown as {
+            refireMillis: number; repeatTimers: Record<number, unknown>; keys: boolean[]; keyUp: (e: { keyCode: number }) => void;
+        };
+        if (typeof im.keyUp !== 'function') {
+            return;
+        }
+        const keyUp = im.keyUp.bind(im);
+        im.keyUp = (e: { keyCode: number }) => {
+            if (im.refireMillis && !im.repeatTimers[e.keyCode]) {
+                im.keys[e.keyCode] = false;
+                return;
+            }
+            keyUp(e);
+        };
     }
 
     /**
      * Returns every passive modifier from the extended systems for the hero.
      */
     getExtMods(): StatMods {
-        return addMods(this.ext.derivedMods(this.hero), this.gearMods(), armorClassMods(this.bodyArmorClass()), this.progressionMods(), this.workshop.mods());
+        return this.ext.derivedMods(this.hero);
     }
+
+    /**
+     * Gear, armour class, weapon mastery and the forge.
+     * Part of the hero's derived stats (so gear HP and STAMINA raise max HP too).
+     */
+    private gearAndProgressMods(): StatMods {
+        return addMods(this.gearMods(), armorClassMods(this.bodyArmorClass()), this.progressionMods(), this.workshop.mods());
+    }
+
 
     // ------------------------------------------------------------------------------ living world
 
@@ -316,7 +371,7 @@ export class DwGame extends Game {
 
     /** Starts a local zone activity after validating its party-size requirement. */
     startZoneInstance(activityId: string, playerCount: number, now = Date.now()): ZoneInstanceRun {
-        const run = startZoneActivity(activityId, playerCount, now);
+        const run = startZoneActivity(activityId, playerCount, now, this.zoneInstanceRun);
         this.zoneInstanceRun = run;
         return run;
     }
@@ -661,6 +716,23 @@ export class DwGame extends Game {
         return this.glowSteps;
     }
 
+    /** Steps left in which a resurrected hero is safe from random monsters. */
+    getGraceSteps(): number {
+        return this.graceSteps;
+    }
+
+    /** Uses up one step of resurrection grace. Returns whether a random encounter must be skipped. */
+    consumeGraceStep(): boolean {
+        if (this.graceSteps <= 0) {
+            return false;
+        }
+        this.graceSteps--;
+        if (this.graceSteps === 0) {
+            this.setStatusMessage('The spirit\'s protection fades.');
+        }
+        return true;
+    }
+
     getEncounterRate(): number {
         // world events (invasions, blood moons) bring more fights to their region
         const mult = typeof this.worldEvents === 'object' && this.map ? this.worldEvents.encounterMult(this.currentRegion()) : 1;
@@ -760,9 +832,12 @@ export class DwGame extends Game {
         return this.generated.get(name);
     }
 
-    /** Free walkable tile nearest to a point (for placing NPCs on hand-made maps). */
+    /** Free walkable tile nearest to a point (for placing NPCs on hand-made maps), never one that would cut off part of the map. */
     private findFreeTile(map: DwMap, row: number, col: number): { row: number; col: number } | undefined {
         const coll = map.getLayer('collisionLayer');
+        const warps = map.getLayer('warpLayer');
+        const ts = this.getTileSize();
+        const isWarp = (r: number, c: number) => !!warps.getObjectIntersecting(c * ts, r * ts, ts, ts);
         for (let r = 0; r < 12; r++) {
             for (let dr = -r; dr <= r; dr++) {
                 for (let dc = -r; dc <= r; dc++) {
@@ -771,14 +846,51 @@ export class DwGame extends Game {
                     if (Math.max(Math.abs(dr), Math.abs(dc)) !== r || rr < 1 || cc < 1 || rr >= map.height - 1 || cc >= map.width - 1) {
                         continue;
                     }
-                    if (coll.getData(rr, cc) === 0 && !map.npcs.some((n) => n.isAt(rr, cc)) &&
-                        !map.getLayer('warpLayer').getObjectIntersecting(cc * this.getTileSize(), rr * this.getTileSize(), this.getTileSize(), this.getTileSize())) {
+                    if (coll.getData(rr, cc) === 0 && !map.npcs.some((n) => n.isAt(rr, cc)) && !isWarp(rr, cc) && !this.isHeroSpot(rr, cc) &&
+                        !this.wouldBlockPath(map, rr, cc)) {
                         return { row: rr, col: cc };
                     }
                 }
             }
         }
         return undefined;
+    }
+
+    private isHeroSpot(row: number, col: number): boolean {
+        const h = this.hero as Partial<typeof this.hero> | undefined;
+        return h?.mapRow === row && h.mapCol === col;
+    }
+
+    /**
+     * True if standing an NPC on a tile would split the map's walkable area: the tile's open
+     * neighbours must still reach each other without it. NPCs that stand still count as walls.
+     */
+    private wouldBlockPath(map: DwMap, row: number, col: number): boolean {
+        const coll = map.getLayer('collisionLayer');
+        const open = (r: number, c: number) => r >= 0 && c >= 0 && r < map.height && c < map.width && coll.getData(r, c) === 0 &&
+            !(r === row && c === col) && !map.npcs.some((n) => !n.wanders && n.isAt(r, c));
+        const dirs = [ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ] ];
+        const neighbours = dirs.map(([ dr, dc ]) => ({ row: row + dr, col: col + dc })).filter((p) => open(p.row, p.col));
+        if (neighbours.length <= 1) {
+            return false; // a dead end: standing there cuts nothing off
+        }
+        // walk from one neighbour (within a bounded area) and check every other neighbour is reached
+        const limit = 4000;
+        const seen = new Set<string>([ `${neighbours[0].row},${neighbours[0].col}` ]);
+        const queue = [ neighbours[0] ];
+        while (queue.length && seen.size < limit) {
+            const cur = queue.shift()!;
+            for (const [ dr, dc ] of dirs) {
+                const r = cur.row + dr;
+                const c = cur.col + dc;
+                const k = `${r},${c}`;
+                if (!seen.has(k) && open(r, c)) {
+                    seen.add(k);
+                    queue.push({ row: r, col: c });
+                }
+            }
+        }
+        return seen.size < limit && neighbours.some((p) => !seen.has(`${p.row},${p.col}`));
     }
 
     /** Walkable tile farthest (by walking) from the map's first warp. */
@@ -1239,7 +1351,7 @@ export class DwGame extends Game {
         hero.armor = armorMap[log.armor] ?? armorMap.clothes;
         const shieldMap: EquipmentMap<Shield> = this.assets.get('shields');
         hero.shield = shieldMap[log.shield] ?? shieldMap.smallShield;
-        this.gear = { ...log.gear ?? {} } as Partial<Record<ExtraSlot, string>>;
+        this.gear = { ...log.gear ?? {} };
     }
 
     private initPartyFromAdventureLog() {
@@ -1274,9 +1386,43 @@ export class DwGame extends Game {
             this.saveAdventureLog();
             this.inputManager.clearKeyStates(); // Prevent keydown from being read in the next screen
         };
-        this.setState(new /*FadeOutInState*/MapChangeState(this.state as BaseState, this.state as BaseState,
-            updatePlayer));
+        this.setState(new /*FadeOutInState*/MapChangeState(this.runningState(), this.fieldState(), updatePlayer));
     }
+
+    /**
+     * Brings the hero back to life on a map: no fade, straight back to walking. Falls back to
+     * Brecconary if the map cannot be loaded, so a respawn can never leave the hero stuck.
+     */
+    /** Steps of protection from random monsters after resurrecting. */
+    static readonly RESPAWN_GRACE_STEPS = 24;
+
+    /**
+     * Puts a resurrected hero on a map and goes straight to walking. Tries the requested spot,
+     * then the Brecconary spirit healer; throws only if even Brecconary cannot be entered.
+     */
+    respawnAt(mapName: string, row: number, col: number) {
+        const place = (name: string, r: number, c: number) => {
+            if (!this.ensureMap(name)) {
+                throw new Error(`Map not found: ${name}`);
+            }
+            this.hero.setMapLocation(-1, -1);
+            this.setMap(`${name}.json`);
+            this.hero.setMapLocation(r, c);
+        };
+        try {
+            place(mapName, row, col);
+        } catch (e) {
+            console.error('Respawn failed, returning to Brecconary', e);
+            place(DwGame.SPIRIT_HEALER.map, DwGame.SPIRIT_HEALER.row, DwGame.SPIRIT_HEALER.col);
+        }
+        this.hero.direction = Direction.SOUTH;
+        this.graceSteps = DwGame.RESPAWN_GRACE_STEPS;
+        this.inputManager.clearKeyStates();
+        this.setState(new RoamingState(this));
+    }
+
+    /** Where the spirit healer brings the dead back. */
+    static readonly SPIRIT_HEALER = { map: 'brecconary', row: 7, col: 6 };
 
     private resetMap(map: DwMap) {
         map.npcs.forEach((npc) => {
@@ -1291,6 +1437,9 @@ export class DwGame extends Game {
         this.resetMap(this.map);
         this.recordMapVisit(this.map.name);
         this.refreshMapState(this.map);
+        if (typeof this.social === 'object' && this.story) {
+            this.social.onMapEntered();
+        }
         if (prevMap && prevMap.getProperty('requiresTorch', false) !==
             this.getMap().getProperty('requiresTorch', false)) {
             // You blow your torch out leaving a dungeon, but it stays lit
@@ -1335,7 +1484,8 @@ export class DwGame extends Game {
     /** Passive modifiers from the systems that live outside Extended. */
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
-        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms));
+        return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms), of(this.worldItems), of(this.gearProgress), of(this.guildOps), of(this.gearMastery),
+            this.gearAndProgressMods());
     }
 
     private syncAdventureLog(): AdventureLog {
@@ -1602,6 +1752,7 @@ export class DwGame extends Game {
         if (choice) {
             const log = this.adventureLog;
             log.slot = choice.slot;
+            log.tag = makeHeroTag(log.hero.name, getAdventureLogSummaries().map((s) => s.tag ?? ''));
             try {
                 const session = typeof localStorage === 'undefined' ? undefined : getSession(localStorage);
                 if (session) {
@@ -1631,6 +1782,12 @@ export class DwGame extends Game {
     /** Overwrites a slot: deletes the quest saved there. */
     clearSlot(id: string) {
         deleteAdventureLog(id);
+    }
+
+    /** The hero's tag (NAME#1234); older saves get one the first time it is asked for. */
+    heroTag(): string {
+        this.adventureLog.tag ??= makeHeroTag(this.hero.name, getAdventureLogSummaries().map((s) => s.tag ?? ''));
+        return this.adventureLog.tag;
     }
 
     /** Id of the quest being played. */
@@ -1824,10 +1981,32 @@ export class DwGame extends Game {
         return str ? str.length * font.cellW : 0;
     }
 
+    /** The state the game is running, with its real type (gtp keeps it as a plain State<Game>). */
+    private running?: BaseState;
+
+    override setState(state: State<Game>) {
+        if (state instanceof BaseState) {
+            this.running = state;
+        }
+        super.setState(state);
+    }
+
+    private runningState(): State<DwGame> {
+        this.running ??= new BaseState(this);
+        return this.running;
+    }
+
+    /**
+     * The field screen to show once a map has loaded: the current one when the hero is already
+     * walking about, otherwise a fresh one (e.g. when respawning from the death screen, which must
+     * not fade back into itself).
+     */
+    private fieldState(): RoamingState {
+        return this.running instanceof RoamingState ? this.running : new RoamingState(this);
+    }
+
     startEncounter(enemyName: string, options: BattleOptions = {}) {
-        this.setState(new BattleTransitionState(this,
-            this.state as BaseState, new BattleState(this, enemyName, options),
-        ));
+        this.setState(new BattleTransitionState(this, this.runningState(), new BattleState(this, enemyName, options)));
     }
 
     /**
@@ -1866,11 +2045,32 @@ export class DwGame extends Game {
         return !!e && e.str < this.hero.getDefense() * 1.3;
     }
 
+    /** The enemy territory under the hero, or -1 where no monster roams (towns, safe tiles). */
+    private heroTerritory(): number {
+        const enemyTerritoryLayer: TiledLayer | undefined = this.getMap().layersByName.get('enemyTerritoryLayer');
+        const territory = enemyTerritoryLayer?.getData(this.hero.mapRow, this.hero.mapCol) ?? 0;
+        if (territory <= 0) {
+            return -1;
+        }
+        // Enemy territory index is offset by the Tiled tileset's firstgid
+        // TODO: Remove call to private method
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+        const index: number = territory - (this.map as any).getTilesetForGid(territory).firstgid;
+        return index >= 0 ? index : -1;
+    }
+
+    /** Whether an ordinary random encounter could happen on the hero's tile. */
+    private heroOnHostileTile(): boolean {
+        const custom = this.mapEncounter();
+        return custom ? custom.pool.length > 0 : this.heroTerritory() >= 0;
+    }
+
     startRandomEncounter(): boolean {
         const region = this.currentRegion();
-        const wanted = this.randomEncounters ? this.worldEvents.bountyEncounter(region) : undefined;
+        // A WANTED foe only turns up where an ordinary monster could; towns and other safe tiles stay safe.
+        const wanted = this.randomEncounters && this.heroOnHostileTile() ? this.worldEvents.bountyEncounter(region) : undefined;
         if (wanted && this.getEnemy(wanted.enemy)) {
-            this.setStatusMessage('A WANTED foe appears!');
+            this.setStatusMessage(wanted.message ?? 'A WANTED foe appears!');
             this.startEncounter(wanted.enemy, wanted.options);
             return true;
         }
@@ -1891,28 +2091,19 @@ export class DwGame extends Game {
             return true;
         }
         if (this.randomEncounters) {
-            const enemyTerritoryLayer: TiledLayer | undefined = this.getMap().layersByName.get('enemyTerritoryLayer');
-            if (enemyTerritoryLayer) {
-                let territory: number = enemyTerritoryLayer.getData(this.hero.mapRow, this.hero.mapCol);
-                if (territory > 0) {
-                    // Enemy territory index is offset by the Tiled tileset's firstgid
-                    // TODO: Remove call to private method
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-                    territory = territory - (this.map as any).getTilesetForGid(territory).firstgid;
-                    if (territory >= 0) {
-                        if (this.possiblyStartRareBoss()) {
-                            return true;
-                        }
-                        const territories: string[][] = this.assets.get('enemyTerritories');
-                        const possibleEnemies: string[] = territories[territory];
-                        const enemyName: string = possibleEnemies[Utils.randomInt(0, possibleEnemies.length)];
-                        if (this.wardRepels(enemyName)) {
-                            return false;
-                        }
-                        this.startEncounter(enemyName, eventScale !== 1 ? { scale: eventScale } : {});
-                        return true;
-                    }
+            const territory = this.heroTerritory();
+            if (territory >= 0) {
+                if (this.possiblyStartRareBoss()) {
+                    return true;
                 }
+                const territories: string[][] = this.assets.get('enemyTerritories');
+                const possibleEnemies: string[] = territories[territory];
+                const enemyName: string = possibleEnemies[Utils.randomInt(0, possibleEnemies.length)];
+                if (this.wardRepels(enemyName)) {
+                    return false;
+                }
+                this.startEncounter(enemyName, eventScale !== 1 ? { scale: eventScale } : {});
+                return true;
             }
         }
         return false;

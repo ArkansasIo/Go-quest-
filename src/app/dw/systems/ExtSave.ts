@@ -37,6 +37,10 @@ export interface ExtSave {
     bag: GearInstance[];
     gems: SocketableBag;
     runes: SocketableBag;
+    /** Boss kills without a rune, by boss (a full counter guarantees one). */
+    runePity?: Record<string, number>;
+    /** The week each raid boss's weekly chest was last opened. */
+    raidChests?: Record<string, string>;
     bossProgress: BossProgress;
     eggs: string[];
     discoveries: string[];

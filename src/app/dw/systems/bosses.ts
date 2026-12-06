@@ -179,6 +179,9 @@ const RUNE_POOLS: Record<BossCategory, string[]> = {
     raid: RUNE_FAMILIES.map((f) => f.id),
 };
 
+/** The rune families a boss category drops. */
+export const runePoolFor = (category: BossCategory): string[] => RUNE_POOLS[category];
+
 /**
  * Rolls boss rune rewards: category chance, plus a 45% second rune for arc/raid bosses.
  */

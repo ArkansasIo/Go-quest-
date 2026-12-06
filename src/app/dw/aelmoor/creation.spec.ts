@@ -46,11 +46,9 @@ describe('save slots', () => {
         const b = createNewAdventureLog();
         b.hero.name = 'Later';
         saveAdventureLog(b);
-        b.modifiedAt = '2999-01-01T00:00:00.000Z';
-        localStorage.setItem('dw:adventureLogIndex', JSON.stringify([
-            { id: a.id, heroName: a.hero.name, level: 1, createdAt: a.createdAt, modifiedAt: '2000-01-01T00:00:00.000Z' },
-            { id: b.id, heroName: 'Later', level: 1, createdAt: b.createdAt, modifiedAt: b.modifiedAt },
-        ]));
+        // Saves made in the same millisecond tie, so date them apart. The list is rebuilt from the records.
+        localStorage.setItem(`dw:adventureLog:${a.id}`, JSON.stringify({ ...a, modifiedAt: '2000-01-01T00:00:00.000Z' }));
+        localStorage.setItem(`dw:adventureLog:${b.id}`, JSON.stringify({ ...b, modifiedAt: '2999-01-01T00:00:00.000Z' }));
         expect(getLatestSave()?.heroName).toBe('Later');
     });
 });

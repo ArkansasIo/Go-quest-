@@ -9,6 +9,7 @@
  */
 import { StatMods, addMods } from '../systems/stats';
 import { Rng } from '../systems/rng';
+import { slotImplicitMods } from '../systems/slotStats';
 
 export type GearSlot = 'weapon' | 'armor' | 'shield' | 'helm' | 'gauntlets' | 'greaves' | 'cloak' | 'belt' | 'amulet' | 'ring';
 
@@ -164,7 +165,11 @@ export const setMods = (eq: EquipmentTables, equipped: OwnedGear[]): StatMods =>
 
 /** Set bonuses plus every accessory's own stat bonus. */
 export const equippedMods = (eq: EquipmentTables, equipped: OwnedGear[]): StatMods =>
-    addMods(setMods(eq, equipped), ...equipped.map((g) => gearTable(eq, g.slot)[g.key]?.mods));
+    addMods(setMods(eq, equipped), ...equipped.map((g) => {
+        const piece = gearTable(eq, g.slot)[g.key];
+        // every piece also carries its slot's implicit line, growing with its tier
+        return piece ? addMods(piece.mods, slotImplicitMods(g.slot, piece.tier ?? 1)) : undefined;
+    }));
 
 /** Defence from the slots stored on the game (helm, gauntlets, greaves, cloak...). */
 export const extraDefense = (eq: EquipmentTables, gear: Partial<Record<ExtraSlot, string>>): number =>

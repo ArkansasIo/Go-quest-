@@ -2,6 +2,11 @@
  * Runs the guild, housing, the mailbox and faction services in the game.
  * See aelmoor/guild.ts, housing.ts, mail.ts and factionServices.ts.
  */
+import {
+    GuildBankState, RankPermissions, createGuildBank, depositItem, hallMods, isOnline, recordGold, setPermission, simulateBankDay, syncTabs, upgradeHall,
+    withdrawItem,
+} from './aelmoor/guildBank';
+import { VendorAccess, surchargedPrice, vendorAccess } from './systems/vendorRules';
 import type { DwGame } from './DwGame';
 import type { BattleOptions } from './BattleState';
 import { playSfx } from './AudioDirector';
@@ -12,9 +17,10 @@ import { FACTIONS, FactionId, factionById, factionStanding, factionVendorDiscoun
 import { MaterialFamily, contentLevel } from './systems/professions';
 import { timeOfDay } from './aelmoor/features';
 import { materialId, materialName, materialSlotForLevel } from './aelmoor/crafting';
-import { gearTable, GEAR_SLOTS, rollLoot } from './aelmoor/gearSystem';
+import { OwnedGear, gearTable, GEAR_SLOTS, rollLoot } from './aelmoor/gearSystem';
+import { packCapacity } from './aelmoor/bank';
 import {
-    GUILD_FOUND_COST, GuildGoalKind, GuildMember, GuildState, MAX_GUILD_MEMBERS, addGuildXp, dailyTick, demote, foundGuild, goalProgress, goalReward,
+    GUILD_FOUND_COST, GuildGoalKind, GuildMember, GuildRank, GuildState, MAX_GUILD_MEMBERS, addGuildXp, dailyTick, demote, foundGuild, goalProgress, goalReward,
     guildMods, promote, randomMotd, recruitBoard, weeklyGoals,
 } from './aelmoor/guild';
 import { HOUSE_COST, HouseState, RoomId, buyHouse, dailyYield, housingMods, restAtHome, roomLevel, upgradeCost, upgradeRoom } from './aelmoor/housing';
@@ -77,7 +83,7 @@ export class Community {
         if (!this.hasStory()) {
             return {};
         }
-        return addMods(guildMods(this.state.guild), housingMods(this.state.house, this.trophies()));
+        return addMods(guildMods(this.state.guild), hallMods(this.state.guild), housingMods(this.state.house, this.trophies()));
     }
 
     /** Bosses slain, for the trophy hall. */
@@ -122,6 +128,9 @@ export class Community {
         }
         const lines: string[] = [];
         const tick = dailyTick(g, this.day());
+        for (let d = this.day() - tick.days + 1; d <= this.day() && tick.days > 0; d++) {
+            simulateBankDay(g, d);
+        }
         if (tick.days > 0 && g.members.length) {
             lines.push(`Thy guildmates earned ${tick.xp} guild XP and ${tick.gold} gold while thou wert away.`);
             g.log.unshift(`Day ${this.day()}: members earned ${tick.xp} XP.`);
@@ -175,6 +184,76 @@ export class Community {
         return `${m.name} leaves the guild.`;
     }
 
+    /** The guild bank, made on first use. */
+    get bank(): GuildBankState | undefined {
+        const g = this.guild;
+        if (!g) {
+            return undefined;
+        }
+        g.bank ??= createGuildBank();
+        syncTabs(g.bank);
+        return g.bank;
+    }
+
+    private gearName(gear: OwnedGear): string {
+        try {
+            return gearTable(this.game.getEquipment(), gear.slot)[gear.key]?.displayName ?? gear.key;
+        } catch {
+            return gear.key;
+        }
+    }
+
+    /** Puts a piece from the pack into a bank tab. */
+    depositGear(packIndex: number, tab: number): string {
+        const b = this.bank;
+        const gear = this.game.armory[packIndex] as OwnedGear | undefined;
+        if (!b || !gear) {
+            return 'Nothing to deposit.';
+        }
+        const r = depositItem(b, tab, gear, this.game.hero.name.toUpperCase(), 'GUILD MASTER', this.day(), this.gearName(gear));
+        if (r.ok) {
+            this.game.armory.splice(packIndex, 1);
+        }
+        return r.message;
+    }
+
+    /** Takes a piece from a bank tab into the pack. */
+    withdrawGear(tab: number, index: number): string {
+        const b = this.bank;
+        const gear = b?.tabs[tab]?.[index];
+        if (!b || !gear) {
+            return 'Nothing there.';
+        }
+        if (this.game.armory.length >= packCapacity(this.game.story.bank)) {
+            return 'Thy pack is full.';
+        }
+        const r = withdrawItem(b, tab, index, this.game.hero.name.toUpperCase(), 'GUILD MASTER', this.day(), this.gearName(gear));
+        if (r.ok && r.item) {
+            this.game.armory.push(r.item);
+        }
+        return r.message;
+    }
+
+    bankGearName(gear: OwnedGear): string {
+        return this.gearName(gear);
+    }
+
+    upgradeHall(): string {
+        const g = this.guild;
+        return g ? upgradeHall(g, this.game.hero.name.toUpperCase(), this.day()).message : 'Thou art in no guild.';
+    }
+
+    setPermission<K extends keyof RankPermissions>(rank: GuildRank, key: K, value: RankPermissions[K]): string {
+        const b = this.bank;
+        return b ? setPermission(b, rank, key, value, this.game.hero.name.toUpperCase(), this.day()).message : 'Thou art in no guild.';
+    }
+
+    /** Guildmates online at this hour of the in-game day. */
+    online(): GuildMember[] {
+        const hour = timeOfDay(this.game.story.clock).hour;
+        return (this.guild?.members ?? []).filter((m) => isOnline(m, hour));
+    }
+
     deposit(amount: number): string {
         const g = this.guild;
         if (!g || amount <= 0) {
@@ -183,6 +262,7 @@ export class Community {
         const n = Math.min(amount, this.gold());
         this.game.party.gold -= n;
         g.bankGold += n;
+        recordGold(g.bank ??= createGuildBank(), 'hero', this.game.hero.name.toUpperCase(), n, this.day());
         return `Deposited ${n} gold in the guild bank.`;
     }
 
@@ -192,8 +272,12 @@ export class Community {
             return 'Nothing to withdraw.';
         }
         const n = Math.min(amount, g.bankGold, 9999 - this.gold());
+        if (n <= 0) {
+            return 'Nothing to withdraw.';
+        }
         g.bankGold -= n;
         this.game.ext.addGold(this.game.party, n);
+        recordGold(g.bank ??= createGuildBank(), 'hero', this.game.hero.name.toUpperCase(), -n, this.day());
         return `Withdrew ${n} gold from the guild bank.`;
     }
 
@@ -371,7 +455,16 @@ export class Community {
     }
 
     discountedPrice(price: number): number {
-        return discounted(price, this.vendorDiscount());
+        return surchargedPrice(discounted(price, this.vendorDiscount()), this.vendorAccess());
+    }
+
+    /** Whether local vendors serve the hero (by the region faction's standing). */
+    vendorAccess(): VendorAccess {
+        if (!this.hasStory()) {
+            return 'normal';
+        }
+        const f = factionForRegion(this.game.currentRegion());
+        return f ? vendorAccess(factionStanding(this.game.ext.factionReputation(f))) : 'normal';
     }
 
     quartermasterGoods(faction: FactionId): { good: QuartermasterGood; unlocked: boolean; price: number }[] {

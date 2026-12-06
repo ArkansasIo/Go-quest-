@@ -247,3 +247,15 @@ export const inScope = (s: ScopedSave, account: string, realm: string): boolean 
     (s.account ?? GUEST) === account && (s.realm ?? REALMS[0].id) === realm;
 
 export const MAX_CHARACTERS_PER_REALM = 5;
+
+/** A hero's tag (NAME#1234), unique among the tags already taken. */
+export const makeHeroTag = (name: string, taken: string[], rng: () => number = Math.random): string => {
+    const base = name.toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 12) || 'HERO';
+    for (let i = 0; i < 50; i++) {
+        const tag = `${base}#${String(1000 + Math.floor(rng() * 9000))}`;
+        if (!taken.includes(tag)) {
+            return tag;
+        }
+    }
+    return `${base}#${String(Date.now() % 10000).padStart(4, '0')}`;
+};

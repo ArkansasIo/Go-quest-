@@ -21,6 +21,8 @@ export interface WornLook {
     /** Wardrobe dyes: colour of the armour plate and of the weapon's glow. */
     plateColor?: string;
     glowColor?: string;
+    /** Independent cosmetic colours for visible armour layers. */
+    slotColors?: Partial<Record<'helm' | 'armor' | 'gauntlets' | 'greaves' | 'cloak' | 'belt', string>>;
 }
 
 /** One pixel: [x, y, colour key]. o = outline, m = metal, h = handle/wood, g = rarity glow. */
@@ -79,12 +81,25 @@ export function gearPixels(look: WornLook, facing: Facing, step: number): { x: n
     const bob = step % 2;
     const hands = HANDS[facing];
 
-    // Armour: a chest plate, plus shoulder plates from tier 6 and a helm crest from tier 10
+    // Cloak is drawn behind the hero body so its silhouette remains readable.
+    if (look.armorTier !== undefined) {
+        const cloak = look.slotColors?.cloak;
+        if (cloak) {
+            for (let y = 7; y <= 13; y++) {
+                const half = y < 9 ? 1 : y < 12 ? 2 : 1;
+                for (let x = 8 - half; x <= 8 + half; x++) {
+                    out.push({ x, y: y + bob, color: cloak, behind: true });
+                }
+            }
+        }
+    }
+
+    // Armour: chest, shoulders, helm, gloves, legs and belt each accept their own dye.
     if (look.armorTier !== undefined) {
         const metal = metalForTier(look.armorTier);
         const trim = RARITY_TINT[clampRarity(look.armorRarity ?? 2) - 1];
-        const plate = look.plateColor ?? rgb(metal);
-        const shade = look.plateColor ?? rgb(metal, 0.7);
+        const plate = look.slotColors?.armor ?? look.plateColor ?? rgb(metal);
+        const shade = look.slotColors?.armor ?? look.plateColor ?? rgb(metal, 0.7);
         const [ x0, x1 ] = facing === 'east' || facing === 'west' ? [ 6, 9 ] : [ 5, 10 ];
         for (let x = x0; x <= x1; x++) {
             out.push({ x, y: 9, color: plate, behind: false });
@@ -95,11 +110,32 @@ export function gearPixels(look: WornLook, facing: Facing, step: number): { x: n
             out.push({ x, y: 11, color: rgb(trim), behind: false });
         }
         if (look.armorTier >= 6) {
-            out.push({ x: x0 - 1, y: 8, color: plate, behind: false }, { x: x0, y: 8, color: shade, behind: false });
-            out.push({ x: x1, y: 8, color: shade, behind: false }, { x: x1 + 1, y: 8, color: plate, behind: false });
+            const shoulders = look.slotColors?.gauntlets ?? plate;
+            out.push({ x: x0 - 1, y: 8, color: shoulders, behind: false }, { x: x0, y: 8, color: shoulders, behind: false });
+            out.push({ x: x1, y: 8, color: shoulders, behind: false }, { x: x1 + 1, y: 8, color: shoulders, behind: false });
         }
         if (look.armorTier >= 10) {
-            out.push({ x: 7, y: 0, color: rgb(trim), behind: false }, { x: 8, y: 0, color: rgb(trim), behind: false });
+            const helm = look.slotColors?.helm ?? rgb(trim);
+            out.push({ x: 7, y: 0, color: helm, behind: false }, { x: 8, y: 0, color: helm, behind: false },
+                { x: 6, y: 1, color: helm, behind: false }, { x: 9, y: 1, color: helm, behind: false });
+        }
+        const gloves = look.slotColors?.gauntlets;
+        if (gloves) {
+            for (const x of [ 3, 12 ]) {
+                out.push({ x, y: 12 + bob, color: gloves, behind: false }, { x, y: 13 + bob, color: gloves, behind: false });
+            }
+        }
+        const legs = look.slotColors?.greaves;
+        if (legs) {
+            for (const x of [ 6, 7, 8, 9 ]) {
+                out.push({ x, y: 12 + bob, color: legs, behind: false }, { x, y: 13 + bob, color: legs, behind: false });
+            }
+        }
+        const belt = look.slotColors?.belt;
+        if (belt) {
+            for (let x = x0; x <= x1; x++) {
+                out.push({ x, y: 11, color: belt, behind: false });
+            }
         }
     }
 

@@ -44,4 +44,23 @@ describe('heroGear', () => {
         const withShield = gearPixels({ shield: true }, 'east', 0);
         expect(withShield).toEqual([]);
     });
+    it('renders independent armour slot dye colours', () => {
+        const look = {
+            armorTier: 12,
+            slotColors: {
+                helm: '#ff0000',
+                armor: '#00ff00',
+                gauntlets: '#0000ff',
+                greaves: '#ffff00',
+                cloak: '#ff00ff',
+                belt: '#00ffff',
+            },
+        };
+        const pixels = gearPixels(look, 'south', 0);
+        const colours = new Set(pixels.map((pixel) => pixel.color));
+        for (const color of Object.values(look.slotColors)) {
+            expect(colours.has(color)).toBe(true);
+        }
+        expect(pixels.some((pixel) => pixel.behind && pixel.color === look.slotColors.cloak)).toBe(true);
+    });
 });

@@ -1,5 +1,7 @@
 # Gear tiers and combat arts
 
+> **In this repository** (TypeScript): gear tiers: `src/app/dw/aelmoor/gearTiers.ts`; combat arts: `aelmoor/combatArts.ts`, `GearProgress.ts`; armour classes and weapon families: `systems/gear.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 ## 23 gear tiers (item levels 1-720)
 
 `src/items.js` (`ITEM_RANKS` / `GEAR_TIERS`). An item's tier comes from its item level, so drops from higher-level foes land in higher tiers. Old saves are re-tiered on load.

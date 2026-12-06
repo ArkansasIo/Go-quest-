@@ -1,5 +1,7 @@
 # Class talent trees and specialization progression
 
+> **In this repository** (TypeScript): talents: `src/app/dw/aelmoor/talents.ts`; job specializations: `aelmoor/specializations.ts`, `GearProgress.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 Migration `012_class_talent_trees.sql` creates the server-owned talent catalogue and unlock ledger, extends character levels to 720, and installs the authoritative XP threshold function used by combat and quest rewards.
 
 ## Specializations

@@ -1,5 +1,7 @@
 # Boss Progression and Collection Journal
 
+> **In this repository** (TypeScript): `src/app/dw/aelmoor/worldBosses.ts`, `systems/discoveries.ts`, `CommunityMenus.ts` (journal). The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 ## Catalog
 
 The progression system consumes the generated `BOSSES` catalog in `src/gen.js`. The current catalog generator produces 350 records spanning world, dungeon, trial, tower, arc and raid categories. Boss IDs are stable generated identifiers (for example `boss_0`); the journal uses those IDs rather than boss display names.

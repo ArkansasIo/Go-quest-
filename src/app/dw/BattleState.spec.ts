@@ -31,6 +31,8 @@ describe('BattleState', () => {
     let playSoundSpy: MockInstance<AudioSystem['playSound']>;
 
     beforeEach(() => {
+        // Keep encounter modifiers and optional spell overrides deterministic across Node versions.
+        vi.spyOn(Math, 'random').mockReturnValue(0.99);
         game = new DwGame();
         game.assets.set('font', mockFont);
         game.assets.set('enemies', { slime: slimeData });

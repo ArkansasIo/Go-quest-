@@ -131,7 +131,7 @@ export interface TutorialStep {
 export const TUTORIAL: TutorialStep[] = [
     { id: 'move', title: 'WELCOME TO AELMOOR', text: 'Walk with the ARROW KEYS (or a gamepad). Press Z to talk, search and act; X goes back.' },
     { id: 'menu', title: 'THE MENU', text: 'Press ENTER for the Adventurer menu: thy character, gear, quests, crafting and every system.' },
-    { id: 'battle', title: 'BATTLE', text: 'Choose FIGHT, SPELL, SKILL or ITEM. Keys 1-8 fire thy skill bar; Q swaps weapons; F shifts form.' },
+    { id: 'battle', title: 'BATTLE', text: 'Choose FIGHT, SPELL, SKILL or ITEM. Keys 1-8 fire thy skill bar; Q swaps weapons; F shifts form; E invokes a world item.' },
     { id: 'loot', title: 'LOOT', text: 'Gear drops in colours by rarity. Compare it in GEAR & INVENTORY; set a LOOT FILTER in INTERFACE to sell junk.' },
     { id: 'level', title: 'LEVEL UP', text: 'Spend talent points in CHARACTER > TALENTS, and past level 60 fill thy PARAGON board.' },
     { id: 'quest', title: 'QUESTS', text: 'Thy tracked quests show at the top left, with an arrow to the goal. Press Y to hide them.' },

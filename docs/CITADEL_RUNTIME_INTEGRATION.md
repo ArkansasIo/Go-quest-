@@ -1,5 +1,7 @@
 # CITADEL runtime integration
 
+> **Note (2026-12-04):** This page describes *Lost Kingdom of Shadowbane Chronicles*, a separate plain-JavaScript project. Paths it mentions, such as `backend/`, `client/`, `server/server.cjs`, `tools/build.py` and `npm run build:itch`, do not exist in this repository. This repo is a TypeScript game built with Vite: see the root `README.md` and `package.json` (`npm run dev`, `npm run build`, `npm test`). Treat this page as design reference, not as a description of the code here.
+
 ## Runtime
 - `src/engine.js` loads the race, class, creature, boss and environment SVG catalogs into the existing `IMG` registry.
 - `server.js` serves `assets_citadel/` and returns the correct `image/svg+xml` MIME type for SVG files.

@@ -38,6 +38,8 @@ export interface AdventureLogSummary {
     /** Account and realm the character belongs to (older saves: guest on the first realm). */
     account?: string;
     realm?: string;
+    /** The hero's tag, NAME#1234, unique across this browser's saves. */
+    tag?: string;
     /** Class and where the hero was, for the load screen. */
     job?: string;
     map?: string;
@@ -54,6 +56,7 @@ export interface AdventureLog {
     slot?: number;
     account?: string;
     realm?: string;
+    tag?: string;
     createdAt: string;
     modifiedAt: string;
     hero: {
@@ -150,6 +153,8 @@ export const getMapState = (log: AdventureLog, mapName: string): MapState => {
 
 const KEY_PREFIX = 'dw:adventureLog:';
 const BACKUP_SUFFIX = ':backup';
+/** Where an earlier version kept the recovery copy; still read so those backups are not lost. */
+const LEGACY_BACKUP_PREFIX = 'dw:adventureLogBackup:';
 const INDEX_KEY = 'dw:adventureLogIndex';
 
 export class SaveLoadError extends Error {
@@ -205,6 +210,7 @@ const normalizeAdventureLog = (value: unknown, requestedId?: string): AdventureL
         slot: numberOr(value.slot, 0) || undefined,
         account: typeof value.account === 'string' ? value.account : undefined,
         realm: typeof value.realm === 'string' ? value.realm : undefined,
+        tag: typeof value.tag === 'string' ? value.tag : undefined,
         story: isRecord(value.story) ? value.story as unknown as StoryState : undefined,
         ext: isRecord(value.ext) ? value.ext as unknown as ExtSave : undefined,
         createdAt: stringOr(value.createdAt, fresh.createdAt),
@@ -263,6 +269,7 @@ const summaryFor = (log: AdventureLog): AdventureLogSummary => ({
     slot: log.slot,
     account: log.account,
     realm: log.realm,
+    tag: log.tag,
     job: log.ext?.job,
     map: log.hero.map,
 });
@@ -276,7 +283,7 @@ export const loadAdventureLog = (id?: string): AdventureLog => {
     let backupRaw: string | null;
     try {
         primaryRaw = store.getItem(key);
-        backupRaw = store.getItem(key + BACKUP_SUFFIX);
+        backupRaw = store.getItem(key + BACKUP_SUFFIX) ?? store.getItem(LEGACY_BACKUP_PREFIX + id);
     } catch {
         throw new SaveLoadError('Browser storage could not be read. Check site storage permissions and try again.', 'storage');
     }
@@ -285,13 +292,17 @@ export const loadAdventureLog = (id?: string): AdventureLog => {
         // Persist safe defaults for fields added by later game versions.
         const normalized = JSON.stringify(primary);
         if (normalized !== primaryRaw) {
-            try { store.setItem(key, normalized); } catch { /* Loading remains possible even when storage is read-only. */ }
+            try {
+                store.setItem(key, normalized);
+            } catch { /* Loading remains possible even when storage is read-only. */ }
         }
         return primary;
     }
     const backup = parseStoredLog(backupRaw, id);
     if (backup) {
-        try { store.setItem(key, JSON.stringify(backup)); } catch { /* Keep the in-memory recovery usable. */ }
+        try {
+            store.setItem(key, JSON.stringify(backup));
+        } catch { /* Keep the in-memory recovery usable. */ }
         return backup;
     }
     if (primaryRaw === null && backupRaw === null) {
@@ -316,7 +327,9 @@ export const saveAdventureLog = (log: AdventureLog): void => {
     }
     log.modifiedAt = modifiedAt;
     if (previous && parseStoredLog(previous, log.id)) {
-        try { store.setItem(key + BACKUP_SUFFIX, previous); } catch { /* Primary save is already safely committed. */ }
+        try {
+            store.setItem(key + BACKUP_SUFFIX, previous);
+        } catch { /* Primary save is already safely committed. */ }
     }
     try {
         store.setItem(INDEX_KEY, JSON.stringify(scanSaveSummaries(store)));
@@ -331,7 +344,7 @@ const scanSaveSummaries = (store: Storage): AdventureLogSummary[] => {
     const seen = new Set<string>();
     for (let i = 0; i < store.length; i++) {
         const key = store.key(i);
-        if (!key || !key.startsWith(KEY_PREFIX)) continue;
+        if (!key?.startsWith(KEY_PREFIX)) continue;
         const storedId = key.slice(KEY_PREFIX.length);
         const id = storedId.endsWith(BACKUP_SUFFIX) ? storedId.slice(0, -BACKUP_SUFFIX.length) : storedId;
         if (!id || seen.has(id)) continue;
@@ -348,7 +361,9 @@ export const getAdventureLogSummaries = (): AdventureLogSummary[] => {
     try {
         const store = storage();
         const summaries = scanSaveSummaries(store);
-        try { store.setItem(INDEX_KEY, JSON.stringify(summaries)); } catch { /* Read-only storage can still list saves. */ }
+        try {
+            store.setItem(INDEX_KEY, JSON.stringify(summaries));
+        } catch { /* Read-only storage can still list saves. */ }
         return summaries;
     } catch {
         return [];
@@ -360,7 +375,10 @@ export const deleteAdventureLog = (id: string): void => {
     const store = storage();
     store.removeItem(KEY_PREFIX + id);
     store.removeItem(KEY_PREFIX + id + BACKUP_SUFFIX);
-    try { store.setItem(INDEX_KEY, JSON.stringify(scanSaveSummaries(store))); } catch { /* Index is rebuildable. */ }
+    store.removeItem(LEGACY_BACKUP_PREFIX + id);
+    try {
+        store.setItem(INDEX_KEY, JSON.stringify(scanSaveSummaries(store)));
+    } catch { /* Index is rebuildable. */ }
 };
 
 /**
@@ -413,7 +431,11 @@ export const claimSaves = (account: string, ids: string[]): number => {
     let n = 0;
     for (const id of ids) {
         let log: AdventureLog;
-        try { log = loadAdventureLog(id); } catch { continue; }
+        try {
+            log = loadAdventureLog(id);
+        } catch {
+            continue;
+        }
         if ((log.account ?? GUEST) !== GUEST) continue;
         log.account = account;
         log.realm ??= REALMS[0].id;

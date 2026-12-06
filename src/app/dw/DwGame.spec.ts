@@ -147,13 +147,10 @@ describe('DwGame', () => {
         });
 
         describe('when called with an ID that does not exist in localStorage', () => {
-            beforeEach(() => {
-                game.loadAdventureLog('nonexistent-uuid');
-            });
-
-            it('falls back to a new adventure log', () => {
-                expect(game.hero.hp).toBe(15);
-                expect(game.hero.level).toBe(1);
+            it('reports the missing save so the title screen can show it', () => {
+                expect(() => {
+                    game.loadAdventureLog('nonexistent-uuid');
+                }).toThrow(/could not be found/);
             });
         });
     });
@@ -188,6 +185,50 @@ describe('DwGame', () => {
             const setStateSpy = vi.spyOn(game, 'setState').mockImplementation(() => {});
             game.startEncounter('Slime');
             expect(setStateSpy).toHaveBeenCalledExactlyOnceWith(expect.any(BattleTransitionState));
+        });
+    });
+
+    describe('startRandomEncounter()', () => {
+
+        let bounty: MockInstance;
+
+        const stubMap = (territory: number, encounterPool: string | null = null) => {
+            const map = {
+                layersByName: new Map([ [ 'enemyTerritoryLayer', { getData: () => territory } ] ]),
+                getProperty: (name: string, def: unknown) => name === 'encounterPool' ? encounterPool : def,
+                getTilesetForGid: () => ({ firstgid: 10 }),
+            };
+            vi.spyOn(game, 'getMap').mockReturnValue(map as never);
+            (game as unknown as { map: unknown }).map = map;
+        };
+
+        beforeEach(() => {
+            game.assets.set('enemies', mockEnemies);
+            game.assets.set('enemyTerritories', [ [ 'Slime' ] ]);
+            vi.spyOn(game, 'currentRegion').mockReturnValue('elderwood');
+            bounty = vi.spyOn(game.worldEvents, 'bountyEncounter').mockReturnValue({ enemy: 'Drakee', options: { flag: 'wanted:x' } });
+        });
+
+        it('never springs a WANTED foe on a safe tile in town', () => {
+            stubMap(3);
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            expect(game.startRandomEncounter()).toBe(false);
+            expect(start).not.toHaveBeenCalled();
+            expect(bounty).not.toHaveBeenCalled();
+        });
+
+        it('never springs a WANTED foe on a map with an empty encounter pool', () => {
+            stubMap(12, '');
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            expect(game.startRandomEncounter()).toBe(false);
+            expect(start).not.toHaveBeenCalled();
+        });
+
+        it('can meet a WANTED foe in monster territory', () => {
+            stubMap(10);
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            expect(game.startRandomEncounter()).toBe(true);
+            expect(start).toHaveBeenCalledExactlyOnceWith('Drakee', { flag: 'wanted:x' });
         });
     });
 

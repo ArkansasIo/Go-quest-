@@ -9,7 +9,15 @@
    <meta name="generator" content="Arklight Engine 1.0">
    <link rel="icon" type="image/png" href="res/branding/arklight_logo.png">
    <title>Lanterns of Aelmoor — The Ember Codex</title>
-   <link rel="stylesheet" type="text/css" href="css/dw.css">
+   <script>
+      // Inside an embed frame (itch.io, game portals) or with ?embed, show only the game, sized to the frame.
+      (function () {
+         var framed = false;
+         try { framed = window.self !== window.top; } catch (e) { framed = true; }
+         if (framed || /[?&]embed\b/.test(location.search)) { document.documentElement.className += ' embedded'; }
+      })();
+   </script>
+   <link rel="stylesheet" type="text/css" href="/css/dw.css">
    <script type="module" src="src/app/dw.ts"></script>
 </head>
 <body>

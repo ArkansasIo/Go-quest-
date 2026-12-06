@@ -1,5 +1,7 @@
 # Dungeons, raids, trials and towers
 
+> **In this repository** (TypeScript): `src/app/dw/systems/instances.ts`, `Endgame.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 104 dungeons, 35 raids, 16 trials and 18 towers, from `src/data_world.js`: the 76 dungeons and 28 raids below, plus 28 dungeons and 7 raids in expansions 14-20 (listed at the end). Entries marked **new** were added in content wave 3; their bosses are generated after the original 350, so existing boss ids and saves are unchanged. Every dungeon and raid is listed in the **Activity Finder** and **Looking for Group** once you are within 6 levels; a region entrance on the map opens all of that region's dungeons (or raids).
 
 ## Dungeons (76)
@@ -201,3 +203,29 @@ Bosses every 10 floors, mini-bosses every 5. Progress is saved per tower; the Sp
 | PANTHEON RUINS | TWILIGHT OF THE GODS | GODFALL RIFT | temple | 695 | 3 |
 | LAST DAWN UNDERCROFT | TWILIGHT OF THE GODS | LAST DAWN | void | 710 | 3 |
 | **THE FALL OF HEAVEN** (raid) | TWILIGHT OF THE GODS | LAST DAWN | void | 710 | 5 |
+
+## Instance maps
+
+Every dungeon (104), raid (35) and trial (16) has a walkable map in the zone (region) it
+belongs to: each region has 8 to 9 dungeons, 2 to 3 raids and 1 to 2 trials. Towers already
+climb floor by floor and are left as they are. See `aelmoor/instanceMaps.ts` and
+`buildInstanceMap` in `aelmoor/maps.ts`.
+
+- **Getting in:** in a region, **ADVENTURE > THIS ZONE'S INSTANCES** lists its instances.
+  Pick one to **WALK IN** alone, **WALK IN WITH GROUP** (the group's ready screen also has
+  **WALK IN**), or do a **QUICK RUN** with the old menu fights. The global lists
+  (DUNGEONS, RAIDS, TRIALS) offer **WALK IN (THE MAP)** too.
+- **Inside:** the warden at the entrance explains the run, and can start it or end it and lead
+  thee out. One guardian per stage stands in its own chamber and only appears on its turn.
+  Talk to it to fight. The boss waits on the red carpet in the last chamber. Side chambers
+  hold a little gold (once per save).
+- **Runs:** fights on the map use the same run as the menus, so lockouts, Valor, clear chests
+  and loot rolls are unchanged. Winning a stage no longer chains straight into the next fight
+  on the map: the next guardian appears instead.
+- **Looks:** the theme comes from the instance's name (FROZEN is icy, MINES a cave,
+  CATACOMBS a crypt, SPIRE a tower), else from the region's dungeon. Trials are arenas.
+  Instances are lit, so no torch is needed.
+- **Leaving:** the stairs at the entrance (stairs key) lead back to the region, beside its
+  dungeon entrance.
+- **Size:** dungeons are 42×34 with 7 chambers, raids 58×46 with 11 chambers, and trials are a
+  single arena.

@@ -1,5 +1,7 @@
 # Asset pack integration
 
+> **In this repository** (TypeScript): asset loading: `src/app/dw/LoadingState.ts`, `public/res/`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 The game ships two complementary pixel-art integrations:
 
 - `assets_pack/` contains the sliced source pack, transparent full-detail cutouts, pixel-ready variants, scenes and the manifest.
