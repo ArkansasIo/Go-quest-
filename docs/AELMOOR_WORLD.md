@@ -114,6 +114,15 @@ every generated map to make sure each exit, staircase, chest and person can be r
 * **30 dungeons** (2-4 floors), **30 raids** (3-5 floors, elite champions, set loot) and
   **30 trials** (an arena: three champions, then the master). Instance levels run past 30;
   monsters scale up for paragon heroes.
+* **Instance layouts:** dungeon and raid floors (the Gatehall's and each zone's) are laid out
+  like MMO instances by `instanceLayouts.ts`: an entrance, trash halls, a boss room at the end
+  of each wing, side treasure vaults, and a pillared final chamber with a carpet up to the last
+  boss or the stairs down. A floor is one of three styles: *spine* (a central hall with wings
+  off both sides), *hub* (a courtyard with west, east and north wings, the final chamber past
+  the north wing; mostly raids) or *serpent* (a winding descent with a boss at each turn).
+  Raid floors have two wing champions who hold the seal; each dungeon floor has one optional
+  wing champion. Zone dungeons and raids put each wing boss in its own wing room, patrols in
+  the halls between them, and the final boss in the throne chamber.
 * **Tower of Trials:** 100 floors; every 10th floor has a sentinel on the stairs. Each sentinel
   beaten becomes a checkpoint the tower guide can send you to. After floor 100 the guide offers
   **ascensions** 1-7: the same floors, 90 content levels harder each time, so the top of

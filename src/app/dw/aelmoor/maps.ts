@@ -19,10 +19,11 @@ import { serviceTalk, servicesFor } from '../WorldServices';
 import { dungeonTrack, townTrack } from './soundtrack';
 import { RIFT_FLOORS, RIFT_THEMES, parseRiftMap, riftLabel, riftMapName, riftParagon } from './rifts';
 import {
-    DUNGEON_THEMES, MapBuilder, NpcSpec, Point, TOWN_THEMES, TILE, buildArena, buildTown, carveFloor, freeNeighbour, freeSpotInRooms,
+    DUNGEON_THEMES, FloorPlan, MapBuilder, NpcSpec, Point, TOWN_THEMES, TILE, buildArena, buildTown, carveFloor, freeNeighbour, freeSpotInRooms,
     placeSolidSafely, townThemeForBiome, BuildingSpec, Theme,
 } from './procgen';
 import { DUNGEONS, DungeonDef, TOWNS, TownDef, dungeonForMap, getTown } from './regions';
+import { InstanceLayout, planInstanceLayout } from './instanceLayouts';
 import {
     bossBaseForLevel, GATES, GateDef, TOWER_FLOORS, gateMapName, gateUnlockLevel, isTowerBossFloor, paragonScale, parseGateMap, parseTowerMap,
     towerBoss, towerFlag, towerLevel, towerMapName, towerTheme,
@@ -292,8 +293,11 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
     const def = activity.sourceDungeon;
     const name = zoneActivityMapName(activity.id);
     const theme = DUNGEON_THEMES[def.theme] ?? DUNGEON_THEMES.stone;
-    const roomCount = activity.kind === 'raid' ? 11 : 8;
-    const plan = carveFloor(`zone-activity:${activity.id}`, 54, 44, theme, roomCount, true);
+    // wing bosses get their own rooms; the final boss waits at the end of the throne chamber
+    const plan = planInstanceLayout(`zone-activity:${activity.id}`, theme, {
+        kind: activity.kind, bosses: activity.encounters.length - 1, vaults: activity.kind === 'raid' ? 2 : 1,
+    });
+    const encounterSpot = (index: number) => index === activity.encounters.length - 1 ? plan.down : plan.bossSpots[index] ?? plan.down;
     const b = plan.builder;
     const exit = exitPointFor(game, `${def.prefix}1`);
     b.set(plan.up.row, plan.up.col, TILE.stairsUp, false);
@@ -303,8 +307,7 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
 
     activity.encounters.forEach((encounter, index) => {
-        const room = plan.rooms[Math.min(index + 1, plan.rooms.length - 1)];
-        const spot = room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
+        const spot = encounterSpot(index);
         const npcName = `zone_boss_${index}`;
         b.set(spot.row, spot.col, index === activity.encounters.length - 1 ? TILE.redCarpet : theme.floor, false);
         b.npcs.push({ name: npcName, type: def.bossType, row: spot.row, col: spot.col, wanders: false });
@@ -323,13 +326,14 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
         npcConditions[npcName] = (g) => g.currentZoneEncounter()?.id === encounter.id;
     });
 
-    // Optional patrol packs occupy the remaining wings and can be cleared once per run.
+    // Optional patrol packs hold the trash halls along the route and can be cleared once per run.
     const mobPool = territoryPool(game, def.region, 0);
-    const mobCount = Math.min(activity.kind === 'raid' ? 4 : 2, Math.max(0, plan.rooms.length - activity.encounters.length - 1), mobPool.length);
+    const patrolHalls = plan.halls.slice(1);
+    const mobCount = Math.min(activity.kind === 'raid' ? 4 : 2, patrolHalls.length, mobPool.length);
     for (let i = 0; i < mobCount; i++) {
-        const room = plan.rooms[activity.encounters.length + i + 1];
-        if (!room) continue;
-        const spot = { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) };
+        const room = patrolHalls[i];
+        const spot = freeNeighbour(b, { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) });
+        if (!spot) continue;
         const enemy = mobPool[i];
         const npcName = `zone_patrol_${i}`;
         b.npcs.push({ name: npcName, type: def.bossType, row: spot.row, col: spot.col, wanders: false });
@@ -349,9 +353,7 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
 
     // Wing caches provide a tangible reward for exploring each boss chamber.
     activity.encounters.forEach((encounter, index) => {
-        const room = plan.rooms[Math.min(index + 1, plan.rooms.length - 1)];
-        const bossSpot = room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
-        const cache = freeNeighbour(b, bossSpot);
+        const cache = freeNeighbour(b, encounterSpot(index));
         if (cache) {
             const rng = seededRng(hashString(`zone-cache:${activity.id}:${index}`));
             b.chests.push({
@@ -372,10 +374,15 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
 
 // ---------------------------------------------------------------------------------- region dungeons
 
+/** A story dungeon floor: the same instance layouts as the Gatehall, with one optional wing champion. */
+const planDungeonFloor = (def: DungeonDef, floor: number): InstanceLayout =>
+    planInstanceLayout(`dungeon:${def.prefix}${floor}`, DUNGEON_THEMES[def.theme] ?? DUNGEON_THEMES.stone,
+        { kind: 'dungeon', bosses: 1, vaults: 1 + Math.floor(floor / 2) });
+
 const buildDungeonFloor = (game: DwGame, def: DungeonDef, floor: number): GeneratedMap => {
     const name = `${def.prefix}${floor}`;
     const theme = DUNGEON_THEMES[def.theme] ?? DUNGEON_THEMES.stone;
-    const plan = carveFloor(`dungeon:${name}`, 34 + floor * 3, 28 + floor * 2, theme, 6 + floor);
+    const plan = planDungeonFloor(def, floor);
     const b = plan.builder;
     const last = floor === def.floors;
     // stairs: up goes to the previous floor's down stairs (or outside)
@@ -407,11 +414,25 @@ const buildDungeonFloor = (game: DwGame, def: DungeonDef, floor: number): Genera
             finalBoss: def.boss === 'DuskKing' });
         npcConditions.tyrant = (g) => !hasFlag(g.story, `boss:${def.boss}`);
     }
-    // treasure
+    // an optional champion holds the side wing; beaten once, he stays beaten
+    const championPool = territoryPool(game, def.region, 2);
+    const championSpot = plan.bossSpots[0];
+    if (championSpot && championPool.length && b.isFree(championSpot.row, championSpot.col)) {
+        const championFlag = `dungeon:${name}:champion`;
+        const enemy = championPool[(floor + DUNGEONS.indexOf(def)) % championPool.length];
+        b.npcs.push({ name: 'champion_0', type: 'gatekeeper', row: championSpot.row, col: championSpot.col, wanders: false });
+        talks.champion_0 = (g) => guardianTalk(g, [ `The warden of the ${def.name.toLowerCase()} wing blocks thy path.`, 'Turn back, or fall!' ], enemy,
+            { bossName: `${def.name.charAt(0)}${def.name.slice(1).toLowerCase()} Warden`, scale: 1.5, flag: championFlag,
+                loot: { level: def.level, setBias: 0.2, count: 1 } });
+        npcConditions.champion_0 = (g) => !hasFlag(g.story, championFlag);
+    }
+    // treasure: the vaults first, then along the route
     const rng = seededRng(hashString(`loot:${name}`));
     const eq: EquipmentTables = game.assets.get('equipment');
+    const vaultSpots = plan.vaults.map((v) => ({ row: Math.floor((v.r0 + v.r1) / 2), col: Math.floor((v.c0 + v.c1) / 2) }));
     for (let i = 0; i < 2 + floor; i++) {
-        const spot = freeSpotInRooms(plan);
+        const vault = vaultSpots[i];
+        const spot = vault && b.isFree(vault.row, vault.col) ? vault : freeSpotInRooms(plan);
         if (!spot) {
             continue;
         }
@@ -447,8 +468,7 @@ const getFloorStairs = (game: DwGame, def: DungeonDef, floor: number): { up: Poi
     const name = `${def.prefix}${floor}`;
     let s = stairsCache.get(name);
     if (!s) {
-        const theme = DUNGEON_THEMES[def.theme] ?? DUNGEON_THEMES.stone;
-        const plan = carveFloor(`dungeon:${name}`, 34 + floor * 3, 28 + floor * 2, theme, 6 + floor);
+        const plan = planDungeonFloor(def, floor);
         s = { up: plan.up, down: plan.down };
         stairsCache.set(name, s);
     }
@@ -541,13 +561,15 @@ const buildGatehall = (game: DwGame): GeneratedMap => {
 
 const gateStairs = new Map<string, { up: Point; down: Point }>();
 
-const carveGateFloor = (gate: GateDef, floor: number) => {
+/** Wing champions on each instance floor: raids two (they hold the seal), dungeons one optional, trials three. */
+const GATE_CHAMPIONS: Record<GateDef['kind'], number> = { dungeon: 1, raid: 2, trial: 3 };
+
+const carveGateFloor = (gate: GateDef, floor: number): FloorPlan | InstanceLayout => {
     const theme = DUNGEON_THEMES[gate.theme] ?? DUNGEON_THEMES.stone;
     if (gate.kind === 'trial') {
         return buildArena(`gate:${gate.id}:${floor}`, theme);
     }
-    const raid = gate.kind === 'raid';
-    return carveFloor(`gate:${gate.id}:${floor}`, raid ? 44 : 36, raid ? 36 : 30, theme, raid ? 9 : 7, raid);
+    return planInstanceLayout(`gate:${gate.id}:${floor}`, theme, { kind: gate.kind, bosses: GATE_CHAMPIONS[gate.kind], vaults: 1 + Math.floor(floor / 3) });
 };
 
 const gateFloorStairs = (gate: GateDef, floor: number) => {
@@ -606,10 +628,12 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
         }
     }
     // raids: elite champions guard the halls; trials: three champions before the master
-    const champions = gate.kind === 'trial' ? 3 : gate.kind === 'raid' ? 2 : 0;
+    // dungeons: an optional champion holds the side wing
+    const champions = GATE_CHAMPIONS[gate.kind];
     const pool = poolForLevel(game, level);
     for (let i = 0; i < champions; i++) {
-        const spot = gate.kind === 'trial' ? { row: plan.down.row + 3 + i % 2 * 2, col: plan.down.col - 6 + i * 6 } : freeSpotInRooms(plan, 2);
+        const spot = gate.kind === 'trial' ? { row: plan.down.row + 3 + i % 2 * 2, col: plan.down.col - 6 + i * 6 } :
+            'bossSpots' in plan ? plan.bossSpots[i] : freeSpotInRooms(plan, 2);
         if (!spot || !b.isFree(spot.row, spot.col)) {
             continue;
         }
@@ -643,8 +667,11 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
     }
     const rng = seededRng(hashString(`loot:${name}`));
     const eq: EquipmentTables = game.assets.get('equipment');
+    // treasure vaults are always stocked first, then chests are scattered along the route
+    const vaultSpots = 'vaults' in plan ? plan.vaults.map((v) => ({ row: Math.floor((v.r0 + v.r1) / 2), col: Math.floor((v.c0 + v.c1) / 2) })) : [];
     for (let i = 0; i < (gate.kind === 'trial' ? 0 : 2 + floor); i++) {
-        const spot = freeSpotInRooms(plan);
+        const vault = vaultSpots[i];
+        const spot = vault && b.isFree(vault.row, vault.col) ? vault : freeSpotInRooms(plan);
         if (!spot) {
             continue;
         }
