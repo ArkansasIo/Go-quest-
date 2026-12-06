@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DEFAULT_WORLD_CAPACITY, DEFAULT_WORLD_COUNT, MAX_PLAYERS_PER_WORLD, MAX_WORLDS_PER_REALM, listWorlds, resolveWorld, worldIdFor } = require('./worlds.cjs');
+const { REGIONS, listRegions, regionForWorld } = require('./regions.cjs');
 const realms = [{ id: 'ardenhold', name: 'Ardenhold' }, { id: 'ironreach', name: 'Ironreach' }, { id: 'moonfall', name: 'Moonfall' }];
 const defaults = { worldCount: DEFAULT_WORLD_COUNT, worldPlayerCapacity: DEFAULT_WORLD_CAPACITY };
 test('creates up to 100 independently addressable worlds for each realm', () => {
@@ -42,4 +43,23 @@ test('resolves valid world ids and rejects invalid realm/world combinations', ()
 });
 test('defaults an omitted world selection to world 1', () => {
  assert.equal(resolveWorld(realms, defaults, 'ironreach').id, 'ironreach-world-01');
+});
+
+test('distributes the 100 worlds across four regions and eleven data centers', () => {
+ assert.equal(REGIONS.length, 4);
+ assert.equal(REGIONS.reduce((sum, region) => sum + region.dataCenters.length, 0), 11);
+ assert.equal(REGIONS.reduce((sum, region) => sum + region.worldEnd - region.worldStart + 1, 0), 100);
+ assert.equal(regionForWorld(1).id, 'north-america');
+ assert.equal(regionForWorld(38).id, 'north-america');
+ assert.equal(regionForWorld(39).id, 'europe');
+ assert.equal(regionForWorld(58).id, 'japan');
+ assert.equal(regionForWorld(96).id, 'oceania');
+ assert.equal(regionForWorld(101), null);
+});
+test('reports regional world counts and only marks the configured host online', () => {
+ const regions = listRegions('ardenhold', defaults, {}, 'north-america');
+ assert.deepEqual(regions.map(region => region.worldCount), [38, 19, 38, 5]);
+ assert.equal(regions[0].status, 'online');
+ assert.equal(regions[1].status, 'unconfigured');
+ assert.equal(regions.reduce((sum, region) => sum + region.worldCount, 0), 100);
 });
