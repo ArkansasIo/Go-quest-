@@ -22,6 +22,11 @@ import { closePanel, openPanel } from './multiplayer/overlay';
 import { GUEST, getSession } from './aelmoor/accounts';
 import { Message, PeerProfile, WireItem } from './multiplayer/protocol';
 import {
+    AttackVerdict, InspectPiece, InspectPrivacy, PRIVACY_LABEL, PvpZone, ZONE_HINT, ZONE_LABEL, canAttack, canInspect, nextPrivacy, pvpZoneFor,
+    stricterZone,
+} from './systems/pvpRules';
+import { isSettlementMap } from './Workshop';
+import {
     ACCOUNT_KEY, AH_CUT, AccountData, ActiveExpedition, AuctionListing, BattlePet, CASTLES, CHAT_CHANNELS, CraftOrder, EXPEDITIONS, FOLLOWER_COST,
     Follower, MAX_FOLLOWERS, MAX_OWN_LISTINGS, MAX_TRADE_ITEMS, MERCS, PET_MOVES, PetMove, RAPPORT_BONUS, RAPPORT_LEVELS, SIEGE_ART, SIEGE_PHASES,
     TRAINERS, TradeOffer, WAR_MODE_MODS, accountMods, battlePet, dailyMissions, dailyOrders, emptyOffer, expeditionReward, fairPrice, getSpec,
@@ -38,6 +43,8 @@ const WEEK_MS = 7 * DAY_MS;
 
 export interface SocialState {
     warMode: boolean;
+    /** Who may see this character's worn gear (default everyone). */
+    inspectPrivacy?: InspectPrivacy;
     ah: { own: AuctionListing[]; collect: number; bought: string[] };
     siege: { week: number; castle?: string; phase: number; held?: string; heldWeek: number; lastTax: number };
     renown: number;
@@ -192,11 +199,105 @@ export class Social {
                 this.mp.sendTo(p.id, { t: 'trade', op: 'open' });
                 return this.tradeMenu();
             }),
-            ...this.state.warMode && this.warPeers.has(p.id) ? [ item('ATTACK (WAR MODE)', () => {
+            item('INSPECT', () => {
+                this.mp.inspectPeer(p.id);
+                return info(undefined, `Asking to see ${p.name}'s gear...`);
+            }),
+            ...this.attackVerdict(p).ok ? [ item('ATTACK (WAR MODE)', () => {
+                const verdict = this.attackVerdict(p);
+                if (!verdict.ok) {
+                    return info(undefined, verdict.reason ?? 'Thou canst not attack them.');
+                }
                 this.mp.attackPeer(p.id);
                 return 'close';
             }, 'red') ] : [],
         ];
+    }
+
+    // ------------------------------------------------------------------------------ PvP rules
+
+    /** The PvP zone of a map: sanctuary in settlements, hostile on a PvP realm, else contested. */
+    zoneOf(mapName: string): PvpZone {
+        const pvpRealm = typeof this.game.realms === 'object' && this.game.realms.warModeLocked();
+        return pvpZoneFor({ settlement: isSettlementMap(mapName), pvpRealm });
+    }
+
+    /** The PvP zone the hero is in. */
+    currentZone(): PvpZone {
+        try {
+            return this.zoneOf(this.game.getMap().name);
+        } catch {
+            return 'sanctuary';
+        }
+    }
+
+    private verdictWith(p: PeerProfile, attackerFlagged: boolean, defenderFlagged: boolean, attackerLevel: number, defenderLevel: number): AttackVerdict {
+        const peer = this.mp.peerInfo(p.id);
+        let here: string | undefined;
+        try {
+            here = this.game.getMap().name;
+        } catch {
+            here = undefined;
+        }
+        const sameMap = !!peer?.map && peer.map === here;
+        const zone = sameMap && here ? stricterZone(this.zoneOf(here), this.zoneOf(peer.map ?? here)) : 'sanctuary';
+        return canAttack({ attackerFlagged, defenderFlagged, attackerLevel, defenderLevel, zone, sameMap, partied: !!peer?.partied });
+    }
+
+    /** Whether we may attack a peer now. */
+    attackVerdict(p: PeerProfile): AttackVerdict {
+        return this.verdictWith(p, this.state.warMode, this.warPeers.has(p.id), this.game.hero.level, p.level);
+    }
+
+    /** A peer attacks us: checked with our own war mode, zone and party, never theirs. */
+    checkIncomingAttack(from: PeerProfile): AttackVerdict {
+        return this.verdictWith(from, this.warPeers.has(from.id), this.state.warMode, from.level, this.game.hero.level);
+    }
+
+    private lastZone?: PvpZone;
+
+    /** Called on every map change: says when the hero crosses into a different PvP zone. */
+    onMapEntered() {
+        const zone = this.currentZone();
+        if (this.lastZone !== undefined && zone !== this.lastZone && (this.state.warMode || zone === 'hostile' || this.lastZone === 'hostile')) {
+            this.game.setStatusMessage(`${ZONE_LABEL[zone]}: ${ZONE_HINT[zone]}`.substring(0, 60));
+        }
+        this.lastZone = zone;
+    }
+
+    // ------------------------------------------------------------------------------ inspect
+
+    get inspectPrivacy(): InspectPrivacy {
+        return this.state.inspectPrivacy ?? 'everyone';
+    }
+
+    /** Our worn gear as an inspect window shows it. */
+    wornPieces(): InspectPiece[] {
+        const g = this.game;
+        return g.equippedGear().map((owned) => {
+            let name = owned.key;
+            try {
+                name = gearTable(g.getEquipment(), owned.slot)[owned.key]?.displayName ?? owned.key;
+            } catch {
+                // equipment tables not loaded
+            }
+            return { slot: owned.slot, name: name.toUpperCase().substring(0, 32), rarity: g.rarityOf(owned) };
+        });
+    }
+
+    /** The answer to a peer asking to inspect us, respecting our privacy setting. */
+    inspectReply(partied: boolean): Message {
+        return canInspect(this.inspectPrivacy, partied) ?
+            { t: 'inspect', op: 'reply', hidden: false, pieces: this.wornPieces() } :
+            { t: 'inspect', op: 'reply', hidden: true, pieces: [] };
+    }
+
+    /** Opens the inspect window for a peer's answer. */
+    showInspect(from: PeerProfile, hidden: boolean, pieces: InspectPiece[]) {
+        const head = `${from.name}  LV ${from.level} ${getJob(from.job).name}  ILVL ${from.itemLevel}`;
+        const lines = hidden ? [ head, 'They keep their gear private.' ] :
+            [ head, ...pieces.length ? pieces.map((pc) => `${pc.slot.toUpperCase().padEnd(10)} ${pc.name} (R${pc.rarity})`) : [ 'Nothing worn.' ] ];
+        openPanel({ title: `INSPECT ${from.name}`, lines });
     }
 
     // ------------------------------------------------------------------------------ trade window
@@ -560,8 +661,16 @@ export class Social {
                     }
                     return info(undefined, this.state.warMode ? 'WAR MODE ON: +10% XP and gold. Other war-mode players may attack thee.' : 'War mode off.');
                 }),
+                item(`ZONE: ${ZONE_LABEL[this.currentZone()]}`, () => info('PVP ZONES', `Here: ${ZONE_HINT[this.currentZone()]}`,
+                    'SANCTUARY: towns, settlements, the Gatehall. Nobody can be attacked.',
+                    'CONTESTED: both players need war mode; no attacking anyone 10+ levels below thee.',
+                    'HOSTILE: PvP realms outside sanctuaries. Anyone, any level.', 'Party members can never attack each other.')),
                 item(`FOES IN WAR MODE: ${this.warPeers.size}`, () => info('WAR MODE', 'Players in war mode can attack each other at will (PLAYERS > ATTACK).',
                     'Bonus while on: +10% experience and gold.')),
+                item(`INSPECT PRIVACY: ${PRIVACY_LABEL[this.inspectPrivacy]}`, () => {
+                    this.state.inspectPrivacy = nextPrivacy(this.inspectPrivacy);
+                    return info(undefined, `Thy gear is now visible to: ${PRIVACY_LABEL[this.inspectPrivacy]}.`);
+                }),
             ],
         });
     }

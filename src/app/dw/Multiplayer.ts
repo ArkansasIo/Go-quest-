@@ -37,6 +37,8 @@ interface Peer {
     partied: boolean;
     invitedUs: boolean;
     duelFrom: boolean;
+    /** We challenged them to a duel, or attacked them in war mode, and await their answer. */
+    duelSent?: boolean;
     lastSeen: number;
 }
 
@@ -76,12 +78,30 @@ export class Multiplayer {
         this.log(line);
     }
 
-    /** Starts a duel with a peer (war-mode attacks). */
+    /**
+     * Attacks a peer in war mode. Their game checks the PvP rules with its own state and answers
+     * accept (the fight starts) or decline (with the reason).
+     */
     attackPeer(id: string) {
         const p = this.peers.get(id);
         if (p) {
-            this.send({ t: 'duel', op: 'accept' }, p);
-            this.startDuel(p);
+            p.duelSent = true;
+            this.send({ t: 'duel', op: 'attack' }, p);
+            this.log(`Thou attackest ${p.profile.name}!`);
+        }
+    }
+
+    /** Where a peer is and whether they are in our party (PvP rules, inspect privacy). */
+    peerInfo(id: string): { map?: string; partied: boolean } | undefined {
+        const p = this.peers.get(id);
+        return p ? { map: p.map, partied: p.partied } : undefined;
+    }
+
+    /** Asks a peer for their worn gear; the answer opens an inspect window. */
+    inspectPeer(id: string) {
+        const p = this.peers.get(id);
+        if (p) {
+            this.send({ t: 'inspect', op: 'request' }, p);
         }
     }
 
@@ -238,11 +258,35 @@ export class Multiplayer {
                     this.game.setStatusMessage(`${name} challenges thee!`.substring(0, 33));
                     this.log(`${name} challenges thee to a duel (MULTIPLAYER > PLAYERS).`);
                 } else if (msg.op === 'accept') {
-                    this.startDuel(peer);
+                    // only a fight we asked for: a stray accept cannot force a duel on us
+                    if (peer.duelSent) {
+                        peer.duelSent = false;
+                        this.startDuel(peer);
+                    }
+                } else if (msg.op === 'attack') {
+                    const verdict = typeof this.game.social === 'object' ? this.game.social.checkIncomingAttack(peer.profile) : { ok: false, reason: 'No war mode here.' };
+                    if (verdict.ok) {
+                        this.log(`${name} attacks thee!`);
+                        this.game.setStatusMessage(`${name} attacks thee!`.substring(0, 33));
+                        this.send({ t: 'duel', op: 'accept' }, peer);
+                        this.startDuel(peer);
+                    } else {
+                        this.send({ t: 'duel', op: 'decline', reason: verdict.reason }, peer);
+                    }
                 } else if (msg.op === 'decline') {
-                    this.log(`${name} declines the duel.`);
+                    peer.duelSent = false;
+                    this.log(msg.reason ? `${name} cannot be attacked: ${msg.reason}` : `${name} declines the duel.`);
                 } else if (msg.op === 'result') {
                     this.log(`${name} ${msg.won ? 'won' : 'lost'} their side of the duel.`);
+                }
+                break;
+            case 'inspect':
+                if (msg.op === 'request') {
+                    if (typeof this.game.social === 'object') {
+                        this.send(this.game.social.inspectReply(peer.partied), peer);
+                    }
+                } else if (typeof this.game.social === 'object') {
+                    this.game.social.showInspect(peer.profile, msg.hidden, msg.pieces);
                 }
                 break;
             case 'whisper':
@@ -551,6 +595,7 @@ export class Multiplayer {
                     return info(undefined, `Invite sent to ${p.profile.name}.`);
                 }),
                 ...p.duelFrom ? [ item('ACCEPT DUEL', () => {
+                    p.duelFrom = false;
                     this.send({ t: 'duel', op: 'accept' }, p);
                     this.startDuel(p);
                     return 'close';
@@ -559,6 +604,7 @@ export class Multiplayer {
                     this.send({ t: 'duel', op: 'decline' }, p);
                     return info(undefined, 'Duel declined.');
                 }) ] : [ item('CHALLENGE TO DUEL', () => {
+                    p.duelSent = true;
                     this.send({ t: 'duel', op: 'challenge' }, p);
                     return info(undefined, `Challenge sent. When ${p.profile.name} accepts, the duel begins.`);
                 }) ],
