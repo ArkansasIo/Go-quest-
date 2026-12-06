@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WARP_DESTINATION_CATEGORIES } from './warpCatalog';
+import { mapForWarpDestination, WARP_DESTINATION_CATEGORIES } from './warpCatalog';
 
 describe('developer warp destination catalog', () => {
     it('provides the expected nested destination groups', () => {
@@ -19,6 +19,14 @@ describe('developer warp destination catalog', () => {
     it('does not expose duplicate labels within or across categories', () => {
         const labels = WARP_DESTINATION_CATEGORIES.flatMap((category) => category.destinations);
         expect(new Set(labels).size).toBe(labels.length);
+    });
+
+    it('resolves region and tower labels to valid entry maps', () => {
+        expect(mapForWarpDestination('REGION: Elderwood')).toBe('brecconary');
+        expect(mapForWarpDestination('Tower of Trials 1F')).toBe('tower1');
+        expect(mapForWarpDestination('Tower of Trials 100F')).toBe('tower100');
+        expect(mapForWarpDestination('Tower of Trials 101F')).toBeUndefined();
+        expect(mapForWarpDestination('REGION: NotARegion')).toBeUndefined();
     });
 
     it('keeps every destination label non-empty and displayable', () => {
