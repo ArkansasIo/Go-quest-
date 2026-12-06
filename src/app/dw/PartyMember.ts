@@ -250,6 +250,10 @@ export class PartyMember extends RoamingEntity {
     }
 
     private possiblyStartRandomEncounter() {
+        // a freshly resurrected hero gets a few safe steps
+        if (typeof this.game.consumeGraceStep === 'function' && this.game.consumeGraceStep()) {
+            return;
+        }
         if (this.game.randomInt(this.game.getEncounterRate?.() ?? 20) === 0) {
             // Riding a mount makes encounters rarer
             const mult = this.game.ext ? this.game.ext.encounterMultiplier() : 1;

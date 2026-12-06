@@ -184,6 +184,8 @@ export class DwGame extends Game {
     gear: Partial<Record<ExtraSlot, string>> = {};
     private wardSteps = 0;
     private glowSteps = 0;
+    /** Steps after a resurrection during which no random monster attacks (so a weak hero is not killed again at once). */
+    private graceSteps = 0;
     private afterTalk?: () => void;
     private readonly generated = new Map<string, GeneratedMap>();
     private readonly extraTalks = new Map<string, Record<string, NpcTextGenerator>>();
@@ -687,6 +689,23 @@ export class DwGame extends Game {
 
     getGlowSteps(): number {
         return this.glowSteps;
+    }
+
+    /** Steps left in which a resurrected hero is safe from random monsters. */
+    getGraceSteps(): number {
+        return this.graceSteps;
+    }
+
+    /** Uses up one step of resurrection grace. Returns whether a random encounter must be skipped. */
+    consumeGraceStep(): boolean {
+        if (this.graceSteps <= 0) {
+            return false;
+        }
+        this.graceSteps--;
+        if (this.graceSteps === 0) {
+            this.setStatusMessage('The spirit\'s protection fades.');
+        }
+        return true;
     }
 
     getEncounterRate(): number {
@@ -1348,6 +1367,13 @@ export class DwGame extends Game {
      * Brings the hero back to life on a map: no fade, straight back to walking. Falls back to
      * Brecconary if the map cannot be loaded, so a respawn can never leave the hero stuck.
      */
+    /** Steps of protection from random monsters after resurrecting. */
+    static readonly RESPAWN_GRACE_STEPS = 24;
+
+    /**
+     * Puts a resurrected hero on a map and goes straight to walking. Tries the requested spot,
+     * then the Brecconary spirit healer; throws only if even Brecconary cannot be entered.
+     */
     respawnAt(mapName: string, row: number, col: number) {
         const place = (name: string, r: number, c: number) => {
             if (!this.ensureMap(name)) {
@@ -1361,12 +1387,16 @@ export class DwGame extends Game {
             place(mapName, row, col);
         } catch (e) {
             console.error('Respawn failed, returning to Brecconary', e);
-            place('brecconary', 7, 6);
+            place(DwGame.SPIRIT_HEALER.map, DwGame.SPIRIT_HEALER.row, DwGame.SPIRIT_HEALER.col);
         }
         this.hero.direction = Direction.SOUTH;
+        this.graceSteps = DwGame.RESPAWN_GRACE_STEPS;
         this.inputManager.clearKeyStates();
         this.setState(new RoamingState(this));
     }
+
+    /** Where the spirit healer brings the dead back. */
+    static readonly SPIRIT_HEALER = { map: 'brecconary', row: 7, col: 6 };
 
     private resetMap(map: DwMap) {
         map.npcs.forEach((npc) => {
