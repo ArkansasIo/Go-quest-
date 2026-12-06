@@ -136,13 +136,14 @@ describe('controller settings and gamepad polling', () => {
     });
 
     it('defaults, saves and honours the old gamepad switch', () => {
-        expect(loadControllerSettings()).toEqual({ gamepad: true, touch: 'auto', mouse: true });
+        expect(loadControllerSettings()).toEqual({ gamepad: true, touch: 'auto', mouse: true, rumble: true });
         localStorage.setItem('aelmoor.device', JSON.stringify({ gamepad: false }));
         expect(loadControllerSettings().gamepad).toBe(false);
         const c = new Controllers();
         c.set('touch', 'off');
         c.set('mouse', false);
-        expect(loadControllerSettings()).toMatchObject({ touch: 'off', mouse: false });
+        c.set('rumble', false);
+        expect(loadControllerSettings()).toMatchObject({ touch: 'off', mouse: false, rumble: false });
     });
 
     it('presses and releases keys as the PS5 pad changes', () => {
