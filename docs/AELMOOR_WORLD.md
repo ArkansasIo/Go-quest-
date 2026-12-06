@@ -102,6 +102,17 @@ region's dungeon; beating it recovers a Codex page and drops a legendary weapon.
 flags, shrines and tower progress are saved on the adventure log (`story`). Beating the Dusk
 King starts his last form; beating that plays the ending. CODEX in the menu shows the journal.
 
+### Raid spotlight: The Glasswake Archive
+
+Silverhaven's regional raid follows the Page of Mirrors arc: enter the Archive, clear its
+four-role patrols (archer, hexer, guardian and mender), then defeat Lenskeeper Orra, the Shard
+Cantor, the Glass Marshal and Serrin, Unshadowed. The final encounter has three health phases,
+a telegraphed crushing blow, a damage-absorbing barrier and a turn enrage; the battle HUD and
+combat text show the cues, and guarding or interrupting the charge answers the telegraph.
+Wing caches and the raid's existing group loot/reward flow apply on completion. The Group
+Finder supplies a simulated 12-player party in this browser build; this is not a live,
+server-authoritative raid.
+
 ## Generated maps
 
 Towns, region dungeons (all but the Goblin Warren), the Gatehall, the 90 instances and the

@@ -35,7 +35,9 @@
     "vitest": "4.1.12"
   },
   "dependencies": {
-    "gtp": "5.2.0"
+    "gtp": "5.2.0",
+    "mysql2": "3.26.1",
+    "ws": "8.23.1"
   },
   "allowScripts": {
     "canvas@3.2.1": true

@@ -13,7 +13,7 @@ import { ItemBubble } from './ItemBubble';
 import { Item } from './Item';
 import { Npc } from './Npc';
 import { Hero } from './Hero';
-import { MapLogic } from './mapLogic/MapLogic';
+import { MapLogic } from './engine/systems/scripting/MapLogic';
 import { CheatOption, Cheats, GoldOption, WarpLocation } from './Cheats';
 import { EnemyData } from './Enemy';
 import { Armor } from './Armor';

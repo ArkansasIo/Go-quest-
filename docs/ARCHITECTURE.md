@@ -1,86 +1,85 @@
 # Architecture
 
-> **Note (2026-12-04):** This page describes *Lost Kingdom of Shadowbane Chronicles*, a separate plain-JavaScript project. Paths it mentions, such as `backend/`, `client/`, `server/server.cjs`, `tools/build.py` and `npm run build:itch`, do not exist in this repository. This repo is a TypeScript game built with Vite: see the root `README.md` and `package.json` (`npm run dev`, `npm run build`, `npm test`). Treat this page as design reference, not as a description of the code here.
+Lanterns of Aelmoor is a TypeScript browser game built with Vite. It uses the `gtp` library for
+game-loop, canvas, input, resource, and state primitives. The game assembles its runtime around
+`DwGame`, which coordinates world state, the current screen, loaded maps, and gameplay systems.
 
-Lost Kingdom of Shadowbane Chronicles is plain JavaScript with no framework, no bundler and no runtime dependencies. `tools/build.cjs` concatenates the runtime modules in a fixed order and embeds the required assets into standalone HTML builds. `tools/build.py` is a compatibility wrapper that generates the live world atlas and delegates to the canonical Node builder. Diagrams are in [UML.md](UML.md).
+## Runtime flow
 
-Repository boundaries: `client/` owns the browser shell and boot entry, `src/` owns game runtime modules, `backend/` owns the MMORPG realm service, `store/` owns catalog and purchase policy, and `admin/` owns the restricted control-plane page. `server/server.cjs` remains a compatibility launcher; `server.js` is a separate local native-rules HTTP bridge.
-
-## Module map
-
-| # | Module | Lines of responsibility |
-|---|---|---|
-| 1 | `src/data_rules.js` | static d20 data: abilities, skills, XP table, schools, conditions, species, backgrounds, feats, slot tables, classes, weapons, armour, wondrous items, rarities, spells, unique monsters |
-| 2 | `src/data_world.js` | world data: 9 attributes, substats, affixes, levels 1–720, ascension, buffs, difficulty, play modes, regions, biomes, families, story (prologue, acts, chapters, side quests), factions, items, recipes, achievements, expansions, zone split, map pins |
-| 3 | `src/gen.js` | seeded RNG and dice; bestiary (400) and boss (350) generators; zone/city/harbor/instance generators; auto-tiling; side quests; loot |
-| 4 | `src/engine.js` | framebuffer, palettes, sprite pipeline, text and UI kit, input, chip audio (SFX bank + procedural music), physics and particles, scene stack, transitions, main loop, `present()` |
-| 5 | `src/audio64.js` | 64-bit audio engine: master bus, reverb, echo, synth voice, instruments, drum kit, arrangements, compositions, SFX upgrades |
-| 6 | `src/video64.js` | 64-bit video: Scale4x, lighting, bloom, vignette; engine systems Events, Tween, Cam, Clock, Profiler |
-| 7 | `src/rules.js` | character derivation (`derive`), checks, rests, equipment, XP, monster stat blocks (`makeMonster`), adventurers |
-| 8 | `src/combat.js` | the `Battle` scene: initiative, turns, AI, spells, weapons, damage, conditions, legendary actions, remote actions |
-| 9 | `src/systems.js` | game state `G`, saves, inventory, party, encounters, quests, achievements, professions, realm simulation, `NET` multiplayer |
-| 10 | `src/art.js` | NES-style art mapping for monsters, items, spells, portraits, battle backdrops |
-| 11 | `src/scenes_world.js` | Boot, Title, creation, `Field` (overworld), services, instances, loot rolls, fishing, `WorldMap`, level-up, remote battle view, credits |
-| 12 | `src/scenes_menu.js` | `ListScene` base and every menu: main menu, bag, equipment, sheet, spellbook, growth, quests, crafting, achievements, bestiary, reputation, social, auction, bank, settings, sound test |
-| 13 | `client/main.js` | boot, hot snapshot, `NET.init`, autosave, debug hooks `window.GBQ`, embedded Atlas overlay |
-| 14 | `src/debug.js` | debug panel (F9), error recorder, god mode, collision overlay, self-check |
-| â€” | `backend/server.cjs` | MMORPG account, realm, persistence, multiplayer and admin API |
-| â€” | `store/catalog.cjs` | server-owned store catalog and checkout policy |
-| â€” | `admin/controlplane.html` | restricted account and realm operations UI |
-| — | `client/shell.html` | handheld device chrome, touch controls, build strip |
-| — | `client/fullscreen.html` | full-screen window overrides and toolbar |
-| — | `atlas/atlas_template.html` | the interactive Atlas of Valendria (SVG) |
-
-Load order matters because modules share one global scope. Data comes first, then generators, then the engine, then the 64-bit layers (which only hook into the engine at call time), then rules and scenes, and `main` last.
-
-## Runtime model
-
-- **Fixed timestep.** `loop()` runs `tick()` at 60 Hz, up to 4 catch-up steps, and calls `render()` once per animation frame.
-- **Scene stack.** `scenes[]`: only the top scene updates. Rendering starts at the highest opaque scene and draws everything above it, so dialogs and menus overlay the field. `push`, `pop`, `removeScene`, `reset` and `topScene` manage it.
-- **Framebuffer.** All drawing goes to an off-screen 160×144 canvas (`cv`/`ctx`). `present()` copies it to the visible `#lcd` canvas, either 1:1 (Game Boy mode) or through `present64()`: Scale4x, then lighting, bloom and vignette at 640×576.
-- **Input.** Keyboard, d-pad, touch buttons and swap-A/B all feed `pressed`/`held`. `P(b)` means pressed this tick; `nav(b)` adds key repeat.
-- **Audio.** `SFX.name()` goes through a proxy. In chip mode it plays `play(SFX_BANK[name])`; in 64-bit mode it plays `sfx64(name)`. `Music.play(id)` picks a track, and `Music.tick()` schedules about 250 ms ahead on the WebAudio clock. Every SFX call also emits an `Events` `sfx` event, which the camera uses for impact zoom pulses.
-- **State.** All persistent player state lives in one object `G`. Saves write `gbq2_slot1..3` to `localStorage`, using `slimChar`/`unslimChar` for companions. Autosave runs on zone changes and on a timer.
-- **Determinism.** Every generator is seeded from stable strings (`RNG('zone-' + id)`), so the 90 zones, 400 creatures, 350 bosses, side quests and music are identical on every machine and need no data files. The same property lets the Atlas export the world by running the generators.
-
-## Data flow: from data to a fight
-
-```
-REGIONS ─split─▶ ZONES ─buildZone()─▶ {rows, gfx, exits, poi, bosses}
-                                     │
-FAMILIES × VARIANTS ─▶ BESTIARY ─spawnTable(zone)─▶ rollEncounter() ─▶ makeMonster(src, L, diff)
-                                                                          │
-newCharacter() ─▶ G ─buildParty()─▶ partyMember() ──────────────▶ new Battle(party, foes)
+```text
+index.html
+  └── src/app/dw.ts
+        ├── create DwGame
+        ├── install controllers and embed/error helpers
+        └── start LoadingState
+              └── TitleScreenState → menus / roaming / battles / other states
 ```
 
-## Rendering pipeline (sprites)
+`src/app/dw.ts` creates the game with a 60 FPS target and starts the loading state. Loading
+prepares maps, equipment, graphics, and audio before handing control to the title screen.
+`BaseState` provides shared behavior for screens. Game screens extend the state abstraction
+from `gtp`; transitions such as map changes and battle entrances are represented by their own
+states.
 
-`spr(name, w, h, opts)` resolves an asset by palette mode:
+## Source areas
 
-1. **DMG** (green, pocket, sunset, amber, ocean): luminance quantiles mapped to 4 shades with ordered dithering. Pixel-art families (`gt_ gd_ go_ gh_ gm_`) use fixed thresholds and no dither.
-2. **GBC**: a per-sprite median-cut to 4 colours, snapped to RGB555, like a real GBC object palette.
-3. **Full colour**: the original pixels. This is also what 64-bit video mode uses.
-
-Results are cached per (name, size, mode, flip). `clearCaches()` empties the cache when the palette changes. See [GRAPHICS](GRAPHICS.md).
-
-## Builds
-
-| Output | What |
+| Location | Responsibility |
 |---|---|
-| `index.html` | dev build: loads `src/*.js` and `assets/*.png` (serve the folder over http) |
-| `dist/gbquest.html` | single self-contained file (all assets as data URIs, atlas embedded) |
-| `dist/gbquest-fullscreen.html` | same game, full-screen window layout |
-| `dist/atlas.html` | standalone interactive atlas |
-| `assets_hd64/` | 64-bit sprite atlases for the desktop port and modding |
+| `src/app/dw.ts` | Browser entry point and runtime startup |
+| `src/app/dw/DwGame.ts` | Main game object and coordination of game systems |
+| `src/app/dw/engine/` | Engine-facing systems and their usage notes |
+| `src/app/dw/*State.ts` | Title, loading, roaming, battle, menu, and transition screens |
+| `src/app/dw/` | Hero, party, enemies, equipment, dialogue, maps, and gameplay systems |
+| `src/app/dw/aelmoor/` | Campaign data and Aelmoor-specific systems |
+| `src/app/dw/systems/` | Shared data and rule-oriented systems |
+| `src/app/dw/mapLogic/` | Map-specific NPC dialogue and event logic |
+| `src/app/dw/engine/systems/input/` | Keyboard, gamepad, mouse, and touch adapters |
+| `src/app/dw/engine/systems/scripting/` | Typed API and base class for TypeScript map scripts |
+| `public/res/` | Runtime maps and other static assets |
+| `server/` | Optional server implementation and Node tests |
 
-See [BUILD](BUILD.md).
+The codebase favors focused TypeScript modules for individual systems while `DwGame` provides
+the game context those systems use. Keep map-specific dialogue in map logic, reusable
+mechanics in shared systems, and static content in data or assets where practical.
 
-## Extension points
+## Maps and content
 
-- **New zone or region:** add it to `REGIONS` (and `REGION_PINS` for the map). `splitRegions` creates the sub-zones, and roads are carved automatically from grid neighbours.
-- **New creature family:** add it to `FAMILIES` with subtypes `[name, sprite, damage type, role]`. Variants and elites are generated.
-- **New boss mechanic:** add a key to the boss `mechs` and handle it in `Battle.monsterTurn`/`legendaryAction`.
-- **New SFX:** add an entry to `SFX_BANK` (chip). It is upgraded automatically in 64-bit mode, or you can add a layered recipe to `SFX64`.
-- **New music track:** add it to `TRACKS` (bpm, root, scale, progression, drum pattern) and to `ARR64` (instruments).
-- **New light source:** call `Light64.add(x, y, radius, 'r,g,b', alpha)` from a scene's `draw()`.
-- **Engine events:** `Events.on('sfx', fn)` today. Add `Events.emit(...)` at any other moment you need to observe.
+Maps are Tiled JSON files in `public/res/maps/`. The `logicFile` map property associates map
+objects with code under `src/app/dw/mapLogic/`. The map's layers describe visual tiles,
+collisions, warps, NPCs, and enemy areas. Some Aelmoor maps and encounters are built by
+runtime generation code in `src/app/dw/aelmoor/`.
+
+Map scripts are ordinary TypeScript modules, not a separate embedded language. Their
+contracts live in `src/app/dw/engine/systems/scripting/`; map-specific implementations remain
+in `src/app/dw/mapLogic/` and are registered by `DwGame`. See
+[`engine/README.md`](../src/app/dw/engine/README.md) for a small example.
+
+When changing a map, preserve its established layer names and object properties. Update or
+add the corresponding logic module when dialogue or scripted behavior changes. See
+[Aelmoor: world and content](AELMOOR_WORLD.md) for the map workflow and examples.
+
+## State and saves
+
+The active screen is a `gtp` state. The game changes states as the player moves among loading,
+title, roaming, battle, menu, and transition flows. `DwGame` owns the current hero and map
+context and exposes higher-level systems used by those states.
+
+Character progress is represented by an `AdventureLog` and stored using browser
+`localStorage`. `src/app/dw/AdventureLog.ts` contains the save schema, migration, recovery,
+slot, and storage behavior. Changes to persisted fields should account for existing saves and
+the module's migration and validation helpers.
+
+## Assets and build
+
+Vite serves `index.html` and bundles the TypeScript entry point. Runtime resources are loaded
+from `public/res/`; art and content-generation utilities are under `tools/`. Build metadata is
+injected by `vite.config.js` and exposed by `src/app/dw/version.ts`.
+
+See [Build and tests](BUILD.md) for the supported development, build, and validation commands.
+
+## Tests
+
+Frontend tests live alongside the TypeScript modules as `*.spec.ts` files and run with
+Vitest. Server tests live under `server/` and run with Node's test runner. Tests use the
+repository's established test setup (`src/test-setup.ts`); add focused tests for new behavior
+and run the type check and relevant test command.

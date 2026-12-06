@@ -47,7 +47,7 @@ export default defineConfig(({ mode }) => ({
                     groups: [
                         { name: 'vendor', test: /node_modules/ },
                         { name: 'data', test: /src[\\/](data|app[\\/]dw[\\/](aelmoor|systems))[\\/]/ },
-                        { name: 'features', test: /src[\\/]app[\\/]dw[\\/](multiplayer|net|input|Endgame|Social|UiSystems|CombatPlus|WorldItems|GearProgress|GuildOps|ChatBox|ModernHud|Realms|WorldServices|Multiplayer|Skyreach|Community|CommunityMenus|HeroSystems|Workshop|WorkshopMenus)\b/ },
+                        { name: 'features', test: /src[\\/]app[\\/]dw[\\/](multiplayer|net|input|engine[\\/]systems[\\/](input|scripting)|Endgame|Social|UiSystems|CombatPlus|WorldItems|GearProgress|GuildOps|ChatBox|ModernHud|Realms|WorldServices|Multiplayer|Skyreach|Community|CommunityMenus|HeroSystems|Workshop|WorkshopMenus)\b/ },
                     ],
                 },
             },

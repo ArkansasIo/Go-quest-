@@ -1,4 +1,4 @@
-import { AbstractMapLogic } from './AbstractMapLogic';
+import { AbstractMapLogic } from '../engine/systems/scripting/AbstractMapLogic';
 
 /**
  * Logic for Erdrick's Cave, 2nd floor.

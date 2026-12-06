@@ -13,7 +13,7 @@ import { GEM_FAMILIES, RUNE_FAMILIES, addToBag, socketableId, socketableName } f
 import { TOWN_MAPS } from './systems/jobs';
 import { SETTLEMENTS } from './systems/world';
 import { paragonGrowth } from './systems/progression';
-import { NpcTextGenerator } from './mapLogic/AbstractMapLogic';
+import { NpcTextGenerator } from './engine/systems/scripting/AbstractMapLogic';
 import { WorkshopState, workshopOf } from './aelmoor/story';
 import { gatePortals } from './aelmoor/atlas';
 import { gateMapName, gateUnlockLevel } from './aelmoor/gates';

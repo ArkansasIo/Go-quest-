@@ -36,7 +36,7 @@ import { ErdricksCave2 } from './mapLogic/erdricksCave2';
 import { Garinham } from './mapLogic/garinham';
 import { Overworld } from './mapLogic/overworld';
 import { TantegelCastle } from './mapLogic/tantegelCastle';
-import { MapLogic } from './mapLogic/MapLogic';
+import { MapLogic } from './engine/systems/scripting/MapLogic';
 import { EquipmentMap } from './dw';
 import {
     AdventureLog,
@@ -90,7 +90,7 @@ import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { TileLocation, placeDiscoveries } from '@/app/dw/systems/discoveries';
 import { defaultRng } from '@/app/dw/systems/rng';
 import { ZoneActivityDef, ZoneInstanceRun, defeatZoneEncounter, getZoneInstances, startZoneActivity } from '@/app/dw/systems/zoneInstances';
-import { AbstractMapLogic, NpcTextGenerator } from '@/app/dw/mapLogic/AbstractMapLogic';
+import { AbstractMapLogic, NpcTextGenerator } from '@/app/dw/engine/systems/scripting/AbstractMapLogic';
 import { deleteAdventureLog, getMapState } from '@/app/dw/AdventureLog';
 import { StoryState, createStoryState, duskmoorOpen, migrateStoryState, MapPoint } from '@/app/dw/aelmoor/story';
 import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@/app/dw/aelmoor/maps';

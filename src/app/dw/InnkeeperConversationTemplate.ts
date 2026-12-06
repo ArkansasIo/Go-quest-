@@ -1,5 +1,5 @@
 import { DwGame } from './DwGame';
-import { NpcText } from './mapLogic/MapLogic';
+import { NpcText } from './engine/systems/scripting/MapLogic';
 import { InnkeeperConversationArgs } from './ConversationSegment';
 import { Conversation } from '@/app/dw/Conversation';
 

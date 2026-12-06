@@ -137,4 +137,45 @@ describe('instance layouts', () => {
             expect(new Set(bosses.map((n) => `${n.x},${n.y}`)).size).toBe(bosses.length);
         }
     });
+
+    it('builds all four Glasswake raid-role patrols into its hub layout', () => {
+        const activity = ZONE_INSTANCES.find((zone) => zone.zoneId === 'silverhaven')!.raid;
+        const gen = buildGeneratedMap(fakeGame(), zoneActivityMapName(activity.id))!;
+        const patrols = (gen.data as unknown as MapData).layers.flatMap((layer) => layer.objects ?? [])
+            .filter((object) => object.name.startsWith('zone_patrol_'));
+        expect(patrols).toHaveLength(4);
+        const starts: { enemy: string; options: Record<string, unknown> }[] = [];
+        const game = Object.assign(fakeGame(), {
+            zoneInstancePartySize: 12,
+            zoneInstanceStartedAt: 123,
+            queueAfterTalk: (run: () => void) => {
+                run();
+            },
+            startEncounter: (enemy: string, options: Record<string, unknown>) => starts.push({ enemy, options }),
+        }) as unknown as DwGame;
+        const runLastAction = (npcName: string) => {
+            const segments = gen.talks[npcName](game);
+            if (!Array.isArray(segments)) {
+                throw new Error(`${npcName} conversation has no action segment.`);
+            }
+            const last = segments[segments.length - 1];
+            if (typeof last === 'string') {
+                throw new Error(`${npcName} conversation has no action.`);
+            }
+            last.action?.();
+        };
+        for (let i = 0; i < 4; i++) {
+            runLastAction(`zone_patrol_${i}`);
+        }
+        expect(starts.map((start) => start.options.monsterJob)).toEqual([ 'ARCHER', 'HEXER', 'GUARDIAN', 'MENDER' ]);
+        expect(starts[0]).toMatchObject({
+            enemy: 'Glassfang', options: { name: 'Glassfang Scout', monsterJob: 'ARCHER', raid: true },
+        });
+        runLastAction('zone_boss_3');
+        expect(starts[4]).toMatchObject({
+            enemy: 'Serrin', options: {
+                bossName: 'Serrin, Unshadowed', mechanics: [ 'phases', 'telegraph', 'barrier', 'enrage' ], raidFinal: true,
+            },
+        });
+    });
 });

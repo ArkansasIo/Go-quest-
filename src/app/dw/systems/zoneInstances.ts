@@ -7,6 +7,8 @@
  */
 import { DUNGEONS, DungeonDef } from '../aelmoor/regions';
 import { bossBaseForLevel } from '../aelmoor/gates';
+import type { MechanicId } from '../aelmoor/encounters';
+import type { MonsterJobId } from './jobs';
 
 export type ZoneActivityKind = 'dungeon' | 'raid';
 
@@ -15,8 +17,18 @@ export interface ZoneEncounterDef {
     name: string;
     role: 'lieutenant' | 'wingBoss' | 'finalBoss';
     mechanics: string[];
+    /** Mechanics enforced by the shared battle runtime for authored raid bosses. */
+    combatMechanics?: MechanicId[];
     /** Existing enemy asset used by the shared BattleState runtime. */
     enemy: string;
+}
+
+export interface ZonePatrolDef {
+    name: string;
+    enemy: string;
+    role: MonsterJobId;
+    /** Encounter index that makes this patrol available. */
+    unlockAt: number;
 }
 
 export interface ZoneActivityDef {
@@ -28,6 +40,8 @@ export interface ZoneActivityDef {
     minPlayers: number;
     maxPlayers: number;
     encounters: ZoneEncounterDef[];
+    /** Authored raid mobs; other activities use their region's encounter pool. */
+    patrols?: ZonePatrolDef[];
     sourceDungeon: DungeonDef;
 }
 
@@ -48,7 +62,7 @@ const RAID_TITLES: Record<string, string> = {
     frostmarch: 'THE RIME DYNASTY',
     verdantdeep: 'THE WORLD ROOT',
     ashenbarrows: 'THE BARROW KINGS',
-    silverhaven: 'THE SILVER CITADEL',
+    silverhaven: 'THE GLASSWAKE ARCHIVE',
     duskmoor: 'THE ETERNAL NIGHT',
 };
 
@@ -59,6 +73,33 @@ const RAID_MECHANICS = [
     [ 'enrage timer', 'safe-zone rotation', 'final stand' ],
 ];
 
+const GLASSWAKE_ENCOUNTERS: ZoneEncounterDef[] = [
+    {
+        id: 'zone:silverhaven:raid:wing-1', name: 'Lenskeeper Orra', role: 'wingBoss',
+        mechanics: [ 'phase transition', 'telegraphed lens-flare' ], combatMechanics: [ 'phases', 'telegraph' ], enemy: 'MirrorKnight',
+    },
+    {
+        id: 'zone:silverhaven:raid:wing-2', name: 'The Shard Cantor', role: 'wingBoss',
+        mechanics: [ 'crystal barrier', 'life drain' ], combatMechanics: [ 'barrier', 'drain' ], enemy: 'StormWisp',
+    },
+    {
+        id: 'zone:silverhaven:raid:wing-3', name: 'The Glass Marshal', role: 'wingBoss',
+        mechanics: [ 'phase transition', 'enrage', 'telegraphed sweep' ], combatMechanics: [ 'phases', 'enrage', 'telegraph' ], enemy: 'PrismWyrm',
+    },
+    {
+        id: 'zone:silverhaven:raid:final', name: 'Serrin, Unshadowed', role: 'finalBoss',
+        mechanics: [ 'three phases', 'mirror-crash telegraph', 'crystal barrier', 'enrage' ],
+        combatMechanics: [ 'phases', 'telegraph', 'barrier', 'enrage' ], enemy: 'Serrin',
+    },
+];
+
+const GLASSWAKE_PATROLS: ZonePatrolDef[] = [
+    { name: 'Glassfang Scout', enemy: 'Glassfang', role: 'ARCHER', unlockAt: 0 },
+    { name: 'Refraction Hexer', enemy: 'StormWisp', role: 'HEXER', unlockAt: 1 },
+    { name: 'Mirrorbound Sentinel', enemy: 'MirrorKnight', role: 'GUARDIAN', unlockAt: 2 },
+    { name: 'Prism Mender', enemy: 'CrystalOoze', role: 'MENDER', unlockAt: 2 },
+];
+
 const titleCase = (value: string): string => value.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 const buildZone = (dungeon: DungeonDef): ZoneInstanceDef => {
@@ -67,7 +108,7 @@ const buildZone = (dungeon: DungeonDef): ZoneInstanceDef => {
     const raidId = `zone:${zoneId}:raid`;
     const base = Math.max(1, dungeon.level);
     const raidTitle = RAID_TITLES[zoneId] ?? `THE ${titleCase(zoneId)} WARHOST`;
-    const raidEncounters: ZoneEncounterDef[] = [
+    const raidEncounters: ZoneEncounterDef[] = zoneId === 'silverhaven' ? GLASSWAKE_ENCOUNTERS : [
         { id: `${raidId}:wing-1`, name: `${titleCase(zoneId)} Vanguard`, role: 'wingBoss', mechanics: RAID_MECHANICS[0], enemy: bossBaseForLevel(base + 5) },
         { id: `${raidId}:wing-2`, name: `${titleCase(zoneId)} Warden`, role: 'wingBoss', mechanics: RAID_MECHANICS[1], enemy: bossBaseForLevel(base + 7) },
         { id: `${raidId}:wing-3`, name: `${titleCase(zoneId)} Champion`, role: 'wingBoss', mechanics: RAID_MECHANICS[2], enemy: bossBaseForLevel(base + 9) },
@@ -87,7 +128,9 @@ const buildZone = (dungeon: DungeonDef): ZoneInstanceDef => {
         },
         raid: {
             id: raidId, name: raidTitle, kind: 'raid', zoneId, recommendedLevel: Math.min(720, base + 5),
-            minPlayers: 10, maxPlayers: 20, encounters: raidEncounters, sourceDungeon: dungeon,
+            minPlayers: 10, maxPlayers: 20, encounters: raidEncounters,
+            patrols: zoneId === 'silverhaven' ? GLASSWAKE_PATROLS : undefined,
+            sourceDungeon: dungeon,
         },
     };
 };

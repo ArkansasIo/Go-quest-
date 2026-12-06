@@ -67,8 +67,8 @@ export interface EncounterState {
     frenzyStacks: number;
 }
 
-export const createEncounter = (name: string, kind: BossKind): EncounterState => {
-    const mechanics = bossMechanics(name, kind);
+export const createEncounter = (name: string, kind: BossKind, overrides?: readonly MechanicId[]): EncounterState => {
+    const mechanics = overrides ? [ ...overrides ] : bossMechanics(name, kind);
     return {
         name, mechanics, turn: 0, phase: 1,
         enrageTurn: kind === 'final' ? 14 : kind === 'arch' || kind === 'raid' ? 12 : 10,
