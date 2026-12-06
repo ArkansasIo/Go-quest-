@@ -8,7 +8,7 @@ import { Shield } from './Shield';
 import { Weapon } from './Weapon';
 import { DUNGEONS, TOWNS } from './aelmoor/regions';
 import { WARP_DESTINATION_CATEGORIES } from './aelmoor/warpCatalog';
-import { TOWER_FLOORS } from './aelmoor/gates';
+import { mapForWarpDestination } from './aelmoor/warpCatalog';
 
 export type CheatOption =
     'Change Gold...' |
@@ -216,30 +216,10 @@ export class Cheats {
                 Cheats.warpTo(game, 'kol', 24, 20, 'Kolvane Oasis', Direction.NORTH);
                 break;
             default: {
-                const regionMatch = /^REGION: ([A-Z]+)$/i.exec(location);
-                if (regionMatch) {
-                    const regionId = regionMatch[1].toLowerCase();
-                    const town = TOWNS.find((entry) => entry.region === regionId);
-                    const dungeon = DUNGEONS.find((entry) => entry.region === regionId);
-                    const map = town?.map ?? (dungeon ? `${dungeon.prefix}1` : undefined);
-                    if (map) {
-                        game.loadMapAtEntry(map);
-                        game.setStatusMessage(`Warping to ${regionMatch[1]}...`);
-                    }
-                    break;
-                }
-                const towerMatch = /^Tower of Trials (\\d+)F$/i.exec(location);
-                if (towerMatch) {
-                    const floor = Number(towerMatch[1]);
-                    if (Number.isInteger(floor) && floor >= 1 && floor <= TOWER_FLOORS) {
-                        game.loadMapAtEntry(`tower${floor}`);
-                        game.setStatusMessage(`Warping to Tower of Trials floor ${floor}...`);
-                    }
-                    break;
-                }
                 const target = AELMOOR_WARPS.find(([ label ]) => label === location);
-                if (target) {
-                    game.loadMapAtEntry(target[1]);
+                const map = target?.[1] ?? mapForWarpDestination(location);
+                if (map) {
+                    game.loadMapAtEntry(map);
                     game.setStatusMessage(`Warping to ${location}...`);
                 }
             }
