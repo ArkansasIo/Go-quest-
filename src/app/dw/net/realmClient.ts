@@ -22,6 +22,10 @@ export interface RealmWorld {
     realmId: string;
     index: number;
     name: string;
+    regionId: string;
+    regionName: string;
+    dataCenterId: string;
+    dataCenterName: string;
     players: number;
     maxPlayers: number;
     status: 'online' | 'full';
@@ -29,9 +33,31 @@ export interface RealmWorld {
 
 export interface RealmWorldDirectory {
     realmId: string;
+    regionId: string | null;
     worlds: RealmWorld[];
     worldCount: number;
+    totalWorldsPerRealm: number;
     maxPlayersPerWorld: number;
+}
+
+export interface RealmRegion {
+    id: string;
+    code: string;
+    name: string;
+    dataCenters: { id: string; name: string; worldCount: number }[];
+    worldCount: number;
+    onlinePlayers: number;
+    maxPlayers: number;
+    status: 'online' | 'configured' | 'unconfigured';
+    endpoint: string | null;
+}
+
+export interface RealmRegionDirectory {
+    realmId: string;
+    activeRegionId: string;
+    regions: RealmRegion[];
+    totalWorlds: number;
+    dataCenterCount: number;
 }
 
 export interface RealmHealth {
@@ -179,6 +205,16 @@ export class RealmClient {
     /** Lists the available world instances and their current process-local population. */
     async worlds(realmId: string): Promise<RealmResult<RealmWorldDirectory>> {
         return this.request<RealmWorldDirectory>('GET', `/api/worlds?realm=${encodeURIComponent(realmId)}`);
+    }
+
+    /** Lists regional server locations and their realm-specific world placement. */
+    async regions(realmId: string): Promise<RealmResult<RealmRegionDirectory>> {
+        return this.request<RealmRegionDirectory>('GET', `/api/regions?realm=${encodeURIComponent(realmId)}`);
+    }
+
+    /** Lists only the worlds assigned to a selected physical region. */
+    async regionalWorlds(realmId: string, regionId: string): Promise<RealmResult<RealmWorldDirectory>> {
+        return this.request<RealmWorldDirectory>('GET', `/api/worlds?realm=${encodeURIComponent(realmId)}&region=${encodeURIComponent(regionId)}`);
     }
 
     async register(username: string, password: string): Promise<RealmResult<RealmAccount>> {
