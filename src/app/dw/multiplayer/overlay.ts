@@ -11,6 +11,8 @@ export interface PanelOptions {
     /** Show a text box: its label and what to do with the text. */
     input?: { label: string; multiline?: boolean; secret?: boolean; submit: string; onSubmit: (text: string) => void };
     onClose?: () => void;
+    /** Extra buttons (each closes the panel, then runs). */
+    actions?: { label: string; run: () => void }[];
 }
 
 let current: HTMLElement | undefined;
@@ -92,6 +94,12 @@ export const openPanel = (opts: PanelOptions): void => {
             });
         }
         box.appendChild(button(opts.input.submit, submit));
+    }
+    for (const action of opts.actions ?? []) {
+        box.appendChild(button(action.label, () => {
+            closePanel();
+            action.run();
+        }));
     }
     box.appendChild(button('CLOSE', () => {
         closePanel();

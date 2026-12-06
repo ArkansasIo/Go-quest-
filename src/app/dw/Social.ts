@@ -4,6 +4,10 @@
  * specializations and crafting orders, pet expeditions, mercenaries, account-wide progress,
  * pet battles and follower missions. See aelmoor/social.ts and Multiplayer.ts.
  */
+import {
+    ACTIVITIES, Invitation, QueueEntry, READY_SECONDS, ReadyCheck, getActivity, groupLeader, ineligibleReason, matchGroup, missing, openInvitations,
+    readyStatus, roleCounts, startReadyCheck, waitEstimate,
+} from './systems/groupFinder';
 import type { DwGame } from './DwGame';
 import type { BattleOptions } from './BattleState';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
@@ -71,7 +75,7 @@ export class Social {
     /** Live, per-session state for the player-to-player parts. */
     private trade?: Trade;
     private readonly warPeers = new Set<string>();
-    private readonly lfg = new Map<string, { name: string; role: string; activity: string }>();
+    private readonly lfg = new Map<string, QueueEntry>();
     private readonly peerListings = new Map<string, PeerListing>();
     private readonly pendingBuys = new Map<string, number>();
     private coopInvite?: { peer: string; name: string; enemy: string };
@@ -166,11 +170,17 @@ export class Social {
                 break;
             case 'lfg':
                 if (msg.op === 'list') {
-                    this.lfg.set(from.id, { name, role: msg.role ?? from.role, activity: msg.activity ?? 'ANYTHING' });
-                    this.mp.logLine(`[LFG] ${name} (${(msg.role ?? from.role).toUpperCase()}) looks for: ${msg.activity ?? 'anything'}.`);
+                    const act = getActivity(msg.activity ?? '');
+                    this.lfg.set(from.id, { id: from.id, name, role: msg.role ?? from.role, level: from.level, itemLevel: from.itemLevel,
+                        activity: act?.id ?? msg.activity ?? 'any', since: msg.since ?? Date.now() });
+                    this.mp.logLine(`[LFG] ${name} (${(msg.role ?? from.role).toUpperCase()}) looks for: ${act?.name ?? msg.activity ?? 'anything'}.`);
+                    this.tryMatch();
                 } else {
                     this.lfg.delete(from.id);
                 }
+                break;
+            case 'ready':
+                this.receiveReady(from, msg);
                 break;
             case 'auction':
                 this.receiveAuction(from, msg.op, msg.id, msg.item, msg.price);
@@ -622,26 +632,256 @@ export class Social {
         });
     }
 
+    // ------------------------------------------------------------------------------ group finder
+
+    /** Our own place in the queue. */
+    private queue?: { activity: string; since: number };
+    /** A ready check we lead or were asked to answer. */
+    private check?: ReadyCheck;
+    private checkTimer?: ReturnType<typeof setTimeout>;
+    /** Leaders of ready checks we passed: their party invite is accepted automatically. */
+    private readonly readyLeaders = new Set<string>();
+    /** Party invitations waiting for an answer. */
+    private inbox: Invitation[] = [];
+
+    private selfEntry(): QueueEntry | undefined {
+        const q = this.queue;
+        if (!q) {
+            return undefined;
+        }
+        const hero = this.game.hero;
+        return { id: this.mp.id, name: hero.name.toUpperCase().substring(0, 12), role: getJob(this.game.ext.save.job).role, level: hero.level,
+            itemLevel: this.game.workshop.heroItemLevel(), activity: q.activity, since: q.since };
+    }
+
+    /** Everyone queued, us included. */
+    queueEntries(): QueueEntry[] {
+        const self = this.selfEntry();
+        return [ ...self ? [ self ] : [], ...this.lfg.values() ];
+    }
+
+    joinQueue(activityId: string): string {
+        const a = getActivity(activityId);
+        if (!a) {
+            return 'No such activity.';
+        }
+        const why = ineligibleReason(a, this.game.hero.level, this.game.workshop.heroItemLevel());
+        if (why) {
+            return why;
+        }
+        if (!this.mp.connected) {
+            return 'Connect with MULTIPLAYER first: the group finder matches connected players.';
+        }
+        this.queue = { activity: a.id, since: Date.now() };
+        const role = getJob(this.game.ext.save.job).role;
+        this.mp.broadcast({ t: 'lfg', op: 'list', role, activity: a.id, since: this.queue.since });
+        this.tryMatch();
+        return `Queued as ${role.toUpperCase()} for ${a.name}.`;
+    }
+
+    leaveQueue() {
+        if (this.queue) {
+            this.mp.broadcast({ t: 'lfg', op: 'unlist' });
+        }
+        this.queue = undefined;
+    }
+
+    /** If a full group can be made and we lead it, start a ready check. */
+    private tryMatch() {
+        const q = this.queue;
+        const a = q ? getActivity(q.activity) : undefined;
+        if (!a || this.check) {
+            return;
+        }
+        const group = matchGroup(a, this.queueEntries(), this.mp.id);
+        if (!group || groupLeader(group).id !== this.mp.id) {
+            return;
+        }
+        const id = `${this.mp.id}:${Date.now()}`;
+        const members = group.map((e) => e.id);
+        this.check = startReadyCheck(id, a.id, this.mp.id, members, Date.now());
+        for (const m of members.filter((x) => x !== this.mp.id)) {
+            this.mp.sendTo(m, { t: 'ready', op: 'check', check: id, activity: a.id, members });
+        }
+        this.mp.logLine(`[LFG] A ${a.name} group is ready: waiting for everyone to say READY.`);
+        this.armCheckTimer();
+    }
+
+    private armCheckTimer() {
+        if (this.checkTimer) {
+            clearTimeout(this.checkTimer);
+        }
+        this.checkTimer = setTimeout(() => {
+            this.settleCheck();
+        }, READY_SECONDS * 1000 + 500);
+    }
+
+    /** The leader acts on a ready check's outcome. */
+    private settleCheck() {
+        const c = this.check;
+        if (c?.leader !== this.mp.id) {
+            return;
+        }
+        const status = readyStatus(c, Date.now());
+        if (status === 'waiting') {
+            return;
+        }
+        const others = c.members.filter((m) => m !== this.mp.id);
+        if (status === 'ready') {
+            for (const m of others) {
+                this.mp.sendTo(m, { t: 'ready', op: 'go', check: c.id });
+                this.mp.invitePeer(m);
+            }
+            this.mp.logLine('[LFG] Everyone is ready. Invites sent.');
+            this.leaveQueue();
+        } else {
+            for (const m of others) {
+                this.mp.sendTo(m, { t: 'ready', op: 'fail', check: c.id });
+            }
+            // anyone who declined or never answered drops out of our view of the queue
+            for (const m of others.filter((x) => c.answers[x] !== 'ready')) {
+                this.lfg.delete(m);
+            }
+            this.mp.logLine('[LFG] The ready check failed. Still queued.');
+        }
+        this.check = undefined;
+        if (this.checkTimer) {
+            clearTimeout(this.checkTimer);
+        }
+        this.tryMatch();
+    }
+
+    /** Our answer to a ready check. */
+    answerReady(yes: boolean) {
+        const c = this.check;
+        if (!c || c.leader === this.mp.id) {
+            return;
+        }
+        this.mp.sendTo(c.leader, { t: 'ready', op: yes ? 'yes' : 'no', check: c.id });
+        if (yes) {
+            this.readyLeaders.add(c.leader);
+        } else {
+            this.leaveQueue();
+            this.check = undefined;
+        }
+    }
+
+    private receiveReady(from: PeerProfile, msg: Extract<Message, { t: 'ready' }>) {
+        const c = this.check;
+        if (msg.op === 'check') {
+            const a = msg.activity ? getActivity(msg.activity) : undefined;
+            if (!a || this.queue?.activity !== a.id || !msg.members?.includes(this.mp.id)) {
+                this.mp.sendTo(from.id, { t: 'ready', op: 'no', check: msg.check });
+                return;
+            }
+            this.check = startReadyCheck(msg.check, a.id, from.id, msg.members, Date.now());
+            playSfx(this.game, 'talk');
+            openPanel({ title: `READY CHECK: ${a.name}`, lines: [ `A ${a.size}-player group has formed, led by ${from.name}.`, `Answer within ${READY_SECONDS} seconds.` ],
+                actions: [ { label: 'READY', run: () => {
+                    this.answerReady(true);
+                } }, { label: 'DECLINE', run: () => {
+                    this.answerReady(false);
+                } } ] });
+            return;
+        }
+        if (c?.id !== msg.check) {
+            return;
+        }
+        if (msg.op === 'yes' || msg.op === 'no') {
+            if (c.leader === this.mp.id && c.members.includes(from.id)) {
+                c.answers[from.id] = msg.op === 'yes' ? 'ready' : 'declined';
+                this.settleCheck();
+            }
+        } else if (from.id === c.leader) {
+            if (msg.op === 'go') {
+                this.queue = undefined;
+                this.mp.logLine('[LFG] Everyone is ready! Joining the group.');
+            } else {
+                this.readyLeaders.delete(from.id);
+                this.mp.logLine('[LFG] The ready check failed. Thou art still queued.');
+            }
+            this.check = undefined;
+        }
+    }
+
+    /** A party invitation arrived. Returns true if it was accepted automatically. */
+    onPartyInvite(from: PeerProfile): boolean {
+        if (this.readyLeaders.has(from.id)) {
+            this.readyLeaders.delete(from.id);
+            return this.mp.acceptInvite(from.id);
+        }
+        this.inbox = [ { from: from.id, name: from.name, at: Date.now() }, ...this.inbox.filter((i) => i.from !== from.id) ].slice(0, 20);
+        return false;
+    }
+
     lfgMenu(): MenuNodeFactory {
-        return () => ({
-            title: 'GROUP FINDER',
-            items: [
-                ...[ 'KEYSTONE', 'RAID', 'BATTLEGROUND', 'WORLD QUESTS', 'GAUNTLET' ].map((act) => item(`LIST ME: ${act}`, () => {
-                    const role = getJob(this.game.ext.save.job).role;
-                    this.mp.broadcast({ t: 'lfg', op: 'list', role, activity: act });
-                    return info(undefined, `Listed as ${role.toUpperCase()} for ${act}. Connected players see it.`);
-                })),
-                ...[ ...this.lfg.entries() ].map(([ id, l ]) => item(`INVITE ${l.name} ${l.role.toUpperCase()}`.substring(0, 28), () => {
-                    this.mp.sendTo(id, { t: 'party', op: 'invite' });
-                    return info(undefined, `Invite sent to ${l.name} (${l.activity}).`);
-                }, 'yellow')),
-                item('UNLIST ME', () => {
-                    this.mp.broadcast({ t: 'lfg', op: 'unlist' });
-                    return info(undefined, 'Unlisted.');
-                }),
-                item('QUICK GROUP (NPC HEROES)', () => info(undefined, this.game.groups.quickParty())),
-            ],
-        });
+        return () => {
+            const invites = openInvitations(this.inbox, Date.now());
+            const q = this.queue;
+            const a = q ? getActivity(q.activity) : undefined;
+            return {
+                title: 'GROUP FINDER',
+                items: [
+                    ...a ? [
+                        item(`QUEUE: ${a.name}`, () => this.queueInfo()),
+                        item('LEAVE QUEUE', () => {
+                            this.leaveQueue();
+                            return info(undefined, 'Thou hast left the queue.');
+                        }),
+                    ] : ACTIVITIES.map((act) => {
+                        const why = ineligibleReason(act, this.game.hero.level, this.game.workshop.heroItemLevel());
+                        return item(`JOIN: ${act.name} (${act.size})`, () => info(undefined, this.joinQueue(act.id)), why ? 'red' : undefined);
+                    }),
+                    item(`INVITES (${invites.length})`, () => this.inboxMenu(), invites.length ? 'yellow' : undefined),
+                    ...[ ...this.lfg.entries() ].filter(([ , l ]) => l.activity !== q?.activity).map(([ id, l ]) => item(`INVITE ${l.name} ${l.role.toUpperCase()}`.substring(0, 28), () => {
+                        this.mp.invitePeer(id);
+                        return info(undefined, `Invite sent to ${l.name} (${getActivity(l.activity)?.name ?? l.activity}).`);
+                    })),
+                    item('QUICK GROUP (NPC HEROES)', () => info(undefined, this.game.groups.quickParty())),
+                ],
+            };
+        };
+    }
+
+    private queueInfo(): MenuInfo {
+        const q = this.queue;
+        const a = q ? getActivity(q.activity) : undefined;
+        if (!q || !a) {
+            return info(undefined, 'Not queued.');
+        }
+        const counts = roleCounts(this.queueEntries(), a.id);
+        const need = missing(a, counts);
+        const needLine = Object.entries(need).map(([ r, n ]) => `${n} ${r.toUpperCase()}`).join(', ');
+        const waited = Math.floor((Date.now() - q.since) / 60000);
+        return info(a.name,
+            a.roles ? `In queue: ${counts.tank}/${a.roles.tank} TANK, ${counts.healer}/${a.roles.healer} HEALER, ${counts.dps}/${a.roles.dps} DPS` :
+                `In queue: ${counts.tank + counts.healer + counts.dps}/${a.size} players`,
+            needLine ? `Still needed: ${needLine}` : 'A group can form now.',
+            `Waited ${waited} min. Estimated: ${needLine ? `about ${waitEstimate(need)} min more` : 'any moment'}.`,
+            this.check ? 'A ready check is running.' : 'The first to queue leads the group and starts the ready check.');
+    }
+
+    private inboxMenu(): MenuNodeFactory {
+        return () => {
+            const invites = openInvitations(this.inbox, Date.now());
+            return {
+                title: 'INVITES',
+                items: invites.length ? invites.map((inv) => item(`${inv.name} (${Math.floor((Date.now() - inv.at) / 1000)}s ago)`.substring(0, 28), () => () => ({
+                    title: `${inv.name}'S PARTY`,
+                    items: [
+                        item('ACCEPT', () => {
+                            this.inbox = this.inbox.filter((i) => i !== inv);
+                            return info(undefined, this.mp.acceptInvite(inv.from) ? `Thou joinest ${inv.name}'s party.` : 'That invitation is gone.');
+                        }, 'blue'),
+                        item('DECLINE', () => {
+                            this.inbox = this.inbox.filter((i) => i !== inv);
+                            this.mp.declineInvite(inv.from);
+                            return info(undefined, 'Declined.');
+                        }),
+                    ],
+                }))) : [ item('No invitations.', () => undefined) ],
+            };
+        };
     }
 
     warMenu(): MenuNodeFactory {

@@ -36,6 +36,8 @@ interface Peer {
     emote?: { text: string; until: number };
     partied: boolean;
     invitedUs: boolean;
+    /** We invited them to our party (only then does their accept add them). */
+    invitedThem?: boolean;
     duelFrom: boolean;
     /** We challenged them to a duel, or attacked them in war mode, and await their answer. */
     duelSent?: boolean;
@@ -95,6 +97,34 @@ export class Multiplayer {
     peerInfo(id: string): { map?: string; partied: boolean } | undefined {
         const p = this.peers.get(id);
         return p ? { map: p.map, partied: p.partied } : undefined;
+    }
+
+    /** Invites a peer to our party. */
+    invitePeer(id: string) {
+        const p = this.peers.get(id);
+        if (p) {
+            p.invitedThem = true;
+            this.send({ t: 'party', op: 'invite' }, p);
+        }
+    }
+
+    /** Accepts a peer's party invitation. Returns whether there was one. */
+    acceptInvite(id: string): boolean {
+        const p = this.peers.get(id);
+        if (!p?.invitedUs) {
+            return false;
+        }
+        p.invitedUs = false;
+        this.send({ t: 'party', op: 'accept' }, p);
+        this.joinParty(p);
+        return true;
+    }
+
+    declineInvite(id: string) {
+        const p = this.peers.get(id);
+        if (p) {
+            p.invitedUs = false;
+        }
     }
 
     /** Asks a peer for their worn gear; the answer opens an inspect window. */
@@ -236,10 +266,17 @@ export class Multiplayer {
             case 'party':
                 if (msg.op === 'invite') {
                     peer.invitedUs = true;
+                    if (typeof this.game.social === 'object' && this.game.social.onPartyInvite(peer.profile)) {
+                        break; // a ready group's leader: accepted automatically
+                    }
                     this.game.setStatusMessage(`${name} invites thee to party!`.substring(0, 33));
-                    this.log(`${name} invites thee to a party (MULTIPLAYER > PLAYERS).`);
+                    this.log(`${name} invites thee to a party (SOCIAL > GROUP FINDER > INVITES).`);
                 } else if (msg.op === 'accept') {
-                    this.joinParty(peer);
+                    // only someone we invited: a stray accept cannot push a player into our party
+                    if (peer.invitedThem) {
+                        peer.invitedThem = false;
+                        this.joinParty(peer);
+                    }
                 } else {
                     peer.partied = false;
                     this.removeFromParty(peer.profile.id);
@@ -591,6 +628,7 @@ export class Multiplayer {
                     this.send({ t: 'party', op: 'leave' }, p);
                     return info(undefined, 'Thou leavest the party.');
                 }) : item('INVITE TO PARTY', () => {
+                    p.invitedThem = true;
                     this.send({ t: 'party', op: 'invite' }, p);
                     return info(undefined, `Invite sent to ${p.profile.name}.`);
                 }),

@@ -47,7 +47,8 @@ export type Message =
     | { t: 'trade'; op: 'open' | 'offer' | 'lock' | 'cancel' | 'done'; gold?: number; items?: WireItem[] }
     | { t: 'coop'; op: 'start' | 'join' | 'dmg' | 'end'; enemy?: string; amount?: number; won?: boolean }
     | { t: 'war'; on: boolean }
-    | { t: 'lfg'; op: 'list' | 'unlist'; role?: 'tank' | 'healer' | 'dps'; activity?: string }
+    | { t: 'lfg'; op: 'list' | 'unlist'; role?: 'tank' | 'healer' | 'dps'; activity?: string; since?: number }
+    | { t: 'ready'; op: 'check' | 'yes' | 'no' | 'fail' | 'go'; check: string; activity?: string; members?: string[] }
     | { t: 'auction'; op: 'list' | 'unlist' | 'buy' | 'sold'; id: string; item?: WireItem; price?: number }
     | { t: 'emote'; emote: Emote }
     | { t: 'party'; op: 'invite' | 'accept' | 'leave' }
@@ -171,7 +172,18 @@ export const parseMessage = (raw: unknown): Message | undefined => {
             const op = oneOf(x.op, [ 'list', 'unlist' ] as const);
             const role = oneOf(x.role, ROLES);
             const activity = cleanText(x.activity, 30);
-            return op ? { t: 'lfg', op, ...role ? { role } : {}, ...activity ? { activity } : {} } : undefined;
+            const since = num(x.since, 0, 9e15);
+            return op ? { t: 'lfg', op, ...role ? { role } : {}, ...activity ? { activity } : {}, ...since !== undefined ? { since } : {} } : undefined;
+        }
+        case 'ready': {
+            const op = oneOf(x.op, [ 'check', 'yes', 'no', 'fail', 'go' ] as const);
+            const check = cleanText(x.check, 40);
+            if (!op || !check) {
+                return undefined;
+            }
+            const activity = cleanText(x.activity, 30);
+            const members = Array.isArray(x.members) ? x.members.slice(0, 12).map((m) => cleanText(m, 24)).filter((m): m is string => !!m) : undefined;
+            return { t: 'ready', op, check, ...activity ? { activity } : {}, ...members ? { members } : {} };
         }
         case 'auction': {
             const op = oneOf(x.op, [ 'list', 'unlist', 'buy', 'sold' ] as const);
