@@ -19,7 +19,7 @@ function resolveWorld(realms, settings, realmId, requestedWorldId) {
   const worldCount = boundedInteger(settings.worldCount, DEFAULT_WORLD_COUNT, 1, MAX_WORLDS_PER_REALM);
   const playerCapacity = boundedInteger(settings.worldPlayerCapacity, DEFAULT_WORLD_CAPACITY, 1, MAX_PLAYERS_PER_WORLD);
   const index = requestedWorldId
-    ? Number(String(requestedWorldId).match(/-world-(\\d{2,3})$/)?.[1])
+    ? Number(String(requestedWorldId).match(/-world-(\d{2,3})$/)?.[1])
     : 1;
   if (!Number.isInteger(index) || index < 1 || index > worldCount || requestedWorldId && requestedWorldId !== worldIdFor(realmId, index)) {
     return null;
