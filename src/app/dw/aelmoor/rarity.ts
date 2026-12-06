@@ -30,7 +30,7 @@ export const RARITY_STAT = [ 0.9, 1, 1.08, 1.16, 1.25, 1.35, 1.5, 1.65, 1.8 ];
 export const RARITY_PRICE = [ 0.5, 1, 1.5, 2.5, 4, 7, 12, 20, 35 ];
 
 /** Drop weights for grades 1-9 before any bonus. */
-const BASE_WEIGHTS = [ 12, 45, 25, 11, 5, 1.6, 0.3, 0.08, 0.02 ];
+export const RARITY_BASE_WEIGHTS = [ 12, 45, 25, 11, 5, 1.6, 0.3, 0.08, 0.02 ];
 
 export const clampRarity = (r: number): number => Math.max(1, Math.min(MAX_RARITY, Math.round(r)));
 
@@ -50,7 +50,7 @@ export const defaultRarity = (piece: GearPieceData | undefined): number => Math.
  * for raids, rift tiers and magic find.
  */
 export const rollRarity = (rng: Rng, bonus = 0, floor = 1): number => {
-    const weights = BASE_WEIGHTS.map((w, i) => w * Math.pow(1 + Math.max(0, bonus) * 0.6, i - 1));
+    const weights = RARITY_BASE_WEIGHTS.map((w, i) => w * Math.pow(1 + Math.max(0, bonus) * 0.6, i - 1));
     const total = weights.reduce((a, b) => a + b, 0);
     let roll = rng() * total;
     let grade = 1;
