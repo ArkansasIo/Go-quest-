@@ -87,7 +87,7 @@ export class ExtMenus {
     /** Guild, housing, mail, factions, world events and the journal. */
     readonly communityMenus: CommunityMenus;
 
-    constructor(private readonly game: DwGame) {
+    constructor(private readonly game: DwGame, private readonly openCharacterSheet?: () => void) {
         this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
         this.questMenus = new QuestMenus(game);
         this.tradeMenus = new TradeMenus(game);
@@ -420,7 +420,13 @@ export class ExtMenus {
         return () => ({
             title: 'CHARACTER',
             items: [
-                item('PROFILE', () => this.heroInfo()),
+                item('PROFILE', () => {
+                    if (this.openCharacterSheet) {
+                        this.openCharacterSheet();
+                        return 'close';
+                    }
+                    return this.heroInfo();
+                }),
                 item(`LEVEL ${this.game.hero.level}/${MAX_LEVEL}`, () => this.levelMenu()),
                 item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
                 item('WEAPON MASTERY', () => this.tradeMenus.masteryRoot()),
