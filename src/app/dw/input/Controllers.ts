@@ -255,7 +255,7 @@ export class Controllers {
 
     /** A short rumble on pads that support it (DualSense in Chrome and Edge). */
     rumble(ms = 120, strength = 0.6): void {
-        if (!this.settings.gamepad || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+        if (!this.settings.gamepad || !this.settings.rumble || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
             return;
         }
         const pad = [ ...navigator.getGamepads() ].find((p) => !!p) as Gamepad & { vibrationActuator?: { playEffect?: (t: string, p: object) => Promise<unknown> } } | undefined;
