@@ -204,7 +204,7 @@ export class ExtMenu {
         const left = Math.max(4, this.game.getTileSize() / 2);
         const y = this.game.getHeight() - Math.max(5, this.game.scale * 5);
         ctx.save();
-        ctx.font = 'bold ' + Math.max(7, this.game.scale * 5) + 'px monospace';
+        ctx.font = `bold ${Math.max(7, this.game.scale * 5)}px monospace`;
         ctx.textBaseline = 'bottom';
         ctx.lineWidth = 2;
         ctx.strokeStyle = '#080706';
