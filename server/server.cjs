@@ -287,7 +287,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/worlds' && req.method === 'GET') {
       const realmId = String(url.searchParams.get('realm') || '');
-      if (!REALMS.some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+      if (!realmDirectory().some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
       const realmList = realmDirectory();
       const regionId = url.searchParams.get('region');
       if (regionId && !REGION_IDS.has(regionId)) return json(res, 400, { error: 'Choose a valid region.' });
