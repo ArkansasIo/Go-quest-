@@ -1,5 +1,7 @@
 # Artifacts and Relics
 
+> **In this repository** (TypeScript): `src/app/dw/aelmoor/gearSystem.ts` (relic and artifact slots), `systems/gear.ts`, `EquipmentState.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 ## Scope
 
 The equipment system has two additional dedicated slots: **Artifact** and **Relic**. A character may equip one item in each slot at a time. They are implemented as `wondrous` gear so they use the established item pipeline rather than a parallel item format.

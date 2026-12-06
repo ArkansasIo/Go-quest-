@@ -1,6 +1,7 @@
 import { Utils } from 'gtp';
 import { DwGame } from './DwGame';
 import { Conversation } from './Conversation';
+import { xpToNextLevel } from './systems/progression';
 
 /**
  * Some conversations provide the user with a list of choices. These choices are
@@ -175,7 +176,7 @@ export class ConversationSegment implements ConversationSegmentArgs {
                         lbrace = text.indexOf('\\w{', lbrace + this.game.hero.name.length);
                         break;
                     case 'hero.expRemaining':
-                        expRemaining = this.game.hero.exp.toString(); // TODO: Correct value
+                        expRemaining = xpToNextLevel(this.game.hero.level, this.game.hero.exp).toString();
                         text = text.substring(0, lbrace) + expRemaining + text.substring(rbrace + 1);
                         lbrace = text.indexOf('\\w{', lbrace + expRemaining.length);
                         break;

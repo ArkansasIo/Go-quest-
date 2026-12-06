@@ -10,6 +10,7 @@
 import { Rng, chance, pick, rollInt } from './rng';
 import { Sockets, emptySockets, socketsMods } from './sockets';
 import { StatMods, SubstatKey, addMods } from './stats';
+import { rollSlotAffixes, slotImplicitMods, tierForItemLevel } from './slotStats';
 
 /** Rarity grades 1-9. */
 export const QUALITIES = [ 'Poor', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Exalted', 'Divine' ] as const;
@@ -166,8 +167,12 @@ export const rollQuality = (rng: Rng, magicFind = 0, worldTier = 1): Quality => 
     return 'Common';
 };
 
-export const rollGearAffixes = (rng: Rng, quality: Quality, itemLevel: number): StatMods => {
+/** Rolls a quality's affixes: from the slot's own pool when the slot is known, else the general pool. */
+export const rollGearAffixes = (rng: Rng, quality: Quality, itemLevel: number, slot?: EquipSlot): StatMods => {
     const count = AFFIX_COUNT[quality];
+    if (slot) {
+        return rollSlotAffixes(rng, slot, count, itemLevel);
+    }
     const pool = AFFIX_POOL.slice();
     const mods: StatMods = {};
     for (let i = 0; i < count && pool.length; i++) {
@@ -179,13 +184,13 @@ export const rollGearAffixes = (rng: Rng, quality: Quality, itemLevel: number): 
     return mods;
 };
 
-export const createEnhancement = (rng: Rng, itemLevel: number, quality?: Quality, magicFind = 0, worldTier = 1): GearEnhancement => {
+export const createEnhancement = (rng: Rng, itemLevel: number, quality?: Quality, magicFind = 0, worldTier = 1, slot?: EquipSlot): GearEnhancement => {
     const q = quality ?? rollQuality(rng, magicFind, worldTier);
     const maxDurability = 40 + QUALITIES.indexOf(q) * 10;
     return {
         quality: q,
         itemLevel,
-        affixes: rollGearAffixes(rng, q, itemLevel),
+        affixes: rollGearAffixes(rng, q, itemLevel, slot),
         gems: emptySockets('gem', itemLevel),
         runes: emptySockets('rune', itemLevel),
         durability: maxDurability,
@@ -199,7 +204,7 @@ export const createGearInstance = (rng: Rng, slot: EquipSlot, itemLevel: number,
     quality?: Quality; magicFind?: number; catalogIndex?: number; setId?: string; name?: string;
     worldTier?: number; baseMods?: StatMods;
 } = {}): GearInstance => {
-    const enh = createEnhancement(rng, itemLevel, opts.quality, opts.magicFind, opts.worldTier);
+    const enh = createEnhancement(rng, itemLevel, opts.quality, opts.magicFind, opts.worldTier, slot);
     if (opts.baseMods) {
         enh.affixes = addMods(opts.baseMods, enh.affixes);
     }
@@ -252,7 +257,9 @@ export const gearMods = (gear: GearEnhancement & { slot?: EquipSlot; catalogInde
     if ((gear.slot === 'artifact' || gear.slot === 'relic') && gear.catalogIndex !== undefined) {
         base = wondrousBaseMods(wondrousEffect(gear.catalogIndex), gear.itemLevel);
     }
-    return addMods(base, gear.affixes, socketsMods(gear.gems), socketsMods(gear.runes));
+    // artifacts and relics carry their slot's implicit line (the hand-made gear gets it from its tier)
+    const implicit = gear.slot === 'artifact' || gear.slot === 'relic' ? slotImplicitMods(gear.slot, tierForItemLevel(gear.itemLevel)) : undefined;
+    return addMods(base, implicit, gear.affixes, socketsMods(gear.gems), socketsMods(gear.runes));
 };
 
 export interface SetBonusInfo {

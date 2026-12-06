@@ -34,10 +34,61 @@ export const TRANSMOG_WEAPONS = [ 'Straight Sword', 'Greatsword', 'Katana', 'Dag
 
 export const LOOK_CHANGE_PRICE = 50;
 
+export type ArmorCosmeticSlot = 'helm' | 'armor' | 'gauntlets' | 'greaves' | 'cloak' | 'belt';
+
+export interface WardrobeOutfit {
+    name: string;
+    heroLook: number;
+    slotDyes: Partial<Record<ArmorCosmeticSlot, string>>;
+    weaponDye?: string;
+    weaponLook?: string;
+    hideShield: boolean;
+}
+
+export const OUTFIT_PRESET_COUNT = 3;
+
+export const createOutfitSlots = (): (WardrobeOutfit | undefined)[] => Array.from({ length: OUTFIT_PRESET_COUNT }, () => undefined);
+
+/** Capture only cosmetic appearance. Equipment and combat values are never stored. */
+export const saveOutfit = (wardrobe: WardrobeState, heroLook: number, name: string, slot: number): boolean => {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= OUTFIT_PRESET_COUNT || !Number.isInteger(heroLook) || heroLook < 0) {
+        return false;
+    }
+    wardrobe.outfits ??= createOutfitSlots();
+    wardrobe.outfits[slot] = {
+        name: name.trim().slice(0, 18) || `OUTFIT ${slot + 1}`,
+        heroLook,
+        slotDyes: { ...wardrobe.slotDyes },
+        weaponDye: wardrobe.weaponDye,
+        weaponLook: wardrobe.weaponLook,
+        hideShield: wardrobe.hideShield ?? false,
+    };
+    return true;
+};
+
+/** Apply a cosmetic preset without touching equipped items, stats, gold or inventory. */
+export const applyOutfit = (wardrobe: WardrobeState, slot: number): number | undefined => {
+    const outfit = wardrobe.outfits?.[slot];
+    if (!outfit || !Number.isInteger(slot) || slot < 0 || slot >= OUTFIT_PRESET_COUNT) {
+        return undefined;
+    }
+    wardrobe.slotDyes = { ...outfit.slotDyes };
+    wardrobe.armorDye = outfit.slotDyes.armor;
+    wardrobe.weaponDye = outfit.weaponDye;
+    wardrobe.weaponLook = outfit.weaponLook;
+    wardrobe.hideShield = outfit.hideShield;
+    return outfit.heroLook;
+};
+
 export interface WardrobeState {
+    /** Three saved cosmetic outfit presets. */
+    outfits?: (WardrobeOutfit | undefined)[];
     /** Dyes bought (can be applied freely afterwards). */
     dyes: string[];
+    /** Legacy all-armour dye, used when a slot has no individual dye. */
     armorDye?: string;
+    /** Per-slot armour dyes; cosmetic only and independent of equipped stats. */
+    slotDyes?: Partial<Record<ArmorCosmeticSlot, string>>;
     weaponDye?: string;
     /** Weapon class shown instead of the real one. */
     weaponLook?: string;

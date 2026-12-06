@@ -46,7 +46,7 @@ const BASE_ACT_FACTIONS: FactionId[] = [ 'lantern', 'fenfolk', 'fey', 'stonekin'
     'barrow', 'haven', 'dusk' ];
 
 export const factionForBaseAct = (actNumber: number): FactionId | undefined =>
-    Number.isInteger(actNumber) && actNumber >= 1 ? BASE_ACT_FACTIONS[actNumber - 1] as FactionId | undefined : undefined;
+    Number.isInteger(actNumber) && actNumber >= 1 ? BASE_ACT_FACTIONS[actNumber - 1] : undefined;
 
 export const factionById = (id: string): FactionDef | undefined => FACTIONS.find((faction) => faction.id === id);
 

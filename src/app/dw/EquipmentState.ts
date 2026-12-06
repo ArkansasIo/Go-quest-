@@ -206,7 +206,9 @@ export class EquipmentState extends BaseState {
         const hero = game.hero;
         game.drawString(`${hero.name.toUpperCase()}  LV ${hero.level}  EQUIPMENT`, 10 * sc, 10 * sc);
 
-        const lh = game.stringHeight() + 4 * sc;
+        // 12 slots plus 5 stat lines must fit the screen: tighten the spacing when needed
+        const lh = Math.min(game.stringHeight() + 4 * sc, Math.floor((H - 34 * sc) / (SCREEN_SLOTS.length + 5)));
+        const cols = Math.max(10, Math.floor((W - 24 * sc) / game.stringWidth('M')));
         SCREEN_SLOTS.forEach((slot, i) => {
             const y = 24 * sc + i * lh;
             if (i === this.selection) {
@@ -220,21 +222,21 @@ export class EquipmentState extends BaseState {
         });
 
         // stats panel
-        let y = 24 * sc + SCREEN_SLOTS.length * lh + 4 * sc;
+        let y = 24 * sc + SCREEN_SLOTS.length * lh + 3 * sc;
         ctx.fillStyle = 'rgba(216, 176, 72, 0.5)';
         ctx.fillRect(10 * sc, y - 4 * sc, W - 20 * sc, sc);
         const mods = game.getExtMods();
-        game.drawString(`ATK ${hero.getStrength()}  DEF ${hero.getDefense()}  HP ${hero.maxHp}  MP ${hero.maxMp}`.substring(0, 32), 12 * sc, y);
+        game.drawString(`ATK ${hero.getStrength()}  DEF ${hero.getDefense()}  HP ${hero.maxHp}  MP ${hero.maxMp}`.substring(0, cols), 12 * sc, y);
         y += lh;
-        game.drawString(`ITEM LV ${game.workshop.heroItemLevel()}  POWER ${game.workshop.power().total}`.substring(0, 32), 12 * sc, y, 'blue');
+        game.drawString(`ITEM LV ${game.workshop.heroItemLevel()}  POWER ${game.workshop.power().total}`.substring(0, cols), 12 * sc, y, 'blue');
         y += lh;
         const sets = setBonuses(game.getEquipment(), game.equippedGear());
         const setLine = sets.map((b) => `${b.name.toUpperCase()} ${b.count}PC`).join(' ');
-        game.drawString((setLine ? `SET: ${setLine}` : describeMods(mods) || 'NO SET BONUS').substring(0, 32), 12 * sc, y, setLine ? 'statIncrease' : undefined);
+        game.drawString((setLine ? `SET: ${setLine}` : describeMods(mods) || 'NO SET BONUS').substring(0, cols), 12 * sc, y, setLine ? 'statIncrease' : undefined);
         y += lh;
-        game.drawString(this.slotDetail(SCREEN_SLOTS[this.selection]).substring(0, 32), 12 * sc, y);
+        game.drawString(this.slotDetail(SCREEN_SLOTS[this.selection]).substring(0, cols), 12 * sc, y);
         y += lh;
-        game.drawString((this.message || 'Z: CHANGE  X: BACK  I: INFO').substring(0, 32), 12 * sc, y);
+        game.drawString((this.message || 'Z: CHANGE  X: BACK  I: INFO').substring(0, cols), 12 * sc, y);
         if (this.showInfo) {
             this.renderInfo(ctx);
         }

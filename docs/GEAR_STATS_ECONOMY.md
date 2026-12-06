@@ -1,5 +1,7 @@
 # Gear stats, vendors and market economy
 
+> **In this repository** (TypeScript): `src/app/dw/aelmoor/vendors.ts`, `aelmoor/gearSystem.ts`, `Social.ts` (auction house). The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 Six primary attributes: Strength, Dexterity, Constitution, Intelligence, Wisdom and Vitality. Gear contributes primary attributes and combat/resource sub-stats.
 
 Derived values include health, mana, attack power, spell power, armor, critical chance/damage, hit, dodge, block, parry, haste, movement speed, regeneration, life steal and elemental resistances. Percentage stats are capped.

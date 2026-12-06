@@ -1,5 +1,7 @@
 # Audio
 
+> **Note (2026-12-04):** This page describes *Lost Kingdom of Shadowbane Chronicles*, a separate plain-JavaScript project. Paths it mentions, such as `backend/`, `client/`, `server/server.cjs`, `tools/build.py` and `npm run build:itch`, do not exist in this repository. This repo is a TypeScript game built with Vite: see the root `README.md` and `package.json` (`npm run dev`, `npm run build`, `npm test`). Treat this page as design reference, not as a description of the code here.
+
 Lost Kingdom of Shadowbane Chronicles has two complete sound engines. Switch between them in **SETTINGS > AUDIO** (`CHIP 4CH` / `64-BIT`), or press START inside the **SOUND TEST**. Both play the same 104 tracks (24 core + 80 in the music library below) and the same SFX names, so game code never needs to know which engine is active.
 
 | | Chip 4CH (`engine.js`) | 64-bit (`audio64.js`) |

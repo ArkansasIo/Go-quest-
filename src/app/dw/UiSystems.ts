@@ -4,25 +4,31 @@
  * dialogue choices, cutscenes, the appearance editor, photo mode, the lore codex and menu
  * languages. See aelmoor/interfaceKit.ts.
  */
+import {
+    COLOR_MODES, ColorMode, DISPLAY_SIZES, DisplaySize, canvasFilterCss, displayWidthCss, ensureColorFilters, isColorMode, isDisplaySize,
+} from './aelmoor/accessibility';
 import type { DwGame } from './DwGame';
+import { CLOUD_SLOTS, CloudSlot, RealmClient } from './net/realmClient';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { playSfx } from './AudioDirector';
 import { StatMods, SUBSTATS } from './systems/stats';
 import { biomeForTile, getLandmarks, getRegion, getWorldData, landmarkForMap } from './systems/world';
 import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
-import { currentMainQuests, getQuest, QuestDef } from './aelmoor/quests';
+import { currentMainQuests, getQuest, QuestDef , actDone, campaign } from './aelmoor/quests';
 import { sellPrice } from './aelmoor/vendors';
 import { rarityName } from './aelmoor/rarity';
 import { AdventureLog, getSaveSlots, loadAdventureLog, saveAdventureLog } from './AdventureLog';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { keyCodeFromCode } from './aelmoor/keybinds';
 import { controllers } from './input/Controllers';
-import { PAD_LAYOUT, RIGHT_STICK, buttonName } from './input/controllerMaps';
+import { PAD_ACTIONS, PAD_LAYOUT, REMAPPABLE_BUTTONS, RIGHT_STICK, buttonName, padAction, swapConfirmCancel } from './input/controllerMaps';
 import {
     AURAS, BIOME_COLORS, BLOCKED_COLOR, CORE_CONTROLS, CORE_KEYCODE, CUTSCENES, CoreControl, Cutscene, DIALOGUES, HERO_LOOKS, LANGUAGES, LOOT_FILTERS,
     LORE, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
     keyName, loreUnlocked, modsDiff, remapTable, setUiLanguage,
 } from './aelmoor/interfaceKit';
+import { CAMPAIGN_CUTSCENES } from './aelmoor/campaignCutscenes';
+import { CutsceneContext, EXPANSION_CUTSCENES, cutsceneDue } from './aelmoor/expansionCutscenes';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -40,28 +46,75 @@ export interface UiState {
     aura: string;
     kills: string[];
     tracked: string[];
+    /** Minimap zoom: index into MINIMAP_SPANS. */
+    minimapZoom?: number;
+    /** A spot the player marked on the minimap; the tracker points to it. */
+    waypoint?: { row: number; col: number };
+    /** Which parts of the modern HUD are shown, and whether its icons have tooltips. */
+    hudLayout?: Partial<Record<HudSection, boolean>>;
 }
+
+/** Overworld tiles shown across the minimap at each zoom level. */
+export const MINIMAP_SPANS = [ 24, 40, 72 ];
+
+/** Panel and HUD text sizes. */
+export const OVERLAY_SCALES = [ 1, 1.25, 1.5 ];
+
+export type HudSection = 'effects' | 'abilities' | 'party' | 'quest' | 'tooltips';
+export const HUD_SECTIONS: HudSection[] = [ 'effects', 'abilities', 'party', 'quest', 'tooltips' ];
+
+/** Turns a click on the minimap into a map tile, or a zoom button. */
+export const minimapHit = (rect: { x: number; y: number; size: number; span: number; row: number; col: number; button: number },
+    x: number, y: number): { zoom: -1 | 1 } | { row: number; col: number } | undefined => {
+    const by = rect.y + rect.size + 2;
+    if (y >= by && y <= by + rect.button) {
+        if (x >= rect.x && x <= rect.x + rect.button) {
+            return { zoom: 1 };
+        }
+        if (x >= rect.x + rect.size - rect.button && x <= rect.x + rect.size) {
+            return { zoom: -1 };
+        }
+        return undefined;
+    }
+    if (x < rect.x || x > rect.x + rect.size || y < rect.y || y > rect.y + rect.size) {
+        return undefined;
+    }
+    const scale = rect.span / rect.size;
+    return { row: Math.round(rect.row + (y - rect.y - rect.size / 2) * scale), col: Math.round(rect.col + (x - rect.x - rect.size / 2) * scale) };
+};
 
 export const createUiState = (): UiState => ({
     tracker: true, minimap: true, lootFilter: 0, alignment: 0, dialogues: [], cutscenes: [], tutorial: [], aura: 'none', kills: [], tracked: [],
 });
 
 interface DeviceSettings {
+    hud?: boolean;
     language: string;
     remap: Partial<Record<CoreControl, number>>;
     gamepad: boolean;
+    colorMode: ColorMode;
+    displaySize: DisplaySize;
+    /** No screen shake, flashing or sliding bars. */
+    reduceMotion?: boolean;
+    /** Size of the text in panels, the modern HUD and the chat box (1, 1.25 or 1.5). */
+    overlayScale?: number;
 }
 
 export class UiSystems {
 
-    private device: DeviceSettings = { language: 'en', remap: {}, gamepad: true };
+    private device: DeviceSettings = { language: 'en', remap: {}, gamepad: true, colorMode: 'off', displaySize: 'normal' };
     private remap = new Map<number, number>();
     private photo = false;
     private photoFilter = 0;
     private minimapCache?: { map: string; canvas: HTMLCanvasElement };
+    /** Where the minimap was last drawn, in canvas pixels, for clicks. */
+    private minimapRect?: { x: number; y: number; size: number; span: number; row: number; col: number; button: number };
     private tipCooldown = 0;
     private roamMillis = 0;
     private listening?: CoreControl;
+    /** Online accounts and cloud saves on a realm server (server/server.cjs). */
+    readonly realm = new RealmClient();
+    private cloudSlots?: (CloudSlot | null)[];
 
     constructor(private readonly game: DwGame) {
         this.loadDevice();
@@ -72,7 +125,49 @@ export class UiSystems {
             window.addEventListener('keyup', (e) => {
                 this.onKey(e, false);
             }, true);
+            window.addEventListener('pointerdown', (e) => {
+                this.onPointer(e);
+            });
         }
+    }
+
+    /** Clicks on the minimap: set or clear a waypoint, or zoom. */
+    private onPointer(e: PointerEvent) {
+        const canvas = (this.game as Partial<DwGame>).canvas;
+        const rect = this.minimapRect;
+        if (!canvas || !rect || e.target !== canvas || !this.hasStory() || !this.state.minimap) {
+            return;
+        }
+        const box = canvas.getBoundingClientRect();
+        if (!box.width || !box.height) {
+            return;
+        }
+        const hit = minimapHit(rect, (e.clientX - box.left) * canvas.width / box.width, (e.clientY - box.top) * canvas.height / box.height);
+        if (hit) {
+            this.applyMinimapHit(hit);
+        }
+    }
+
+    /** Zooms the minimap, or sets (clicking it again clears) a waypoint. */
+    applyMinimapHit(hit: { zoom: -1 | 1 } | { row: number; col: number }) {
+        const s = this.state;
+        if ('zoom' in hit) {
+            s.minimapZoom = Math.max(0, Math.min(MINIMAP_SPANS.length - 1, (s.minimapZoom ?? 1) - hit.zoom));
+            return;
+        }
+        const w = s.waypoint;
+        if (w && Math.abs(w.row - hit.row) <= 2 && Math.abs(w.col - hit.col) <= 2) {
+            s.waypoint = undefined;
+            this.game.setStatusMessage('Waypoint cleared.');
+            return;
+        }
+        s.waypoint = { row: hit.row, col: hit.col };
+        this.game.setStatusMessage('Waypoint set.');
+    }
+
+    /** Whether a HUD part is shown (all are by default). */
+    hudShows(section: HudSection): boolean {
+        return !this.hasStory() || this.state.hudLayout?.[section] !== false;
     }
 
     private hasStory(): boolean {
@@ -104,8 +199,20 @@ export class UiSystems {
         } catch {
             // defaults
         }
+        if (!isColorMode(this.device.colorMode)) {
+            this.device.colorMode = 'off';
+        }
+        if (!isDisplaySize(this.device.displaySize)) {
+            this.device.displaySize = 'normal';
+        }
         setUiLanguage(this.device.language);
         this.remap = remapTable(this.device.remap);
+        this.applyDisplay();
+        if (this.device.hud) {
+            setTimeout(() => {
+                this.game.hud.setEnabled(true);
+            }, 0);
+        }
     }
 
     private saveDevice() {
@@ -129,7 +236,8 @@ export class UiSystems {
 
     /** Captures keys before the game: binding a control, and translating remapped keys. */
     private onKey(e: KeyboardEvent, down: boolean) {
-        if (panelOpen()) {
+        const target = e.target as HTMLElement | null;
+        if (panelOpen() || target && /INPUT|TEXTAREA/.test(target.tagName)) {
             return;
         }
         const code = keyCodeFromCode(e.code);
@@ -188,10 +296,73 @@ export class UiSystems {
     }
 
     private applyPhotoFilter() {
+        this.applyDisplay();
+    }
+
+    /** Applies the colour mode, photo-mode filter and display size to the game canvas. */
+    private applyDisplay() {
         const canvas = (this.game as Partial<DwGame>).canvas;
-        if (canvas) {
-            canvas.style.filter = this.photo ? PHOTO_FILTERS[this.photoFilter].css : '';
+        if (!canvas) {
+            return;
         }
+        if (this.device.colorMode !== 'off' && typeof document !== 'undefined') {
+            ensureColorFilters(document);
+        }
+        canvas.style.filter = canvasFilterCss(this.device.colorMode, this.photo ? PHOTO_FILTERS[this.photoFilter].css : '');
+        canvas.style.width = displayWidthCss(this.device.displaySize);
+        if (typeof document !== 'undefined') {
+            // panels, the modern HUD and the chat box read these
+            document.documentElement.style.setProperty('--aelmoor-ui-zoom', String(this.overlayScale));
+            document.documentElement.classList.toggle('aelmoor-reduce-motion', this.reduceMotion);
+            if (!document.getElementById('aelmoor-a11y-style')) {
+                const style = document.createElement('style');
+                style.id = 'aelmoor-a11y-style';
+                style.textContent = '.aelmoor-reduce-motion *{transition:none!important;animation:none!important;}';
+                document.head.appendChild(style);
+            }
+        }
+    }
+
+    /** No screen shake, flashing or sliding bars (accessibility). */
+    get reduceMotion(): boolean {
+        return !!this.device.reduceMotion;
+    }
+
+    /** Text size of the HTML panels, modern HUD and chat box. */
+    get overlayScale(): number {
+        return OVERLAY_SCALES.includes(this.device.overlayScale ?? 1) ? this.device.overlayScale ?? 1 : 1;
+    }
+
+    setReduceMotion(on: boolean) {
+        this.device.reduceMotion = on;
+        this.saveDevice();
+        this.applyDisplay();
+    }
+
+    setOverlayScale(scale: number) {
+        this.device.overlayScale = OVERLAY_SCALES.includes(scale) ? scale : 1;
+        this.saveDevice();
+        this.applyDisplay();
+    }
+
+    get colorMode(): ColorMode {
+        return this.device.colorMode;
+    }
+
+    get displaySize(): DisplaySize {
+        return this.device.displaySize;
+    }
+
+    setColorMode(mode: ColorMode) {
+        this.device.colorMode = mode;
+        this.saveDevice();
+        this.applyDisplay();
+    }
+
+    setDisplaySize(size: DisplaySize) {
+        this.device.displaySize = size;
+        this.saveDevice();
+        this.applyDisplay();
     }
 
     /** Called each roaming frame. */
@@ -249,14 +420,44 @@ export class UiSystems {
 
     // ------------------------------------------------------------------------------ cutscenes
 
+    /** Where the hero is in the story, for cutscene triggers. */
+    private cutsceneContext(): CutsceneContext {
+        const quests = this.game.quests as Partial<DwGame['quests']> | undefined;
+        const acts = (id: string) => campaign().acts.filter((a) => a.campaign === id);
+        return {
+            level: this.game.hero.level,
+            campaignOpen: (id) => typeof quests?.actOpen === 'function' && acts(id).some((a) => quests.actOpen!(a)),
+            campaignDone: (id) => {
+                const list = acts(id);
+                const done = quests?.log?.done ?? [];
+                return list.length > 0 && list.every((a) => actDone(a, done));
+            },
+        };
+    }
+
     private cutsceneTick() {
         const s = this.state;
-        const level = this.game.hero.level;
-        const due = CUTSCENES.find((c) => !s.cutscenes.includes(c.id) && (c.trigger === 'start' || c.trigger.startsWith('level:') && level >= parseInt(c.trigger.substring(6), 10)));
+        const ctx = this.cutsceneContext();
+        const due = [ ...CUTSCENES, ...CAMPAIGN_CUTSCENES, ...EXPANSION_CUTSCENES ].find((c) => !s.cutscenes.includes(c.id) && cutsceneDue(c.trigger, ctx));
         if (due) {
             s.cutscenes.push(due.id);
             this.playCutscene(due);
         }
+    }
+
+    /** Replay cutscenes already seen; unseen ones show as '?'. */
+    private cutsceneGallery(title: string, list: Cutscene[]): MenuNodeFactory {
+        const s = this.state;
+        return () => ({
+            title: `${title} ${list.filter((c) => s.cutscenes.includes(c.id)).length}/${list.length}`,
+            items: list.map((c) => item(`${s.cutscenes.includes(c.id) ? ' ' : '?'}${c.title}`.substring(0, 28), () => {
+                if (!s.cutscenes.includes(c.id)) {
+                    return info(undefined, 'Not yet seen.');
+                }
+                this.playCutscene(c);
+                return 'close';
+            })),
+        });
     }
 
     playCutscene(c: Cutscene) {
@@ -401,6 +602,15 @@ export class UiSystems {
             ctx.strokeText(text, x, y);
             ctx.fillText(text, x, y);
         };
+        if (s.waypoint && onOverworld) {
+            const dir = arrowTo(g.hero.mapRow, g.hero.mapCol, s.waypoint.row, s.waypoint.col);
+            if (dir.dist <= 1) {
+                s.waypoint = undefined;
+                g.setStatusMessage('Thou hast reached thy waypoint.');
+            } else {
+                label(`WAYPOINT  ${dir.arrow} ${dir.dist}`, 6 * sc, (s.tracker ? 10 + this.trackedQuests().length * 16 : 10) * sc, '#7fe8ff');
+            }
+        }
         if (s.tracker) {
             const quests = this.trackedQuests();
             quests.forEach((q, i) => {
@@ -412,6 +622,7 @@ export class UiSystems {
                 label(line.substring(0, 34), 9 * sc, y + 6 * sc, '#ffffff');
             });
         }
+        this.minimapRect = undefined;
         if (s.minimap && onOverworld) {
             this.renderMinimap(ctx);
         }
@@ -465,7 +676,7 @@ export class UiSystems {
         const g = this.game;
         const sc = g.scale;
         const size = 56 * sc;
-        const span = 40; // tiles shown across
+        const span = MINIMAP_SPANS[this.state.minimapZoom ?? 1] ?? 40; // tiles shown across
         const x0 = g.getWidth() - size - 6 * sc;
         const y0 = 6 * sc;
         const hr = g.hero.mapRow;
@@ -488,7 +699,26 @@ export class UiSystems {
             ctx.fillStyle = '#ffd860';
             ctx.fillRect(x0 + size / 2 + dx * size / span - 2 * sc, y0 + size / 2 + dy * size / span - 2 * sc, 4 * sc, 4 * sc);
         }
+        const wp = this.state.waypoint;
+        if (wp) {
+            const dx = Math.max(-span / 2, Math.min(span / 2, wp.col - hc));
+            const dy = Math.max(-span / 2, Math.min(span / 2, wp.row - hr));
+            ctx.fillStyle = '#7fe8ff';
+            ctx.fillRect(x0 + size / 2 + dx * size / span - 2 * sc, y0 + size / 2 + dy * size / span - 2 * sc, 4 * sc, 4 * sc);
+        }
+        // zoom buttons under the map
+        const button = 7 * sc;
+        const by = y0 + size + 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillRect(x0, by, button, button);
+        ctx.fillRect(x0 + size - button, by, button, button);
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${6 * sc}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('+', x0 + button / 2, by + button * 0.8);
+        ctx.fillText('-', x0 + size - button / 2, by + button * 0.8);
         ctx.restore();
+        this.minimapRect = { x: x0, y: y0, size, span, row: hr, col: hc, button };
     }
 
     // ------------------------------------------------------------------------------ loot and compare
@@ -567,33 +797,59 @@ export class UiSystems {
     root(): MenuNodeFactory {
         return () => {
             const s = this.state;
+            if (this.realm.status === 'unknown') {
+                void this.checkRealm();
+            }
             return {
                 title: 'INTERFACE & STORY',
                 items: [
                     item(`QUEST TRACKER: ${s.tracker ? 'ON' : 'OFF'} (Y)`, () => this.trackerMenu()),
+                    item(`MODERN HUD: ${this.game.hud.enabled ? 'ON' : 'OFF'}`, () => {
+                        this.device.hud = !this.game.hud.enabled;
+                        this.game.hud.setEnabled(this.device.hud);
+                        this.saveDevice();
+                        return undefined;
+                    }),
+                    item(`CHAT BOX: ${this.game.chatBox.visible ? 'SHOWN' : 'HIDDEN'} (/)`, () => {
+                        this.game.chatBox.toggle();
+                        return undefined;
+                    }),
+                    item(`HERO TAG: ${this.game.heroTag()}`.substring(0, 28), () => info('HERO TAG', `Thy hero is ${this.game.heroTag()}.`,
+                        'The number keeps heroes of the same name apart across thy saves.')),
                     item(`MINIMAP: ${s.minimap ? 'ON' : 'OFF'} (N)`, () => {
                         s.minimap = !s.minimap;
                         return undefined;
                     }),
+                    item(`MINIMAP ZOOM: ${MINIMAP_SPANS[s.minimapZoom ?? 1]} TILES`, () => {
+                        s.minimapZoom = ((s.minimapZoom ?? 1) + 1) % MINIMAP_SPANS.length;
+                        return undefined;
+                    }),
+                    item('HUD LAYOUT', () => () => ({
+                        title: 'HUD LAYOUT',
+                        items: HUD_SECTIONS.map((sec) => item(`${sec.toUpperCase()}: ${this.hudShows(sec) ? 'ON' : 'OFF'}`, () => {
+                            s.hudLayout = { ...s.hudLayout, [sec]: !this.hudShows(sec) };
+                            return undefined;
+                        })),
+                    })),
                     item(`LOOT FILTER: ${LOOT_FILTERS[s.lootFilter]}`, () => {
                         s.lootFilter = (s.lootFilter + 1) % LOOT_FILTERS.length;
                         return undefined;
                     }),
                     item('CONTROLS & GAMEPAD', () => this.controlsMenu()),
                     item('SAVE EXPORT & IMPORT', () => this.saveMenu()),
+                    item(`REALM SERVER: ${this.realmLabel()}`, () => this.realmMenu()),
                     item(`TUTORIAL TIPS: ${s.tutorial.includes('off') ? 'OFF' : 'ON'}`, () => this.tutorialMenu()),
                     item(`STORIES & CHOICES (${alignmentName(s.alignment)})`.substring(0, 28), () => this.dialogueMenu()),
                     item('CUTSCENES', () => () => ({
                         title: 'CUTSCENES',
-                        items: CUTSCENES.map((c) => item(`${s.cutscenes.includes(c.id) ? ' ' : '?'}${c.title}`, () => {
-                            if (!s.cutscenes.includes(c.id)) {
-                                return info(undefined, 'Not yet seen.');
-                            }
-                            this.playCutscene(c);
-                            return 'close';
-                        })),
+                        items: [
+                            item('PROLOGUE', () => this.cutsceneGallery('PROLOGUE', CUTSCENES)),
+                            item('CAMPAIGN', () => this.cutsceneGallery('CAMPAIGN', CAMPAIGN_CUTSCENES)),
+                            item('EXPANSIONS', () => this.cutsceneGallery('EXPANSIONS', EXPANSION_CUTSCENES)),
+                        ],
                     })),
                     item('APPEARANCE', () => this.appearanceMenu()),
+                    item('ACCESSIBILITY', () => this.accessibilityMenu()),
                     item('PHOTO MODE (O)', () => this.photoMenu()),
                     item(`LORE CODEX ${this.loreCount()}/${LORE.length}`, () => this.loreMenu()),
                     item(`LANGUAGE: ${LANGUAGES.find((l) => l.id === getUiLanguage())?.name ?? 'ENGLISH'}`, () => () => ({
@@ -608,6 +864,38 @@ export class UiSystems {
                 ],
             };
         };
+    }
+
+    accessibilityMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'ACCESSIBILITY',
+            items: [
+                item(`COLOURS: ${COLOR_MODES.find((m) => m.id === this.device.colorMode)?.name ?? 'OFF'}`, () => () => ({
+                    title: 'COLOUR VISION',
+                    items: COLOR_MODES.map((m) => item(`${m.id === this.device.colorMode ? '*' : ' '}${m.name}`, () => {
+                        this.setColorMode(m.id);
+                        return info(undefined, m.help);
+                    })),
+                })),
+                item(`MENU TEXT SIZE: ${Math.round(this.overlayScale * 100)}%`, () => {
+                    const next = OVERLAY_SCALES[(OVERLAY_SCALES.indexOf(this.overlayScale) + 1) % OVERLAY_SCALES.length];
+                    this.setOverlayScale(next);
+                    return info(undefined, `Panels, the modern HUD and the chat box are now ${Math.round(next * 100)}% size.`,
+                        'For bigger game text, use SCREEN SIZE.');
+                }),
+                item(`REDUCE MOTION: ${this.reduceMotion ? 'ON' : 'OFF'}`, () => {
+                    this.setReduceMotion(!this.reduceMotion);
+                    return info(undefined, this.reduceMotion ? 'No screen shake, flashing foes or sliding bars.' : 'Motion effects back on.');
+                }),
+                item(`SCREEN SIZE: ${DISPLAY_SIZES.find((d) => d.id === this.device.displaySize)?.name ?? 'NORMAL'}`, () => () => ({
+                    title: 'SCREEN SIZE',
+                    items: DISPLAY_SIZES.map((d) => item(`${d.id === this.device.displaySize ? '*' : ' '}${d.name}`, () => {
+                        this.setDisplaySize(d.id);
+                        return info(undefined, `${d.help} Text grows with the screen.`);
+                    })),
+                })),
+            ],
+        });
     }
 
     trackerMenu(): MenuNodeFactory {
@@ -625,6 +913,35 @@ export class UiSystems {
                         s.tracked = s.tracked.includes(q.id) ? s.tracked.filter((x) => x !== q.id) : [ q.id, ...s.tracked ].slice(0, 3);
                         return undefined;
                     })),
+                ],
+            };
+        };
+    }
+
+    /** Reassign pad buttons: each choice cycles the button to the next action. */
+    padRemapMenu(): MenuNodeFactory {
+        return () => {
+            const family = controllers.connectedPad?.family === 'xbox' ? 'xbox' : 'playstation';
+            const remap = controllers.current.padRemap ?? {};
+            return {
+                title: 'PAD BUTTONS',
+                items: [
+                    ...PAD_LAYOUT.filter((b) => REMAPPABLE_BUTTONS.includes(b.index)).map((b) => {
+                        const action = padAction(b, remap);
+                        return item(`${pad(buttonName(b, family), 9)} ${action.toUpperCase()}`, () => {
+                            const next = PAD_ACTIONS[(PAD_ACTIONS.indexOf(action) + 1) % PAD_ACTIONS.length];
+                            controllers.set('padRemap', { ...remap, [b.index]: next === b.action ? undefined : next });
+                            return undefined;
+                        }, remap[b.index] ? 'blue' : undefined);
+                    }),
+                    item('SWAP CONFIRM / CANCEL', () => {
+                        controllers.set('padRemap', swapConfirmCancel(remap));
+                        return info(undefined, `${buttonName(PAD_LAYOUT[0], family)} and ${buttonName(PAD_LAYOUT[1], family)} swapped.`);
+                    }),
+                    item('RESET PAD BUTTONS', () => {
+                        controllers.set('padRemap', {});
+                        return info(undefined, 'Pad buttons back to the default layout.');
+                    }),
                 ],
             };
         };
@@ -651,6 +968,7 @@ export class UiSystems {
                     return info(undefined, `Gamepad ${this.device.gamepad ? 'on' : 'off'}.`,
                         pad ? `Connected: ${pad.dualSense ? 'PS5 DualSense' : pad.id.split('(')[0].trim()}` : 'No controller connected: press a button on it.');
                 }),
+                item('PAD BUTTONS (REMAP)', () => this.padRemapMenu()),
                 item('PS5 CONTROLLER LAYOUT', () => {
                     const family = controllers.connectedPad?.family === 'xbox' ? 'xbox' : 'playstation';
                     return info('PS5 CONTROLLER',
@@ -719,6 +1037,177 @@ export class UiSystems {
                 }),
             ],
         });
+    }
+
+    // ------------------------------------------------------------------------------ realm server
+
+    private realmLabel(): string {
+        if (this.realm.status === 'online') {
+            return this.realm.signedIn ? 'ONLINE' : 'SIGN IN';
+        }
+        return this.realm.status === 'offline' ? 'OFF' : '...';
+    }
+
+    /** Looks for a realm server, then confirms the saved session and lists cloud saves. */
+    private async checkRealm(): Promise<void> {
+        if (!await this.realm.checkHealth()) {
+            return;
+        }
+        if (this.realm.token) {
+            await this.realm.refresh();
+        }
+        await this.refreshCloudSlots();
+    }
+
+    private async refreshCloudSlots(): Promise<void> {
+        if (!this.realm.signedIn) {
+            this.cloudSlots = undefined;
+            return;
+        }
+        const r = await this.realm.listSaves();
+        this.cloudSlots = r.ok ? r.value : undefined;
+    }
+
+    realmMenu(): MenuNodeFactory {
+        return () => {
+            const realm = this.realm;
+            if (realm.status === 'unknown' || realm.status === 'checking') {
+                if (realm.status === 'unknown') {
+                    void this.checkRealm();
+                }
+                return { title: 'REALM SERVER', items: [ item('LOOKING FOR A SERVER...', () => undefined) ] };
+            }
+            if (realm.status === 'offline') {
+                return {
+                    title: 'REALM SERVER',
+                    items: [
+                        item('NO SERVER: ABOUT', () => info('REALM SERVER', 'This copy of the game is not running from a realm server, so it plays offline.',
+                            'To play online, run npm run build and npm run server, then open http://127.0.0.1:8787.')),
+                        item('CHECK AGAIN', () => {
+                            void this.checkRealm();
+                            return undefined;
+                        }),
+                    ],
+                };
+            }
+            const name = realm.health?.realm ?? 'REALM';
+            if (!realm.signedIn) {
+                return {
+                    title: name.substring(0, 24),
+                    items: [
+                        item('LOG IN', () => this.askRealmLogin(false)),
+                        item('CREATE ONLINE ACCOUNT', () => this.askRealmLogin(true)),
+                        item('ABOUT ONLINE ACCOUNTS', () => info('ONLINE ACCOUNTS', 'Online accounts live on the realm server and are separate from the accounts kept in this browser.',
+                            'They hold 3 cloud save slots, so thy heroes can follow thee to another computer.')),
+                    ],
+                };
+            }
+            return {
+                title: name.substring(0, 24),
+                items: [
+                    item('CLOUD SAVES', () => this.cloudMenu()),
+                    item(`LOG OUT ${realm.account?.name.toUpperCase() ?? ''}`.trim().substring(0, 28), () => {
+                        void realm.logout().then(() => {
+                            this.cloudSlots = undefined;
+                            openPanel({ title: 'REALM SERVER', lines: [ 'Logged out of the realm server.' ] });
+                        });
+                        return 'close';
+                    }),
+                ],
+            };
+        };
+    }
+
+    private askRealmLogin(create: boolean): MenuResult {
+        const title = create ? 'CREATE ONLINE ACCOUNT' : 'REALM LOG IN';
+        openPanel({
+            title, lines: [ create ? 'Pick an account name (3-16 letters, digits or _).' : 'Thy online account name:' ],
+            input: { label: 'Account:', submit: 'NEXT', onSubmit: (user) => {
+                openPanel({
+                    title, lines: [ create ? 'Pick a password (8-72 characters). The realm server stores it hashed.' : `Password for ${user}:` ],
+                    input: { label: 'Password:', secret: true, submit: create ? 'CREATE' : 'LOG IN', onSubmit: (pw) => {
+                        openPanel({ title, lines: [ create ? 'Creating account...' : 'Logging in...' ] });
+                        void (async() => {
+                            const r = create ? await this.realm.register(user, pw) : await this.realm.login(user, pw);
+                            if (!r.ok) {
+                                openPanel({ title, lines: [ r.error ] });
+                                return;
+                            }
+                            await this.refreshCloudSlots();
+                            openPanel({ title, lines: [ `Signed in as ${r.value.name}. Cloud saves are under REALM SERVER > CLOUD SAVES.` ] });
+                        })();
+                    } },
+                });
+            } },
+        });
+        return 'close';
+    }
+
+    cloudMenu(): MenuNodeFactory {
+        return () => {
+            const slots = this.cloudSlots;
+            if (!slots) {
+                void this.refreshCloudSlots();
+                return { title: 'CLOUD SAVES', items: [ item('LOADING... (CHOOSE TO RETRY)', () => undefined) ] };
+            }
+            return {
+                title: 'CLOUD SAVES',
+                items: Array.from({ length: CLOUD_SLOTS }, (unused, i) => {
+                    const s = slots[i];
+                    const label = s ? `SLOT ${i + 1}: ${s.name.toUpperCase()} LV${s.lvl}` : `SLOT ${i + 1}: EMPTY`;
+                    return item(label.substring(0, 28), () => this.cloudSlotMenu(i));
+                }),
+            };
+        };
+    }
+
+    private cloudSlotMenu(slot: number): MenuNodeFactory {
+        return () => {
+            const filled = !!this.cloudSlots?.[slot];
+            const done = (title: string, line: string) => {
+                void this.refreshCloudSlots().then(() => {
+                    openPanel({ title, lines: [ line ] });
+                });
+            };
+            return {
+                title: `CLOUD SLOT ${slot + 1}`,
+                items: [
+                    item(filled ? 'REPLACE WITH THIS SAVE' : 'UPLOAD THIS SAVE', () => {
+                        this.game.saveAdventureLog();
+                        const log = loadAdventureLog(this.game.currentSaveId());
+                        void this.realm.uploadSave(slot, log).then((r) => {
+                            done('CLOUD SAVES', r.ok ? `${log.hero.name} LV${log.hero.level} is in cloud slot ${slot + 1}.` : r.error);
+                        });
+                        return 'close';
+                    }),
+                    ...filled ? [
+                        item('DOWNLOAD TO THIS BROWSER', () => {
+                            void this.realm.downloadSave(slot).then((r) => {
+                                if (!r.ok) {
+                                    openPanel({ title: 'DOWNLOAD FAILED', lines: [ r.error ] });
+                                    return;
+                                }
+                                const free = getSaveSlots(5).findIndex((x) => !x);
+                                if (free < 0) {
+                                    openPanel({ title: 'DOWNLOAD FAILED', lines: [ 'All five save slots are full. Delete one from the title screen.' ] });
+                                    return;
+                                }
+                                const log: AdventureLog = { ...r.value, id: crypto.randomUUID(), slot: free + 1 };
+                                saveAdventureLog(log);
+                                openPanel({ title: 'DOWNLOADED', lines: [ `${log.hero.name} is in slot ${free + 1}. Load it from the title screen.` ] });
+                            });
+                            return 'close';
+                        }),
+                        item('DELETE CLOUD SAVE', () => {
+                            void this.realm.deleteSave(slot).then((r) => {
+                                done('CLOUD SAVES', r.ok ? `Cloud slot ${slot + 1} is empty.` : r.error);
+                            });
+                            return 'close';
+                        }),
+                    ] : [],
+                ],
+            };
+        };
     }
 
     tutorialMenu(): MenuNodeFactory {
@@ -895,43 +1384,116 @@ const hintFor = (unlock: string): string => {
     return kind === 'level' ? `Unlocks at level ${arg}.` : kind === 'visit' ? 'Explore more of the world.' : kind === 'kill' ? 'Defeat a certain creature.' : 'A choice or deed unlocks this.';
 };
 
-/** Black silhouettes for cutscene shots. */
+/** Original 8-bit campaign illustration painter. Uses hard-edged pixel blocks and no external assets. */
 const paintSilhouette = (ctx: CanvasRenderingContext2D, scene: string) => {
-    ctx.beginPath();
-    switch (scene) {
-        case 'castle':
-            ctx.rect(200, 220, 240, 140);
-            [ 200, 260, 320, 380, 420 ].forEach((x) => {
-                ctx.rect(x, 200, 20, 20);
-            });
-            ctx.rect(300, 140, 40, 80);
-            break;
-        case 'tower':
-            ctx.moveTo(290, 360);
-            ctx.lineTo(305, 80);
-            ctx.lineTo(320, 50);
-            ctx.lineTo(335, 80);
-            ctx.lineTo(350, 360);
-            break;
-        case 'fire':
-            ctx.ellipse(320, 300, 30, 60, 0, 0, Math.PI * 2);
-            ctx.rect(0, 330, 640, 30);
-            break;
-        case 'sea':
-            for (let x = 0; x <= 640; x += 40) {
-                ctx.ellipse(x, 330, 30, 10, 0, 0, Math.PI * 2);
-            }
-            ctx.rect(0, 330, 640, 30);
-            break;
-        case 'stars':
-            ctx.ellipse(320, 200, 140, 26, 0, 0, Math.PI * 2);
-            ctx.rect(260, 100, 120, 100);
-            break;
-        default:
-            ctx.moveTo(0, 360);
-            ctx.quadraticCurveTo(160, 240, 320, 300);
-            ctx.quadraticCurveTo(480, 230, 640, 290);
-            ctx.lineTo(640, 360);
+    const rect = (x: number, y: number, w: number, h: number, color: string) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+    // Star field and distant mountain layers.
+    for (let i = 0; i < 42; i++) {
+        const x = (i * 97 + 23) % 640;
+        const y = (i * 53 + 17) % 205;
+        rect(x, y, i % 5 === 0 ? 3 : 2, i % 5 === 0 ? 3 : 2, i % 3 === 0 ? '#ffe9a6' : '#d5e5f2');
     }
-    ctx.fill();
+    rect(0, 250, 640, 110, '#263b42');
+    rect(0, 282, 640, 78, '#172a32');
+    // Aelmoor's horizon: pixelated hills, firs and a winding road.
+    for (let x = 0; x < 640; x += 64) {
+        rect(x, 232 + x % 3 * 8, 70, 100, x % 2 ? '#31523d' : '#3d6045');
+        rect(x + 12, 218 + x % 4 * 6, 10, 30, '#183c2e');
+        rect(x + 5, 226 + x % 4 * 6, 24, 8, '#214b34');
+    }
+    rect(0, 320, 640, 40, '#17251f');
+    if (scene === 'castle' || scene === 'tower') {
+        // ShadowBane's fortress: crenellated walls, lit windows and dark spires.
+        rect(168, 204, 304, 156, '#211b31');
+        rect(194, 174, 42, 186, '#30243e');
+        rect(404, 174, 42, 186, '#30243e');
+        rect(276, 126, 88, 234, '#24182f');
+        rect(288, 102, 64, 28, '#35223f');
+        rect(304, 70, 32, 34, '#21152e');
+        rect(184, 158, 62, 18, '#382742');
+        rect(394, 158, 62, 18, '#382742');
+        for (let x = 208; x < 440; x += 38) rect(x, 248, 12, 20, '#f2a34b');
+        rect(306, 278, 28, 82, '#090b18');
+        rect(318, 146, 4, 76, '#b33c58');
+        rect(302, 190, 36, 8, '#b33c58');
+    }
+    if (scene === 'fire') {
+        // The last lantern, rendered as a bright pixel-art relic.
+        rect(0, 316, 640, 44, '#3a2119');
+        rect(282, 210, 76, 100, '#6e4428');
+        rect(294, 190, 52, 24, '#d28a37');
+        rect(302, 154, 36, 36, '#ffe58a');
+        rect(310, 126, 20, 28, '#fff4c4');
+        rect(294, 176, 52, 8, '#fff2a0');
+        rect(304, 116, 32, 10, '#ffc65d');
+        rect(272, 220, 96, 8, '#e5a64a');
+        rect(312, 86, 16, 30, '#fff1ad');
+    }
+    if (scene === 'sea') {
+        rect(0, 270, 640, 90, '#173b59');
+        for (let x = 0; x < 640; x += 48) {
+            rect(x, 286 + x % 3 * 8, 34, 5, '#5c9db4');
+            rect(x + 14, 310 + x % 4 * 5, 26, 4, '#2e718d');
+        }
+        rect(82, 224, 116, 12, '#4b3329');
+        rect(118, 154, 8, 70, '#68432c');
+        rect(128, 164, 54, 48, '#d6d0b7');
+        rect(140, 142, 30, 22, '#38283b');
+        rect(416, 236, 118, 12, '#4b3329');
+        rect(454, 164, 8, 72, '#68432c');
+        rect(462, 176, 54, 50, '#c6c0aa');
+    }
+    if (scene === 'stars') {
+        // Floating islands and an ancient sky citadel.
+        rect(78, 250, 132, 24, '#5b657e');
+        rect(100, 274, 88, 18, '#39445f');
+        rect(410, 224, 150, 28, '#65718a');
+        rect(438, 252, 96, 20, '#3d4a68');
+        rect(264, 164, 112, 18, '#9ba8ba');
+        rect(278, 118, 84, 46, '#677b9a');
+        rect(296, 92, 48, 26, '#c2c9d2');
+        rect(314, 54, 12, 38, '#e4d8a1');
+        rect(308, 44, 24, 10, '#fff0b2');
+    }
+    if (scene === 'hills') {
+        // Aelmoor's bright capital and the road leading to its gates.
+        rect(248, 198, 144, 130, '#9c7650');
+        rect(230, 188, 180, 20, '#c5a06b');
+        rect(270, 156, 28, 42, '#d5b77e');
+        rect(342, 156, 28, 42, '#d5b77e');
+        rect(296, 232, 48, 96, '#4b3440');
+        rect(0, 330, 640, 30, '#8b704b');
+        rect(300, 330, 40, 30, '#c9a46b');
+    }
+    // Four travelling heroes, their cloaks and weapons.
+    const hero = (x: number, color: string, weapon: string) => {
+        rect(x, 270, 18, 34, color);
+        rect(x + 3, 256, 12, 14, '#e5bd8b');
+        rect(x + 1, 250, 16, 7, '#47313b');
+        rect(x + 2, 304, 6, 18, '#302b38');
+        rect(x + 11, 304, 6, 18, '#302b38');
+        rect(x + 18, 270, 4, 36, weapon);
+        rect(x - 3, 278, 5, 20, '#d2b36e');
+    };
+    hero(224, '#426ca1', '#c7d7e5');
+    hero(252, '#8b4b52', '#d7c28d');
+    hero(380, '#4f7b56', '#d4e5a4');
+    hero(408, '#805b9b', '#e2c3f0');
+    if (scene === 'tower') {
+        // The Dusk King on the citadel balcony.
+        rect(306, 190, 28, 58, '#100d1c');
+        rect(300, 176, 40, 18, '#24152d');
+        rect(306, 160, 28, 16, '#d4b25e');
+        rect(310, 146, 20, 14, '#17101f');
+        rect(300, 140, 8, 12, '#d4b25e');
+        rect(332, 140, 8, 12, '#d4b25e');
+        rect(316, 198, 8, 16, '#b83a58');
+    }
+    // Foreground grass and cinematic letterbox.
+    for (let x = 0; x < 640; x += 24) rect(x, 350 - x % 3 * 2, 10, 4, '#64814b');
+    rect(0, 0, 640, 8, '#080812');
+    rect(0, 352, 640, 8, '#080812');
 };

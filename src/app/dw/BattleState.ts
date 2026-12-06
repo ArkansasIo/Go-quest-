@@ -13,7 +13,9 @@ import { ChoiceBubble } from './ChoiceBubble';
 import { BossDef, FIXED_BOSS_BY_ENEMY, getBoss , toBossScale } from './systems/bosses';
 import { EffectSet, EFFECTS } from './systems/effects';
 import { JobAbility, MonsterJob, RACE_ABILITIES, availableAbilities, getJob, rollMonsterJob, supportLevel } from './systems/jobs';
-import { heroHit, incomingHit } from './systems/battleMath';
+import { HitContext, conditionalMultiplier, elementFromName, heroHit, incomingHit } from './systems/battleMath';
+import type { FiredPower } from './GearMastery';
+import type { PowerTrigger } from './systems/gearPowers';
 import { Rng, defaultRng } from './systems/rng';
 import { StatMods, addMods, capMods } from './systems/stats';
 import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
@@ -25,7 +27,8 @@ import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
 import { worldTierScaling } from './systems/instances';
 import { Spell } from './Spell';
-import { SWAP_COMBO } from './aelmoor/combatPlus';
+import { BAR_SLOTS, SWAP_COMBO } from './aelmoor/combatPlus';
+import { artMultiplier, getArtByName } from './aelmoor/combatArts';
 import { EquipmentTables, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
 import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
 import { rollRarity } from './aelmoor/rarity';
@@ -53,6 +56,8 @@ export interface BattleOptions {
     name?: string;
     /** Part of a dungeon / raid / trial / tower run. */
     instance?: boolean;
+    /** An instance fight started on the instance's map: the run waits for the hero to walk to the next guardian. */
+    instanceMap?: boolean;
     /** Multiplies the foe's HP, strength, experience and gold (instances, bosses, guardians). */
     scale?: number;
     /**
@@ -112,6 +117,14 @@ interface AbilityChoice {
 
 const HEALING_SUPPLIES: SupplyId[] = [ 'elixir', 'bandage', 'feast' ];
 
+/** One key of the SKILL BAR as drawn on screen. */
+export interface SkillBarSlot {
+    key: number;
+    label: string;
+    cost?: number;
+    state: 'empty' | 'ready' | 'used' | 'nomp';
+}
+
 export class BattleState extends BaseState {
 
     private readonly enemyName: string;
@@ -147,6 +160,8 @@ export class BattleState extends BaseState {
     private readonly usedAbilities = new Set<string>();
     private pendingEnemyResult?: EnemyAiResult;
     private relentlessUsed = false;
+    /** A low-health legendary power fires once a battle. */
+    private lowHealthFired = false;
     private skillBubble?: ChoiceBubble<AbilityChoice>;
     private spellBubble?: ChoiceBubble<Spell | SchoolSpell>;
     /** Picks between the classic spells and each attuned school. */
@@ -318,7 +333,8 @@ export class BattleState extends BaseState {
 
     private addFury(dealt: number, taken: number) {
         const before = this.fury;
-        this.fury = Math.min(FURY_MAX, this.fury + furyGain(dealt, this.enemy.maxHp, taken, this.game.hero.maxHp));
+        const gen = 1 + (this.heroMods().resourceGen ?? 0) / 100;
+        this.fury = Math.min(FURY_MAX, this.fury + Math.round(furyGain(dealt, this.enemy.maxHp, taken, this.game.hero.maxHp) * Math.max(0, gen)));
         if (before < FURY_MAX && this.fury >= FURY_MAX) {
             this.textBubble.addToConversation({ text: 'Thy fury is full! EMBER BURST is ready (SKILL).', sound: 'buff' }, true);
         }
@@ -337,6 +353,85 @@ export class BattleState extends BaseState {
 
     private isBossFight(): boolean {
         return !!this.boss || !!this.options.bossName || !!this.options.flag;
+    }
+
+    /** Mana cost after COOLDOWN RED (cdr), never below 1 for a spell that costs mana. */
+    private mpCost(cost: number): number {
+        if (cost <= 0) {
+            return cost;
+        }
+        return Math.max(1, Math.round(cost * (1 - Math.min(40, this.heroMods().cdr ?? 0) / 100)));
+    }
+
+    /** Elites: monsters with a job, and paragon-scaled foes. */
+    private isEliteFight(): boolean {
+        return !!this.monsterJob || (this.options.paragon ?? 0) > 1;
+    }
+
+    /** What the hit math needs to know about this moment (conditional damage). */
+    private hitContext(): HitContext {
+        const hero = this.game.hero;
+        const weapon = `${(hero.weapon as { weaponClass?: string } | undefined)?.weaponClass ?? ''} ${hero.weapon?.name ?? ''}`;
+        return {
+            vulnerable: this.enemyEffects.has('vulnerable'),
+            controlled: typeof this.enemyEffects.isControlled === 'function' && this.enemyEffects.isControlled(),
+            enemyHealth: this.enemy.hp / Math.max(1, this.enemy.maxHp),
+            heroHealth: hero.hp / Math.max(1, hero.maxHp),
+            boss: this.isBossFight(),
+            elite: this.isEliteFight(),
+            ranged: /bow|gun|crossbow|staff|wand|sling|musket/i.test(weapon),
+        };
+    }
+
+    /** Fires the legendary gear powers for a trigger. Returns the lines to show. */
+    private firePowers(trigger: PowerTrigger, hitDamage = 0): string[] {
+        const gm = this.game.gearMastery as Partial<typeof this.game.gearMastery> | undefined;
+        if (typeof gm?.fire !== 'function') {
+            return [];
+        }
+        if (trigger === 'lowHealth') {
+            const hero = this.game.hero;
+            if (this.lowHealthFired || hero.isDead() || hero.hp > hero.maxHp * 0.35) {
+                return [];
+            }
+            const fired = gm.fire('lowHealth', this.rng);
+            if (fired.length) {
+                this.lowHealthFired = true;
+            }
+            return fired.flatMap((f) => this.applyPower(f, 0));
+        }
+        return gm.fire(trigger, this.rng).flatMap((f) => this.applyPower(f, trigger === 'battleStart' ? this.enemy.maxHp : hitDamage));
+    }
+
+    private applyPower(fired: FiredPower, base: number): string[] {
+        const { power, action } = fired;
+        const hero = this.game.hero;
+        const lines = [ `${power.name}!` ];
+        if (action.enemyEffect && !this.enemy.isDead()) {
+            const e = action.enemyEffect;
+            const turns = this.enemyEffects.applyCc(e.id, e.turns, this.isBossFight() ? 30 : 0, this.rng);
+            lines.push(turns > 0 ? `The ${this.enemy.name} is ${EFFECTS[e.id]?.name.toLowerCase() ?? e.id}!` : `The ${this.enemy.name} resists.`);
+        }
+        if (action.selfEffect) {
+            this.heroEffects.apply(action.selfEffect.id, action.selfEffect.turns);
+            lines.push(`Thou art ${EFFECTS[action.selfEffect.id]?.name.toLowerCase() ?? action.selfEffect.id}.`);
+        }
+        if (action.extraDamagePct && base > 0 && !this.enemy.isDead()) {
+            const extra = Math.max(1, Math.round(base * action.extraDamagePct / 100));
+            this.damageEnemy(extra);
+            lines.push(`${extra} more damage.`);
+        }
+        if (action.healPct && !hero.isDead()) {
+            const amount = Math.max(1, Math.round(hero.maxHp * action.healPct / 100));
+            hero.incHp(amount);
+            lines.push(`Thou regainest ${amount} HP.`);
+        }
+        if (action.barrierPct) {
+            const pool = Math.max(1, Math.round(hero.maxHp * action.barrierPct / 100));
+            this.heroEffects.apply('barrier', 3, { pool });
+            lines.push(`A barrier of ${pool} shields thee.`);
+        }
+        return lines;
     }
 
     /** Hero attack: d20 + proficiency + STR (or DEX for light weapons), advantage against helpless foes. */
@@ -395,9 +490,12 @@ export class BattleState extends BaseState {
         const base = hero.computePhysicalAttackDamage(this.enemy) * multiplier;
         const second = hero.computePhysicalAttackDamage(this.enemy) * multiplier;
         const hit = heroHit(this.rng, base, mods, this.enemyEffects.getTakenPct(),
-            this.monsterJob?.armour ?? 0, d20Crit || this.enemyEffects.attacksAutoCrit(), second);
+            this.monsterJob?.armour ?? 0, d20Crit || this.enemyEffects.attacksAutoCrit(), second, this.hitContext());
         if (hit.crit) {
             lines.push('Excellent move!');
+        }
+        if (hit.overpower) {
+            lines.push('Overpower!');
         }
         if (hit.extraHit) {
             lines.push('Thou strikest twice!');
@@ -419,6 +517,25 @@ export class BattleState extends BaseState {
         if (hit.healed > 0) {
             hero.incHp(hit.healed);
             lines.push(`Thou drainest ${hit.healed} HP.`);
+        }
+        if (!dead && hit.lucky && hit.damage > 0) {
+            this.enemyEffects.apply('vulnerable', 2);
+            lines.push(`Lucky hit! The ${this.enemy.name} is vulnerable.`);
+        }
+        if (!dead && hit.damage > 0) {
+            lines.push(...this.firePowers('hit', hit.damage));
+            if (hit.crit) {
+                lines.push(...this.firePowers('crit', hit.damage));
+            }
+            dead = this.enemy.isDead();
+        }
+        if (dead) {
+            const onKill = Math.round(mods.hpOnKill ?? 0);
+            if (onKill > 0 && hero.hp < hero.maxHp) {
+                hero.incHp(onKill);
+                lines.push(`Thou regainest ${onKill} HP.`);
+            }
+            lines.push(...this.firePowers('kill', hit.damage));
         }
         const weapon = this.game.ext.save.enhancements.weapon;
         if (weapon && wearGear(weapon, this.rng, 0.04)) {
@@ -451,6 +568,9 @@ export class BattleState extends BaseState {
      */
     private afterHeroAction() {
         this.skillBoost = 1;
+        if (typeof this.game.gearProgress === 'object') {
+            this.game.gearProgress.tickCooldowns();
+        }
         if (this.classMechanic()) {
             this.defeatedEnemy();
             return;
@@ -526,6 +646,10 @@ export class BattleState extends BaseState {
             }
             return true;
         }
+        if (im.isKeyDown(Keys.KEY_E, true) && typeof this.game.worldItems === 'object') {
+            this.useWorldPower();
+            return true;
+        }
         if (im.isKeyDown(Keys.KEY_F, true) && typeof this.game.endgame === 'object') {
             this.textBubble.addToConversation({ text: this.game.endgame.cycleForm() ?? 'Thou knowest no shapeshift forms.' }, true);
             return true;
@@ -537,6 +661,82 @@ export class BattleState extends BaseState {
             }
         }
         return false;
+    }
+
+    /** E: the attuned world item's world-class power (once per battle). */
+    private useWorldPower() {
+        const wp = this.game.worldItems.activePower();
+        if (!wp) {
+            this.textBubble.addToConversation({ text: 'No world power is ready (set one in WORLD ITEMS; once per battle).' }, true);
+            return;
+        }
+        const { item, power } = wp;
+        const hero = this.game.hero;
+        this.commandExecuting = true;
+        const lines = [ `${hero.name} invokes the ${item.name}: ${power.name}!` ];
+        let dead = false;
+        if (power.kind === 'strike') {
+            const { damage, dead: d } = this.strikeEnemy(power.amount);
+            dead = d;
+            lines.push(`The ${this.enemy.name} takes ${damage} damage.`);
+        } else if (power.kind === 'barrier') {
+            this.heroEffects.apply('barrier', 5, { pool: Math.round(hero.maxHp * power.amount / 100) });
+            lines.push('A world-class aegis surrounds thee.');
+        } else if (power.kind === 'stun') {
+            this.enemyEffects.apply('stunned', power.amount);
+            lines.push(`The ${this.enemy.name} is bound by the world itself.`);
+        } else if (power.kind === 'erase') {
+            const boss = !!this.boss || this.isBossFight();
+            const damage = boss ? Math.max(1, Math.round(this.enemy.maxHp * power.amount / 100)) : this.enemy.hp;
+            dead = this.damageEnemy(Math.min(damage, this.enemy.hp));
+            lines.push(boss ? `The ${this.enemy.name} loses ${power.amount}% of its being (${damage}).` : `The ${this.enemy.name} is erased from the world!`);
+        } else if (power.kind === 'renew') {
+            hero.hp = hero.maxHp;
+            hero.mp = hero.maxMp;
+            this.heroEffects.list().filter((x) => EFFECTS[x.id]?.kind !== 'buff').forEach((x) => {
+                this.heroEffects.remove(x.id);
+            });
+            lines.push('Thou art made whole.');
+        }
+        const spent = this.game.worldItems.spendPower(item);
+        if (spent) {
+            lines.push(spent);
+        }
+        this.textBubble.addToConversation({ text: lines.join('\n'), sound: 'castSpell' }, true);
+        if (dead) {
+            this.defeatedEnemy();
+            return;
+        }
+        this.afterHeroAction();
+    }
+
+    /** What each SKILL BAR key holds and whether it can be used now, for the on-screen bar. */
+    barSlotStates(): SkillBarSlot[] {
+        const bar = typeof this.game.combatPlus === 'object' ? this.game.combatPlus.state.bar : [];
+        const hero = this.game.hero;
+        return Array.from({ length: BAR_SLOTS }, (u, i): SkillBarSlot => {
+            const slot = bar[i];
+            if (!slot) {
+                return { key: i + 1, label: '', state: 'empty' };
+            }
+            if (slot.kind === 'ability') {
+                const ready = this.abilityChoices().some((c) => c.ability.name === slot.ref);
+                return { key: i + 1, label: slot.ref, state: ready ? 'ready' : 'used' };
+            }
+            const school = slot.kind === 'school' ? castableSpells(this.game.spellSchools.book).find((x) => x.id === slot.ref) : undefined;
+            const classic = slot.kind === 'school' ? undefined : hero.spells.find((x) => x.name === slot.ref);
+            const sp = school ?? classic;
+            if (!sp) {
+                return { key: i + 1, label: slot.ref, state: 'used' };
+            }
+            const cost = this.mpCost(sp.cost);
+            return { key: i + 1, label: sp.name, cost, state: hero.mp >= cost ? 'ready' : 'nomp' };
+        });
+    }
+
+    /** The hero's active effects with turns left (for the HUD). */
+    heroEffectList(): readonly { id: string; turns: number; stacks?: number }[] {
+        return this.heroEffects.list();
     }
 
     private useBarSlot(i: number) {
@@ -600,12 +800,22 @@ export class BattleState extends BaseState {
             if (d > 0 && typeof this.game.social === 'object') {
                 this.game.social.coopDamage(d);
             }
+            const tp = d > 0 && foeHp > 0 && typeof this.game.gearProgress === 'object' ? this.game.gearProgress.tierPower() : undefined;
+            if (tp && !this.enemyEffects.has(tp.effect)) {
+                this.enemyEffects.apply(tp.effect, tp.turns);
+                this.floaters.push({ text: tp.name, color: '#ffb040', age: 0, foe: true, dx: -20 });
+            }
             this.floaters.push({ text: d > 0 ? `${d}` : `+${-d}`, color: d > 0 ? '#ffffff' : '#7dff7d', age: 0, foe: true, dx: (this.rng() - 0.5) * 30 });
             cp?.log(d > 0 ? `${hero.name} hits ${this.enemy.name} for ${d}.` : `${this.enemy.name} heals ${-d}.`);
         }
         if (this.lastHeroHp !== undefined && hero.hp !== this.lastHeroHp) {
             const d = this.lastHeroHp - hero.hp;
             this.floaters.push({ text: d > 0 ? `-${d}` : `+${-d}`, color: d > 0 ? '#ff6060' : '#7dff7d', age: 0, foe: false, dx: 0 });
+            const guard = d > 0 && hero.hp > 0 && typeof this.game.gearProgress === 'object' ? this.game.gearProgress.tierGuard() : undefined;
+            if (guard && !this.heroEffects.has(guard)) {
+                this.heroEffects.apply(guard, 2, { pool: guard === 'barrier' ? Math.round(hero.maxHp * 0.1) : undefined });
+                this.floaters.push({ text: guard.toUpperCase(), color: '#9dd0ff', age: 0, foe: false, dx: 0 });
+            }
             cp?.log(d > 0 ? `${this.enemy.name} hits ${hero.name} for ${d}.` : `${hero.name} heals ${-d}.`);
         }
         this.lastFoeHp = foeHp;
@@ -636,14 +846,16 @@ export class BattleState extends BaseState {
             ctx.font = `bold ${5 * sc}px sans-serif`;
             ctx.textAlign = 'left';
             const label = `${m.name} ${'*'.repeat(this.charges)}${'.'.repeat(Math.max(0, m.max - this.charges))}`;
+            // sit above the skill bar when it is shown
+            const base = this.game.getHeight() - (this.barSlotStates().some((sl) => sl.state !== 'empty') ? 16 : 6) * sc;
             ctx.fillStyle = '#ffe080';
-            ctx.strokeText(label, 8 * sc, this.game.getHeight() - 6 * sc);
-            ctx.fillText(label, 8 * sc, this.game.getHeight() - 6 * sc);
+            ctx.strokeText(label, 8 * sc, base);
+            ctx.fillText(label, 8 * sc, base);
             const status = typeof this.game.endgame === 'object' ? this.game.endgame.battleStatus() : '';
             if (status) {
                 ctx.fillStyle = '#9dd0ff';
-                ctx.strokeText(status, 8 * sc, this.game.getHeight() - 12 * sc);
-                ctx.fillText(status, 8 * sc, this.game.getHeight() - 12 * sc);
+                ctx.strokeText(status, 8 * sc, base - 6 * sc);
+                ctx.fillText(status, 8 * sc, base - 6 * sc);
             }
         }
         ctx.restore();
@@ -813,9 +1025,15 @@ Thy gold increases by ${result.gold}.`;
                 });
             }
             const next = run.done ? undefined : ext.currentRunEncounter();
-            if (next) {
+            if (next && this.options.instanceMap) {
+                // on the map, the next guardian appears in its chamber instead of attacking at once
+                this.textBubble.addToConversation({ text: `The way deeper opens: ${next.label} awaits.` });
+                this.game.refreshCurrentMap();
+            } else if (next) {
                 this.textBubble.addToConversation({ text: `Onward: ${next.label}.` });
                 this.nextInstanceFight = next;
+            } else if (this.options.instanceMap) {
+                this.game.refreshCurrentMap();
             }
         }
         if (members.length && !this.options.instance) {
@@ -916,8 +1134,17 @@ Thy gold increases by ${result.gold}.`;
         if (typeof game.combatPlus === 'object') {
             lines.push(...game.combatPlus.onVictory());
         }
+        if (typeof game.gearMastery === 'object') {
+            lines.push(...game.gearMastery.onVictory(this.isBossFight(), this.rng));
+        }
         if (typeof game.ui === 'object') {
             game.ui.onVictory(this.enemyName);
+        }
+        if (typeof game.worldItems === 'object') {
+            lines.push(...game.worldItems.onVictory(o));
+        }
+        if (typeof game.guildOps === 'object') {
+            lines.push(...game.guildOps.onVictory(o, this.isBossFight()));
         }
         if (typeof game.social === 'object') {
             const so = game.social.onVictory(o);
@@ -1139,10 +1366,14 @@ Thy gold increases by ${result.gold}.`;
             mods = { ...mods, dodge: 0 };
         }
         const incoming = missed ? { damage: 0, dodged: true, blocked: false, thorns: 0 } :
-            incomingHit(this.rng, damageIn, mods, this.heroEffects.getTakenPct(), physical);
+            incomingHit(this.rng, damageIn, mods, this.heroEffects.getTakenPct(), physical, {
+                element: physical ? 'physical' : elementFromName(`${this.enemy.name} ${result.type}`),
+                elite: this.isBossFight() || this.isEliteFight(),
+                heroHealth: hero.hp / Math.max(1, hero.maxHp),
+            });
 
         if (incoming.dodged) {
-            lines.push(missed ? 'The blow glances off thine armour!' : 'Thou hast dodged the attack!');
+            lines.push(missed ? 'The blow glances off thine armour!' : incoming.parried ? 'Thou parriest the blow!' : 'Thou hast dodged the attack!');
         } else {
             if (incoming.blocked) {
                 lines.push('Thou blockest with thy shield!');
@@ -1161,8 +1392,12 @@ Thy gold increases by ${result.gold}.`;
             this.addFury(0, damage);
             const debuff = physical && damage > 0 ? foeDebuff(`${this.enemyName} ${this.enemy.name}`) : undefined;
             if (debuff && this.rng() < FOE_DEBUFF_CHANCE + (this.isBossFight() ? 0.1 : 0) && !hero.isDead()) {
-                this.heroEffects.apply(debuff, 3);
-                lines.push(`Thou art ${EFFECTS[debuff]?.name.toLowerCase() ?? debuff}!`);
+                // tenacity shortens or shrugs off crowd control
+                const turns = this.heroEffects.applyCc(debuff, 3, mods.tenacity ?? 0, this.rng);
+                lines.push(turns > 0 ? `Thou art ${EFFECTS[debuff]?.name.toLowerCase() ?? debuff}!` : 'Thou shruggest it off!');
+            }
+            if (damage > 0 && !hero.isDead()) {
+                lines.push(...this.firePowers('hurt', damage), ...this.firePowers('lowHealth'));
             }
             const armor = this.game.ext.save.enhancements.armor;
             if (armor && wearGear(armor, this.rng, 0.04)) {
@@ -1237,6 +1472,9 @@ Thy gold increases by ${result.gold}.`;
         const lines: string[] = [];
         const hero = this.game.hero;
         const heroTick = this.heroEffects.tick(hero.maxHp, this.rng);
+        const mods = this.heroMods();
+        const regen = mods.regen ? Math.max(1, Math.floor(hero.maxHp * Math.min(10, mods.regen) / 100)) : 0;
+        heroTick.heal += regen;
         if (heroTick.heal > 0 && hero.hp < hero.maxHp) {
             hero.incHp(heroTick.heal);
             lines.push(`Thou regainest ${heroTick.heal} HP.`);
@@ -1246,6 +1484,8 @@ Thy gold increases by ${result.gold}.`;
             lines.push(`Thou sufferest ${heroTick.damage} damage.`);
         }
         const enemyTick = this.enemyEffects.tick(this.enemy.maxHp, this.rng);
+        // the hero's DOT DMG strengthens burns, bleeds and poisons on the foe
+        enemyTick.damage = Math.round(enemyTick.damage * (1 + (mods.dotDmg ?? 0) / 100));
         if (enemyTick.damage > 0) {
             this.enemy.takeDamage(enemyTick.damage);
             lines.push(`The ${this.enemy.name} suffers ${enemyTick.damage} damage.`);
@@ -1263,6 +1503,22 @@ Thy gold increases by ${result.gold}.`;
         return lines;
     }
 
+    /** The BARRIER stat and battle-start legendary powers. */
+    private battleStartLines(): string[] {
+        const lines: string[] = [];
+        const hero = this.game.hero;
+        const barrier = Math.min(50, this.heroMods().barrier ?? 0);
+        if (barrier > 0) {
+            const pool = Math.max(1, Math.round(hero.maxHp * barrier / 100));
+            this.heroEffects.apply('barrier', 3, { pool });
+            lines.push(`A barrier of ${pool} shields thee.`);
+        }
+        if (typeof this.game.gearMastery === 'object') {
+            lines.push(...this.firePowers('battleStart'));
+        }
+        return lines;
+    }
+
     override enter() {
 
         super.enter();
@@ -1273,6 +1529,13 @@ Thy gold increases by ${result.gold}.`;
         if (typeof this.game.ui === 'object') {
             this.game.ui.showTip('battle');
         }
+        if (typeof this.game.worldItems === 'object') {
+            this.game.worldItems.onBattleStart();
+        }
+        if (typeof this.game.gearProgress === 'object') {
+            this.game.gearProgress.onBattleStart();
+        }
+        const startLines = this.battleStartLines();
         const conversation: Conversation = new Conversation(this.game);
         let intro = `A ${this.enemy.name} draws near!`;
         if (this.boss && !this.boss.fixed) {
@@ -1287,7 +1550,7 @@ Thy gold increases by ${result.gold}.`;
         if (this.monsterJob) {
             intro += ` It is a ${this.monsterJob.id}.`;
         }
-        conversation.addSegment({ text: intro + '  Command?' });
+        conversation.addSegment({ text: [ intro, ...startLines ].join(' ') + '  Command?' });
         this.textBubble.setConversation(conversation);
     }
 
@@ -1380,6 +1643,11 @@ Thy gold increases by ${result.gold}.`;
         for (const core of ext.coreSkills()) {
             choices.push({ ability: { name: core.name, level: 1, effect: core.skill }, label: core.name.substring(0, 18) });
         }
+        if (typeof this.game.gearProgress === 'object') {
+            for (const art of this.game.gearProgress.readyArts()) {
+                choices.push({ ability: { name: art.name, level: art.level, effect: art.effect }, label: `${art.name} ART` });
+            }
+        }
         const ready = choices.filter((c) => !this.usedAbilities.has(c.ability.name));
         return this.fury >= FURY_MAX ? [ { ability: EMBER_BURST, label: 'EMBER BURST (FURY)' }, ...ready ] : ready;
     }
@@ -1407,11 +1675,16 @@ Thy gold increases by ${result.gold}.`;
                     this.heroEffects.remove(e.id);
                 }
             }
-        } else {
+        }
+        const art = typeof this.game.gearProgress === 'object' && this.game.gearProgress.state.arts.includes(getArtByName(ability.name)?.id ?? '') ?
+            getArtByName(ability.name) : undefined;
+        if (!art && ability.name !== EMBER_BURST.name) {
             this.usedAbilities.add(ability.name);
         }
+        const artBonus = art ? this.game.gearProgress.useArt(art) * artMultiplier(art, this.enemy.hp / Math.max(1, this.enemy.maxHp) * 100) : 1;
         this.commandExecuting = true;
         this.beginSkill('ability', ability.name, ability.name);
+        this.skillBoost *= artBonus;
         const hero = this.game.hero;
         const effect = ability.effect;
         this.textBubble.addToConversation({ text: `${hero.name} uses ${ability.name}!`, sound: 'castSpell' }, true);
@@ -1431,6 +1704,11 @@ Thy gold increases by ${result.gold}.`;
                 this.textBubble.addToConversation({ text }, true);
             });
             this.textBubble.addToConversation({ text: `The ${this.enemy.name} takes ${damage} damage.` }, true);
+            if (art?.drainPct && damage > 0) {
+                const healed = Math.max(1, Math.round(damage * art.drainPct / 100));
+                hero.incHp(healed);
+                this.textBubble.addToConversation({ text: `Thou drainest ${healed} HP.` }, true);
+            }
             if (dead) {
                 this.defeatedEnemy();
                 return;
@@ -1453,11 +1731,12 @@ Thy gold increases by ${result.gold}.`;
 
         const game: DwGame = this.game;
 
-        if (this.shake) {
+        const still = typeof game.ui === 'object' && game.ui.reduceMotion;
+        if (this.shake && !still) {
             game.setCameraOffset(this.shakeXOffs, 0);
         }
         game.drawMap(ctx);
-        if (this.shake) {
+        if (this.shake && !still) {
             game.setCameraOffset(0, 0);
         }
 
@@ -1472,7 +1751,7 @@ Thy gold increases by ${result.gold}.`;
 
         if (this.enemy && !this.enemiesDead) {
 
-            const flash: boolean = Math.round(this.flashMillis) % 40 > 20;
+            const flash: boolean = !still && Math.round(this.flashMillis) % 40 > 20;
             const enemyImg: Image = this.enemy.getImage(flash);
             x = (width - enemyImg.width) / 2;
             y += battleBG.height - tileSize / 2 - enemyImg.height;
@@ -1535,9 +1814,10 @@ Thy gold increases by ${result.gold}.`;
             ctx.fillText(text, x, y);
         };
         label(this.realTime() ? 'TIME  FURY' : 'FURY', left, top - 2 * sc);
-        const heroFx = this.heroEffects.list().map((e) => EFFECTS[e.id]).filter(Boolean);
-        heroFx.slice(0, 6).forEach((d, i) => {
-            label(d.name, left, top + 18 * sc + i * 6 * sc, d.kind === 'buff' ? '#9dff9d' : '#ff9d9d');
+        const heroFx = this.heroEffects.list().filter((e) => !!EFFECTS[e.id]);
+        heroFx.slice(0, 6).forEach((e, i) => {
+            const d = EFFECTS[e.id];
+            label(`${d.name} ${e.turns}`, left, top + 18 * sc + i * 6 * sc, d.kind === 'buff' ? '#9dff9d' : '#ff9d9d');
         });
         if (this.groupMembers.length) {
             const x0 = w - 78 * sc;
@@ -1555,9 +1835,43 @@ Thy gold increases by ${result.gold}.`;
             label(encounterStatus(this.encounter), w / 2, enemyBottom - 17 * sc, this.encounter.charging || this.encounter.enraged ? '#ff6060' : '#ffd080');
             ctx.restore();
         }
-        const foeFx = this.enemyEffects.list().map((e) => EFFECTS[e.id]).filter(Boolean);
+        const foeFx = this.enemyEffects.list().filter((e) => !!EFFECTS[e.id]);
         ctx.textAlign = 'center';
-        label(foeFx.map((d) => d.name).join(' ').substring(0, 40), w / 2, enemyBottom - 11 * sc, '#ffb070');
+        label(foeFx.map((e) => `${EFFECTS[e.id].name} ${e.turns}`).join(' ').substring(0, 44), w / 2, enemyBottom - 11 * sc, '#ffb070');
+        ctx.restore();
+        this.paintSkillBar(ctx);
+    }
+
+    /** The SKILL BAR along the bottom: key, name, mana cost, greyed when not usable. */
+    private paintSkillBar(ctx: CanvasRenderingContext2D) {
+        const slots = this.barSlotStates();
+        if (!slots.some((sl) => sl.state !== 'empty')) {
+            return;
+        }
+        const game = this.game;
+        const sc = game.scale;
+        const w = game.getWidth();
+        const h = game.getHeight();
+        const cell = Math.floor((w - 8 * sc) / slots.length);
+        const y = h - 10 * sc;
+        ctx.save();
+        ctx.font = `bold ${4.5 * sc}px sans-serif`;
+        ctx.textAlign = 'center';
+        slots.forEach((sl, i) => {
+            const x = 4 * sc + i * cell;
+            ctx.fillStyle = 'rgba(0,0,0,0.7)';
+            ctx.fillRect(x + 1, y, cell - 2, 9 * sc);
+            ctx.strokeStyle = sl.state === 'ready' ? '#b99a61' : '#444';
+            ctx.strokeRect(x + 1, y, cell - 2, 9 * sc);
+            ctx.fillStyle = sl.state === 'ready' ? '#ffffff' : sl.state === 'nomp' ? '#6a8fd0' : '#707070';
+            const name = sl.label ? sl.label.substring(0, Math.max(3, Math.floor(cell / (3 * sc)) - 2)) : '-';
+            ctx.fillText(`${sl.key} ${name}`, x + cell / 2, y + 4 * sc);
+            if (sl.cost !== undefined) {
+                ctx.fillText(`${sl.cost}MP`, x + cell / 2, y + 8 * sc);
+            } else if (sl.state === 'used') {
+                ctx.fillText('USED', x + cell / 2, y + 8 * sc);
+            }
+        });
         ctx.restore();
     }
 
@@ -1614,7 +1928,7 @@ Thy gold increases by ${result.gold}.`;
             this.game.spellSchools.castable().filter((sp) => sp.school === group);
         const tileSize = this.game.getTileSize();
         this.spellBubble = new ChoiceBubble<Spell | SchoolSpell>(this.game, tileSize * 3, tileSize, tileSize * 13,
-            (list.length + 2) * 18 * this.game.scale, list, (sp) => `${sp.name} ${sp.cost}MP`, true, group === 'CLASSIC' ? 'SPELL' : getSchool(group)?.name);
+            (list.length + 2) * 18 * this.game.scale, list, (sp) => `${sp.name} ${this.mpCost(sp.cost)}MP`, true, group === 'CLASSIC' ? 'SPELL' : getSchool(group)?.name);
     }
 
     /** Casts a spell from an attuned school. */
@@ -1624,7 +1938,8 @@ Thy gold increases by ${result.gold}.`;
         if (!school) {
             return;
         }
-        if (hero.mp < sp.cost) {
+        const cost = this.mpCost(sp.cost);
+        if (hero.mp < cost) {
             this.textBubble.addToConversation({ text: 'Thy MP is too low. Command?' });
             return;
         }
@@ -1634,7 +1949,7 @@ Thy gold increases by ${result.gold}.`;
         }
         this.commandExecuting = true;
         this.beginSkill('school', sp.id, sp.name);
-        hero.mp -= sp.cost;
+        hero.mp -= cost;
         const e = sp.effect;
         const lines = [ `${hero.name} casts ${sp.name}!` ];
         let dead = false;
@@ -1643,6 +1958,8 @@ Thy gold increases by ${result.gold}.`;
             const elemBonus = (mods[ELEMENT_SUBSTAT[school.element]] ?? 0) + (ELEMENT_SUBSTAT[school.element] === 'dmg' ? 0 : (mods.dmg ?? 0) / 2);
             let dmg = this.game.spellSchools.power(school) * e.damage * (0.9 + this.rng() * 0.2) * (1 + elemBonus / 100);
             dmg *= 1 + this.enemyEffects.getTakenPct() / 100;
+            // spell power, mastery-free conditional buckets (vulnerable, injured, boss...)
+            dmg *= (1 + (mods.spellPower ?? 0) / 100) * conditionalMultiplier(mods, this.hitContext());
             if (this.rng() * 100 < (mods.crit ?? 0)) {
                 dmg *= 1.5 + (mods.critdmg ?? 0) / 100;
                 lines.push('A critical spell!');
@@ -1699,13 +2016,14 @@ Thy gold increases by ${result.gold}.`;
 
     private castSpell(spell: Spell) {
         const hero = this.game.hero;
-        if (hero.mp < spell.cost) {
+        const cost = this.mpCost(spell.cost);
+        if (hero.mp < cost) {
             this.textBubble.addToConversation({ text: 'Thy MP is too low. Command?' });
             return;
         }
         this.commandExecuting = true;
         this.beginSkill('classic', spell.name, spell.name);
-        hero.mp -= spell.cost;
+        hero.mp -= cost;
         this.textBubble.addToConversation({ text: `${hero.name} chants the spell of ${spell.name}.`, sound: 'castSpell' }, true);
         const lines: string[] = [];
         let dead = false;
@@ -1831,6 +2149,9 @@ Thy gold increases by ${result.gold}.`;
             }
             if (typeof game.social === 'object') {
                 game.social.onBattleEnd(false);
+            }
+            if (!this.options.arena && typeof game.combatPlus === 'object' && game.combatPlus.state.hardcore && typeof game.worldItems === 'object') {
+                game.worldItems.onHardcoreDeath();
             }
             if (!this.options.arena && typeof game.combatPlus === 'object' && game.combatPlus.hardcoreDeath()) {
                 this.textBubble.addToConversation({ text: 'HARDCORE: thy legend ends here. This save is gone.' }, true);

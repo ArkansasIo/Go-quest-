@@ -7,7 +7,8 @@ import type { Bindings } from '../aelmoor/keybinds';
 import { defaultBindings } from '../aelmoor/keybinds';
 import { CORE_KEYCODE } from '../aelmoor/interfaceKit';
 import {
-    ControlAction, KEYBOARD_ALIASES, MOUSE_BUTTONS, MOUSE_HOLD_MS, PadFamily, TOUCH_FACE, TOUCH_SHORTCUTS, WHEEL_STEP_MS, diffKeys,
+    ControlAction, KEYBOARD_ALIASES, MOUSE_BUTTONS, MOUSE_HOLD_MS, PAD_ACTIONS, PadFamily, PadRemap, REMAPPABLE_BUTTONS, TOUCH_FACE, TOUCH_SHORTCUTS,
+    WHEEL_STEP_MS, diffKeys,
     dpadDirection, isDualSense, keyCodeFor, padFamily, padKeyCodes, pointerDirection, wheelDirection,
 } from './controllerMaps';
 import { isSynthetic, releaseAll, setKey, tapKey } from './virtualKeys';
@@ -18,6 +19,9 @@ export interface ControllerSettings {
     gamepad: boolean;
     touch: TouchMode;
     mouse: boolean;
+    rumble: boolean;
+    /** The player's own pad button assignments. */
+    padRemap?: PadRemap;
 }
 
 const STORAGE_KEY = 'aelmoor:controllers';
@@ -38,7 +42,7 @@ const storage = (): Storage | undefined => {
 };
 
 export const loadControllerSettings = (): ControllerSettings => {
-    const settings: ControllerSettings = { gamepad: true, touch: 'auto', mouse: true };
+    const settings: ControllerSettings = { gamepad: true, touch: 'auto', mouse: true, rumble: true };
     try {
         const raw = storage()?.getItem(STORAGE_KEY);
         if (raw) {
@@ -51,6 +55,18 @@ export const loadControllerSettings = (): ControllerSettings => {
             }
             if (typeof saved.mouse === 'boolean') {
                 settings.mouse = saved.mouse;
+            }
+            if (typeof saved.rumble === 'boolean') {
+                settings.rumble = saved.rumble;
+            }
+            if (saved.padRemap && typeof saved.padRemap === 'object') {
+                const remap: PadRemap = {};
+                for (const [ index, action ] of Object.entries(saved.padRemap)) {
+                    if (REMAPPABLE_BUTTONS.includes(Number(index)) && PAD_ACTIONS.includes(action!)) {
+                        remap[Number(index)] = action!;
+                    }
+                }
+                settings.padRemap = remap;
             }
         } else {
             // Older saves kept the gamepad switch with the device settings
@@ -168,6 +184,11 @@ export class Controllers {
         if (isSynthetic(e) || e.repeat) {
             return;
         }
+        // never steal keys from a text box (the chat box, name and code panels)
+        const target = e.target as HTMLElement | null;
+        if (target && (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable)) {
+            return;
+        }
         const to = KEYBOARD_ALIASES.get(e.code);
         if (to !== undefined) {
             e.preventDefault();
@@ -228,10 +249,15 @@ export class Controllers {
         if (this.padId !== pad.id) {
             this.padId = pad.id;
         }
-        const now = padKeyCodes(pad.buttons, pad.axes, this.bindings());
+        const now = padKeyCodes(pad.buttons, pad.axes, this.bindings(), this.settings.padRemap);
         const { pressed, released } = diffKeys(this.padHeld, now);
         for (const code of pressed) {
             setKey(code, true);
+        }
+        const confirm = keyCodeFor('confirm', this.bindings());
+        const cancel = keyCodeFor('cancel', this.bindings());
+        if (pressed.includes(confirm) || pressed.includes(cancel)) {
+            this.rumble(45, 0.18);
         }
         for (const code of released) {
             setKey(code, false);
@@ -241,7 +267,7 @@ export class Controllers {
 
     /** A short rumble on pads that support it (DualSense in Chrome and Edge). */
     rumble(ms = 120, strength = 0.6): void {
-        if (!this.settings.gamepad || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+        if (!this.settings.gamepad || !this.settings.rumble || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
             return;
         }
         const pad = [ ...navigator.getGamepads() ].find((p) => !!p) as Gamepad & { vibrationActuator?: { playEffect?: (t: string, p: object) => Promise<unknown> } } | undefined;

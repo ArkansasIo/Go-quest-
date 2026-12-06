@@ -1,6 +1,6 @@
 {
   "name": "dw-js",
-  "version": "1.10.0",
+  "version": "1.12.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,29 +8,36 @@
     "dev": "vite",
     "build": "vite build",
     "build:dev": "vite build --mode development",
+    "build:itch": "vite build && node scripts/package-itch.mjs",
     "serve": "vite preview",
+    "server": "node server/server.cjs",
+    "server:admin": "node server/admin-cli.cjs",
     "lint": "eslint src/",
     "lint:fix": "eslint --fix src/",
     "test": "vitest --coverage src/",
+    "test:server": "node --test server/*.test.cjs",
     "tsc": "tsc --noEmit"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "5.10.0",
-    "@typescript-eslint/eslint-plugin": "8.57.0",
-    "@typescript-eslint/parser": "8.57.0",
-    "@vitest/coverage-v8": "4.1.0",
+    "@typescript-eslint/eslint-plugin": "8.74.0",
+    "@typescript-eslint/parser": "8.74.0",
+    "@vitest/coverage-v8": "4.1.12",
     "@vitest/eslint-plugin": "1.6.12",
     "canvas": "3.2.1",
     "eslint": "9.39.4",
     "eslint-plugin-import": "2.32.0",
     "jsdom": "28.1.0",
-    "rimraf": "6.1.3",
+    "rimraf": "6.1.4",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.57.0",
-    "vite": "8.0.0",
-    "vitest": "4.1.0"
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.1",
+    "vitest": "4.1.12"
   },
   "dependencies": {
     "gtp": "5.2.0"
+  },
+  "allowScripts": {
+    "canvas@3.2.1": true
   }
 }

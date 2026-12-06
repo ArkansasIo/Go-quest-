@@ -2,6 +2,33 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## 1.12.0
+
+* **Combat arts:** 36 arts (18 physical, 18 casting) from level 1 to 100. Equip 4; they recharge
+  over a few turns and sit under SKILL and on the skill bar.
+* **Job specializations:** two for each of the 29 jobs, from level 10.
+* **Gear tiers and rank stars:** 23 tiers by item level with implicit stats, tier powers and
+  guards; up to 12 rank stars per worn slot (F to SSS); gear and power levels in gear details.
+* **Guild operations:** wars against rival guilds, a weekly guild calendar, guild-bank upgrades
+  and an audit log.
+* **Chat box:** sticky channels, slash commands, whispers and replies, history, TAB completion
+  and clickable names (press /).
+* **Hero tags** (NAME#1234) and an optional **modern HUD** beside the game.
+* **Fixed:** an NPC could box in the spawn in the starting town. NPCs are no longer placed
+  where they would cut off part of a map.
+* **Fixed:** the controller layer no longer takes keys away from text boxes.
+* The design docs now point to the real TypeScript files.
+
+## 1.11.0
+
+* **World items of Yggdrasil:** the 78 world items are now in the game, six on each of
+  thirteen worlds along the world tree. Hunt each one: find its signs, defeat its guardian, then
+  return to its keeper. Only one hero per realm may hold each item. Every item has a
+  world-class passive and a power (E in battle, once per fight): strike, aegis, bind, erasure,
+  renewal or a daily transmutation. Spent consumables and the items of fallen hardcore heroes
+  return to the world. Find them in the YGGDRASIL WORLD ITEMS menu, or ask the Yggdrasil
+  Archivist in any town.
+
 ## 1.10.0
 
 * **Accounts:** create an account, log in, or play as a guest from the title screen. Passwords

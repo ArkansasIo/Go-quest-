@@ -49,6 +49,8 @@ export const SERVICES: ServiceDef[] = [
         menu: (g) => combined('LOREKEEPER', [ [ 'LORE CODEX', g.ui.loreMenu() ], [ 'STORIES & CHOICES', g.ui.dialogueMenu() ], [ 'WORLD QUESTS', g.endgame.worldQuestMenu() ] ]) },
     { name: 'barber', type: 'woman_blue', line: 'A new look? A new name? An aura, perhaps?',
         menu: (g) => combined('BARBER', [ [ 'APPEARANCE', g.ui.appearanceMenu() ], [ 'SHAPESHIFT TOMES', g.endgame.formsMenu() ] ]) },
+    { name: 'yggdrasil_archivist', type: 'priest', line: 'Thirteen worlds hang on Yggdrasil\'s branches, and each hides six world items. Which wilt thou hunt?',
+        village: true, menu: (g) => g.worldItems.root() },
     { name: 'holiday_herald', type: 'noble', line: 'Festival days! Come, see what the season brings.', village: true,
         menu: (g) => g.endgame.holidayMenu(), visible: () => activeHolidays(new Date()).length > 0 },
 ];
@@ -79,7 +81,7 @@ export const overworldServiceNpcs = (game: DwGame) => {
         return [ {
             spec: { name: `hold_${h.id}`, type: 'boss_royal', wanders: false },
             place: { kind: 'near' as const, row: z.row + 2, col: z.col + 2 },
-            talk: ((g: DwGame) => [
+            talk: (g: DwGame) => [
                 { text: `The banners of ${h.name} fly here. ${h.bossName} holds it with an iron hand.` },
                 { text: g.hero.level < h.level ? `It is too strong for thee before level ${h.level}.` : 'Thou chargest the gate!', action: () => {
                     if (g.hero.level >= h.level) {
@@ -88,7 +90,7 @@ export const overworldServiceNpcs = (game: DwGame) => {
                         });
                     }
                 }, next: Conversation.DONE },
-            ]) as NpcTextGenerator,
+            ],
             visible: (g: DwGame) => (g.endgame.state.strongholds[h.id] ?? 0) < STRONGHOLD_STAGES,
         } ];
     });
@@ -99,13 +101,13 @@ export const overworldServiceNpcs = (game: DwGame) => {
         out.push({
             spec: { name: 'wq_elite', type: 'boss_beast', wanders: false },
             place: { kind: 'near' as const, row: z.row - 2, col: z.col - 2 },
-            talk: ((g: DwGame) => [
+            talk: (g: DwGame) => [
                 { text: `${elite.name}! A world quest target prowls here.`, action: () => {
                     g.queueAfterTalk(() => {
                         g.openMenu(g.endgame.worldQuestMenu());
                     });
                 }, next: Conversation.DONE },
-            ]) as NpcTextGenerator,
+            ],
             visible: (g: DwGame) => !g.endgame.state.worldQuests.done.includes(elite.id),
         });
     }

@@ -9,6 +9,8 @@ import {
 } from './aelmoor/atlas';
 import { powerRating, ratingColor, recommendedPower } from './aelmoor/power';
 import { AINCRAD_SKY_FORTRESS, getSkyFortressPosition } from './AincradSkyFortress';
+import { EXPANSIONS } from './aelmoor/campaignData';
+import { actDone, campaign } from './aelmoor/quests';
 
 /** Map colours per biome, and for water / special tiles. */
 const BIOME_COLOR: Record<string, string> = {
@@ -38,8 +40,21 @@ const MARKER: Record<PoiCategory, { color: string; shape: 'square' | 'triangle' 
 const KINGDOM_TINT = [ 'rgba(216,176,72,0.28)', 'rgba(150,160,190,0.30)', 'rgba(90,140,80,0.30)', 'rgba(80,150,220,0.28)',
     'rgba(230,100,50,0.28)', 'rgba(180,140,240,0.28)' ];
 
-type MapView = 'REGIONS' | 'KINGDOMS' | 'ZONES' | 'BIOMES';
-const VIEWS: MapView[] = [ 'REGIONS', 'KINGDOMS', 'ZONES', 'BIOMES' ];
+type MapView = 'REGIONS' | 'KINGDOMS' | 'ZONES' | 'BIOMES' | 'WORLDS';
+const VIEWS: MapView[] = [ 'REGIONS', 'KINGDOMS', 'ZONES', 'BIOMES', 'WORLDS' ];
+
+/** The base campaign and its nine expansions, for the WORLDS view. */
+interface WorldPage {
+    id: string;
+    name: string;
+    synopsis: string;
+    biomes: string[];
+}
+
+export const WORLD_PAGES: WorldPage[] = [
+    { id: 'base', name: 'LANTERNS OF AELMOOR', synopsis: 'The twelve lanterns and the Dusk King.', biomes: [] },
+    ...EXPANSIONS.map((e) => ({ id: e.id, name: e.name.toUpperCase(), synopsis: e.synopsis, biomes: e.biomes })),
+];
 
 /** ALL, then each category. */
 type Filter = 'ALL' | PoiCategory;
@@ -73,6 +88,10 @@ export class WorldMapState extends BaseState {
     private kingdomCanvas?: HTMLCanvasElement;
     private zoneCanvas?: HTMLCanvasElement;
     private biomeCanvas?: HTMLCanvasElement;
+    /** Biome of each overworld tile, for the WORLDS view highlight. */
+    private biomeGrid?: { w: number; h: number; biomes: (string | undefined)[] };
+    private worldPage = 0;
+    private readonly worldCanvases = new Map<string, HTMLCanvasElement>();
 
     constructor(game: DwGame, returnTo: BaseState) {
         super(game);
@@ -125,12 +144,14 @@ export class WorldMapState extends BaseState {
         const bc = ImageUtils.createCanvas(w * this.scale, h * this.scale);
         const bctx = bc.getContext('2d')!;
         const sums = new Map<number, { r: number; c: number; n: number }>();
+        const grid: (string | undefined)[] = [];
         for (let r = 0; r < h; r++) {
             for (let c = 0; c < w; c++) {
                 const t = tiles.getData(r, c) - 1;
                 const z = zones ? zones.getData(r, c) : 0;
                 const regionIdx = z > 0 ? z - 434 : -1;
                 const biome = biomeForTile(t);
+                grid.push(biome);
                 let color = TILE_COLOR.get(t) ?? (t >= 48 && t <= 71 ? WATER : BIOME_COLOR[biome ?? ''] ?? WATER);
                 const region = REGIONS[regionIdx];
                 const hidden = !!region && !visited(region.id);
@@ -159,6 +180,7 @@ export class WorldMapState extends BaseState {
         }
         this.mapCanvas = canvas;
         this.biomeCanvas = bc;
+        this.biomeGrid = { w, h, biomes: grid };
         // kingdom tint overlay and zone border overlay
         const kc = ImageUtils.createCanvas(w * this.scale, h * this.scale);
         const kctx = kc.getContext('2d')!;
@@ -196,6 +218,16 @@ export class WorldMapState extends BaseState {
         const im: InputManager = this.game.inputManager;
         if (this.game.actionKeyPressed()) {
             this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length];
+            return;
+        }
+        if (this.view === 'WORLDS') {
+            if (im.right(true)) {
+                this.worldPage = (this.worldPage + 1) % WORLD_PAGES.length;
+            } else if (im.left(true)) {
+                this.worldPage = (this.worldPage - 1 + WORLD_PAGES.length) % WORLD_PAGES.length;
+            } else if (this.game.cancelKeyPressed() || im.enter(true)) {
+                this.game.setState(this.returnTo);
+            }
             return;
         }
         const count = this.shown().length;
@@ -292,10 +324,14 @@ export class WorldMapState extends BaseState {
         const game = this.game;
         ctx.fillStyle = '#080c12';
         ctx.fillRect(0, 0, game.getWidth(), game.getHeight());
-        const title = `WORLD MAP - ${this.view}`;
+        const title = this.view === 'WORLDS' ? 'WORLD MAP - WORLDS' : `WORLD MAP - ${this.view}`;
         game.drawString(title, (game.getWidth() - game.stringWidth(title)) / 2, 6);
         if (!this.mapCanvas) {
             game.drawString('No map.', 20, 60);
+            return;
+        }
+        if (this.view === 'WORLDS') {
+            this.renderWorlds(ctx);
             return;
         }
         ctx.drawImage(this.view === 'BIOMES' && this.biomeCanvas ? this.biomeCanvas : this.mapCanvas, this.ox, this.oy);
@@ -366,6 +402,70 @@ export class WorldMapState extends BaseState {
         }
         this.drawLegend(ctx);
         this.drawPanel(shown, sel);
+    }
+
+    /** Progress through a campaign: acts finished, whether it has opened, and its levels. */
+    private worldProgress(page: WorldPage): { done: number; total: number; open: boolean; minLevel: number; maxLevel: number } {
+        const acts = campaign().acts.filter((a) => a.campaign === page.id);
+        const done = this.game.quests.log.done;
+        return {
+            done: acts.filter((a) => actDone(a, done)).length,
+            total: acts.length,
+            open: acts.some((a) => this.game.quests.actOpen(a)),
+            minLevel: acts[0]?.minLevel ?? 1,
+            maxLevel: acts[acts.length - 1]?.maxLevel ?? 1,
+        };
+    }
+
+    /** The map with the selected world's lands lit and the rest darkened. */
+    private worldCanvas(page: WorldPage): HTMLCanvasElement | undefined {
+        const cached = this.worldCanvases.get(page.id);
+        if (cached || !this.biomeGrid || !this.mapCanvas) {
+            return cached;
+        }
+        const { w, h, biomes } = this.biomeGrid;
+        const s = this.scale;
+        const canvas = ImageUtils.createCanvas(w * s, h * s);
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(this.mapCanvas, 0, 0);
+        if (page.biomes.length) {
+            ctx.fillStyle = 'rgba(6, 8, 14, 0.85)';
+            for (let r = 0; r < h; r++) {
+                for (let c = 0; c < w; c++) {
+                    const b = biomes[r * w + c];
+                    if (!b || !page.biomes.includes(b)) {
+                        ctx.fillRect(c * s, r * s, s, s);
+                    }
+                }
+            }
+        }
+        this.worldCanvases.set(page.id, canvas);
+        return canvas;
+    }
+
+    private renderWorlds(ctx: CanvasRenderingContext2D) {
+        const game = this.game;
+        const page = WORLD_PAGES[this.worldPage];
+        const canvas = this.worldCanvas(page);
+        if (canvas) {
+            ctx.drawImage(canvas, this.ox, this.oy);
+        }
+        const p = this.worldProgress(page);
+        const lh = game.stringHeight() + 4;
+        let y = this.oy + (this.mapCanvas?.height ?? 0) + 6;
+        const put = (text: string, color?: string) => {
+            let t = text;
+            while (t.length > 1 && game.stringWidth(t) > game.getWidth() - 20) {
+                t = t.substring(0, t.length - 1);
+            }
+            game.drawString(t, 10, y, color);
+            y += lh;
+        };
+        put(`<${this.worldPage + 1}/${WORLD_PAGES.length}> ${page.name}`, 'blue');
+        put(`LV ${p.minLevel}-${p.maxLevel} ACTS ${p.done}/${p.total} ${p.done === p.total && p.total ? 'COMPLETE' : p.open ? 'OPEN' : 'LOCKED'}`,
+            p.done === p.total && p.total ? 'statIncrease' : p.open ? undefined : 'statDecrease');
+        put(page.biomes.length ? page.biomes.map((b) => getBiome(b)?.name ?? b).join(', ') : 'ALL OF AELMOOR');
+        put('LEFT/RIGHT WORLD Z VIEW X CLOSE');
     }
 
     private drawLabels(ctx: CanvasRenderingContext2D) {

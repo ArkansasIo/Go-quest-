@@ -1,0 +1,287 @@
+/**
+ * Talks to the realm server in server/server.cjs: online accounts and cloud saves.
+ *
+ * The realm server serves the game itself, so when the game is opened from it the API is on
+ * the same origin. When the game is opened anywhere else (the Vite dev server, GitHub Pages,
+ * a plain file) the health check fails and the game stays fully offline; local accounts in
+ * aelmoor/accounts.ts are not affected either way.
+ *
+ * Online accounts are separate from local accounts: the server hashes passwords itself, and
+ * the browser keeps only the session token.
+ */
+import type { AdventureLog } from '../AdventureLog';
+import { KeyStore, memoryStore } from '../aelmoor/accounts';
+
+export const REALM_GAME = 'LANTERNS OF AELMOOR';
+export const REALM_TOKEN_KEY = 'aelmoor.realm.token';
+export const REALM_ACCOUNT_KEY = 'aelmoor.realm.account';
+export const CLOUD_SLOTS = 3;
+
+export interface RealmHealth {
+    ok: boolean;
+    game: string;
+    realm: string;
+    players: number;
+    accounts: number;
+    maintenance?: boolean;
+}
+
+export interface RealmAccount {
+    id: string;
+    name: string;
+    created: number;
+}
+
+/** A filled cloud-save slot, as the server lists it. */
+export interface CloudSlot {
+    slot: number;
+    name: string;
+    lvl: number;
+    cls: string;
+    saved: number;
+}
+
+/** What a cloud save holds: the server reads name, lvl and cls for its slot list. */
+export interface CloudSaveState {
+    name: string;
+    lvl: number;
+    cls: string;
+    log: AdventureLog;
+}
+
+export interface RealmSeason {
+    serverTime: number;
+    season: { id: string; name: string; key: string; start: number; end: number };
+    week: { key: string; start: number; end: number; objectives: string[] };
+    event: { name: string; key: string; start: number; end: number };
+}
+
+export interface RealmRankings {
+    category: string;
+    season: string;
+    top: { rank: number; name: string; score: number }[];
+    you?: { rank: number; score: number };
+    hidden: boolean;
+}
+
+export type RealmResult<T> = { ok: true; value: T } | { ok: false; error: string; status?: number };
+
+export type RealmStatus = 'unknown' | 'checking' | 'online' | 'offline';
+
+type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
+
+export interface RealmClientOptions {
+    fetch?: FetchFn;
+    store?: KeyStore;
+    /** API origin; empty means the page's own origin. */
+    baseUrl?: string;
+}
+
+/** localStorage, or a throwaway store where storage is blocked. */
+const defaultStore = (): KeyStore => {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            return localStorage;
+        }
+    } catch {
+        // blocked
+    }
+    return memoryStore();
+};
+
+const defaultFetch = (): FetchFn | undefined => typeof fetch === 'function' ? (input, init) => fetch(input, init) : undefined;
+
+/** Turns a save into a cloud save. */
+export const cloudStateFromLog = (log: AdventureLog): CloudSaveState => ({
+    name: log.hero.name.substring(0, 12),
+    lvl: log.hero.level,
+    cls: (log.ext?.job ?? 'HERO').toUpperCase().substring(0, 16),
+    log,
+});
+
+/** Reads the save out of a cloud save, or undefined when it is not one of this game's saves. */
+export const logFromCloudState = (state: unknown): AdventureLog | undefined => {
+    const log = (state as { log?: unknown } | null)?.log as Partial<AdventureLog> | undefined;
+    if (!log || typeof log !== 'object' || typeof log.hero?.name !== 'string' || typeof log.hero.level !== 'number') {
+        return undefined;
+    }
+    return log as AdventureLog;
+};
+
+export class RealmClient {
+
+    status: RealmStatus = 'unknown';
+    health?: RealmHealth;
+    private readonly fetchFn?: FetchFn;
+    private readonly store: KeyStore;
+    private readonly baseUrl: string;
+
+    constructor(options: RealmClientOptions = {}) {
+        this.fetchFn = options.fetch ?? defaultFetch();
+        this.store = options.store ?? defaultStore();
+        this.baseUrl = options.baseUrl ?? '';
+    }
+
+    get token(): string | undefined {
+        return this.store.getItem(REALM_TOKEN_KEY) ?? undefined;
+    }
+
+    /** The signed-in online account, as last seen. */
+    get account(): RealmAccount | undefined {
+        try {
+            const raw = this.store.getItem(REALM_ACCOUNT_KEY);
+            return raw ? JSON.parse(raw) as RealmAccount : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    get online(): boolean {
+        return this.status === 'online';
+    }
+
+    get signedIn(): boolean {
+        return !!this.token && !!this.account;
+    }
+
+    /** Checks whether a realm server for this game is reachable. */
+    async checkHealth(): Promise<boolean> {
+        this.status = 'checking';
+        // A static host may answer with the game's HTML page instead of JSON, leaving no value.
+        const r = await this.request<RealmHealth | undefined>('GET', '/api/health');
+        if (r.ok && r.value?.ok === true && r.value.game === REALM_GAME) {
+            this.health = r.value;
+            this.status = 'online';
+            return true;
+        }
+        this.health = undefined;
+        this.status = 'offline';
+        return false;
+    }
+
+    async register(username: string, password: string): Promise<RealmResult<RealmAccount>> {
+        return this.signIn('/api/register', username, password);
+    }
+
+    async login(username: string, password: string): Promise<RealmResult<RealmAccount>> {
+        return this.signIn('/api/login', username, password);
+    }
+
+    /** Ends the session on the server (when reachable) and forgets it here either way. */
+    async logout(): Promise<void> {
+        if (this.token) {
+            await this.request('POST', '/api/logout', {});
+        }
+        this.forget();
+    }
+
+    /** Confirms the stored session is still valid; forgets it if the server says it is not. */
+    async refresh(): Promise<RealmResult<RealmAccount>> {
+        if (!this.token) {
+            return { ok: false, error: 'Not signed in.' };
+        }
+        const r = await this.request<{ account: RealmAccount }>('GET', '/api/me');
+        if (!r.ok) {
+            if (r.status === 401) {
+                this.forget();
+            }
+            return r;
+        }
+        this.store.setItem(REALM_ACCOUNT_KEY, JSON.stringify(r.value.account));
+        return { ok: true, value: r.value.account };
+    }
+
+    async listSaves(): Promise<RealmResult<(CloudSlot | null)[]>> {
+        const r = await this.request<{ slots: (CloudSlot | null)[] }>('GET', '/api/saves');
+        return r.ok ? { ok: true, value: r.value.slots } : r;
+    }
+
+    async uploadSave(slot: number, log: AdventureLog): Promise<RealmResult<number>> {
+        const r = await this.request<{ saved: number }>('PUT', `/api/saves/${slot}`, { state: cloudStateFromLog(log) });
+        return r.ok ? { ok: true, value: r.value.saved } : r;
+    }
+
+    async downloadSave(slot: number): Promise<RealmResult<AdventureLog>> {
+        const r = await this.request<{ state: unknown }>('GET', `/api/saves/${slot}`);
+        if (!r.ok) {
+            return r;
+        }
+        const log = logFromCloudState(r.value.state);
+        return log ? { ok: true, value: log } : { ok: false, error: 'That cloud save is not from this game.' };
+    }
+
+    async deleteSave(slot: number): Promise<RealmResult<true>> {
+        const r = await this.request('DELETE', `/api/saves/${slot}`);
+        return r.ok ? { ok: true, value: true } : r;
+    }
+
+    // ------------------------------------------------------------------ seasons
+
+    /** The season calendar from the server's clock. */
+    async season(): Promise<RealmResult<RealmSeason>> {
+        return this.request<RealmSeason>('GET', '/api/season');
+    }
+
+    /** Claims a seasonal reward once per account; `duplicate` means it was already claimed. */
+    async claimSeason(kind: 'weekly' | 'event' | 'pass', id: string): Promise<RealmResult<{ duplicate: boolean }>> {
+        return this.request<{ duplicate: boolean }>('POST', '/api/season/claim', { kind, id });
+    }
+
+    async sendSeasonScores(scores: Record<string, number>): Promise<RealmResult<unknown>> {
+        return this.request('PUT', '/api/season/scores', { scores });
+    }
+
+    async seasonRankings(category: string): Promise<RealmResult<RealmRankings>> {
+        return this.request<RealmRankings>('GET', `/api/season/rankings?category=${encodeURIComponent(category)}`);
+    }
+
+    async setSeasonHidden(hidden: boolean): Promise<RealmResult<{ hidden: boolean }>> {
+        return this.request<{ hidden: boolean }>('POST', '/api/season/privacy', { hidden });
+    }
+
+    private async signIn(path: string, username: string, password: string): Promise<RealmResult<RealmAccount>> {
+        const r = await this.request<{ token: string; account: RealmAccount }>('POST', path, { username: username.trim(), password });
+        if (!r.ok) {
+            return r;
+        }
+        this.store.setItem(REALM_TOKEN_KEY, r.value.token);
+        this.store.setItem(REALM_ACCOUNT_KEY, JSON.stringify(r.value.account));
+        return { ok: true, value: r.value.account };
+    }
+
+    private forget() {
+        this.store.removeItem(REALM_TOKEN_KEY);
+        this.store.removeItem(REALM_ACCOUNT_KEY);
+    }
+
+    private async request<T = unknown>(method: string, path: string, body?: unknown): Promise<RealmResult<T>> {
+        if (!this.fetchFn) {
+            return { ok: false, error: 'No network in this browser.' };
+        }
+        const headers: Record<string, string> = {};
+        if (body !== undefined) {
+            headers['Content-Type'] = 'application/json';
+        }
+        const token = this.token;
+        if (token) {
+            headers.Authorization = `Bearer ${token}`;
+        }
+        let res: Response;
+        try {
+            res = await this.fetchFn(this.baseUrl + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+        } catch {
+            return { ok: false, error: 'The realm server cannot be reached.' };
+        }
+        let data: unknown;
+        try {
+            data = await res.json();
+        } catch {
+            data = undefined;
+        }
+        if (!res.ok) {
+            const error = (data as { error?: unknown } | undefined)?.error;
+            return { ok: false, status: res.status, error: typeof error === 'string' ? error : `The realm server answered ${res.status}.` };
+        }
+        return { ok: true, value: data as T };
+    }
+}

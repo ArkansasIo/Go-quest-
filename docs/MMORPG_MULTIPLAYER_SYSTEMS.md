@@ -1,5 +1,7 @@
 # GB Quest — Multiplayer Server Systems
 
+> **In this repository** (TypeScript): `src/app/dw/Multiplayer.ts`, `multiplayer/protocol.ts`, `net/realmClient.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 This specification defines the authoritative multiplayer domain and deployment contract. The PostgreSQL MMO service remains the source of truth for accounts, characters, inventory, movement and combat. Migration 003 adds persistent tables for social groups, instances, mail, auctions, PvP and economy audit.
 
 ## Service boundaries

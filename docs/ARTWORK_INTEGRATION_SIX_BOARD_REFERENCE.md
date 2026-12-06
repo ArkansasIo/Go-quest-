@@ -42,7 +42,7 @@ Use the supplied boards as the art-direction source for the existing GB Quest as
 - [ ] Confirm each sprite's dimensions and intended atlas cell size.
 - [ ] Update the matching asset manifest rather than adding hard-coded runtime paths.
 - [ ] Run the sprite/asset manifest regression tests.
-- [ ] Run `npm test` and `npm run build:itch`.
+- [ ] Run `npm test` and `npm run build` (this repo has no `build:itch` script yet).
 - [ ] Verify the itch.io ZIP contains exactly one root `index.html`.
 
 ## Current scope

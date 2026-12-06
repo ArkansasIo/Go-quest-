@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import type { AdventureLog } from '../AdventureLog';
+import { memoryStore } from '../aelmoor/accounts';
+import { REALM_ACCOUNT_KEY, REALM_GAME, REALM_TOKEN_KEY, RealmClient, cloudStateFromLog, logFromCloudState } from './realmClient';
+
+interface Call {
+    url: string;
+    method: string;
+    auth?: string;
+    body?: unknown;
+}
+
+const TOKEN = 'a'.repeat(64);
+const ACCOUNT = { id: 'acc-1', name: 'Lantern', created: 1 };
+
+const respond = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+/** A fake fetch that records calls and answers from a route table. */
+const fakeFetch = (routeList: [ string, (call: Call) => Promise<Response> ][] = []) => {
+    const routes = new Map(routeList);
+    const calls: Call[] = [];
+    const fetchFn = (url: string, init?: RequestInit) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        const call: Call = { url, method: init?.method ?? 'GET', auth: headers.Authorization, body: init?.body ? JSON.parse(init.body as string) as unknown : undefined };
+        calls.push(call);
+        const route = routes.get(`${call.method} ${url}`);
+        return route ? route(call) : respond(404, { error: 'No such endpoint.' });
+    };
+    return { fetchFn, calls };
+};
+
+const sampleLog = (): AdventureLog => ({ id: 'save-1', hero: { name: 'Erdrick', level: 7 }, ext: { job: 'warrior' } } as unknown as AdventureLog);
+
+describe('RealmClient', () => {
+    it('goes online only for a realm server running this game', async() => {
+        const ours = new RealmClient({ fetch: fakeFetch([ [ 'GET /api/health', () => respond(200, { ok: true, game: REALM_GAME, realm: 'LOCAL REALM', players: 0, accounts: 0 }) ] ]).fetchFn, store: memoryStore() });
+        expect(await ours.checkHealth()).toBe(true);
+        expect(ours.status).toBe('online');
+        expect(ours.health?.realm).toBe('LOCAL REALM');
+
+        const other = new RealmClient({ fetch: fakeFetch([ [ 'GET /api/health', () => respond(200, { ok: true, game: 'ANOTHER GAME' }) ] ]).fetchFn, store: memoryStore() });
+        expect(await other.checkHealth()).toBe(false);
+        expect(other.status).toBe('offline');
+
+        const none = new RealmClient({ fetch: fakeFetch().fetchFn, store: memoryStore() });
+        expect(await none.checkHealth()).toBe(false);
+
+        const staticHost = new RealmClient({ fetch: () => Promise.resolve(new Response('<!DOCTYPE html><title>game</title>', { status: 200 })), store: memoryStore() });
+        expect(await staticHost.checkHealth()).toBe(false);
+        expect(staticHost.status).toBe('offline');
+
+        const unreachable = new RealmClient({ fetch: () => Promise.reject(new Error('offline')), store: memoryStore() });
+        expect(await unreachable.checkHealth()).toBe(false);
+        expect(unreachable.status).toBe('offline');
+    });
+
+    it('keeps the session token after logging in and sends it on later calls', async() => {
+        const store = memoryStore();
+        const { fetchFn, calls } = fakeFetch([
+            [ 'POST /api/login', () => respond(200, { token: TOKEN, account: ACCOUNT }) ],
+            [ 'GET /api/saves', () => respond(200, { slots: [ null, { slot: 1, name: 'Erdrick', lvl: 7, cls: 'WARRIOR', saved: 5 }, null ] }) ],
+        ]);
+        const realm = new RealmClient({ fetch: fetchFn, store });
+        const r = await realm.login('  Lantern ', 'correct horse');
+        expect(r).toEqual({ ok: true, value: ACCOUNT });
+        expect(calls[0].body).toEqual({ username: 'Lantern', password: 'correct horse' });
+        expect(store.getItem(REALM_TOKEN_KEY)).toBe(TOKEN);
+        expect(realm.signedIn).toBe(true);
+
+        const saves = await realm.listSaves();
+        expect(saves.ok && saves.value[1]?.name).toBe('Erdrick');
+        expect(calls[1].auth).toBe(`Bearer ${TOKEN}`);
+    });
+
+    it('reports the server\'s error message', async() => {
+        const realm = new RealmClient({ fetch: fakeFetch([ [ 'POST /api/register', () => respond(409, { error: 'That name is taken.' }) ] ]).fetchFn, store: memoryStore() });
+        expect(await realm.register('Lantern', 'correct horse')).toEqual({ ok: false, status: 409, error: 'That name is taken.' });
+        expect(realm.signedIn).toBe(false);
+    });
+
+    it('forgets a session the server no longer accepts', async() => {
+        const store = memoryStore();
+        store.setItem(REALM_TOKEN_KEY, TOKEN);
+        store.setItem(REALM_ACCOUNT_KEY, JSON.stringify(ACCOUNT));
+        const realm = new RealmClient({ fetch: fakeFetch([ [ 'GET /api/me', () => respond(401, { error: 'Log in first.' }) ] ]).fetchFn, store });
+        expect((await realm.refresh()).ok).toBe(false);
+        expect(store.getItem(REALM_TOKEN_KEY)).toBeNull();
+        expect(realm.signedIn).toBe(false);
+    });
+
+    it('uploads saves with the name, level and class the server lists', async() => {
+        const store = memoryStore();
+        store.setItem(REALM_TOKEN_KEY, TOKEN);
+        const { fetchFn, calls } = fakeFetch([ [ 'PUT /api/saves/2', () => respond(200, { ok: true, saved: 99 }) ] ]);
+        const realm = new RealmClient({ fetch: fetchFn, store });
+        expect(await realm.uploadSave(2, sampleLog())).toEqual({ ok: true, value: 99 });
+        expect(calls[0].body).toEqual({ state: { name: 'Erdrick', lvl: 7, cls: 'WARRIOR', log: sampleLog() } });
+    });
+
+    it('downloads only saves from this game', async() => {
+        const store = memoryStore();
+        store.setItem(REALM_TOKEN_KEY, TOKEN);
+        const realm = new RealmClient({
+            fetch: fakeFetch([
+                [ 'GET /api/saves/0', () => respond(200, { slot: 0, state: cloudStateFromLog(sampleLog()), saved: 1 }) ],
+                [ 'GET /api/saves/1', () => respond(200, { slot: 1, state: { name: 'X', cls: 'Y', lvl: 1 }, saved: 1 }) ],
+            ]).fetchFn,
+            store,
+        });
+        const good = await realm.downloadSave(0);
+        expect(good.ok && good.value.hero.name).toBe('Erdrick');
+        expect(await realm.downloadSave(1)).toEqual({ ok: false, error: 'That cloud save is not from this game.' });
+        expect((await realm.downloadSave(2)).ok).toBe(false);
+    });
+
+    it('logs out on the server and locally', async() => {
+        const store = memoryStore();
+        store.setItem(REALM_TOKEN_KEY, TOKEN);
+        store.setItem(REALM_ACCOUNT_KEY, JSON.stringify(ACCOUNT));
+        const { fetchFn, calls } = fakeFetch([ [ 'POST /api/logout', () => respond(200, { ok: true }) ] ]);
+        const realm = new RealmClient({ fetch: fetchFn, store });
+        await realm.logout();
+        expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([ 'POST /api/logout' ]);
+        expect(realm.signedIn).toBe(false);
+        expect(store.getItem(REALM_ACCOUNT_KEY)).toBeNull();
+    });
+
+    it('uses a base URL when one is given', async() => {
+        const { fetchFn, calls } = fakeFetch();
+        await new RealmClient({ fetch: fetchFn, store: memoryStore(), baseUrl: 'https://realm.example' }).checkHealth();
+        expect(calls[0].url).toBe('https://realm.example/api/health');
+    });
+
+    it('reads cloud states defensively', () => {
+        expect(logFromCloudState(null)).toBeUndefined();
+        expect(logFromCloudState({ log: { hero: { name: 'A' } } })).toBeUndefined();
+        expect(logFromCloudState(cloudStateFromLog(sampleLog()))?.id).toBe('save-1');
+        expect(cloudStateFromLog({ ...sampleLog(), ext: undefined }).cls).toBe('HERO');
+    });
+
+    describe('seasons', () => {
+        const signedIn = (routes: [ string, (call: Call) => Promise<Response> ][]) => {
+            const store = memoryStore();
+            store.setItem(REALM_TOKEN_KEY, TOKEN);
+            const ff = fakeFetch(routes);
+            return { client: new RealmClient({ fetch: ff.fetchFn, store }), calls: ff.calls };
+        };
+
+        it('claims with the kind and id, and reports duplicates', async() => {
+            const { client, calls } = signedIn([ [ 'POST /api/season/claim', () => respond(200, { ok: true, duplicate: true }) ] ]);
+            const r = await client.claimSeason('weekly', 'w_kills');
+            expect(r).toEqual({ ok: true, value: { ok: true, duplicate: true } });
+            expect(calls[0]).toMatchObject({ body: { kind: 'weekly', id: 'w_kills' }, auth: `Bearer ${TOKEN}` });
+        });
+
+        it('sends scores, reads rankings and sets privacy', async() => {
+            const board = { category: 'renown', season: 'Y2026_suncrown', top: [ { rank: 1, name: 'ALF', score: 9 } ], hidden: false };
+            const { client, calls } = signedIn([
+                [ 'PUT /api/season/scores', () => respond(200, { ok: true }) ],
+                [ 'GET /api/season/rankings?category=renown', () => respond(200, board) ],
+                [ 'POST /api/season/privacy', () => respond(200, { hidden: true }) ],
+            ]);
+            expect((await client.sendSeasonScores({ renown: 9 })).ok).toBe(true);
+            expect(calls[0].body).toEqual({ scores: { renown: 9 } });
+            expect(await client.seasonRankings('renown')).toEqual({ ok: true, value: board });
+            expect(await client.setSeasonHidden(true)).toEqual({ ok: true, value: { hidden: true } });
+        });
+
+        it('passes on the server\'s error message', async() => {
+            const { client } = signedIn([ [ 'PUT /api/season/scores', () => respond(429, { error: 'Scores were just sent.' }) ] ]);
+            expect(await client.sendSeasonScores({})).toEqual({ ok: false, status: 429, error: 'Scores were just sent.' });
+        });
+    });
+});
+

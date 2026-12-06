@@ -8,3 +8,5 @@ dist
 Thumbs.db
 .claude/settings.local.json
 __pycache__/
+server/data/
+itch/
