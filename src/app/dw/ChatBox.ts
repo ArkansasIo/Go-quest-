@@ -4,6 +4,7 @@
  * an unread WHISPERS tab and fade-when-idle. It shows the multiplayer log and sends through the
  * multiplayer link. Press / to open it; ESC leaves it.
  */
+import { getEmote, ignore, unignore } from './aelmoor/socialTools';
 import type { DwGame } from './DwGame';
 import { CHANNEL_COLOR, ChatChannel } from './aelmoor/social';
 import { CHAT_COMMANDS, ChatLine, completeWord, parseChatInput, parseLogLine } from './aelmoor/chatRules';
@@ -379,6 +380,23 @@ export class ChatBox {
                     mp.say(line, 'say');
                 } else {
                     local(line);
+                }
+                return;
+            }
+            case 'ignore':
+            case 'unignore': {
+                const tools = this.game.socialTools;
+                if (cmd.kind === 'ignore') {
+                    local(ignore(tools.state, cmd.name, me));
+                } else {
+                    local(unignore(tools.state, cmd.name));
+                }
+                return;
+            }
+            case 'emote': {
+                const e = getEmote(cmd.id);
+                if (e) {
+                    this.game.socialTools.emote(e);
                 }
                 return;
             }

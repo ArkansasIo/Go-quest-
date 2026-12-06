@@ -112,6 +112,16 @@ export interface StoryState {
     worldItems?: import('../WorldItems').WorldItemsState;
     /** Combat arts loadout, specialization and rank stars per worn slot. */
     gearProgress?: import('../GearProgress').GearProgressState;
+    /** Angling and cooking: skills, tackle, the fishing journal, meals and Well Fed. */
+    angling?: import('./angling').AnglingState;
+    /** Appearance collection, transmog per slot, outfits and milestones. */
+    appearance?: import('./appearance').AppearanceState;
+    /** Group boss drops waiting for a Need/Greed/Pass roll, and the roll history. */
+    groupLoot?: import('./lootRolls').GroupLootState;
+    /** Reforges on gear, by "slot:key". */
+    reforging?: import('./reforging').ReforgeState;
+    /** Ignore list, emotes used and the friends feed. */
+    socialTools?: import('./socialTools').SocialToolsState;
     /** Slot enhancement +0-100, legendary gear powers and enhancement stones. */
     gearMastery?: import('../GearMastery').GearMasteryState;
     /** Vendor purchases today (daily limits, bought gear stock). */

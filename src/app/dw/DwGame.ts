@@ -63,6 +63,11 @@ import { UiSystems } from './UiSystems';
 import { Realms } from './Realms';
 import { WorldItems } from './WorldItems';
 import { GearProgress } from './GearProgress';
+import { Angling } from './Angling';
+import { Appearance } from './Appearance';
+import { GroupLoot } from './GroupLoot';
+import { Reforging } from './Reforging';
+import { SocialTools } from './SocialTools';
 import { GuildOps } from './GuildOps';
 import { ChatBox } from './ChatBox';
 import { ModernHud } from './ModernHud';
@@ -178,6 +183,11 @@ export class DwGame extends Game {
     readonly realms: Realms;
     readonly worldItems: WorldItems;
     readonly gearProgress: GearProgress;
+    readonly angling: Angling;
+    readonly appearance: Appearance;
+    readonly groupLoot: GroupLoot;
+    readonly reforging: Reforging;
+    readonly socialTools: SocialTools;
     readonly guildOps: GuildOps;
     readonly chatBox: ChatBox;
     readonly hud: ModernHud;
@@ -229,6 +239,11 @@ export class DwGame extends Game {
         this.realms = new Realms(this);
         this.worldItems = new WorldItems(this);
         this.gearProgress = new GearProgress(this);
+        this.angling = new Angling(this);
+        this.appearance = new Appearance(this);
+        this.groupLoot = new GroupLoot(this);
+        this.reforging = new Reforging(this);
+        this.socialTools = new SocialTools(this);
         this.guildOps = new GuildOps(this);
         this.chatBox = new ChatBox(this);
         this.hud = new ModernHud(this);
@@ -1471,7 +1486,7 @@ export class DwGame extends Game {
     private externalMods() {
         const of = (c: { mods(): import('./systems/stats').StatMods } | undefined) => typeof c === 'object' ? c.mods() : {};
         return addMods(this.community.mods(), of(this.spellSchools), of(this.heroSystems), of(this.combatPlus), of(this.endgame), of(this.social), of(this.ui), of(this.realms), of(this.worldItems), of(this.gearProgress), of(this.guildOps), of(this.gearMastery),
-            this.gearAndProgressMods());
+            of(this.angling), of(this.reforging), this.gearAndProgressMods());
     }
 
     saveAdventureLog() {
