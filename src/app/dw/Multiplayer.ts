@@ -19,7 +19,8 @@ import { closePanel, openPanel } from './multiplayer/overlay';
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
 
-export const MAX_PEERS = 3;
+/** Seven remote adventurers plus the local hero make an eight-player room. */
+export const MAX_PEERS = 7;
 const POS_INTERVAL_MS = 150;
 const HELLO_INTERVAL_MS = 5000;
 
