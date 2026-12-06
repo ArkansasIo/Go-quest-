@@ -26,6 +26,7 @@ export interface RealmWorld {
     regionName: string;
     dataCenterId: string;
     dataCenterName: string;
+    endpoint?: string | null;
     players: number;
     maxPlayers: number;
     status: 'online' | 'full';
