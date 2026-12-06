@@ -79,6 +79,31 @@ test('publishes 100 worlds per realm with a 100-player default cap', async () =>
   assert.equal((await api('GET', '/api/worlds?realm=not-a-realm')).status, 400);
 });
 
+test('publishes four regions and eleven data centers for each realm', async () => {
+  const r = await api('GET', '/api/regions?realm=ardenhold');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.regions.length, 4);
+  assert.equal(r.json.dataCenterCount, 11);
+  assert.equal(r.json.totalWorlds, 100);
+  assert.equal(r.json.activeRegionId, 'north-america');
+  assert.deepEqual(r.json.regions.map(region => region.worldCount), [38, 19, 38, 5]);
+  assert.equal(r.json.regions[0].status, 'online');
+  assert.equal(r.json.regions[1].status, 'unconfigured');
+  assert.equal((await api('GET', '/api/regions?realm=unknown')).status, 400);
+});
+
+test('filters the realm world directory by region and includes data center placement', async () => {
+  const na = await api('GET', '/api/worlds?realm=ardenhold&region=north-america');
+  assert.equal(na.status, 200);
+  assert.equal(na.json.worlds.length, 38);
+  assert.equal(na.json.worlds[0].dataCenterId, 'na-east');
+  assert.equal(na.json.worlds[29].dataCenterId, 'na-canada');
+  const eu = await api('GET', '/api/worlds?realm=ardenhold&region=europe');
+  assert.equal(eu.json.worlds.length, 19);
+  assert.equal(eu.json.worlds[0].id, 'ardenhold-world-39');
+  assert.equal((await api('GET', '/api/worlds?realm=ardenhold&region=invalid')).status, 400);
+});
+
 test('serves the built client and its assets', async () => {
   const page = await api('GET', '/');
   assert.equal(page.status, 200);
