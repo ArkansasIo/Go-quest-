@@ -18,6 +18,7 @@ export interface ControllerSettings {
     gamepad: boolean;
     touch: TouchMode;
     mouse: boolean;
+    rumble: boolean;
 }
 
 const STORAGE_KEY = 'aelmoor:controllers';
@@ -38,7 +39,7 @@ const storage = (): Storage | undefined => {
 };
 
 export const loadControllerSettings = (): ControllerSettings => {
-    const settings: ControllerSettings = { gamepad: true, touch: 'auto', mouse: true };
+    const settings: ControllerSettings = { gamepad: true, touch: 'auto', mouse: true, rumble: true };
     try {
         const raw = storage()?.getItem(STORAGE_KEY);
         if (raw) {
@@ -51,6 +52,9 @@ export const loadControllerSettings = (): ControllerSettings => {
             }
             if (typeof saved.mouse === 'boolean') {
                 settings.mouse = saved.mouse;
+            }
+            if (typeof saved.rumble === 'boolean') {
+                settings.rumble = saved.rumble;
             }
         } else {
             // Older saves kept the gamepad switch with the device settings
@@ -215,7 +219,7 @@ export class Controllers {
 
     /** Reads the first connected gamepad and presses or releases keys to match it. */
     pollPad(): void {
-        if (!this.settings.gamepad || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+        if (!this.settings.gamepad || !this.settings.rumble || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
             return;
         }
         let pad: Gamepad | null | undefined;
@@ -237,6 +241,11 @@ export class Controllers {
         const { pressed, released } = diffKeys(this.padHeld, now);
         for (const code of pressed) {
             setKey(code, true);
+        }
+        const confirm = keyCodeFor('confirm', this.bindings());
+        const cancel = keyCodeFor('cancel', this.bindings());
+        if (pressed.includes(confirm) || pressed.includes(cancel)) {
+            this.rumble(45, 0.18);
         }
         for (const code of released) {
             setKey(code, false);
