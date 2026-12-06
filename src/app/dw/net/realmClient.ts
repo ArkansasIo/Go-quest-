@@ -17,6 +17,23 @@ export const REALM_TOKEN_KEY = 'aelmoor.realm.token';
 export const REALM_ACCOUNT_KEY = 'aelmoor.realm.account';
 export const CLOUD_SLOTS = 3;
 
+export interface RealmWorld {
+    id: string;
+    realmId: string;
+    index: number;
+    name: string;
+    players: number;
+    maxPlayers: number;
+    status: 'online' | 'full';
+}
+
+export interface RealmWorldDirectory {
+    realmId: string;
+    worlds: RealmWorld[];
+    worldCount: number;
+    maxPlayersPerWorld: number;
+}
+
 export interface RealmHealth {
     ok: boolean;
     game: string;
@@ -157,6 +174,11 @@ export class RealmClient {
         this.health = undefined;
         this.status = 'offline';
         return false;
+    }
+
+    /** Lists the available world instances and their current process-local population. */
+    async worlds(realmId: string): Promise<RealmResult<RealmWorldDirectory>> {
+        return this.request<RealmWorldDirectory>('GET', `/api/worlds?realm=${encodeURIComponent(realmId)}`);
     }
 
     async register(username: string, password: string): Promise<RealmResult<RealmAccount>> {
