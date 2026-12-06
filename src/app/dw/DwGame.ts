@@ -1344,6 +1344,30 @@ export class DwGame extends Game {
         this.setState(new /*FadeOutInState*/MapChangeState(this.runningState(), this.fieldState(), updatePlayer));
     }
 
+    /**
+     * Brings the hero back to life on a map: no fade, straight back to walking. Falls back to
+     * Brecconary if the map cannot be loaded, so a respawn can never leave the hero stuck.
+     */
+    respawnAt(mapName: string, row: number, col: number) {
+        const place = (name: string, r: number, c: number) => {
+            if (!this.ensureMap(name)) {
+                throw new Error(`Map not found: ${name}`);
+            }
+            this.hero.setMapLocation(-1, -1);
+            this.setMap(`${name}.json`);
+            this.hero.setMapLocation(r, c);
+        };
+        try {
+            place(mapName, row, col);
+        } catch (e) {
+            console.error('Respawn failed, returning to Brecconary', e);
+            place('brecconary', 7, 6);
+        }
+        this.hero.direction = Direction.SOUTH;
+        this.inputManager.clearKeyStates();
+        this.setState(new RoamingState(this));
+    }
+
     private resetMap(map: DwMap) {
         map.npcs.forEach((npc) => {
             npc.reset();
