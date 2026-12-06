@@ -83,3 +83,18 @@ describe('HUD interface', () => {
         expect(bar[1].state).toBe('empty');
     });
 });
+
+describe('accessibility settings', () => {
+    it('scales overlays and turns off motion, and remembers it', () => {
+        const game = new DwGame();
+        game.ui.setOverlayScale(1.5);
+        game.ui.setReduceMotion(true);
+        expect(game.ui.overlayScale).toBe(1.5);
+        expect(game.ui.reduceMotion).toBe(true);
+        game.ui.setOverlayScale(3);
+        expect(game.ui.overlayScale).toBe(1);
+        const again = new DwGame();
+        expect(again.ui.reduceMotion).toBe(true);
+        game.ui.setReduceMotion(false);
+    });
+});

@@ -7,7 +7,8 @@ import type { Bindings } from '../aelmoor/keybinds';
 import { defaultBindings } from '../aelmoor/keybinds';
 import { CORE_KEYCODE } from '../aelmoor/interfaceKit';
 import {
-    ControlAction, KEYBOARD_ALIASES, MOUSE_BUTTONS, MOUSE_HOLD_MS, PadFamily, TOUCH_FACE, TOUCH_SHORTCUTS, WHEEL_STEP_MS, diffKeys,
+    ControlAction, KEYBOARD_ALIASES, MOUSE_BUTTONS, MOUSE_HOLD_MS, PAD_ACTIONS, PadFamily, PadRemap, REMAPPABLE_BUTTONS, TOUCH_FACE, TOUCH_SHORTCUTS,
+    WHEEL_STEP_MS, diffKeys,
     dpadDirection, isDualSense, keyCodeFor, padFamily, padKeyCodes, pointerDirection, wheelDirection,
 } from './controllerMaps';
 import { isSynthetic, releaseAll, setKey, tapKey } from './virtualKeys';
@@ -19,6 +20,8 @@ export interface ControllerSettings {
     touch: TouchMode;
     mouse: boolean;
     rumble: boolean;
+    /** The player's own pad button assignments. */
+    padRemap?: PadRemap;
 }
 
 const STORAGE_KEY = 'aelmoor:controllers';
@@ -55,6 +58,15 @@ export const loadControllerSettings = (): ControllerSettings => {
             }
             if (typeof saved.rumble === 'boolean') {
                 settings.rumble = saved.rumble;
+            }
+            if (saved.padRemap && typeof saved.padRemap === 'object') {
+                const remap: PadRemap = {};
+                for (const [ index, action ] of Object.entries(saved.padRemap)) {
+                    if (REMAPPABLE_BUTTONS.includes(Number(index)) && PAD_ACTIONS.includes(action!)) {
+                        remap[Number(index)] = action!;
+                    }
+                }
+                settings.padRemap = remap;
             }
         } else {
             // Older saves kept the gamepad switch with the device settings
@@ -237,7 +249,7 @@ export class Controllers {
         if (this.padId !== pad.id) {
             this.padId = pad.id;
         }
-        const now = padKeyCodes(pad.buttons, pad.axes, this.bindings());
+        const now = padKeyCodes(pad.buttons, pad.axes, this.bindings(), this.settings.padRemap);
         const { pressed, released } = diffKeys(this.padHeld, now);
         for (const code of pressed) {
             setKey(code, true);

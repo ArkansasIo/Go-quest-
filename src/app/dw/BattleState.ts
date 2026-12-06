@@ -1723,11 +1723,12 @@ Thy gold increases by ${result.gold}.`;
 
         const game: DwGame = this.game;
 
-        if (this.shake) {
+        const still = typeof game.ui === 'object' && game.ui.reduceMotion;
+        if (this.shake && !still) {
             game.setCameraOffset(this.shakeXOffs, 0);
         }
         game.drawMap(ctx);
-        if (this.shake) {
+        if (this.shake && !still) {
             game.setCameraOffset(0, 0);
         }
 
@@ -1742,7 +1743,7 @@ Thy gold increases by ${result.gold}.`;
 
         if (this.enemy && !this.enemiesDead) {
 
-            const flash: boolean = Math.round(this.flashMillis) % 40 > 20;
+            const flash: boolean = !still && Math.round(this.flashMillis) % 40 > 20;
             const enemyImg: Image = this.enemy.getImage(flash);
             x = (width - enemyImg.width) / 2;
             y += battleBG.height - tileSize / 2 - enemyImg.height;
