@@ -2,7 +2,8 @@ import { SpriteSheet } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { Facing, paintGear, WornLook } from './heroGear';
-import { DYES, Dye, HERO_LOOKS, LOOK_CHANGE_PRICE, TRANSMOG_WEAPONS, dyeColor, getDye } from './aelmoor/wardrobe';
+import { DYES, Dye, LOOK_CHANGE_PRICE, TRANSMOG_WEAPONS, dyeColor } from './aelmoor/wardrobe';
+import { HERO_LOOKS } from './aelmoor/creation';
 import { gearTable } from './aelmoor/gearSystem';
 import { playSfx } from './AudioDirector';
 
@@ -30,6 +31,7 @@ export class WardrobeState extends BaseState {
     private weaponDyeIndex: number;
     private weaponLookIndex: number;
     private time = 0;
+    private message = 'Choose a style, preview it, then confirm to apply';
     private readonly returnTo: BaseState;
 
     constructor(game: DwGame, returnTo: BaseState) {
@@ -164,7 +166,7 @@ export class WardrobeState extends BaseState {
             const row = ROWS[this.selected].id;
             this.setIndex(row, this.currentIndex(row) + 1);
         } else if (this.game.actionKeyPressed() || im.enter(true)) {
-            this.game.ext.showMessage?.(this.applySelection());
+            this.message = this.applySelection();
         } else if (this.game.cancelKeyPressed()) {
             this.game.audio.playSound('menu');
             this.game.setState(this.returnTo);
@@ -249,6 +251,6 @@ export class WardrobeState extends BaseState {
         }
         game.drawString(`GOLD: ${game.party.gold}   APPLY COST: ${cost}`, previewX + 10 * sc, 318 * sc, 'gold');
         game.drawString('LEFT / RIGHT: PREVIEW   CONFIRM: APPLY   CANCEL: BACK', 12 * sc, h - 32 * sc);
-        game.drawString('APPEARANCE, DYES & TRANSMOG ARE COSMETIC ONLY', 12 * sc, h - 15 * sc, MUTED);
+        game.drawString(this.message.substring(0, 58), 12 * sc, h - 15 * sc, MUTED);
     }
 }
