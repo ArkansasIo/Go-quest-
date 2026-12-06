@@ -15,6 +15,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), { URL } = require('url');
 const { createDebugLog, createAuditLog } = require('./logs.cjs');
+const season = require('./season.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const GAME_NAME = 'LANTERNS OF AELMOOR';
@@ -72,6 +73,8 @@ process.on('SIGINT', () => shutdown('SIGINT')); process.on('SIGTERM', () => shut
 // ---------------------------------------------------------------- accounts
 // db tables are plain objects keyed by user input; a name like "constructor" or "__proto__" would
 // otherwise resolve to an inherited Object.prototype member instead of "no such entry"
+/** When each account last sent season scores (a light rate limit). */
+const seasonScoreAt = new Map();
 const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 64, { N: 16384, r: 8, p: 1 }, (e, k) => e ? rej(e) : res(k)));
 const validName = n => typeof n === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(n);
@@ -227,6 +230,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/health') return json(res, 200, { ok: true, game: GAME_NAME, realm: db.realmSettings.realmName, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: REALMS });
+    // season calendar from the server's clock: season, ISO week and its objectives, monthly event
+    if (p === '/api/season' && req.method === 'GET') return json(res, 200, season.schedule());
     if (p === '/api/realms' && req.method === 'GET') return json(res, 200, { realms: REALMS.map((realm, index) => index === 0 ? { ...realm, name: db.realmSettings.realmName } : realm) });
 
     if (p === '/api/register' && req.method === 'POST') {
@@ -562,6 +567,43 @@ const server = http.createServer(async (req, res) => {
         if (pr.gold || pr.returned.length) A({ ...actx, action: 'market.claim', details: { gold: pr.gold, returned: pr.returned.length } });
         return json(res, 200, pr);
       }
+    }
+
+    // seasons: idempotent claims, bounded scores, rankings with tie-breaks, hide-me, closing snapshots
+    if (p.startsWith('/api/season/')) {
+      if (season.snapshotClosedSeasons(db)) save();
+      if (p === '/api/season/claim' && req.method === 'POST') {
+        const { kind, id } = await body(req);
+        const r = season.claim(db, uid, String(kind || ''), id);
+        if (r.error) return json(res, 400, { error: r.error });
+        if (!r.duplicate) { save(); A({ ...actx, action: 'season.claim', target: `${kind}:${id}` }); }
+        return json(res, 200, r);
+      }
+      if (p === '/api/season/scores' && req.method === 'PUT') {
+        const last = seasonScoreAt.get(uid) || 0;
+        if (Date.now() - last < 5000) return json(res, 429, { error: 'Scores were just sent; try again in a few seconds.' });
+        seasonScoreAt.set(uid, Date.now());
+        const { scores } = await body(req);
+        const r = season.submitScores(db, uid, sess.acct.name, scores);
+        if (r.error) return json(res, 400, { error: r.error });
+        save(); return json(res, 200, r);
+      }
+      if (p === '/api/season/rankings' && req.method === 'GET') {
+        const r = season.rankings(db, String(url.searchParams.get('category') || 'renown'), String(url.searchParams.get('season') || season.seasonOf(new Date()).key), uid);
+        return r.error ? json(res, 400, { error: r.error }) : json(res, 200, r);
+      }
+      if (p === '/api/season/privacy' && req.method === 'POST') {
+        const { hidden } = await body(req);
+        db.seasonHidden ||= {};
+        if (hidden === true) db.seasonHidden[uid] = true; else delete db.seasonHidden[uid];
+        save(); return json(res, 200, { hidden: !!db.seasonHidden[uid] });
+      }
+      if (p === '/api/season/snapshot' && req.method === 'GET') {
+        const key = String(url.searchParams.get('season') || '');
+        const snap = (db.seasonSnapshots || {})[key];
+        return snap ? json(res, 200, snap) : json(res, 404, { error: 'No snapshot for that season.' });
+      }
+      return json(res, 404, { error: 'No such season operation.' });
     }
 
     // leaderboard

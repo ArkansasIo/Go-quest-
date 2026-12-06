@@ -37,9 +37,10 @@ import {
     xpToNextLevel,
 } from './systems/progression';
 import {
-    JOURNEY, PASS_TIERS, chapterComplete, claimChapter, claimEventCache, claimWeekly, monthlyEvent, passTier,
-    passTierReward, refreshSeason, seasonFor, seasonRank, weeklyProgress, weeklyQuests,
+    JOURNEY, PASS_TIERS, RANKING_CATEGORIES, RANKING_LABEL, RankingCategory, chapterComplete, claimChapter, claimEventCache, claimWeekly,
+    eventKey, monthlyEvent, passTier, passTierReward, refreshSeason, seasonFor, seasonRank, seasonScores, weeklyProgress, weeklyQuests,
 } from './systems/seasons';
+import { openPanel } from './multiplayer/overlay';
 import { SocketKind, parseSocketable, socketableName } from './systems/sockets';
 import { SUBSTATS, describeMods } from './systems/stats';
 import {
@@ -1058,37 +1059,141 @@ export class ExtMenus {
                     item('WEEKLY QUESTS', () => () => ({
                         title: 'WEEKLY',
                         items: weeklyQuests(now).map((q) => item(`${st.weekClaimed.includes(q.id) ? '*' : ' '}${q.text} ${Math.min(q.target, weeklyProgress(st, q))}/${q.target}`.substring(0, 30), () => {
-                            if (claimWeekly(st, q)) {
-                                this.ext.addGold(this.game.party, 300);
-                                return info(undefined, 'Weekly quest complete! +300 gold, +5 currency, +15 renown.');
+                            if (st.weekClaimed.includes(q.id)) {
+                                return info(undefined, 'Already claimed this week.');
                             }
-                            return info(undefined, st.weekClaimed.includes(q.id) ? 'Already claimed this week.' : 'Not finished yet.');
+                            if (weeklyProgress(st, q) < q.target) {
+                                return info(undefined, 'Not finished yet.');
+                            }
+                            return this.realmClaim('WEEKLY QUEST', 'weekly', q.id, () => {
+                                claimWeekly(st, q);
+                                this.ext.addGold(this.game.party, 300);
+                                return [ 'Weekly quest complete! +300 gold, +5 currency, +15 renown.' ];
+                            }, () => {
+                                st.weekClaimed.push(q.id);
+                            });
                         })),
                     })),
                     item('EVENT CACHE', () => {
-                        if (claimEventCache(st, now)) {
-                            this.ext.addGold(this.game.party, 1000);
-                            return info(undefined, `${monthlyEvent(now)} cache opened! +1000 gold, +15 ${season.currency}.`);
+                        const key = eventKey(now);
+                        if (st.eventClaims.includes(key) || !(st.eventBossKills[key] ?? 0)) {
+                            return info(undefined, 'Defeat a world boss this month to open the event cache (once a month).');
                         }
-                        return info(undefined, 'Defeat a world boss this month to open the event cache (once a month).');
+                        return this.realmClaim('EVENT CACHE', 'event', key, () => {
+                            claimEventCache(st, now);
+                            this.ext.addGold(this.game.party, 1000);
+                            return [ `${monthlyEvent(now)} cache opened! +1000 gold, +15 ${season.currency}.` ];
+                        }, () => {
+                            st.eventClaims.push(key);
+                        });
                     }),
                     item('SEASON PASS', () => {
                         const tier = passTier(st);
-                        const lines: string[] = [];
-                        for (let t = 1; t <= tier; t++) {
-                            if (!st.claimedPassTiers.includes(t)) {
-                                st.claimedPassTiers.push(t);
-                                const reward = passTierReward(t);
-                                this.ext.addGold(this.game.party, reward.gold);
-                                st.currency += reward.currency;
-                                lines.push(`Tier ${t}: +${reward.gold} gold, +${reward.currency} ${season.currency}`);
-                            }
+                        const open = Array.from({ length: tier }, (u, i) => i + 1).filter((t) => !st.claimedPassTiers.includes(t));
+                        if (!open.length) {
+                            return info('SEASON PASS', `Tier ${tier}/${PASS_TIERS}. Fight and craft to earn pass XP.`);
                         }
-                        return info('SEASON PASS', ...lines.length ? lines : [ `Tier ${tier}/${PASS_TIERS}. Fight and craft to earn pass XP.` ]);
+                        const grant = (t: number): string => {
+                            st.claimedPassTiers.push(t);
+                            const reward = passTierReward(t);
+                            this.ext.addGold(this.game.party, reward.gold);
+                            st.currency += reward.currency;
+                            return `Tier ${t}: +${reward.gold} gold, +${reward.currency} ${season.currency}`;
+                        };
+                        const realm = this.game.ui.realm;
+                        if (!realm.signedIn) {
+                            return info('SEASON PASS', ...open.map(grant));
+                        }
+                        void Promise.all(open.map(async(t) => ({ t, r: await realm.claimSeason('pass', String(t)) }))).then((results) => {
+                            const lines = results.map(({ t, r }) => {
+                                if (r.ok && r.value.duplicate) {
+                                    st.claimedPassTiers.push(t);
+                                    return `Tier ${t}: already claimed on this realm account.`;
+                                }
+                                return grant(t);
+                            });
+                            openPanel({ title: 'SEASON PASS', lines });
+                        });
+                        return info(undefined, 'Checking thy claims with the realm...');
+                    }),
+                    item('REALM RANKINGS', () => this.rankingsMenu()),
+                ],
+            };
+        };
+    }
+
+    /**
+     * Claims a seasonal reward. Signed in to a realm, the server records the claim first, so the
+     * same reward cannot be taken again from another device; offline the claim is local only.
+     */
+    private realmClaim(title: string, kind: 'weekly' | 'event', id: string, grant: () => string[], markOnly: () => void): MenuResult {
+        const realm = this.game.ui.realm;
+        if (!realm.signedIn) {
+            return info(undefined, ...grant());
+        }
+        void realm.claimSeason(kind, id).then((r) => {
+            if (r.ok && r.value.duplicate) {
+                markOnly();
+                openPanel({ title, lines: [ 'Already claimed on this realm account (perhaps on another device).' ] });
+                return;
+            }
+            const lines = grant();
+            openPanel({ title, lines: r.ok ? lines : [ ...lines, '(The realm could not be reached; claimed on this device only.)' ] });
+        });
+        return info(undefined, 'Checking thy claim with the realm...');
+    }
+
+    private rankingsMenu(): MenuNodeFactory {
+        return () => {
+            const realm = this.game.ui.realm;
+            if (!realm.signedIn) {
+                return {
+                    title: 'REALM RANKINGS',
+                    items: [ item('Sign in to a realm first', () => info('REALM RANKINGS', 'Rankings live on a realm server.',
+                        'Sign in under INTERFACE & STORY > REALM SERVER.')) ],
+                };
+            }
+            const st = this.ext.save.season;
+            return {
+                title: 'REALM RANKINGS',
+                items: [
+                    item('SEND MY SCORES', () => {
+                        void realm.sendSeasonScores(seasonScores(st)).then((r) => {
+                            openPanel({ title: 'REALM RANKINGS', lines: [ r.ok ? 'Thy season scores are on the realm board.' : r.error ] });
+                        });
+                        return info(undefined, 'Sending...');
+                    }),
+                    ...RANKING_CATEGORIES.map((cat) => item(RANKING_LABEL[cat], () => this.showRanking(cat))),
+                    item('HIDE ME FROM RANKINGS', () => {
+                        void realm.setSeasonHidden(true).then((r) => {
+                            openPanel({ title: 'REALM RANKINGS', lines: [ r.ok ? 'Thou art hidden from the season rankings.' : r.error ] });
+                        });
+                        return info(undefined, 'Updating...');
+                    }),
+                    item('SHOW ME IN RANKINGS', () => {
+                        void realm.setSeasonHidden(false).then((r) => {
+                            openPanel({ title: 'REALM RANKINGS', lines: [ r.ok ? 'Thou art shown in the season rankings.' : r.error ] });
+                        });
+                        return info(undefined, 'Updating...');
                     }),
                 ],
             };
         };
+    }
+
+    private showRanking(cat: RankingCategory): MenuResult {
+        void this.game.ui.realm.seasonRankings(cat).then((r) => {
+            if (!r.ok) {
+                openPanel({ title: RANKING_LABEL[cat], lines: [ r.error ] });
+                return;
+            }
+            const v = r.value;
+            openPanel({ title: `${RANKING_LABEL[cat]} - ${v.season}`, lines: [
+                ...v.top.length ? v.top.slice(0, 10).map((row) => `${String(row.rank).padStart(2)}. ${row.name.padEnd(12)} ${row.score}`) : [ 'No scores yet this season.' ],
+                v.you ? `Thou art #${v.you.rank} with ${v.you.score}.` : v.hidden ? 'Thou art hidden from this board.' : 'Send thy scores to appear here.',
+            ] });
+        });
+        return info(undefined, 'Fetching the board...');
     }
 
     // ---- Title ----
