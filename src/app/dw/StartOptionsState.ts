@@ -78,8 +78,10 @@ export class StartOptionsState extends BaseState {
                     'D-PAD / LEFT STICK: NAVIGATE',
                     ...PAD_LAYOUT.filter((b) => b.index < 12 || b.index > 15).map((b) => `${buttonName(b, family)}: ${b.label}`),
                     family === 'xbox' ? 'A CONFIRMS / B CANCELS' : 'CROSS CONFIRMS / CIRCLE CANCELS',
+                    family === 'xbox' ? 'LT + A/B/X/Y: SKILL SLOTS 1-4' : 'L2 + CROSS/CIRCLE/SQUARE/TRIANGLE: SKILL SLOTS 1-4',
+                    family === 'xbox' ? 'RT + A/B/X/Y: SKILL SLOTS 5-8' : 'R2 + CROSS/CIRCLE/SQUARE/TRIANGLE: SKILL SLOTS 5-8',
                     'OPTIONS / MENU: ADVENTURER MENU',
-                    'HOLD NO BUTTONS TO RESUME',
+                    'RELEASE TRIGGER FOR NORMAL BUTTON ACTIONS',
                 ];
                 this.game.setStatusMessage(lines.join(' | '));
                 break;
