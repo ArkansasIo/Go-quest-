@@ -113,11 +113,30 @@ export interface PadButtonState {
 /** Every game key code a pad is holding right now. */
 export const padKeyCodes = (buttons: readonly (PadButtonState | undefined)[], axes: readonly number[], bindings: Bindings): Set<number> => {
     const out = new Set<number>();
+    const held = (index: number): boolean => {
+        const b = buttons[index];
+        return !!b && (b.pressed || (b.value ?? 0) >= TRIGGER_THRESHOLD);
+    };
+    // Hold LT/L2 for skill slots 1-4 or RT/R2 for slots 5-8, then press a face button.
+    // A trigger modifier suppresses its normal EQUIPMENT/STATUS action while held.
+    const leftSkillLayer = held(6);
+    const rightSkillLayer = held(7);
     for (const def of PAD_LAYOUT) {
         const b = buttons[def.index];
-        if (b && (b.pressed || (b.value ?? 0) >= TRIGGER_THRESHOLD)) {
-            out.add(keyCodeFor(def.action, bindings));
+        if (!b || !(b.pressed || (b.value ?? 0) >= TRIGGER_THRESHOLD)) {
+            continue;
         }
+        if (def.index === 6 || def.index === 7) {
+            if (!leftSkillLayer && !rightSkillLayer) {
+                out.add(keyCodeFor(def.action, bindings));
+            }
+            continue;
+        }
+        if (def.index <= 3 && (leftSkillLayer || rightSkillLayer)) {
+            out.add(49 + def.index + (rightSkillLayer ? 4 : 0));
+            continue;
+        }
+        out.add(keyCodeFor(def.action, bindings));
     }
     const move = stickToDirection(axes[0] ?? 0, axes[1] ?? 0);
     if (move) {
