@@ -104,6 +104,28 @@ test('filters the realm world directory by region and includes data center place
   assert.equal((await api('GET', '/api/worlds?realm=ardenhold&region=invalid')).status, 400);
 });
 
+test('publishes realm capacity and available realm slots', async () => {
+  const r = await api('GET', '/api/realms');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.realms.length, 9);
+  assert.equal(r.json.maxRealms, 100);
+  assert.equal(r.json.availableRealmSlots, 91);
+  assert.equal(r.json.realms[0].totalCapacity, 10000);
+  assert.equal(r.json.realms[0].status, 'online');
+});
+
+test('automatically selects an available world across the realm directory', async () => {
+  const r = await api('GET', '/api/matchmaking?realm=ardenhold&region=north-america');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.status, 'available');
+  assert.equal(r.json.selected.realmId, 'ardenhold');
+  assert.equal(r.json.selected.regionId, 'north-america');
+  assert.equal(r.json.selected.players, 0);
+  assert.equal(r.json.selected.maxPlayers, 100);
+  assert.equal((await api('GET', '/api/matchmaking?region=invalid')).status, 400);
+  assert.equal((await api('GET', '/api/matchmaking?realm=missing')).status, 400);
+});
+
 test('serves the built client and its assets', async () => {
   const page = await api('GET', '/');
   assert.equal(page.status, 200);
