@@ -52,6 +52,11 @@ export class Groups {
         return this.state.party;
     }
 
+    /** Players on thy ignore list are never matched with thee. */
+    private ignored(name: string): boolean {
+        return typeof this.game.socialTools === 'object' && this.game.socialTools.isIgnored(name);
+    }
+
     /** Today's Group Finder board: adventurers looking for a party, a few of each role. */
     finderBoard(): GroupMember[] {
         const rng = seededRng(finderSeed(this.day(), `board:${this.game.hero.name}`));
@@ -59,7 +64,7 @@ export class Groups {
         const ilvl = this.heroItemLevel();
         const roles: Role[] = [ 'tank', 'tank', 'healer', 'healer', 'dps', 'dps', 'dps', 'dps' ];
         const taken = new Set(this.party.map((m) => m.id));
-        return roles.map((r) => generateMember(rng, r, level, ilvl)).filter((m) => !taken.has(m.id));
+        return roles.map((r) => generateMember(rng, r, level, ilvl)).filter((m) => !taken.has(m.id) && !this.ignored(m.name));
     }
 
     /** Hired companions who can join the party. */
@@ -157,7 +162,7 @@ export class Groups {
         }
         const premade = [ ...this.party, ...this.friends ];
         const seed = finderSeed(this.day(), `zone:${activityId}:${size}:${this.state.clears[size] ?? 0}`);
-        const group = findGroup(size, this.heroRole(), this.game.hero.level, this.heroItemLevel(), premade, seed);
+        const group = findGroup(size, this.heroRole(), this.game.hero.level, this.heroItemLevel(), premade, seed, (name) => this.ignored(name));
         try {
             this.game.startZoneInstance(activityId, size);
         } catch (error) {
@@ -177,7 +182,7 @@ export class Groups {
         }
         const premade = [ ...this.party, ...this.friends ];
         const seed = finderSeed(this.day(), `${instanceId}:${size}:${this.state.clears[size] ?? 0}`);
-        const group = findGroup(size, this.heroRole(), this.game.hero.level, this.heroItemLevel(), premade, seed);
+        const group = findGroup(size, this.heroRole(), this.game.hero.level, this.heroItemLevel(), premade, seed, (name) => this.ignored(name));
         const check = readyCheck(group, Math.round(this.heroItemLevel() * 0.8));
         const started = this.game.ext.startRun(instanceId, this.game.hero);
         if (!started.ok) {
@@ -243,14 +248,20 @@ export class Groups {
         // need/greed on the boss's drop
         const roles: Role[] = [ 'tank', 'healer', 'dps' ];
         const dropRole = roles[Math.floor(rng() * roles.length)];
-        const roll = lootRoll(members, this.game.hero.name, dropRole, this.heroRole(), rng);
-        const hero = roll.rolls[0];
-        lines.push(`Loot roll (${dropRole}): thou rollest ${hero.roll}${hero.need ? ' NEED' : ' GREED'}.`);
-        if (roll.winner === this.game.hero.name) {
-            const gear = this.rollGroupGear(size, rng);
-            lines.push(gear ? `Thou winnest ${gear}!` : 'Thou winnest the roll, but the chest is empty.');
+        const drop = this.pickGroupGear(size, rng);
+        if (drop && typeof this.game.groupLoot === 'object') {
+            // the hero chooses Need, Greed or Pass in PARTY & GROUPS > LOOT ROLLS
+            lines.push(...this.game.groupLoot.addDrop(drop, members, dropRole, rng));
         } else {
-            lines.push(`${roll.winner} wins the drop.`);
+            const roll = lootRoll(members, this.game.hero.name, dropRole, this.heroRole(), rng);
+            const hero = roll.rolls[0];
+            lines.push(`Loot roll (${dropRole}): thou rollest ${hero.roll}${hero.need ? ' NEED' : ' GREED'}.`);
+            if (roll.winner === this.game.hero.name) {
+                const gear = drop ? this.game.grantGear(drop.key, drop.rarity) : undefined;
+                lines.push(gear ? `Thou winnest ${gear}!` : 'Thou winnest the roll, but the chest is empty.');
+            } else {
+                lines.push(`${roll.winner} wins the drop.`);
+            }
         }
         // someone from the group may want to stay friends
         const friendly = members.filter((m) => m.source === 'finder' && rng() < 0.3).slice(0, 1);
@@ -260,15 +271,20 @@ export class Groups {
         return lines;
     }
 
-    private rollGroupGear(size: GroupSize, rng: Rng): string | undefined {
+    /** The boss's gear drop for a group run (not yet given to anyone). */
+    private pickGroupGear(size: GroupSize, rng: Rng): { key: string; slot: string; name: string; rarity: number } | undefined {
         try {
             const eq = this.game.getEquipment();
             const gear = rollLoot(eq, rng, Math.min(30, this.game.hero.level + 2), 0.3);
             if (!gear) {
                 return undefined;
             }
-            const known = GEAR_SLOTS.some((slot) => gearTable(eq, slot)[gear.key]);
-            return known ? this.game.grantGear(gear.key, rollRarity(rng, 1 + groupRarityBonus(size))) : undefined;
+            const slot = GEAR_SLOTS.find((s) => gearTable(eq, s)[gear.key]);
+            if (!slot) {
+                return undefined;
+            }
+            const name = gearTable(eq, slot)[gear.key]?.displayName ?? gear.key;
+            return { key: gear.key, slot, name, rarity: rollRarity(rng, 1 + groupRarityBonus(size)) };
         } catch {
             return undefined;
         }

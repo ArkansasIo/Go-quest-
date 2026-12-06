@@ -31,6 +31,8 @@ export class GroupMenus {
                 item('GROUP FINDER', () => this.finderMenu()),
                 item('QUICK PARTY', () => info('QUICK PARTY', ...this.g.quickParty().split('\n'))),
                 item(`FRIENDS (${this.g.friends.length})`, () => this.friendsMenu()),
+                item(`LOOT ROLLS${this.game.groupLoot.state.pending.length ? ` (${this.game.groupLoot.state.pending.length})` : ''}`, () => this.game.groupLoot.root(),
+                    this.game.groupLoot.state.pending.length ? 'yellow' : undefined),
                 item('DUNGEONS (4-6)', () => this.groupContent('dungeon')),
                 item('TRIALS (4-12)', () => this.groupContent('trial')),
                 item('TOWERS (4-12)', () => this.groupContent('tower')),

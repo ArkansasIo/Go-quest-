@@ -15,6 +15,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), { URL } = require('url');
 const { createDebugLog, createAuditLog } = require('./logs.cjs');
+const { createLootRoller } = require('./loot.cjs');
 const season = require('./season.cjs');
 
 const ROOT = path.join(__dirname, '..');
@@ -141,6 +142,17 @@ function publicFriend(uid) {
   return { id: acct.id, name: acct.name, online };
 }
 
+// ---------------------------------------------------------------- loot tables (see server/loot.cjs, docs/LOOT_TABLES.md)
+// The same tables the game rolls; the realm can roll drops itself so they don't depend on the client.
+const LOOT_TABLES_FILE = process.env.GBQ_LOOT_TABLES || path.join(ROOT, 'src', 'app', 'dw', 'data', 'lootTables.json');
+const EQUIPMENT_FILE = process.env.GBQ_EQUIPMENT || path.join(ROOT, 'public', 'res', 'equipment.json');
+const LOOT_ROLLS_PER_MINUTE = +process.env.GBQ_LOOT_ROLLS_PER_MINUTE || 60;
+let loot = null;
+try {
+  loot = createLootRoller({ tables: JSON.parse(fs.readFileSync(LOOT_TABLES_FILE, 'utf8')), equipment: JSON.parse(fs.readFileSync(EQUIPMENT_FILE, 'utf8')) });
+} catch (e) { log.warn('loot tables unavailable; /api/loot is off', { file: LOOT_TABLES_FILE, err: e }); }
+const lootWindows = new Map(); // account id -> recent roll times
+
 // ---------------------------------------------------------------- live realm (SSE)
 const clients = new Map(); // peer -> { res, uid, name, presence }
 const chatWindows = new Map();
@@ -230,6 +242,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/health') return json(res, 200, { ok: true, game: GAME_NAME, realm: db.realmSettings.realmName, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: REALMS });
+    if (p === '/api/loot/tables' && req.method === 'GET') {
+      if (!loot) return json(res, 503, { error: 'Loot tables are not available on this realm.' });
+      return json(res, 200, { sources: loot.publicTables() });
+    }
     // season calendar from the server's clock: season, ISO week and its objectives, monthly event
     if (p === '/api/season' && req.method === 'GET') return json(res, 200, season.schedule());
     if (p === '/api/realms' && req.method === 'GET') return json(res, 200, { realms: REALMS.map((realm, index) => index === 0 ? { ...realm, name: db.realmSettings.realmName } : realm) });
@@ -435,6 +451,18 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'No such admin operation.' });
     }
 
+    if (p === '/api/loot/roll' && req.method === 'POST') {
+      if (!loot) return json(res, 503, { error: 'Loot tables are not available on this realm.' });
+      const now = Date.now(), recent = (lootWindows.get(uid) || []).filter(t => now - t < 60000);
+      if (recent.length >= LOOT_ROLLS_PER_MINUTE) return json(res, 429, { error: 'Too many loot rolls. Slow down.' });
+      const { source, level, set, partySize, minGear } = await body(req);
+      if (typeof source !== 'string' || !loot.sources.includes(source)) return json(res, 400, { error: `source must be one of: ${loot.sources.join(', ')}` });
+      if (!Number.isFinite(+level) || +level < 1 || +level > 720) return json(res, 400, { error: 'level must be 1-720.' });
+      recent.push(now); lootWindows.set(uid, recent);
+      const drops = loot.roll(source, { level: +level, set, partySize, minGear });
+      A({ ...actx, action: 'loot.roll', details: { source, level: +level, drops: drops.length } });
+      return json(res, 200, { source, level: Math.floor(+level), drops });
+    }
     if (p === '/api/logout' && req.method === 'POST') { delete db.sessions[sess.token]; save(); A({ ...actx, action: 'auth.logout' }); return json(res, 200, { ok: true }); }
     if (p === '/api/me') return json(res, 200, { account: publicAcct(sess.acct), slots: Object.keys(db.saves[uid] || {}), role: adminRoleFor(sess.acct), canClaimAdmin: ADMIN_ENABLED && !hasRealmAdmin() && isLocalRequest(req) });
     if (p.startsWith('/api/friends') && !db.realmSettings.socialEnabled) return json(res, 503, { error: 'Realm social features are disabled.' });
