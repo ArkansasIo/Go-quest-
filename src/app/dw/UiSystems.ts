@@ -14,7 +14,7 @@ import { playSfx } from './AudioDirector';
 import { StatMods, SUBSTATS } from './systems/stats';
 import { biomeForTile, getLandmarks, getRegion, getWorldData, landmarkForMap } from './systems/world';
 import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
-import { currentMainQuests, getQuest, QuestDef } from './aelmoor/quests';
+import { currentMainQuests, getQuest, QuestDef , actDone, campaign } from './aelmoor/quests';
 import { sellPrice } from './aelmoor/vendors';
 import { rarityName } from './aelmoor/rarity';
 import { AdventureLog, getSaveSlots, loadAdventureLog, saveAdventureLog } from './AdventureLog';
@@ -28,6 +28,7 @@ import {
     keyName, loreUnlocked, modsDiff, remapTable, setUiLanguage,
 } from './aelmoor/interfaceKit';
 import { CAMPAIGN_CUTSCENES } from './aelmoor/campaignCutscenes';
+import { CutsceneContext, EXPANSION_CUTSCENES, cutsceneDue } from './aelmoor/expansionCutscenes';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -419,14 +420,44 @@ export class UiSystems {
 
     // ------------------------------------------------------------------------------ cutscenes
 
+    /** Where the hero is in the story, for cutscene triggers. */
+    private cutsceneContext(): CutsceneContext {
+        const quests = this.game.quests as Partial<DwGame['quests']> | undefined;
+        const acts = (id: string) => campaign().acts.filter((a) => a.campaign === id);
+        return {
+            level: this.game.hero.level,
+            campaignOpen: (id) => typeof quests?.actOpen === 'function' && acts(id).some((a) => quests.actOpen!(a)),
+            campaignDone: (id) => {
+                const list = acts(id);
+                const done = quests?.log?.done ?? [];
+                return list.length > 0 && list.every((a) => actDone(a, done));
+            },
+        };
+    }
+
     private cutsceneTick() {
         const s = this.state;
-        const level = this.game.hero.level;
-        const due = [ ...CUTSCENES, ...CAMPAIGN_CUTSCENES ].find((c) => !s.cutscenes.includes(c.id) && (c.trigger === 'start' || c.trigger.startsWith('level:') && level >= parseInt(c.trigger.substring(6), 10)));
+        const ctx = this.cutsceneContext();
+        const due = [ ...CUTSCENES, ...CAMPAIGN_CUTSCENES, ...EXPANSION_CUTSCENES ].find((c) => !s.cutscenes.includes(c.id) && cutsceneDue(c.trigger, ctx));
         if (due) {
             s.cutscenes.push(due.id);
             this.playCutscene(due);
         }
+    }
+
+    /** Replay cutscenes already seen; unseen ones show as '?'. */
+    private cutsceneGallery(title: string, list: Cutscene[]): MenuNodeFactory {
+        const s = this.state;
+        return () => ({
+            title: `${title} ${list.filter((c) => s.cutscenes.includes(c.id)).length}/${list.length}`,
+            items: list.map((c) => item(`${s.cutscenes.includes(c.id) ? ' ' : '?'}${c.title}`.substring(0, 28), () => {
+                if (!s.cutscenes.includes(c.id)) {
+                    return info(undefined, 'Not yet seen.');
+                }
+                this.playCutscene(c);
+                return 'close';
+            })),
+        });
     }
 
     playCutscene(c: Cutscene) {
@@ -811,13 +842,11 @@ export class UiSystems {
                     item(`STORIES & CHOICES (${alignmentName(s.alignment)})`.substring(0, 28), () => this.dialogueMenu()),
                     item('CUTSCENES', () => () => ({
                         title: 'CUTSCENES',
-                        items: CUTSCENES.map((c) => item(`${s.cutscenes.includes(c.id) ? ' ' : '?'}${c.title}`, () => {
-                            if (!s.cutscenes.includes(c.id)) {
-                                return info(undefined, 'Not yet seen.');
-                            }
-                            this.playCutscene(c);
-                            return 'close';
-                        })),
+                        items: [
+                            item('PROLOGUE', () => this.cutsceneGallery('PROLOGUE', CUTSCENES)),
+                            item('CAMPAIGN', () => this.cutsceneGallery('CAMPAIGN', CAMPAIGN_CUTSCENES)),
+                            item('EXPANSIONS', () => this.cutsceneGallery('EXPANSIONS', EXPANSION_CUTSCENES)),
+                        ],
                     })),
                     item('APPEARANCE', () => this.appearanceMenu()),
                     item('ACCESSIBILITY', () => this.accessibilityMenu()),
