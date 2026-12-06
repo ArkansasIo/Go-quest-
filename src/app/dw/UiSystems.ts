@@ -45,7 +45,39 @@ export interface UiState {
     aura: string;
     kills: string[];
     tracked: string[];
+    /** Minimap zoom: index into MINIMAP_SPANS. */
+    minimapZoom?: number;
+    /** A spot the player marked on the minimap; the tracker points to it. */
+    waypoint?: { row: number; col: number };
+    /** Which parts of the modern HUD are shown, and whether its icons have tooltips. */
+    hudLayout?: Partial<Record<HudSection, boolean>>;
 }
+
+/** Overworld tiles shown across the minimap at each zoom level. */
+export const MINIMAP_SPANS = [ 24, 40, 72 ];
+
+export type HudSection = 'effects' | 'abilities' | 'party' | 'quest' | 'tooltips';
+export const HUD_SECTIONS: HudSection[] = [ 'effects', 'abilities', 'party', 'quest', 'tooltips' ];
+
+/** Turns a click on the minimap into a map tile, or a zoom button. */
+export const minimapHit = (rect: { x: number; y: number; size: number; span: number; row: number; col: number; button: number },
+    x: number, y: number): { zoom: -1 | 1 } | { row: number; col: number } | undefined => {
+    const by = rect.y + rect.size + 2;
+    if (y >= by && y <= by + rect.button) {
+        if (x >= rect.x && x <= rect.x + rect.button) {
+            return { zoom: 1 };
+        }
+        if (x >= rect.x + rect.size - rect.button && x <= rect.x + rect.size) {
+            return { zoom: -1 };
+        }
+        return undefined;
+    }
+    if (x < rect.x || x > rect.x + rect.size || y < rect.y || y > rect.y + rect.size) {
+        return undefined;
+    }
+    const scale = rect.span / rect.size;
+    return { row: Math.round(rect.row + (y - rect.y - rect.size / 2) * scale), col: Math.round(rect.col + (x - rect.x - rect.size / 2) * scale) };
+};
 
 export const createUiState = (): UiState => ({
     tracker: true, minimap: true, lootFilter: 0, alignment: 0, dialogues: [], cutscenes: [], tutorial: [], aura: 'none', kills: [], tracked: [],
@@ -67,6 +99,8 @@ export class UiSystems {
     private photo = false;
     private photoFilter = 0;
     private minimapCache?: { map: string; canvas: HTMLCanvasElement };
+    /** Where the minimap was last drawn, in canvas pixels, for clicks. */
+    private minimapRect?: { x: number; y: number; size: number; span: number; row: number; col: number; button: number };
     private tipCooldown = 0;
     private roamMillis = 0;
     private listening?: CoreControl;
@@ -83,7 +117,49 @@ export class UiSystems {
             window.addEventListener('keyup', (e) => {
                 this.onKey(e, false);
             }, true);
+            window.addEventListener('pointerdown', (e) => {
+                this.onPointer(e);
+            });
         }
+    }
+
+    /** Clicks on the minimap: set or clear a waypoint, or zoom. */
+    private onPointer(e: PointerEvent) {
+        const canvas = (this.game as Partial<DwGame>).canvas;
+        const rect = this.minimapRect;
+        if (!canvas || !rect || e.target !== canvas || !this.hasStory() || !this.state.minimap) {
+            return;
+        }
+        const box = canvas.getBoundingClientRect();
+        if (!box.width || !box.height) {
+            return;
+        }
+        const hit = minimapHit(rect, (e.clientX - box.left) * canvas.width / box.width, (e.clientY - box.top) * canvas.height / box.height);
+        if (hit) {
+            this.applyMinimapHit(hit);
+        }
+    }
+
+    /** Zooms the minimap, or sets (clicking it again clears) a waypoint. */
+    applyMinimapHit(hit: { zoom: -1 | 1 } | { row: number; col: number }) {
+        const s = this.state;
+        if ('zoom' in hit) {
+            s.minimapZoom = Math.max(0, Math.min(MINIMAP_SPANS.length - 1, (s.minimapZoom ?? 1) - hit.zoom));
+            return;
+        }
+        const w = s.waypoint;
+        if (w && Math.abs(w.row - hit.row) <= 2 && Math.abs(w.col - hit.col) <= 2) {
+            s.waypoint = undefined;
+            this.game.setStatusMessage('Waypoint cleared.');
+            return;
+        }
+        s.waypoint = { row: hit.row, col: hit.col };
+        this.game.setStatusMessage('Waypoint set.');
+    }
+
+    /** Whether a HUD part is shown (all are by default). */
+    hudShows(section: HudSection): boolean {
+        return !this.hasStory() || this.state.hudLayout?.[section] !== false;
     }
 
     private hasStory(): boolean {
@@ -455,6 +531,15 @@ export class UiSystems {
             ctx.strokeText(text, x, y);
             ctx.fillText(text, x, y);
         };
+        if (s.waypoint && onOverworld) {
+            const dir = arrowTo(g.hero.mapRow, g.hero.mapCol, s.waypoint.row, s.waypoint.col);
+            if (dir.dist <= 1) {
+                s.waypoint = undefined;
+                g.setStatusMessage('Thou hast reached thy waypoint.');
+            } else {
+                label(`WAYPOINT  ${dir.arrow} ${dir.dist}`, 6 * sc, (s.tracker ? 10 + this.trackedQuests().length * 16 : 10) * sc, '#7fe8ff');
+            }
+        }
         if (s.tracker) {
             const quests = this.trackedQuests();
             quests.forEach((q, i) => {
@@ -466,6 +551,7 @@ export class UiSystems {
                 label(line.substring(0, 34), 9 * sc, y + 6 * sc, '#ffffff');
             });
         }
+        this.minimapRect = undefined;
         if (s.minimap && onOverworld) {
             this.renderMinimap(ctx);
         }
@@ -519,7 +605,7 @@ export class UiSystems {
         const g = this.game;
         const sc = g.scale;
         const size = 56 * sc;
-        const span = 40; // tiles shown across
+        const span = MINIMAP_SPANS[this.state.minimapZoom ?? 1] ?? 40; // tiles shown across
         const x0 = g.getWidth() - size - 6 * sc;
         const y0 = 6 * sc;
         const hr = g.hero.mapRow;
@@ -542,7 +628,26 @@ export class UiSystems {
             ctx.fillStyle = '#ffd860';
             ctx.fillRect(x0 + size / 2 + dx * size / span - 2 * sc, y0 + size / 2 + dy * size / span - 2 * sc, 4 * sc, 4 * sc);
         }
+        const wp = this.state.waypoint;
+        if (wp) {
+            const dx = Math.max(-span / 2, Math.min(span / 2, wp.col - hc));
+            const dy = Math.max(-span / 2, Math.min(span / 2, wp.row - hr));
+            ctx.fillStyle = '#7fe8ff';
+            ctx.fillRect(x0 + size / 2 + dx * size / span - 2 * sc, y0 + size / 2 + dy * size / span - 2 * sc, 4 * sc, 4 * sc);
+        }
+        // zoom buttons under the map
+        const button = 7 * sc;
+        const by = y0 + size + 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillRect(x0, by, button, button);
+        ctx.fillRect(x0 + size - button, by, button, button);
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${6 * sc}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('+', x0 + button / 2, by + button * 0.8);
+        ctx.fillText('-', x0 + size - button / 2, by + button * 0.8);
         ctx.restore();
+        this.minimapRect = { x: x0, y: y0, size, span, row: hr, col: hc, button };
     }
 
     // ------------------------------------------------------------------------------ loot and compare
@@ -644,6 +749,17 @@ export class UiSystems {
                         s.minimap = !s.minimap;
                         return undefined;
                     }),
+                    item(`MINIMAP ZOOM: ${MINIMAP_SPANS[s.minimapZoom ?? 1]} TILES`, () => {
+                        s.minimapZoom = ((s.minimapZoom ?? 1) + 1) % MINIMAP_SPANS.length;
+                        return undefined;
+                    }),
+                    item('HUD LAYOUT', () => () => ({
+                        title: 'HUD LAYOUT',
+                        items: HUD_SECTIONS.map((sec) => item(`${sec.toUpperCase()}: ${this.hudShows(sec) ? 'ON' : 'OFF'}`, () => {
+                            s.hudLayout = { ...s.hudLayout, [sec]: !this.hudShows(sec) };
+                            return undefined;
+                        })),
+                    })),
                     item(`LOOT FILTER: ${LOOT_FILTERS[s.lootFilter]}`, () => {
                         s.lootFilter = (s.lootFilter + 1) % LOOT_FILTERS.length;
                         return undefined;

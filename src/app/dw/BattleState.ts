@@ -27,7 +27,7 @@ import { wearGear } from './systems/gear';
 import { SUPPLIES, SupplyId } from './systems/professions';
 import { worldTierScaling } from './systems/instances';
 import { Spell } from './Spell';
-import { SWAP_COMBO } from './aelmoor/combatPlus';
+import { BAR_SLOTS, SWAP_COMBO } from './aelmoor/combatPlus';
 import { artMultiplier, getArtByName } from './aelmoor/combatArts';
 import { EquipmentTables, legendaryFor, rollLoot, rollWeaponProc } from './aelmoor/gearSystem';
 import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
@@ -114,6 +114,14 @@ interface AbilityChoice {
 }
 
 const HEALING_SUPPLIES: SupplyId[] = [ 'elixir', 'bandage', 'feast' ];
+
+/** One key of the SKILL BAR as drawn on screen. */
+export interface SkillBarSlot {
+    key: number;
+    label: string;
+    cost?: number;
+    state: 'empty' | 'ready' | 'used' | 'nomp';
+}
 
 export class BattleState extends BaseState {
 
@@ -700,6 +708,35 @@ export class BattleState extends BaseState {
         this.afterHeroAction();
     }
 
+    /** What each SKILL BAR key holds and whether it can be used now, for the on-screen bar. */
+    barSlotStates(): SkillBarSlot[] {
+        const bar = typeof this.game.combatPlus === 'object' ? this.game.combatPlus.state.bar : [];
+        const hero = this.game.hero;
+        return Array.from({ length: BAR_SLOTS }, (u, i): SkillBarSlot => {
+            const slot = bar[i];
+            if (!slot) {
+                return { key: i + 1, label: '', state: 'empty' };
+            }
+            if (slot.kind === 'ability') {
+                const ready = this.abilityChoices().some((c) => c.ability.name === slot.ref);
+                return { key: i + 1, label: slot.ref, state: ready ? 'ready' : 'used' };
+            }
+            const school = slot.kind === 'school' ? castableSpells(this.game.spellSchools.book).find((x) => x.id === slot.ref) : undefined;
+            const classic = slot.kind === 'school' ? undefined : hero.spells.find((x) => x.name === slot.ref);
+            const sp = school ?? classic;
+            if (!sp) {
+                return { key: i + 1, label: slot.ref, state: 'used' };
+            }
+            const cost = this.mpCost(sp.cost);
+            return { key: i + 1, label: sp.name, cost, state: hero.mp >= cost ? 'ready' : 'nomp' };
+        });
+    }
+
+    /** The hero's active effects with turns left (for the HUD). */
+    heroEffectList(): readonly { id: string; turns: number; stacks?: number }[] {
+        return this.heroEffects.list();
+    }
+
     private useBarSlot(i: number) {
         const slot = this.game.combatPlus.state.bar[i];
         const nope = (text: string) => {
@@ -807,14 +844,16 @@ export class BattleState extends BaseState {
             ctx.font = `bold ${5 * sc}px sans-serif`;
             ctx.textAlign = 'left';
             const label = `${m.name} ${'*'.repeat(this.charges)}${'.'.repeat(Math.max(0, m.max - this.charges))}`;
+            // sit above the skill bar when it is shown
+            const base = this.game.getHeight() - (this.barSlotStates().some((sl) => sl.state !== 'empty') ? 16 : 6) * sc;
             ctx.fillStyle = '#ffe080';
-            ctx.strokeText(label, 8 * sc, this.game.getHeight() - 6 * sc);
-            ctx.fillText(label, 8 * sc, this.game.getHeight() - 6 * sc);
+            ctx.strokeText(label, 8 * sc, base);
+            ctx.fillText(label, 8 * sc, base);
             const status = typeof this.game.endgame === 'object' ? this.game.endgame.battleStatus() : '';
             if (status) {
                 ctx.fillStyle = '#9dd0ff';
-                ctx.strokeText(status, 8 * sc, this.game.getHeight() - 12 * sc);
-                ctx.fillText(status, 8 * sc, this.game.getHeight() - 12 * sc);
+                ctx.strokeText(status, 8 * sc, base - 6 * sc);
+                ctx.fillText(status, 8 * sc, base - 6 * sc);
             }
         }
         ctx.restore();
@@ -1766,9 +1805,10 @@ Thy gold increases by ${result.gold}.`;
             ctx.fillText(text, x, y);
         };
         label(this.realTime() ? 'TIME  FURY' : 'FURY', left, top - 2 * sc);
-        const heroFx = this.heroEffects.list().map((e) => EFFECTS[e.id]).filter(Boolean);
-        heroFx.slice(0, 6).forEach((d, i) => {
-            label(d.name, left, top + 18 * sc + i * 6 * sc, d.kind === 'buff' ? '#9dff9d' : '#ff9d9d');
+        const heroFx = this.heroEffects.list().filter((e) => !!EFFECTS[e.id]);
+        heroFx.slice(0, 6).forEach((e, i) => {
+            const d = EFFECTS[e.id];
+            label(`${d.name} ${e.turns}`, left, top + 18 * sc + i * 6 * sc, d.kind === 'buff' ? '#9dff9d' : '#ff9d9d');
         });
         if (this.groupMembers.length) {
             const x0 = w - 78 * sc;
@@ -1786,9 +1826,43 @@ Thy gold increases by ${result.gold}.`;
             label(encounterStatus(this.encounter), w / 2, enemyBottom - 17 * sc, this.encounter.charging || this.encounter.enraged ? '#ff6060' : '#ffd080');
             ctx.restore();
         }
-        const foeFx = this.enemyEffects.list().map((e) => EFFECTS[e.id]).filter(Boolean);
+        const foeFx = this.enemyEffects.list().filter((e) => !!EFFECTS[e.id]);
         ctx.textAlign = 'center';
-        label(foeFx.map((d) => d.name).join(' ').substring(0, 40), w / 2, enemyBottom - 11 * sc, '#ffb070');
+        label(foeFx.map((e) => `${EFFECTS[e.id].name} ${e.turns}`).join(' ').substring(0, 44), w / 2, enemyBottom - 11 * sc, '#ffb070');
+        ctx.restore();
+        this.paintSkillBar(ctx);
+    }
+
+    /** The SKILL BAR along the bottom: key, name, mana cost, greyed when not usable. */
+    private paintSkillBar(ctx: CanvasRenderingContext2D) {
+        const slots = this.barSlotStates();
+        if (!slots.some((sl) => sl.state !== 'empty')) {
+            return;
+        }
+        const game = this.game;
+        const sc = game.scale;
+        const w = game.getWidth();
+        const h = game.getHeight();
+        const cell = Math.floor((w - 8 * sc) / slots.length);
+        const y = h - 10 * sc;
+        ctx.save();
+        ctx.font = `bold ${4.5 * sc}px sans-serif`;
+        ctx.textAlign = 'center';
+        slots.forEach((sl, i) => {
+            const x = 4 * sc + i * cell;
+            ctx.fillStyle = 'rgba(0,0,0,0.7)';
+            ctx.fillRect(x + 1, y, cell - 2, 9 * sc);
+            ctx.strokeStyle = sl.state === 'ready' ? '#b99a61' : '#444';
+            ctx.strokeRect(x + 1, y, cell - 2, 9 * sc);
+            ctx.fillStyle = sl.state === 'ready' ? '#ffffff' : sl.state === 'nomp' ? '#6a8fd0' : '#707070';
+            const name = sl.label ? sl.label.substring(0, Math.max(3, Math.floor(cell / (3 * sc)) - 2)) : '-';
+            ctx.fillText(`${sl.key} ${name}`, x + cell / 2, y + 4 * sc);
+            if (sl.cost !== undefined) {
+                ctx.fillText(`${sl.cost}MP`, x + cell / 2, y + 8 * sc);
+            } else if (sl.state === 'used') {
+                ctx.fillText('USED', x + cell / 2, y + 8 * sc);
+            }
+        });
         ctx.restore();
     }
 
