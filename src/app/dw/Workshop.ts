@@ -155,7 +155,11 @@ export class Workshop {
     }
 
     heroItemLevel(): number {
-        return averageItemLevel(this.slotItemLevels().map((s) => s.level));
+        const gearLevels = this.slotItemLevels().map((s) => s.level);
+        const talismanLevels = Object.values(this.game.ext.save.talismans.equipped)
+            .map((id) => this.game.ext.save.talismans.inventory.find((item) => item.id === id)?.itemLevel ?? 0)
+            .filter((level) => level > 0);
+        return averageItemLevel([ ...gearLevels, ...talismanLevels ]);
     }
 
     power(): PowerBreakdown {
