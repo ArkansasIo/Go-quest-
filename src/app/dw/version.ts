@@ -17,7 +17,7 @@ export const DEVELOPER = 'ArkansasIo';
 export const ENGINE_NAME = 'Arklight Engine';
 export const ENGINE_VERSION = '1.0';
 /** The engine's foundations. */
-export const ENGINE_BASIS = 'gtp + DragonWarriorJS';
+export const ENGINE_BASIS = 'gtp game library + Arklight Engine systems';
 
 export const GAME_VERSION = defined(typeof ARKLIGHT_GAME_VERSION === 'undefined' ? undefined : ARKLIGHT_GAME_VERSION, '1.8.0');
 export const BUILD_COMMIT = defined(typeof ARKLIGHT_BUILD_COMMIT === 'undefined' ? undefined : ARKLIGHT_BUILD_COMMIT, 'dev');
