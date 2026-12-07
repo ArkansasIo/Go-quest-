@@ -3,7 +3,7 @@ import { CLASSES } from '../systems/characters';
 import { JOBS } from '../systems/jobs';
 import { CLASS_TREES, SUBCLASS_TREES } from './classTrees';
 import {
-    SkillRanks, TreeContext, classTree, freePoints, learnBlock, learnNode, resetTree, rowBlock, rowParts, skillTreeMods, spentInTab, spentPoints,
+    SkillRanks, TreeContext, abilityText, classTree, freePoints, learnBlock, learnNode, resetTree, rowBlock, rowParts, skillTreeMods, spentInTab, spentPoints, treeAbilities, treeAbility,
 } from './skillTree';
 
 const ctx = (job: string, level = 60, ranks: SkillRanks = {}, subclass?: string): TreeContext => ({ tree: classTree(job), ranks, level, subclass });
@@ -128,5 +128,37 @@ describe('skillTree', () => {
 
     it('ignores old talents that are not part of the tree', () => {
         expect(spentPoints(classTree('warden'), Object.fromEntries([ [ 'offense_1_dmg', 3 ] ]))).toEqual(0);
+    });
+
+    it('turns learned actives into battle skills by style', () => {
+        const tree = classTree('warden');
+        const ranks: SkillRanks = {};
+        expect(treeAbilities(tree, ranks)).toEqual([]);
+        ranks['warden.c0.0'] = 3; // offense
+        ranks['warden.c1.0'] = 1; // defense
+        ranks['warden.c0.1'] = 3; // a passive: never a battle skill
+        const skills = treeAbilities(tree, ranks);
+        expect(skills.map((t) => t.id)).toEqual([ 'warden.c0.0', 'warden.c1.0' ]);
+        expect(skills[0].effect.strike).toBeCloseTo(1.36);
+        expect(skills[1].effect.selfEffect?.id).toEqual('fortify');
+        expect(abilityText(skills[0])).toContain('STRIKE 136%');
+    });
+
+    it('makes enhancements and upgrades stronger, and ultimates recharge slowly', () => {
+        const tree = classTree('chaplain');
+        const heal = tree.nodes.find((n) => n.id === 'chaplain.c0.0')!;
+        const ranksOf = (...keys: string[]): SkillRanks => Object.fromEntries(keys.map((k) => [ k, 1 ]));
+        const base = treeAbility(heal, ranksOf('chaplain.c0.0'))!;
+        const better = treeAbility(heal, ranksOf('chaplain.c0.0', 'chaplain.c0.0:e', 'chaplain.c0.0:b'))!;
+        expect(better.effect.healPct).toBeGreaterThan(base.effect.healPct!);
+        const ult = tree.nodes.find((n) => n.kind === 'ultimate')!;
+        expect(treeAbility(ult, { [ult.id]: 1 })!.cooldown).toBeGreaterThan(base.cooldown);
+    });
+
+    it('offers subclass actives only with that subclass chosen', () => {
+        const tree = classTree('warden');
+        const ranks: SkillRanks = Object.fromEntries([ [ 'warden.champion.0', 2 ] ]);
+        expect(treeAbilities(tree, ranks, 'champion')).toHaveLength(1);
+        expect(treeAbilities(tree, ranks, 'tactician')).toHaveLength(0);
     });
 });

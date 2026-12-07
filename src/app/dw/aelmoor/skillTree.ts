@@ -17,6 +17,7 @@
 import { StatMods, SUBSTATS, SubstatKey } from '../systems/stats';
 import { getClass } from '../systems/characters';
 import { getJob } from '../systems/jobs';
+import type { AbilityEffect } from '../systems/jobs';
 import { talentPoints } from './talents';
 import { CLASS_TREES, SUBCLASS_TREES, Style } from './classTrees';
 
@@ -33,6 +34,8 @@ export interface SkillNode {
     tab: string;
     row: string;
     kind: NodeKind;
+    /** What it does in battle (actives) and which bonuses it gives. */
+    style: Style;
     name: string;
     maxRank: number;
     /** Bonus per rank. */
@@ -94,10 +97,10 @@ const styleStats = (style: Style, el: SubstatKey): StyleStats => ({
 const scaled = (mods: StatMods, by: number): StatMods =>
     Object.fromEntries(Object.entries(mods).map(([ k, v ]) => [ k, Math.max(1, Math.round(v / by)) ]));
 
-const active = (id: string, tab: string, row: string, name: string, perRank: StatMods, st: StyleStats, ultimate = false): SkillNode => {
+const active = (id: string, tab: string, row: string, name: string, perRank: StatMods, st: StyleStats, style: Style, ultimate = false): SkillNode => {
     const boost = (mods: StatMods) => ultimate ? scaled(mods, 0.5) : mods;
     return {
-        id, tab, row, kind: ultimate ? 'ultimate' : 'skill', name, maxRank: ultimate ? 1 : 5, perRank,
+        id, tab, row, kind: ultimate ? 'ultimate' : 'skill', style, name, maxRank: ultimate ? 1 : 5, perRank,
         enhancement: { name: `${ultimate ? 'PRIME' : 'ENHANCED'} ${name}`, mods: boost(st.enhancement) },
         upgrades: [
             { name: `${ultimate ? 'SUPREME' : st.words[0]} ${name}`, mods: boost(st.upgrades[0]) },
@@ -106,8 +109,8 @@ const active = (id: string, tab: string, row: string, name: string, perRank: Sta
     };
 };
 
-const passive = (id: string, tab: string, row: string, name: string, perRank: StatMods): SkillNode =>
-    ({ id, tab, row, kind: 'passive', name, maxRank: 3, perRank });
+const passive = (id: string, tab: string, row: string, name: string, perRank: StatMods, style: Style): SkillNode =>
+    ({ id, tab, row, kind: 'passive', style, name, maxRank: 3, perRank });
 
 const DEFENSIVE_KEYS: SubstatKey[] = [ 'hp', 'acb', 'resist', 'block', 'thorns', 'saves', 'dodge' ];
 
@@ -131,11 +134,11 @@ export const classTree = (jobId: string): ClassTree => {
         const id = (i: number) => `${job}.${tab}.${i}`;
         tabs.push({ id: tab, name, style: STYLE_NAMES[style], rows: SUB_ROWS.map((r) => ({ ...r, id: `${tab}.${r.id}` })) });
         nodes.push(
-            active(id(0), tab, `${tab}.basic`, names[0], st.active, st),
-            passive(id(1), tab, `${tab}.basic`, names[1], st.passives[0]),
-            active(id(2), tab, `${tab}.core`, names[2], scaled(st.active, 0.67), st),
-            passive(id(3), tab, `${tab}.core`, names[3], st.passives[1]),
-            active(id(4), tab, `${tab}.mastery`, names[4], st.ultimate, st, true),
+            active(id(0), tab, `${tab}.basic`, names[0], st.active, st, style),
+            passive(id(1), tab, `${tab}.basic`, names[1], st.passives[0], style),
+            active(id(2), tab, `${tab}.core`, names[2], scaled(st.active, 0.67), st, style),
+            passive(id(3), tab, `${tab}.core`, names[3], st.passives[1], style),
+            active(id(4), tab, `${tab}.mastery`, names[4], st.ultimate, st, style, true),
         );
     });
     const cls = getClass(job);
@@ -148,9 +151,9 @@ export const classTree = (jobId: string): ClassTree => {
             const st = styleStats(style, def.element);
             const row = `sub.${s.id}`;
             nodes.push(
-                active(`${job}.${s.id}.0`, 'sub', row, names[0], scaled(s.mods, 4), st),
-                passive(`${job}.${s.id}.1`, 'sub', row, names[1], scaled(s.mods, 3)),
-                passive(`${job}.${s.id}.2`, 'sub', row, names[2], { [def.element]: 3 }),
+                active(`${job}.${s.id}.0`, 'sub', row, names[0], scaled(s.mods, 4), st, style),
+                passive(`${job}.${s.id}.1`, 'sub', row, names[1], scaled(s.mods, 3), style),
+                passive(`${job}.${s.id}.2`, 'sub', row, names[2], { [def.element]: 3 }, style),
             );
         }
     }
@@ -319,3 +322,73 @@ export const rowParts = (tree: ClassTree, rowId: string): PartRef[] => tree.node
 /** Whether a part is learned (a rank, for the node itself). */
 export const partLearned = (ranks: SkillRanks, ref: PartRef): boolean =>
     ref.part === 'rank' ? (ranks[ref.id] ?? 0) > 0 : !!ranks[`${ref.id}:${ref.part}`];
+
+/** A learned active skill as a battle ability: what it does, and how many turns it needs to recharge. */
+export interface TreeAbility {
+    id: string;
+    name: string;
+    cooldown: number;
+    effect: AbilityEffect;
+}
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * What a learned active skill or ultimate does in battle, by its style, rank, enhancement and
+ * upgrade. Offense strikes hard, defense guards, support heals, utility hinders the foe.
+ */
+export const treeAbility = (node: SkillNode, ranks: SkillRanks): TreeAbility | undefined => {
+    const rank = ranks[node.id] ?? 0;
+    if (!rank || node.kind === 'passive') {
+        return undefined;
+    }
+    const ult = node.kind === 'ultimate';
+    const enhanced = !!ranks[`${node.id}:e`];
+    const a = !!ranks[`${node.id}:a`];
+    const b = !!ranks[`${node.id}:b`];
+    const bonus = (enhanced ? 0.15 : 0) + (b ? 0.2 : 0);
+    let effect: AbilityEffect;
+    switch (node.style) {
+        case 'o':
+            effect = { strike: round2((ult ? 2.4 : 1.15 + 0.07 * rank) + bonus), ...a ? { enemyEffect: { id: 'vulnerable', turns: 2 } } : {} };
+            break;
+        case 'd':
+            effect = { strike: round2((ult ? 1.2 : 0.7 + 0.04 * rank) + (b ? 0.2 : 0)),
+                selfEffect: a || ult ? { id: 'barrier', turns: 4, pool: (ult ? 120 : 30) + 10 * rank } : { id: 'fortify', turns: 2 + (enhanced ? 1 : 0) } };
+            break;
+        case 's':
+            effect = { healPct: Math.round((ult ? 45 : 14 + 3 * rank) + (enhanced ? 5 : 0) + (b ? 8 : 0)), ...a ? { selfEffect: { id: 'regen', turns: 3 } } : {} };
+            break;
+        default:
+            effect = { strike: round2((ult ? 1.6 : 0.85 + 0.04 * rank) + (enhanced ? 0.1 : 0)),
+                enemyEffect: a || ult ? { id: 'stunned', turns: 1 } : { id: 'slowed', turns: 2 + (b ? 1 : 0) } };
+    }
+    return { id: node.id, name: node.name, cooldown: ult ? 6 : Math.max(2, 4 - (b && node.style === 'u' ? 1 : 0)), effect };
+};
+
+/** Every learned active skill of the class (subclass ones only while that subclass is chosen). */
+export const treeAbilities = (tree: ClassTree, ranks: SkillRanks | undefined, subclass?: string): TreeAbility[] =>
+    !ranks ? [] : tree.nodes.filter((n) => {
+        const row = findRow(tree, n.row)?.row;
+        return !row?.subclass || row.subclass === subclass;
+    }).map((n) => treeAbility(n, ranks)).filter((t): t is TreeAbility => !!t);
+
+/** "STRIKE 129%, SLOWED 2 TURNS, RECHARGE 4" for the skill screen. */
+export const abilityText = (t: TreeAbility): string => {
+    const e = t.effect;
+    const parts: string[] = [];
+    if (e.strike) {
+        parts.push(`STRIKE ${Math.round(e.strike * 100)}%`);
+    }
+    if (e.healPct) {
+        parts.push(`HEAL ${e.healPct}%`);
+    }
+    if (e.selfEffect) {
+        parts.push(`${e.selfEffect.id.toUpperCase()}${e.selfEffect.pool ? ` ${e.selfEffect.pool}` : ''} ${e.selfEffect.turns}T`);
+    }
+    if (e.enemyEffect) {
+        parts.push(`FOE ${e.enemyEffect.id.toUpperCase()} ${e.enemyEffect.turns}T`);
+    }
+    parts.push(`RECHARGE ${t.cooldown}`);
+    return parts.join(', ');
+};

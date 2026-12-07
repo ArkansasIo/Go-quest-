@@ -3,6 +3,7 @@
  * enhancement in the game. See aelmoor/combatArts.ts, aelmoor/specializations.ts and
  * aelmoor/gearTiers.ts.
  */
+import { TreeAbility, treeAbilities } from './aelmoor/skillTree';
 import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { playSfx } from './AudioDirector';
@@ -108,6 +109,25 @@ export class GearProgress {
             return [];
         }
         return this.state.arts.map(getArt).filter((a): a is CombatArt => !!a && (this.cooldowns.get(a.id) ?? 0) <= 0);
+    }
+
+    /** Learned skill tree actives (skillTree.ts) of the current class, every one, ready or not. */
+    treeSkills(): TreeAbility[] {
+        if (!this.hasStory() || typeof this.game.heroSystems !== 'object') {
+            return [];
+        }
+        const save = this.game.ext.save;
+        return treeAbilities(this.game.heroSystems.tree(), this.game.heroSystems.state.talents, save.subclasses[save.job]);
+    }
+
+    /** Learned skill tree actives that are recharged, as SKILL choices. */
+    readyTreeSkills(): TreeAbility[] {
+        return this.treeSkills().filter((t) => (this.cooldowns.get(`tree:${t.id}`) ?? 0) <= 0);
+    }
+
+    /** Using a skill tree active starts its recharge. */
+    useTreeSkill(skill: TreeAbility) {
+        this.cooldowns.set(`tree:${skill.id}`, skill.cooldown);
     }
 
     /** Using an art starts its cooldown. Returns the damage bonus from the specialization's signature. */
