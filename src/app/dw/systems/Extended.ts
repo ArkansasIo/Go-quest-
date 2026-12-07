@@ -43,7 +43,7 @@ import {
     tierForItemLevel, unsocketToBag, emptySockets, socketCapacity,
 } from './sockets';
 import { StatMods, addMods, capMods } from './stats';
-import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods, talismanCollectionCount } from './talismans';
+import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods, talismanCollectionCount, refreshTalismanPower } from './talismans';
 import {
     AttributeScores, SUBCLASS_LEVEL, SkillCoreDef, attributeMods, computeAttributes, coreSlotsFor, getClass, getCore,
     getSubclass, rollCore, rollGearBase,
@@ -235,7 +235,7 @@ export class Extended {
         if (index < 0) return { ok: false, message: 'Every talisman gem socket is full.' };
         const result = socketFromBag('gem', this.save.gems, sockets, index, gemId);
         if (!result.ok) return { ok: false, message: result.error };
-        item.gemSockets = result.sockets;
+        Object.assign(item, refreshTalismanPower({ ...item, gemSockets: result.sockets }));
         return { ok: true, message: `${socketableName(gemId)} socketed into ${item.name}.` };
     }
 
@@ -244,7 +244,7 @@ export class Extended {
         if (!item?.gemSockets) return { ok: false, message: 'That talisman has no gem sockets.' };
         const result = unsocketToBag(this.save.gems, item.gemSockets, index);
         if (!result.ok) return { ok: false, message: result.error };
-        item.gemSockets = result.sockets;
+        Object.assign(item, refreshTalismanPower({ ...item, gemSockets: result.sockets }));
         return { ok: true, message: `${socketableName(result.removed!)} returned to the gem bag.` };
     }
 
