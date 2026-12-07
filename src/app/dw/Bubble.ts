@@ -30,6 +30,8 @@ export class Bubble {
     y: number;
     w: number;
     h: number;
+    /** 'classic' black boxes, or 'ff' rounded gradient windows (the battle screen). */
+    skin: BubbleSkin = 'classic';
 
     /**
      * The width of the game's font. Cached for performance.
@@ -313,16 +315,26 @@ export class Bubble {
             ctx.clip();
         }
 
-        ctx.fillStyle = 'rgb(0,0,0)';
-        ctx.fillRect(this.x, this.y, this.w, this.h);
-        this.paintBorder(ctx);
-
-        if (this.title) {
-            this.paintTitle(ctx);
+        if (this.skin === 'ff') {
+            drawFfWindow(ctx, this.x, this.y, this.w, this.h, this.game.scale);
+        } else {
+            ctx.fillStyle = 'rgb(0,0,0)';
+            ctx.fillRect(this.x, this.y, this.w, this.h);
+            this.paintBorder(ctx);
         }
 
-        if (!this.isAnimating()) {
-            this.paintContent(ctx, this.x + this.getXMargin(), this.y + this.getYMargin());
+        const paintText = () => {
+            if (this.title) {
+                this.paintTitle(ctx);
+            }
+            if (!this.isAnimating()) {
+                this.paintContent(ctx, this.x + this.getXMargin(), this.y + this.getYMargin());
+            }
+        };
+        if (this.skin === 'ff' && typeof this.game.withClearText === 'function') {
+            this.game.withClearText(paintText);
+        } else {
+            paintText();
         }
 
         if (this.animator) {
@@ -383,10 +395,17 @@ export class Bubble {
         const scale: number = this.game.scale;
         const fontHeight: number = this.game.stringHeight();
 
-        ctx.fillStyle = 'rgb(0,0,0)';
         let stringW: number = this.game.stringWidth(this.title);
         stringW += 4 * scale;
         const x: number = this.x + Math.floor((this.w - stringW) / 2);
+        if (this.skin === 'ff') {
+            // a small tab on the top edge, in the window's own blue
+            drawFfWindow(ctx, x - 2 * scale, this.y - fontHeight / 2 - scale, stringW + 4 * scale, fontHeight + 4 * scale, scale);
+            ctx.fillStyle = this.getDefaultTextColor();
+            this.game.drawString(this.title!, x + 2 * scale, this.y - fontHeight / 2 + scale);
+            return;
+        }
+        ctx.fillStyle = 'rgb(0,0,0)';
         ctx.fillRect(x, this.y, stringW, fontHeight);
 
         ctx.fillStyle = this.getDefaultTextColor();
@@ -446,3 +465,49 @@ export class Bubble {
         // Should be overridden
     }
 }
+
+export type BubbleSkin = 'classic' | 'ff';
+
+/**
+ * A Final Fantasy style window: a black vertical gradient with rounded corners and a bright
+ * silver double border.
+ */
+export const drawFfWindow = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, scale: number): void => {
+    const r = 3 * scale;
+    const path = (inset: number) => {
+        const ix = x + inset, iy = y + inset, iw = w - 2 * inset, ih = h - 2 * inset, ir = Math.max(1, r - inset / 2);
+        ctx.beginPath();
+        ctx.moveTo(ix + ir, iy);
+        ctx.lineTo(ix + iw - ir, iy);
+        ctx.quadraticCurveTo(ix + iw, iy, ix + iw, iy + ir);
+        ctx.lineTo(ix + iw, iy + ih - ir);
+        ctx.quadraticCurveTo(ix + iw, iy + ih, ix + iw - ir, iy + ih);
+        ctx.lineTo(ix + ir, iy + ih);
+        ctx.quadraticCurveTo(ix, iy + ih, ix, iy + ih - ir);
+        ctx.lineTo(ix, iy + ir);
+        ctx.quadraticCurveTo(ix, iy, ix + ir, iy);
+        ctx.closePath();
+    };
+    ctx.save();
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, '#2b2b2f');
+    grad.addColorStop(0.55, '#111114');
+    grad.addColorStop(1, '#000000');
+    path(scale);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    // outer dark rim, bright silver border, faint inner line
+    ctx.lineWidth = scale;
+    path(scale / 2);
+    ctx.strokeStyle = '#000000';
+    ctx.stroke();
+    ctx.lineWidth = 1.5 * scale;
+    path(1.75 * scale);
+    ctx.strokeStyle = '#e8ecf8';
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1, scale / 2);
+    path(3.25 * scale);
+    ctx.strokeStyle = 'rgba(150,150,160,0.5)';
+    ctx.stroke();
+    ctx.restore();
+};

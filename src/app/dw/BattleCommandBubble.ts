@@ -81,7 +81,8 @@ export class BattleCommandBubble extends Bubble {
 
         const SCALE: number = this.game.scale;
         const Y_INC: number = this.game.stringHeight() + 6 * SCALE;
-        const colW = 64 * SCALE;
+        // two columns that share the window's width, at least wide enough for the longest word
+        const colW = Math.max(this.game.stringWidth('SPELL') + 4 * SCALE, Math.floor((this.w - 2 * this.getXMargin()) / 2) + 4 * SCALE);
 
         COMMANDS.forEach((command, index) => {
             const col = Math.floor(index / ROWS);
