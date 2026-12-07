@@ -1,6 +1,6 @@
 import { LocationString } from './LocationString';
 
-// TODO: Can this be pulled from/match items somehow?
+/** gold: an amount; magicKey: the Magic Key; item: an item name; gear: an equipment key. */
 export type ChestContentType = 'gold' | 'magicKey' | 'item' | 'gear';
 
 /**

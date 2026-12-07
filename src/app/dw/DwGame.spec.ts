@@ -72,6 +72,47 @@ describe('DwGame', () => {
         localStorage.clear();
     });
 
+    describe('map object parsing', () => {
+        interface Parsers {
+            parseChestContents: (obj: unknown, mapName: string) => { contentType: string; contents: unknown; location: string };
+            parseHiddenItem: (obj: unknown, mapName: string) => { contentType: string };
+        }
+        const tiledObject = (name: string, props: Record<string, unknown>) => ({
+            name, x: 0, y: 0,
+            propertiesByName: new Map(Object.entries(props).map(([ k, value ]) => [ k, { name: k, value } ])),
+        });
+        let parsers: Parsers;
+        let errorSpy: MockInstance;
+
+        beforeEach(() => {
+            parsers = game as unknown as Parsers;
+            vi.spyOn(game, 'getTileSize').mockReturnValue(16);
+            errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        });
+
+        afterEach(() => {
+            errorSpy.mockRestore();
+        });
+
+        it('accepts Magic Key chests without reporting bad map data', () => {
+            const chest = parsers.parseChestContents(tiledObject('key_chest', { contentType: 'magicKey' }), 'tantegelCastle');
+            expect(chest.contentType).toEqual('magicKey');
+            expect(errorSpy).not.toHaveBeenCalled();
+        });
+
+        it('names the map when a chest has an unsupported content type', () => {
+            parsers.parseChestContents(tiledObject('odd_chest', { contentType: 'potato' }), 'brecconary');
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(String(errorSpy.mock.calls[0][0])).toContain('brecconary');
+            expect(String(errorSpy.mock.calls[0][0])).toContain('odd_chest');
+        });
+
+        it('names the map when a hidden item is unsupported', () => {
+            parsers.parseHiddenItem(tiledObject('odd_item', { item: 'potato' }), 'garinham');
+            expect(String(errorSpy.mock.calls[0][0])).toContain('garinham');
+        });
+    });
+
     describe('loadAdventureLog()', () => {
         describe('when called with no ID', () => {
             beforeEach(() => {

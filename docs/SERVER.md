@@ -65,6 +65,11 @@ The MySQL API currently exposes:
 | GET | `/api/me` | Account details and filled save-slot summaries |
 | GET | `/api/saves` | List the three cloud-save slots |
 | GET / PUT / DELETE | `/api/saves/0..2` | Read, write, or delete an authenticated cloud save |
+| GET | `/api/season` | Season calendar |
+| POST | `/api/season/claim` | Claim a weekly quest, event cache, pass tier or journey chapter, checked against the server's copy of season progress |
+| PUT | `/api/season/scores` | Update season progress; the server works out the ranking scores |
+| GET | `/api/season/progress`, `/api/season/history`, `/api/season/rankings` | Season progress, claim history and rankings |
+| POST | `/api/season/privacy` | Hide from or show in the rankings |
 | WebSocket | `/ws` | Authenticated relay for room messages |
 
 Use the in-game **ONLINE** menu to register or sign in, and **MULTIPLAYER → JOIN REALM ROOM**
@@ -73,8 +78,18 @@ validates sessions, room identifiers, frame size, message rate, and player hello
 does not validate the game messages as authoritative world state. Rooms are held in memory and
 are cleared when the backend restarts.
 
-Passwords are hashed with scrypt; the database stores a digest of each bearer session token.
-Cloud saves are limited to 1 MiB per slot. The MySQL server is separate from the legacy
+Passwords are hashed with scrypt; the database stores a digest of each bearer session token,
+and expired sessions are deleted every hour. Cloud saves are limited to 1 MiB per slot and
+checked against the game's rules before they are stored (`server/authority.cjs`; see
+[server/README.md](../server/README.md#what-the-server-checks-authoritycjs)): a refused save
+answers `422` with a `reason`. The slot list is read from the save, and each hero's last
+accepted level is kept in `hero_progress` for the level-gain limit. Season work for an account
+runs in one transaction that locks the account row, so two devices cannot claim the same
+reward at once.
+
+**Schema changes:** the backend applies `schema.sql` at startup and adds columns introduced
+since a table first shipped, so an existing database upgrades itself. Back up the
+`aelmoor-mysql` volume before upgrading. The MySQL server is separate from the legacy
 JSON-backed `server/server.cjs` server and does not provide its extra endpoints. In particular,
 neither implementation currently provides authoritative MMORPG simulation.
 
@@ -87,9 +102,17 @@ same account routes, so the game works the same against either:
 | --- | --- | --- |
 | register, login, logout, me | yes | yes |
 | cloud saves (3 slots) | yes | yes |
-| season calendar, claims, scores, rankings, privacy | yes | yes (tables `season_claims`, `season_scores`, `season_hidden`) |
+| season calendar, verified claims, server scores, progress, history, rankings, privacy | yes | yes (tables `season_claims`, `season_progress`, `season_scores`, `season_hidden`) |
+| cloud-save rule checks and level-gain limit | yes | yes (table `hero_progress`) |
+| Idempotency-Key, economy ledger, auction house | yes | no (season claims are idempotent by their key) |
+| crash-safe storage with backups | yes (`realm.json`, `backups/`) | MySQL's own (back up the volume) |
 | regions, worlds, matchmaking | yes (many realms, overflow realms) | yes (one realm, its own region) |
+| world servers and join tickets ([World server](WORLD_SERVER.md)) | yes | no |
 | login throttling (10 failures in 10 minutes per IP and per name) | yes | yes |
+
+To test the MySQL repository against a real database, point `GBQ_TEST_MYSQL` at an empty
+database you can throw away (its tables are dropped):
+`GBQ_TEST_MYSQL=mysql://user:pass@127.0.0.1:3306/aelmoor_test npm run test:server`.
 
 Set `GBQ_TRUST_PROXY=1` behind a reverse proxy so throttling sees the real client address, and
 `GBQ_REGION_ID` for the region a backend hosts.

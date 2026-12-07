@@ -6,9 +6,12 @@
 // deterministic tie-breaks and can be hidden per account; the final standings are snapshotted
 // when a season closes.
 //
-// What the server cannot do yet: verify that an objective was really completed. Progress still
-// comes from the player's own game (there is no server-owned combat), so claims and scores are
-// bounded and de-duplicated, not proven.
+// Progress: the game reports its season counters with each claim or score update, and the server
+// keeps its own copy. That copy only ever rises, and each counter is capped by how fast the game
+// can earn it since the season (or week, or event month) began. Claims are checked against the
+// server's copy, and ranking scores are worked out from it and from the claims the server
+// recorded; scores the client sends are ignored. There is still no server-owned combat, so this
+// bounds progress rather than proving it.
 'use strict';
 
 const SEASONS = [
@@ -18,8 +21,58 @@ const SEASONS = [
   { id: 'suncrown', name: 'SUNCROWN', events: ['Sunfair', 'Storm Chase', 'Eclipse Eve'] },
 ];
 
-// must match WEEKLY_POOL ids in src/app/dw/systems/seasons.ts
-const WEEKLY_POOL = ['w_kills', 'w_elites', 'w_boss', 'w_craft', 'w_discover', 'w_trial', 'w_kills2', 'w_key', 'w_raid'];
+// must match WEEKLY_POOL in src/app/dw/systems/seasons.ts (ids, objectives and targets)
+const WEEKLY_DEFS = {
+  w_kills: { objective: 'kills', target: 40 },
+  w_elites: { objective: 'eliteKills', target: 5 },
+  w_boss: { objective: 'worldBosses', target: 1 },
+  w_craft: { objective: 'crafts', target: 5 },
+  w_discover: { objective: 'dungeons', target: 1 },
+  w_trial: { objective: 'trials', target: 1 },
+  w_kills2: { objective: 'kills', target: 80 },
+  w_key: { objective: 'keystones', target: 1 },
+  w_raid: { objective: 'raids', target: 1 },
+};
+const WEEKLY_POOL = Object.keys(WEEKLY_DEFS);
+const WEEKLY_REWARD = { currency: 5, renown: 15 };
+
+// must match JOURNEY in src/app/dw/systems/seasons.ts
+const JOURNEY = [
+  { chapter: 1, objective: 'kills', target: 60, reward: { currency: 10, renown: 20, gold: 200 } },
+  { chapter: 2, objective: 'eliteKills', target: 8, reward: { currency: 10, renown: 25, gold: 250 } },
+  { chapter: 3, objective: 'dungeons', target: 2, reward: { currency: 12, renown: 30, gold: 300 } },
+  { chapter: 4, objective: 'quests', target: 5, reward: { currency: 12, renown: 30, gold: 300 } },
+  { chapter: 5, objective: 'worldBosses', target: 1, reward: { currency: 15, renown: 40, gold: 400 } },
+  { chapter: 6, objective: 'raids', target: 1, reward: { currency: 15, renown: 40, gold: 500 } },
+  { chapter: 7, objective: 'trials', target: 2, reward: { currency: 15, renown: 45, gold: 500 } },
+  { chapter: 8, objective: 'crafts', target: 12, reward: { currency: 18, renown: 50, gold: 600 } },
+  { chapter: 9, objective: 'keystones', target: 2, reward: { currency: 18, renown: 55, gold: 700 } },
+  { chapter: 10, objective: 'kills', target: 250, reward: { currency: 20, renown: 60, gold: 800 } },
+  { chapter: 11, objective: 'dungeons', target: 6, reward: { currency: 22, renown: 70, gold: 900 } },
+  { chapter: 12, objective: 'worldBosses', target: 3, reward: { currency: 30, renown: 100, gold: 1500 } },
+];
+
+/**
+ * How fast each counter can rise: `burst` at once plus one every `every` seconds. These are
+ * generous on purpose (an honest player never meets them); they stop impossible numbers.
+ */
+const RATES = {
+  kills: { burst: 40, every: 4 },
+  eliteKills: { burst: 5, every: 30 },
+  dungeons: { burst: 3, every: 60 },
+  quests: { burst: 3, every: 3600 },
+  worldBosses: { burst: 2, every: 180 },
+  raids: { burst: 1, every: 300 },
+  trials: { burst: 2, every: 180 },
+  crafts: { burst: 20, every: 5 },
+  keystones: { burst: 2, every: 120 },
+};
+const OBJECTIVES = Object.keys(RATES);
+/** The most a counter can have reached `ms` after its cycle began. */
+const ceilingFor = (objective, ms) => RATES[objective].burst + Math.floor(Math.max(0, ms) / 1000 / RATES[objective].every);
+// must match recordSeasonProgress in seasons.ts: kills give 2 pass XP, everything else 15
+const passXpOf = (progress) => OBJECTIVES.reduce((sum, o) => sum + (progress[o] || 0) * (o === 'kills' ? 2 : 15), 0);
+const PASS_XP_PER_TIER = 100;
 
 const CATEGORIES = ['renown', 'journey', 'pass', 'bosses'];
 const SCORE_MAX = { renown: 100000, journey: 12, pass: 50, bosses: 10000 };
@@ -85,12 +138,166 @@ function schedule(now = new Date()) {
   };
 }
 
-/** The server's reward for a claim, or an error. kind: weekly | event | pass. */
+const toInt = (v) => { const n = Math.floor(+v); return Number.isFinite(n) && n > 0 ? n : 0; };
+
+/** The server's copy of an account's season progress (one per season, the best across devices). */
+function progressOf(db, uid, now = new Date()) {
+  const key = seasonOf(now).key;
+  db.seasonProgress ||= {};
+  const board = db.seasonProgress[key] ||= {};
+  return board[uid] ||= { progress: {}, weekKey: null, week: {}, eventKey: null, eventBoss: 0, at: 0 };
+}
+
+/**
+ * Takes a progress report from the game and folds it into the server's copy.
+ *   report: { key, progress: { kills, ... }, weekKey, weekBaseline: { ... }, eventKey, eventBossKills }
+ * Counters never go down, and each is capped by how fast it can rise since its cycle began.
+ * Returns { ok, clamped: [objective...] } or { error }.
+ */
+function recordProgress(db, uid, report, now = new Date()) {
+  if (!report || typeof report !== 'object' || Array.isArray(report)) return { error: 'Progress must be an object.' };
+  const season = seasonOf(now), week = isoWeek(now), event = eventOf(now);
+  if (report.key !== undefined && report.key !== season.key) return { error: `That progress is for season ${String(report.key).slice(0, 32)}, not ${season.key}.` };
+  const mine = progressOf(db, uid, now), t = now.getTime(), clamped = new Set();
+  const reported = report.progress && typeof report.progress === 'object' ? report.progress : {};
+  for (const o of OBJECTIVES) {
+    const want = toInt(reported[o]), cap = ceilingFor(o, t - season.start);
+    if (want > cap) clamped.add(o);
+    mine.progress[o] = Math.max(mine.progress[o] || 0, Math.min(want, cap));
+  }
+  // this week: what the game counted since the week began, capped by the time since Monday
+  if (mine.weekKey !== week.key) { mine.weekKey = week.key; mine.week = {}; }
+  if (report.weekKey === week.key) {
+    const base = report.weekBaseline && typeof report.weekBaseline === 'object' ? report.weekBaseline : {};
+    for (const o of OBJECTIVES) {
+      const want = Math.max(0, toInt(reported[o]) - toInt(base[o])), cap = Math.min(ceilingFor(o, t - week.start), mine.progress[o] || 0);
+      if (want > cap) clamped.add(o);
+      mine.week[o] = Math.max(mine.week[o] || 0, Math.min(want, cap));
+    }
+  }
+  // this month's event: world bosses defeated during it
+  if (mine.eventKey !== event.key) { mine.eventKey = event.key; mine.eventBoss = 0; }
+  if (report.eventKey === event.key) {
+    const want = toInt(report.eventBossKills), cap = Math.min(ceilingFor('worldBosses', t - event.start), mine.progress.worldBosses || 0);
+    if (want > cap) clamped.add('worldBosses');
+    mine.eventBoss = Math.max(mine.eventBoss, Math.min(want, cap));
+  }
+  mine.at = t;
+  return { ok: true, clamped: [...clamped] };
+}
+
+const claimsOf = (db, uid) => { db.seasonClaims ||= {}; return db.seasonClaims[uid] ||= {}; };
+// older realms stored a claim as its time only
+const claimRecord = (v) => typeof v === 'number' ? { at: v } : v;
+
+/**
+ * What the server would grant for a claim, checked against the calendar and the server's copy of
+ * the account's progress. kind: weekly | event | pass | chapter.
+ * Returns { cycle, reward } or { error } (bad request) or { unverified, needs } (not earned yet).
+ */
+function verifiedReward(db, uid, kind, id, now = new Date()) {
+  const mine = progressOf(db, uid, now);
+  const short = (objective, have, target) => ({ unverified: `The realm has ${have} of ${target} for that; play on, then claim again.`, needs: { objective, have, target } });
+  if (kind === 'weekly') {
+    const week = isoWeek(now);
+    if (!weeklyObjectives(week.key).includes(id)) return { error: 'That is not one of this week\'s objectives.' };
+    const def = WEEKLY_DEFS[id], have = mine.weekKey === week.key ? (mine.week[def.objective] || 0) : 0;
+    if (have < def.target) return short(def.objective, have, def.target);
+    return { cycle: week.key, reward: WEEKLY_REWARD };
+  }
+  if (kind === 'event') {
+    const event = eventOf(now);
+    if (id !== event.key) return { error: 'That event is not running.' };
+    const have = mine.eventKey === event.key ? mine.eventBoss : 0;
+    if (have < 1) return short('worldBosses', have, 1);
+    return { cycle: event.key, reward: { currency: 15 } };
+  }
+  if (kind === 'pass') {
+    const tier = Number(id);
+    if (!Number.isInteger(tier) || tier < 1 || tier > PASS_TIERS) return { error: `Pass tiers run from 1 to ${PASS_TIERS}.` };
+    const have = Math.min(PASS_TIERS, Math.floor(passXpOf(mine.progress) / PASS_XP_PER_TIER));
+    if (have < tier) return short('passTier', have, tier);
+    return { cycle: seasonOf(now).key, reward: { gold: 50 + tier * 20, currency: tier % 5 === 0 ? 10 : 2 } };
+  }
+  if (kind === 'chapter') {
+    const n = Number(id), ch = JOURNEY.find((c) => c.chapter === n);
+    if (!ch) return { error: `Journey chapters run from 1 to ${JOURNEY.length}.` };
+    const season = seasonOf(now).key;
+    if (n > 1 && !claimsOf(db, uid)[`chapter:${season}:${n - 1}`]) return { unverified: `Claim chapter ${n - 1} first.`, needs: { objective: 'chapter', have: n - 1, target: n } };
+    const have = mine.progress[ch.objective] || 0;
+    if (have < ch.target) return short(ch.objective, have, ch.target);
+    return { cycle: season, reward: ch.reward };
+  }
+  return { error: 'Claim kind must be weekly, event, pass or chapter.' };
+}
+
+/**
+ * Records a claim once. A claim already recorded answers `duplicate: true` before anything else is
+ * checked, so a second device learns it was claimed. Returns { ok, duplicate, reward, claimedAt },
+ * { error } or { unverified, needs }. Mutates db.
+ */
+function claim(db, uid, kind, id, now = new Date()) {
+  id = String(id ?? '');
+  const mine = claimsOf(db, uid);
+  const cycle = kind === 'weekly' ? isoWeek(now).key : kind === 'event' ? eventOf(now).key : seasonOf(now).key;
+  const key = `${kind}:${cycle}:${id}`;
+  if (mine[key]) { const c = claimRecord(mine[key]); return { ok: true, duplicate: true, reward: c.reward, claimedAt: c.at }; }
+  const r = verifiedReward(db, uid, kind, id, now);
+  if (r.error || r.unverified) return r;
+  mine[key] = { at: now.getTime(), season: seasonOf(now).key, kind, cycle: r.cycle, id, reward: r.reward };
+  return { ok: true, duplicate: false, reward: r.reward, claimedAt: mine[key].at };
+}
+
+/** Every claim the account has made, newest first: for players and support. */
+function history(db, uid, limit = 200) {
+  return Object.entries(claimsOf(db, uid)).map(([key, v]) => {
+    const c = claimRecord(v), [kind, cycle, ...rest] = key.split(':');
+    return { kind, cycle, id: rest.join(':'), at: c.at, reward: c.reward || null };
+  }).sort((a, b) => b.at - a.at).slice(0, limit);
+}
+
+/** The account's season scores, worked out by the server from its claims and its copy of progress. */
+function scoresFor(db, uid, now = new Date()) {
+  const season = seasonOf(now).key, mine = progressOf(db, uid, now);
+  let renown = 0, journey = 0;
+  for (const [key, v] of Object.entries(claimsOf(db, uid))) {
+    const c = claimRecord(v), kind = key.split(':')[0];
+    const inSeason = c.season ? c.season === season : seasonOf(new Date(c.at)).key === season;
+    if (!inSeason) continue;
+    if (kind === 'weekly') renown += WEEKLY_REWARD.renown;
+    if (kind === 'chapter') { journey++; renown += (c.reward && c.reward.renown) || 0; }
+  }
+  const p = mine.progress;
+  return {
+    renown: Math.min(SCORE_MAX.renown, renown),
+    journey: Math.min(SCORE_MAX.journey, journey),
+    pass: Math.min(SCORE_MAX.pass, Math.floor(passXpOf(p) / PASS_XP_PER_TIER)),
+    bosses: Math.min(SCORE_MAX.bosses, (p.worldBosses || 0) + (p.raids || 0) + (p.trials || 0)),
+  };
+}
+
+/** Puts the server's scores for an account on this season's board. The time a score last rose breaks ties. */
+function refreshScores(db, uid, name, now = new Date()) {
+  const key = seasonOf(now).key, scores = scoresFor(db, uid, now);
+  db.seasonScores ||= {};
+  const board = db.seasonScores[key] ||= {};
+  const entry = board[uid] ||= { name, scores: {}, at: {} };
+  entry.name = name;
+  for (const cat of CATEGORIES) {
+    if (scores[cat] > (entry.scores[cat] ?? -1)) { entry.scores[cat] = scores[cat]; entry.at[cat] = now.getTime(); }
+  }
+  return { ok: true, season: key, scores };
+}
+
+/**
+ * The catalogue reward for a claim, checked against the calendar only (no progress check). The
+ * MySQL service (server/mysql/api.cjs) still uses this; it has no progress records yet.
+ */
 function rewardFor(kind, id, now = new Date()) {
   if (kind === 'weekly') {
     const week = isoWeek(now);
     if (!weeklyObjectives(week.key).includes(id)) return { error: 'That is not one of this week\'s objectives.' };
-    return { cycle: week.key, reward: { currency: 5, renown: 15 } };
+    return { cycle: week.key, reward: WEEKLY_REWARD };
   }
   if (kind === 'event') {
     const event = eventOf(now);
@@ -105,19 +312,7 @@ function rewardFor(kind, id, now = new Date()) {
   return { error: 'Claim kind must be weekly, event or pass.' };
 }
 
-/** Records a claim once. Returns { ok, duplicate, reward } or { error }. Mutates db. */
-function claim(db, uid, kind, id, now = new Date()) {
-  const r = rewardFor(kind, String(id ?? ''), now);
-  if (r.error) return r;
-  db.seasonClaims ||= {};
-  const mine = db.seasonClaims[uid] ||= {};
-  const key = `${kind}:${r.cycle}:${id}`;
-  if (mine[key]) return { ok: true, duplicate: true, reward: r.reward, claimedAt: mine[key] };
-  mine[key] = now.getTime();
-  return { ok: true, duplicate: false, reward: r.reward, claimedAt: mine[key] };
-}
-
-/** Takes a player's season scores, bounded per category. The time a score last rose breaks ties. */
+/** Client-sent scores, bounded per category (MySQL service only; the realm server uses refreshScores). */
 function submitScores(db, uid, name, scores, now = new Date()) {
   if (!scores || typeof scores !== 'object' || Array.isArray(scores)) return { error: 'Scores must be an object.' };
   const key = seasonOf(now).key;
@@ -161,4 +356,7 @@ function snapshotClosedSeasons(db, now = new Date()) {
   return made;
 }
 
-module.exports = { CATEGORIES, WEEKLY_POOL, isoWeek, seasonOf, eventOf, weeklyObjectives, schedule, rewardFor, claim, submitScores, rankings, snapshotClosedSeasons, hashString, seededRng };
+module.exports = {
+  CATEGORIES, WEEKLY_POOL, WEEKLY_DEFS, JOURNEY, RATES, isoWeek, seasonOf, eventOf, weeklyObjectives, schedule, ceilingFor,
+  progressOf, recordProgress, verifiedReward, rewardFor, submitScores, claim, history, scoresFor, refreshScores, rankings, snapshotClosedSeasons, hashString, seededRng,
+};

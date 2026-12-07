@@ -39,7 +39,7 @@ export const getSearchConversation = (state: RoamingState): Conversation => {
             break;
 
         default:
-            // TODO: See if we can validate at map load time and print better errors, e.g. unsupported value
+            // map loading (DwGame.parseChestContents / parseHiddenItem) already reports bad values with the map name
             console.error(`Bad map data: unsupported hiddenItem type at ${hiddenItem.location}!`);
             conversation.addSegment('There is nothing to do here, \\w{hero.name}.');
             break;

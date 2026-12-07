@@ -1,12 +1,14 @@
+import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import type { AdventureLog } from '../AdventureLog';
+import { AdventureLog, createNewAdventureLog } from '../AdventureLog';
 import { memoryStore } from '../aelmoor/accounts';
-import { REALM_ACCOUNT_KEY, REALM_GAME, REALM_TOKEN_KEY, RealmClient, cloudStateFromLog, logFromCloudState } from './realmClient';
+import { REALM_ACCOUNT_KEY, REALM_GAME, REALM_TOKEN_KEY, RealmClient, cloudStateFromLog, logFromCloudState, realmRefused } from './realmClient';
 
 interface Call {
     url: string;
     method: string;
     auth?: string;
+    idem?: string;
     body?: unknown;
 }
 
@@ -21,7 +23,7 @@ const fakeFetch = (routeList: [ string, (call: Call) => Promise<Response> ][] = 
     const calls: Call[] = [];
     const fetchFn = (url: string, init?: RequestInit) => {
         const headers = (init?.headers ?? {}) as Record<string, string>;
-        const call: Call = { url, method: init?.method ?? 'GET', auth: headers.Authorization, body: init?.body ? JSON.parse(init.body as string) as unknown : undefined };
+        const call: Call = { url, method: init?.method ?? 'GET', auth: headers.Authorization, idem: headers['Idempotency-Key'], body: init?.body ? JSON.parse(init.body as string) as unknown : undefined };
         calls.push(call);
         const route = routes.get(`${call.method} ${url}`);
         return route ? route(call) : respond(404, { error: 'No such endpoint.' });
@@ -180,11 +182,44 @@ describe('RealmClient', () => {
             return { client: new RealmClient({ fetch: ff.fetchFn, store }), calls: ff.calls };
         };
 
-        it('claims with the kind and id, and reports duplicates', async() => {
+        const report = { key: 'Y2026_suncrown', progress: { kills: 40 }, weekKey: '2026-W49', weekBaseline: {}, eventKey: '2026-12', eventBossKills: 0 };
+
+        it('claims with the kind, id and progress report, and reports duplicates', async() => {
             const { client, calls } = signedIn([ [ 'POST /api/season/claim', () => respond(200, { ok: true, duplicate: true }) ] ]);
-            const r = await client.claimSeason('weekly', 'w_kills');
+            const r = await client.claimSeason('weekly', 'w_kills', report);
             expect(r).toEqual({ ok: true, value: { ok: true, duplicate: true } });
-            expect(calls[0]).toMatchObject({ body: { kind: 'weekly', id: 'w_kills' }, auth: `Bearer ${TOKEN}` });
+            expect(calls[0]).toMatchObject({ body: { kind: 'weekly', id: 'w_kills', progress: report }, auth: `Bearer ${TOKEN}` });
+        });
+
+        it('sends a fresh Idempotency-Key with every claim', async() => {
+            const { client, calls } = signedIn([ [ 'POST /api/season/claim', () => respond(200, { duplicate: false }) ] ]);
+            await client.claimSeason('chapter', '1', report);
+            await client.claimSeason('chapter', '1', report);
+            expect(calls[0].idem).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+            expect(calls[1].idem).not.toEqual(calls[0].idem);
+        });
+
+        it('tells a refusal from an unreachable realm', async() => {
+            const { client } = signedIn([ [ 'POST /api/season/claim', () => respond(409, { error: 'The realm has 0 of 40 for that.' }) ] ]);
+            const refused = await client.claimSeason('weekly', 'w_kills', report);
+            expect(refused).toEqual({ ok: false, status: 409, error: 'The realm has 0 of 40 for that.' });
+            expect(realmRefused(refused)).toBe(true);
+            expect(realmRefused({ ok: false, error: 'The realm server cannot be reached.' })).toBe(false);
+            expect(realmRefused({ ok: false, status: 503, error: 'Maintenance.' })).toBe(false);
+        });
+
+        it('asks for a world ticket, naming the world or not', async() => {
+            const answer = { ticket: 't.s', expiresAt: 9, endpoint: 'ws://w/ws', world: { id: 'ardenhold-world-02', name: 'Ardenhold 2', players: 1, maxPlayers: 100 } };
+            const { client, calls } = signedIn([ [ 'POST /api/worlds/join', () => respond(200, answer) ] ]);
+            expect(await client.joinWorld()).toEqual({ ok: true, value: answer });
+            await client.joinWorld('ardenhold', 'ardenhold-world-02');
+            expect(calls.map((c) => c.body)).toEqual([ {}, { realm: 'ardenhold', world: 'ardenhold-world-02' } ]);
+        });
+
+        it('reads the claim history', async() => {
+            const claims = [ { kind: 'weekly', cycle: '2026-W49', id: 'w_kills', at: 1, reward: { currency: 5, renown: 15 } } ];
+            const { client } = signedIn([ [ 'GET /api/season/history', () => respond(200, { claims }) ] ]);
+            expect(await client.seasonHistory()).toEqual({ ok: true, value: claims });
         });
 
         it('sends scores, reads rankings and sets privacy', async() => {
@@ -194,15 +229,33 @@ describe('RealmClient', () => {
                 [ 'GET /api/season/rankings?category=renown', () => respond(200, board) ],
                 [ 'POST /api/season/privacy', () => respond(200, { hidden: true }) ],
             ]);
-            expect((await client.sendSeasonScores({ renown: 9 })).ok).toBe(true);
-            expect(calls[0].body).toEqual({ scores: { renown: 9 } });
+            expect((await client.sendSeasonScores(report)).ok).toBe(true);
+            expect(calls[0].body).toEqual({ progress: report });
             expect(await client.seasonRankings('renown')).toEqual({ ok: true, value: board });
             expect(await client.setSeasonHidden(true)).toEqual({ ok: true, value: { hidden: true } });
         });
 
         it('passes on the server\'s error message', async() => {
             const { client } = signedIn([ [ 'PUT /api/season/scores', () => respond(429, { error: 'Scores were just sent.' }) ] ]);
-            expect(await client.sendSeasonScores({})).toEqual({ ok: false, status: 429, error: 'Scores were just sent.' });
+            expect(await client.sendSeasonScores(report)).toEqual({ ok: false, status: 429, error: 'Scores were just sent.' });
+        });
+    });
+
+    describe('the realm server\'s save checks (server/authority.cjs)', () => {
+        const validateSave = (createRequire(import.meta.url)('../../../../server/authority.cjs') as Record<string, unknown>)
+            .validateSave as (state: unknown) => { ok: boolean; reason?: string; meta?: { name: string; lvl: number } };
+
+        it('accept a new game\'s cloud save', () => {
+            const log = createNewAdventureLog();
+            const r = validateSave(cloudStateFromLog(log));
+            expect(r.reason).toBeUndefined();
+            expect(r.meta).toMatchObject({ name: log.hero.name, lvl: 1 });
+        });
+
+        it('refuse a save whose level its experience does not reach', () => {
+            const log = createNewAdventureLog();
+            log.hero.level = 40;
+            expect(validateSave(cloudStateFromLog(log)).reason).toBe('xp');
         });
     });
 });

@@ -455,7 +455,7 @@ export class InventoryMenus {
                     if (this.access() === 'refused') {
                         return info(undefined, REFUSAL_LINE);
                     }
-                    return kind === 'items' ? this.itemShop(items, shopId) : this.gearShop(kind, tier, shopId);
+                    return kind === 'items' ? this.itemShop(items, shopId, tier) : this.gearShop(kind, tier, shopId);
                 }),
                 item(`RESTOCKS IN ${restockLabel(this.game.story.clock)}`, () => info('RESTOCKING', 'Shops roll new gear and refill supplies each dawn of a new day.',
                     `Supplies: ${DAILY_SUPPLY_LIMIT} of each a day per shop.`, this.access() === 'surcharge' ? `Thy poor standing here costs ${SURCHARGE_PCT}% more.` : 'Better faction standing here means lower prices.')),
@@ -519,20 +519,20 @@ export class InventoryMenus {
         });
     }
 
-    private itemShop(items: string[], shopId = 'items'): MenuNodeFactory {
+    private itemShop(items: string[], shopId = 'items', tier?: number): MenuNodeFactory {
         return () => {
             const ext = this.game.ext.save;
             return {
                 title: `BUY  ${this.game.party.gold}G`,
                 items: [
-                    ...items.map((name) => getItemByName(name)).filter((i): i is NonNullable<typeof i> => !!i).map((it) => item(`${pad(`${this.cost(it.baseCost)}G`, 7)}${it.displayName}`, () => {
-                        if (this.game.party.gold < this.cost(it.baseCost)) {
-                            return info(undefined, `Thou needest ${this.cost(it.baseCost)} gold.`);
+                    ...items.map((name) => getItemByName(name)).filter((i): i is NonNullable<typeof i> => !!i).map((it) => item(`${pad(`${this.cost(it.priceAt(tier))}G`, 7)}${it.displayName}`, () => {
+                        if (this.game.party.gold < this.cost(it.priceAt(tier))) {
+                            return info(undefined, `Thou needest ${this.cost(it.priceAt(tier))} gold.`);
                         }
                         if (this.game.party.isInventoryFull()) {
                             return info(undefined, 'Thine item bag is full.');
                         }
-                        this.game.party.gold -= this.cost(it.baseCost);
+                        this.game.party.gold -= this.cost(it.priceAt(tier));
                         this.game.party.addInventoryItem(it);
                         return info(undefined, `Bought ${it.displayName}.`);
                     })),
