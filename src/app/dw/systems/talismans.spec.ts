@@ -96,6 +96,18 @@ describe('nine-slot talisman system', () => {
         expect(ext.save.gems.ruby_t1).toBe(1);
     });
 
+    it('unlocks up to four gem sockets as talisman item level rises', () => {
+        const ext = new Extended(createExtSave(), seededRng(131));
+        const talisman = ext.grantTalisman(720, 'RARE');
+        ext.save.gems.ruby_t1 = 4;
+        for (let i = 0; i < 4; i++) {
+            expect(ext.socketTalisman(talisman.id, 'ruby_t1').ok).toBe(true);
+        }
+        expect(talisman.gemSockets).toHaveLength(4);
+        expect(ext.save.gems.ruby_t1 ?? 0).toBe(0);
+        expect(ext.socketTalisman(talisman.id, 'ruby_t1').ok).toBe(false);
+    });
+
     it('rejects equipping an item that is not owned', () => {
         const ext = new Extended(createExtSave(), seededRng(5));
         const hero = { level: 1, maxHp: 10, hp: 10, maxMp: 0, mp: 0 } as never;
