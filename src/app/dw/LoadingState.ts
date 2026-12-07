@@ -163,7 +163,7 @@ export class LoadingState extends BaseState {
         }
         this.finished = true;
         const game = this.game;
-        // the other 31 music tracks stream in from here on
+        // the 65 non-core music tracks stream in from here on
         game.director.startStreaming();
         try {
             const skipTitle: string | null = Utils.getRequestParam('skipTitle');
