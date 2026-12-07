@@ -7,7 +7,7 @@ import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { Groups } from './Groups';
 import { getJob } from './systems/jobs';
 import { InstanceDef, InstanceKind, availableInstances } from './systems/instances';
-import { isLockedOutOn } from './systems/difficulty';
+import { DIFFICULTIES, bestDifficulty, difficultyLock, getDifficulty, isLockedOutOn } from './systems/difficulty';
 import { MAPPED_KINDS, instanceMapName } from './aelmoor/instanceMaps';
 import { GROUP_FORMATS, GroupMember, GroupSize, OPEN_WORLD_MAX, SIZES_FOR, groupHpScale, partyXpBonus } from './aelmoor/groups';
 
@@ -29,6 +29,7 @@ export class GroupMenus {
             title: 'PARTY & GROUPS',
             items: [
                 item(`MY PARTY (${this.g.party.length + 1}/${OPEN_WORLD_MAX})`, () => this.partyMenu()),
+                item('DUNGEON FINDER', () => this.dungeonFinderMenu()),
                 item('GROUP FINDER', () => this.finderMenu()),
                 item('QUICK PARTY', () => info('QUICK PARTY', ...this.g.quickParty().split('\n'))),
                 item(`FRIENDS (${this.g.friends.length})`, () => this.friendsMenu()),
@@ -131,6 +132,123 @@ export class GroupMenus {
             `Clears as 12: ${s.clears[12] ?? 0}`,
             `Group wipes: ${s.wipes}`,
             `Friends: ${this.g.friends.length}`);
+    }
+
+    // ------------------------------------------------------------------------------ Diablo-style dungeon finder
+
+    /** Quick match, specific-dungeon browsing, and per-dungeon difficulty selection. */
+    private dungeonFinderMenu(): MenuNodeFactory {
+        return () => {
+            const dungeons = availableInstances('dungeon', this.game.hero.level);
+            const eligible = dungeons.filter((inst) =>
+                !difficultyLock(inst, this.game.ext.save.instances[inst.id], this.game.ext.difficulty) &&
+                !isLockedOutOn(this.game.ext.save.lockouts, inst, this.game.ext.difficulty));
+            const random = eligible.length ? eligible[Math.floor(Math.random() * eligible.length)] : undefined;
+            return {
+                title: 'DUNGEON FINDER',
+                items: [
+                    item('QUICK MATCH - RANDOM DUNGEON', () => random
+                        ? this.dungeonDifficultyMenu(random)
+                        : info('NO DUNGEONS AVAILABLE', 'No dungeon is currently eligible at this level and difficulty. Try a lower difficulty or gain more levels.')),
+                    item(`BROWSE DUNGEONS (${dungeons.length})`, () => this.dungeonListMenu(dungeons)),
+                    item(`DIFFICULTY: ${getDifficulty(this.game.ext.difficulty).name}`, () => this.finderDifficultyMenu()),
+                    item('MATCHMAKING & ROLES', () => info('DUNGEON MATCHMAKING',
+                        'Choose a dungeon and difficulty, then enter alone or form a simulated party.',
+                        'Party of 4: 1 tank, 1 healer and 2 damage dealers.',
+                        'Party of 6: 1 tank, 2 healers and 3 damage dealers.',
+                        'Your current party and eligible friends are seated before the finder fills open roles.',
+                        'This browser build simulates unconnected party members; live matchmaking uses the separate Multiplayer Group Finder.')),
+                ],
+            };
+        };
+    }
+
+    private finderDifficultyMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'DUNGEON DIFFICULTY',
+            items: DIFFICULTIES.map((difficulty) => item(
+                `${difficulty.level}. ${difficulty.name}`,
+                () => info('DIFFICULTY UPDATED', this.game.ext.setDifficulty(difficulty.level), 'This is the default difficulty for the next dungeon finder run.'),
+                this.game.ext.difficulty === difficulty.level ? 'yellow' : undefined,
+            )),
+        });
+    }
+
+    private dungeonListMenu(dungeons: InstanceDef[]): MenuNodeFactory {
+        return () => ({
+            title: 'SELECT DUNGEON',
+            items: dungeons.map((inst) => {
+                const record = this.game.ext.save.instances[inst.id];
+                const best = bestDifficulty(record);
+                return item(`${record?.clears ? '*' : ' '}${inst.name.substring(0, 20).padEnd(20)} LV${inst.level}`,
+                    () => this.dungeonDifficultyMenu(inst), best ? 'blue' : undefined);
+            }),
+        });
+    }
+
+    private dungeonDifficultyMenu(inst: InstanceDef): MenuNodeFactory {
+        return () => ({
+            title: inst.name.substring(0, 22),
+            items: [
+                ...DIFFICULTIES.map((difficulty) => {
+                    const record = this.game.ext.save.instances[inst.id];
+                    const locked = difficultyLock(inst, record, difficulty.level);
+                    return item(`${difficulty.name}  x${difficulty.scale.toFixed(2)}`,
+                        () => locked
+                            ? info(difficulty.name, locked)
+                            : (() => {
+                                this.game.ext.setDifficulty(difficulty.level);
+                                return this.dungeonQueueMenu(inst);
+                            })(),
+                        locked ? 'blue' : this.game.ext.difficulty === difficulty.level ? 'yellow' : undefined);
+                }),
+                item('DUNGEON DETAILS', () => info(inst.name,
+                    `Level ${inst.level} · ${inst.country.toUpperCase()}`,
+                    `${inst.stages} encounters before the final boss.`,
+                    `Cleared ${this.game.ext.save.instances[inst.id]?.clears ?? 0} times.`,
+                    `Best difficulty: ${getDifficulty(bestDifficulty(this.game.ext.save.instances[inst.id]) || 1).name}`)),
+            ],
+        });
+    }
+
+    private dungeonQueueMenu(inst: InstanceDef): MenuNodeFactory {
+        return () => ({
+            title: 'FIND A DUNGEON GROUP',
+            items: [
+                item('ENTER SOLO', () => {
+                    if (this.game.ext.save.activeRun) {
+                        return info(undefined, 'Finish or abandon thy current run first.');
+                    }
+                    const result = this.game.ext.startRun(inst.id, this.game.hero, this.game.ext.difficulty);
+                    return result.ok ? this.startRunFight() : info(inst.name, result.message);
+                }, 'yellow'),
+                item('FIND PARTY OF 4', () => this.sizeMenu(inst)),
+                item('FIND PARTY OF 6', () => {
+                    const f = GROUP_FORMATS[6];
+                    if (this.game.ext.save.activeRun) {
+                        return info(undefined, 'Finish or abandon thy current run first.');
+                    }
+                    const result = this.g.startGroupRun(inst.id, 6);
+                    if (!result.ok) {
+                        return info(inst.name, result.message);
+                    }
+                    const group = this.g.state.runGroup ?? [];
+                    return () => ({
+                        title: `${f.name} READY`,
+                        items: [
+                            ...MAPPED_KINDS.includes(inst.kind) ? [ item('WALK IN', () => {
+                                this.game.loadMapAtEntry(instanceMapName(inst.id));
+                                return 'close';
+                            }, 'yellow') ] : [],
+                            item('BEGIN', () => this.startRunFight()),
+                            item('READY CHECK', () => info(f.name, ...result.message.split('\\n'))),
+                            ...group.map((member) => item(memberLabel(member), () => this.memberMenu(member, false))),
+                        ],
+                    });
+                }),
+                item('BACK TO DUNGEONS', () => this.dungeonListMenu(availableInstances('dungeon', this.game.hero.level))),
+            ],
+        });
     }
 
     // ------------------------------------------------------------------------------ group content
