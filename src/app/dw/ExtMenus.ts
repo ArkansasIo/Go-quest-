@@ -281,6 +281,7 @@ export class ExtMenus {
                     item(`TALISMANS (${this.ext.talismanPower().toLocaleString()} CP)`, () => this.talismansRoot()),
                     item('REPAIR', () => this.repair()),
                     item('REFORGE', () => this.game.reforging.root()),
+                    ...this.game.casket.owned ? [ item(`AETHER CASKET (${this.game.casket.contents.length})`, () => this.game.casket.root()) ] : [],
                     item('ALL BONUSES', () => this.bonusInfo()),
                 ],
             };

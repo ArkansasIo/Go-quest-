@@ -31,6 +31,8 @@ export interface ItemForge {
     /** Masterwork rank 0-12. */
     masterwork: number;
     enchant?: ForgeRoll;
+    /** The Occultist's work on it: the one affix that may be rerolled, and how often it was. */
+    occult?: { lock: number; rerolls: number };
 }
 
 export const TEMPER_CHARGES = 5;
