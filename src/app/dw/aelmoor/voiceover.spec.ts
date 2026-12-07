@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cutsceneVoiceLine, getVoiceLine, VOICE_LINES } from './voiceover';
+import { DIALOGUES } from './interfaceKit';
 
 describe('Aelmoor voice-over catalogue', () => {
     it('contains unique stable dialogue IDs', () => {
@@ -14,6 +15,12 @@ describe('Aelmoor voice-over catalogue', () => {
             expect(entry.rate).toBeLessThanOrEqual(1.2);
             expect(entry.pitch).toBeGreaterThanOrEqual(0.6);
             expect(entry.pitch).toBeLessThanOrEqual(1.4);
+        }
+    });
+
+    it('provides a spoken line for every authored choice dialogue', () => {
+        for (const dialogue of DIALOGUES) {
+            expect(getVoiceLine(`dialogue_${dialogue.id}`)).toBeDefined();
         }
     });
 
