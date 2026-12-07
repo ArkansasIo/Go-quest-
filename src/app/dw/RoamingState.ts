@@ -1304,7 +1304,7 @@ export class RoamingState extends BaseState {
 
             const game: DwGame = this.game;
             if (!game.party.getInventory().remove('Magic Key')) {
-                this.showOneLineConversation(false, 'You do not have a key!'); // TODO: Verify text
+                this.showOneLineConversation(false, 'Thou hast no key to open this door.');
                 return false;
             }
 

@@ -112,4 +112,21 @@ describe('Item', () => {
             expect(getItemByName('unknown')).toBeUndefined();
         });
     });
+
+    describe('priceAt()', () => {
+        it('returns the base cost when no shop tier is given', () => {
+            expect(KEY.priceAt()).toEqual(53);
+            expect(HERB.priceAt()).toEqual(24);
+        });
+
+        it('charges more for keys in remote shops', () => {
+            expect(KEY.priceAt(10)).toEqual(53);
+            expect(KEY.priceAt(11)).toEqual(83);
+            expect(KEY.priceAt(12)).toEqual(83);
+        });
+
+        it('keeps one price for items without tier prices', () => {
+            expect(TORCH.priceAt(12)).toEqual(TORCH.baseCost);
+        });
+    });
 });

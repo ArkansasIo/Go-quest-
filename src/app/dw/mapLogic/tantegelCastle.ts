@@ -75,15 +75,15 @@ const talks: NpcTextGeneratorMap = {
     },
 
     prison_guard_soldier: (game: DwGame): NpcText => {
-        return 'This is the prison.'; // TODO
+        return [ 'These are the castle cells.', 'None may pass without the king\'s leave.' ];
     },
 
     old_man_east: (game: DwGame): NpcText => {
-        return "Leave me alone, I'm old!"; // TODO
+        return [ 'Eh? Speak up, young one.', 'I have guarded these halls since before the lantern dimmed. Let an old man rest.' ];
     },
 
     prisoner_red_soldier: (game: DwGame): NpcText => {
-        return 'I was arrested for being a peeping tom.'; // TODO
+        return [ 'I only wanted a closer look at the royal treasury.', 'Is that so great a crime?' ];
     },
 
     // King's court NPCs
