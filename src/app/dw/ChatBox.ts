@@ -80,7 +80,7 @@ export class ChatBox {
         if (this.lines.length > 200) {
             this.lines.shift();
         }
-        if (line.channel === 'whisper' && line.from && line.from !== this.game.hero.name.toUpperCase()) {
+        if (line.channel === 'whisper' && line.prefix !== 'To' && line.from && line.from !== this.game.hero.name.toUpperCase()) {
             this.replyTo = line.from;
             if (this.tab !== 'whisper') {
                 this.unread = true;
@@ -100,7 +100,7 @@ export class ChatBox {
         }
         const root = document.createElement('div');
         root.setAttribute('aria-label', 'Chat');
-        root.style.cssText = 'position:fixed;left:12px;bottom:12px;width:360px;height:220px;min-width:240px;min-height:140px;resize:both;overflow:hidden;' +
+        root.style.cssText = 'position:fixed;left:12px;bottom:12px;width:min(360px,calc(100vw - 24px));height:min(220px,calc(100vh - 24px));min-width:min(240px,calc(100vw - 24px));min-height:140px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);resize:both;overflow:hidden;' +
             'display:flex;flex-direction:column;background:rgba(10,12,20,0.88);border:2px solid #b08a3c;border-radius:6px;z-index:900;' +
             'font:13px/1.35 monospace;color:#eee;transition:opacity .4s;zoom:var(--aelmoor-ui-zoom,1);';
         const bar = document.createElement('div');
