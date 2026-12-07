@@ -2,6 +2,7 @@
  * Menu trees for the extended systems: GEAR (equipment, gem/rune forges, bag, repairs)
  * and MORE (journals, jobs, professions, supplies, companions, mounts, season).
  */
+import { CAPSTONES, CAPSTONE_AFFIXES, capstoneChestGold, capstoneLock, capstoneScale, tierUnlocked } from './systems/capstones';
 import { RUNE_PITY, jewelerStock } from './systems/socketSources';
 import { ledgerFor, restockLabel } from './systems/vendorRules';
 import { timeOfDay } from './aelmoor/features';
@@ -659,13 +660,48 @@ export class ExtMenus {
         });
     }
 
+    /** The eight capstone dungeons: status, affixes, boss and reward, and the way in. */
+    private capstoneMenu(): MenuNodeFactory {
+        return () => {
+            const save = this.ext.save;
+            return {
+                title: 'CAPSTONE DUNGEONS',
+                items: CAPSTONES.map((c) => {
+                    const cleared = save.capstones.includes(c.id);
+                    const lock = capstoneLock(c, this.game.hero.level, save.worldTier);
+                    const state = cleared ? '*' : lock ? '-' : '>';
+                    return item(`${state}${c.index} ${c.name}`.substring(0, 28), () => () => ({
+                        title: c.name,
+                        items: [
+                            item('ABOUT', () => info(c.name, c.blurb,
+                                `Opens world tier ${c.unlocksTier}: ${WORLD_TIER_NAMES[c.unlocksTier - 1]}.`,
+                                `Needs level ${c.minLevel} and world tier ${c.requiresTier}+.`,
+                                `${c.stages} guarded halls, then ${c.bossName}.`,
+                                `Foes x${capstoneScale(c, false)}, boss x${capstoneScale(c, true)}.`,
+                                cleared ? 'CLEARED.' : `First clear: ${capstoneChestGold(c)} gold and a Legendary piece.`)),
+                            item('AFFIXES', () => info('AFFIXES', ...c.affixes.map((a) => `${CAPSTONE_AFFIXES[a].name}: ${CAPSTONE_AFFIXES[a].blurb}`))),
+                            item(cleared ? 'ENTER AGAIN' : 'ENTER', () => {
+                                if (save.activeRun) {
+                                    return info(undefined, 'Finish or abandon thy current run first.');
+                                }
+                                const r = this.ext.startRun(c.id, this.game.hero);
+                                return r.ok ? this.startRunFight() : info(undefined, r.message);
+                            }, lock ? 'statDecrease' : 'blue'),
+                        ],
+                    }), cleared ? 'statIncrease' : lock ? undefined : 'blue');
+                }),
+            };
+        };
+    }
+
     private worldTierMenu(): MenuNodeFactory {
         return () => ({
             title: `WORLD TIER ${this.ext.save.worldTier}`,
             items: WORLD_TIER_NAMES.map((name, i) => {
                 const tier = i + 1;
                 const s = worldTierScaling(tier);
-                return item(`${tier} ${pad(name, 11)}LV${worldTierUnlockLevel(tier)}`, () => info(`TIER ${tier} ${name}`,
+                const open = tierUnlocked(this.ext.save.capstones, tier);
+                return item(`${tier} ${pad(name, 11)}${open ? `LV${worldTierUnlockLevel(tier)}` : 'CAPSTONE'}`, () => info(`TIER ${tier} ${name}`,
                     `Enemy HP x${s.hpMult.toFixed(2)}, power x${s.strMult.toFixed(2)}`,
                     `XP and gold x${s.rewardMult.toFixed(2)}, rarer loot`,
                     this.ext.setWorldTier(tier, this.game.hero).message), tier === this.ext.save.worldTier ? 'blue' : undefined);
@@ -684,6 +720,7 @@ export class ExtMenus {
                 items.push(item(`CONTINUE: ${enc?.label ?? ''}`.substring(0, 30), () => this.startRunFight()));
                 items.push(item('ABANDON RUN', () => info(undefined, this.ext.abandonRun())));
             }
+            items.push(item(`CAPSTONE DUNGEONS ${this.ext.save.capstones.length}/${CAPSTONES.length}`, () => this.capstoneMenu()));
             items.push(item('RIFTS', () => this.workshopMenus.riftRoot()));
             items.push(item('WORLD BOSSES', () => this.workshopMenus.bossesRoot()));
             const zone = this.game.zoneActivities();
@@ -814,7 +851,7 @@ export class ExtMenus {
             this.ext.abandonRun();
             return info(undefined, 'The way is blocked.');
         }
-        this.game.startEncounter(enc.enemy, { bossId: enc.bossId, instance: true });
+        this.game.startEncounter(enc.enemy, { bossId: enc.bossId, instance: true, ...enc.scale ? { scale: enc.scale } : {} });
         return 'close';
     }
 

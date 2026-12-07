@@ -176,7 +176,7 @@ export class BattleState extends BaseState {
     private spellBubble?: ChoiceBubble<Spell | SchoolSpell>;
     /** Picks between the classic spells and each attuned school. */
     private spellGroupBubble?: ChoiceBubble<string>;
-    private nextInstanceFight?: { enemy: string; bossId?: string };
+    private nextInstanceFight?: { enemy: string; bossId?: string; scale?: number };
     private nextFight?: { enemy: string; options: BattleOptions };
     private deathSaveUsed = false;
     /** Real-time gauges (0-100) and the Fury gauge. */
@@ -1032,6 +1032,10 @@ Thy gold increases by ${result.gold}.`;
             run.lines.forEach((line) => {
                 this.textBubble.addToConversation({ text: line });
             });
+            if (run.rewardRarity && typeof this.game.endgame?.giveGear === 'function') {
+                // a capstone's first clear: a guaranteed piece of this grade or better
+                this.textBubble.addToConversation({ text: `Capstone reward: ${this.game.endgame.giveGear(run.rewardRarity)}.`, sound: 'questComplete' });
+            }
             if (run.done && typeof this.game.community?.goal === 'function') {
                 this.game.community.goal('instances');
             }
@@ -2295,7 +2299,7 @@ Thy gold increases by ${result.gold}.`;
                 } else if (this.nextFight) {
                     game.setState(new BattleState(game, this.nextFight.enemy, this.nextFight.options));
                 } else if (next) {
-                    game.setState(new BattleState(game, next.enemy, { bossId: next.bossId, instance: true }));
+                    game.setState(new BattleState(game, next.enemy, { bossId: next.bossId, instance: true, ...next.scale ? { scale: next.scale } : {} }));
                 } else {
                     this.backToRoaming();
                 }

@@ -450,7 +450,7 @@ const buildInstanceMap = (game: DwGame, inst: InstanceDef): GeneratedMap => {
     // a guardian per stage, each in its own chamber, shown only while it is its turn
     const fight = (g: DwGame, lines: string[]): NpcText => {
         const enc = g.ext.currentRunEncounter();
-        return enc ? guardianTalk(g, lines, enc.enemy, { bossId: enc.bossId, instance: true, instanceMap: true }) : [ { text: 'Nothing stirs.' } ];
+        return enc ? guardianTalk(g, lines, enc.enemy, { bossId: enc.bossId, instance: true, instanceMap: true, ...enc.scale ? { scale: enc.scale } : {} }) : [ { text: 'Nothing stirs.' } ];
     };
     for (let stage = 0; stage < inst.stages; stage++) {
         const spot = centre(Math.min(stage + 1, plan.rooms.length - 2));

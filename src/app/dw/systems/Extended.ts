@@ -4,6 +4,9 @@
  * achievements. It works on plain hero/party shapes so it can be unit tested without a
  * canvas or the gtp engine.
  */
+import {
+    CAPSTONE_AFFIXES, CAPSTONE_REWARD_RARITY, capstoneChestGold, capstoneForTier, capstoneLock, capstoneScale, getCapstone, tierUnlocked,
+} from './capstones';
 import { MINING_RUNE_CHANCE, applyRunePity, gatherGemTier, openRaidChest } from './socketSources';
 import { withAttributes } from './attributes';
 import { AchievementDef, CounterKey, bump, checkAchievements, titlesFor } from './achievements';
@@ -88,6 +91,9 @@ export interface VictoryResult {
     gold: number;
     lines: string[];
 }
+
+/** A dungeon, raid, trial or tower, or a capstone dungeon. */
+const findRunPlace = (id: string) => getInstance(id) ?? getCapstone(id);
 
 export class Extended {
 
@@ -245,6 +251,9 @@ export class Extended {
         if (hero.level < worldTierUnlockLevel(tier)) {
             return { ok: false, message: `World tier ${tier} unlocks at level ${worldTierUnlockLevel(tier)}.` };
         }
+        if (!tierUnlocked(this.save.capstones, tier)) {
+            return { ok: false, message: `Clear the capstone dungeon ${capstoneForTier(tier)?.name ?? ''} to open world tier ${tier}.` };
+        }
         this.save.worldTier = tier;
         return { ok: true, message: `World tier is now ${tier}: ${WORLD_TIER_NAMES[tier - 1]}.` };
     }
@@ -253,9 +262,18 @@ export class Extended {
     // Instances (dungeons, raids, trials, towers)
 
     startRun(instanceId: string, hero: HeroLike): { ok: boolean; message: string } {
-        const instance = getInstance(instanceId);
+        const instance = findRunPlace(instanceId);
         if (!instance) {
             return { ok: false, message: 'No such place.' };
+        }
+        const capstone = getCapstone(instanceId);
+        if (capstone) {
+            const lock = capstoneLock(capstone, hero.level, this.save.worldTier);
+            if (lock) {
+                return { ok: false, message: lock };
+            }
+            this.save.activeRun = { instanceId, stage: 0 };
+            return { ok: true, message: `Thou enterest the capstone ${capstone.name}. ${capstone.affixes.map((a) => CAPSTONE_AFFIXES[a].name).join(', ')}.` };
         }
         if (isLockedOut(this.save.lockouts, instance)) {
             return { ok: false, message: 'Thou hast cleared this raid this week. It resets next week.' };
@@ -268,25 +286,28 @@ export class Extended {
     }
 
     /** The encounter for the current stage of the active run. */
-    currentRunEncounter(): { enemy: string; bossId?: string; label: string } | undefined {
+    currentRunEncounter(): { enemy: string; bossId?: string; label: string; scale?: number } | undefined {
         const run = this.save.activeRun;
-        const instance = run ? getInstance(run.instanceId) : undefined;
+        const instance = run ? findRunPlace(run.instanceId) : undefined;
         if (!run || !instance) {
             return undefined;
         }
+        const capstone = getCapstone(run.instanceId);
         if (run.stage >= instance.stages) {
             const boss = instanceBoss(instance);
-            return { enemy: boss.baseEnemy, bossId: boss.id, label: `${instance.name}: BOSS` };
+            return capstone ? { enemy: boss.baseEnemy, bossId: boss.id, label: `${capstone.name}: ${capstone.bossName}`, scale: capstoneScale(capstone, true) } :
+                { enemy: boss.baseEnemy, bossId: boss.id, label: `${instance.name}: BOSS` };
         }
-        return { enemy: stageEnemy(instance, run.stage), label: `${instance.name} ${run.stage + 1}/${instance.stages}` };
+        const label = `${instance.name} ${run.stage + 1}/${instance.stages}`;
+        return capstone ? { enemy: stageEnemy(instance, run.stage + 2), label, scale: capstoneScale(capstone, false) } : { enemy: stageEnemy(instance, run.stage), label };
     }
 
     /**
      * Advances the run after a victory. Returns lines, and whether the run is complete.
      */
-    advanceRun(party: PartyLike): { done: boolean; lines: string[] } {
+    advanceRun(party: PartyLike): { done: boolean; lines: string[]; rewardRarity?: number } {
         const run = this.save.activeRun;
-        const instance = run ? getInstance(run.instanceId) : undefined;
+        const instance = run ? findRunPlace(run.instanceId) : undefined;
         if (!run || !instance) {
             return { done: true, lines: [] };
         }
@@ -309,6 +330,18 @@ export class Extended {
         const objective: Record<string, SeasonObjective> = { dungeon: 'dungeons', raid: 'raids', trial: 'trials', tower: 'trials' };
         this.record(objective[instance.kind], 'instancesCleared');
         const lines = [ `Thou hast conquered ${instance.name}!` ];
+        const capstone = getCapstone(instance.id);
+        if (capstone) {
+            if (!this.save.capstones.includes(capstone.id)) {
+                this.save.capstones.push(capstone.id);
+                const gold = capstoneChestGold(capstone);
+                this.addGold(party, gold);
+                lines.push(`CAPSTONE CLEARED! World tier ${capstone.unlocksTier} (${WORLD_TIER_NAMES[capstone.unlocksTier - 1]}) is open.`,
+                    `Capstone chest: ${gold} gold.`);
+                return { done: true, lines, rewardRarity: CAPSTONE_REWARD_RARITY };
+            }
+            return { done: true, lines };
+        }
         if (first) {
             const gold = Math.round(instanceClearGold(instance) * worldTierScaling(this.save.worldTier).rewardMult);
             this.addGold(party, gold);
