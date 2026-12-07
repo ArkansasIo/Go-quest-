@@ -1,4 +1,6 @@
 import { GUEST, REALMS, inScope } from './aelmoor/accounts';
+import { ETERNAL_REALM, isSeasonalRealm, mergeStash, seasonEnded } from './aelmoor/seasonRealms';
+import { seasonKey } from './systems/seasons';
 import { Direction } from './Direction';
 import { ExtSave } from './systems/ExtSave';
 import { StoryState, createStoryState } from './aelmoor/story';
@@ -42,6 +44,10 @@ export interface AdventureLogSummary {
     realm?: string;
     /** The hero's tag, NAME#1234, unique across this browser's saves. */
     tag?: string;
+    /** Seasonal realm characters: the season they belong to (seasons.ts seasonKey). */
+    season?: string;
+    /** The season a character moved to the eternal realm from, when its season ended. */
+    migratedFrom?: string;
     /** Class and where the hero was, for the load screen. */
     job?: string;
     map?: string;
@@ -59,6 +65,10 @@ export interface AdventureLog {
     account?: string;
     realm?: string;
     tag?: string;
+    /** Seasonal realm characters: the season they belong to (seasons.ts seasonKey). */
+    season?: string;
+    /** The season this character moved to the eternal realm from. */
+    migratedFrom?: string;
     createdAt: string;
     modifiedAt: string;
     hero: {
@@ -215,6 +225,8 @@ const normalizeAdventureLog = (value: unknown, requestedId?: string): AdventureL
         account: typeof value.account === 'string' ? value.account : undefined,
         realm: typeof value.realm === 'string' ? value.realm : undefined,
         tag: typeof value.tag === 'string' ? value.tag : undefined,
+        season: typeof value.season === 'string' ? value.season : undefined,
+        migratedFrom: typeof value.migratedFrom === 'string' ? value.migratedFrom : undefined,
         story: isRecord(value.story) ? value.story as unknown as StoryState : undefined,
         ext: isRecord(value.ext) ? value.ext as unknown as ExtSave : undefined,
         createdAt: stringOr(value.createdAt, fresh.createdAt),
@@ -270,8 +282,12 @@ interface SharedStashRecord {
     pending?: AdventureLog;
 }
 
-const stashKey = (log: Pick<AdventureLog, 'account' | 'realm'>): string =>
-    `${STASH_PREFIX}${encodeURIComponent(log.account ?? GUEST)}:${encodeURIComponent(log.realm ?? REALMS[0].id)}`;
+type StashOwner = Pick<AdventureLog, 'account' | 'realm'> & { season?: string };
+
+/** Heroes on one account and realm share a stash; on the seasonal realm, one per season. */
+const stashKey = (log: StashOwner): string =>
+    `${STASH_PREFIX}${encodeURIComponent(log.account ?? GUEST)}:${encodeURIComponent(log.realm ?? REALMS[0].id)}${
+        log.season && isSeasonalRealm(log.realm) ? `@${encodeURIComponent(log.season)}` : ''}`;
 
 const requireStashLock = () => {
     const status = gameSessionLock.status();
@@ -298,7 +314,7 @@ const validStash = (value: unknown): value is VaultState => {
         isRecord(entry) && (entry.tab ?? 0) === tab).length).every((count) => count <= VAULT_TAB_SLOTS);
 };
 
-const readStash = (store: Storage, log: Pick<AdventureLog, 'account' | 'realm'>): SharedStashRecord => {
+const readStash = (store: Storage, log: StashOwner): SharedStashRecord => {
     const raw = store.getItem(stashKey(log));
     if (raw === null) return { revision: 0, stash: { tabs: 1, vault: [] } };
     let value: unknown;
@@ -326,7 +342,7 @@ const readStash = (store: Storage, log: Pick<AdventureLog, 'account' | 'realm'>)
 };
 
 /** Complete a transfer interrupted after its atomic journal write. */
-const recoverStash = (store: Storage, log: Pick<AdventureLog, 'account' | 'realm'>): SharedStashRecord => {
+const recoverStash = (store: Storage, log: StashOwner): SharedStashRecord => {
     const record = readStash(store, log);
     if (record.pending) {
         requireStashLock();
@@ -420,7 +436,7 @@ export const decodeSharedStashBackup = (code: string): SharedStashBackup => {
 };
 
 /** Capture the exact record to be replaced, including an unreadable one. */
-export const inspectSharedStashForRestore = (log: Pick<AdventureLog, 'account' | 'realm'>): { raw: string | null; damaged: boolean } => {
+export const inspectSharedStashForRestore = (log: StashOwner): { raw: string | null; damaged: boolean } => {
     requireStashLock();
     const store = storage();
     try {
@@ -436,7 +452,7 @@ export const inspectSharedStashForRestore = (log: Pick<AdventureLog, 'account' |
 };
 
 /** Replaces only the stash, provided it has not changed since confirmation was requested. */
-export const restoreSharedStash = (log: Pick<AdventureLog, 'account' | 'realm'>, stash: VaultState, expectedRaw: string | null): void => {
+export const restoreSharedStash = (log: StashOwner, stash: VaultState, expectedRaw: string | null): void => {
     requireStashLock();
     if (!validStash(stash)) throw new SaveLoadError('Invalid shared stash backup; no changes were saved.', 'corrupt');
     const store = storage();
@@ -473,6 +489,8 @@ const summaryFor = (log: AdventureLog): AdventureLogSummary => ({
     account: log.account,
     realm: log.realm,
     tag: log.tag,
+    season: log.season,
+    migratedFrom: log.migratedFrom,
     job: log.ext?.job,
     map: log.hero.map,
 });
@@ -690,4 +708,78 @@ export const deleteAccountSaves = (account: string): number => {
         store.removeItem(key);
     });
     return mine.length;
+};
+
+export interface SeasonMigration {
+    /** Heroes moved to the eternal realm. */
+    moved: string[];
+    /** Stash entries that did not fit the eternal stash and wait in their season chest. */
+    waiting: number;
+}
+
+/**
+ * Moves an account's seasonal heroes whose season has ended to the eternal realm, and pours each
+ * ended season's stash into the eternal stash. Seasonal saves from before seasons were recorded
+ * join the current season. Safe to call often; a stash that could not be poured is tried again.
+ */
+export const migrateEndedSeasons = (account: string, date = new Date()): SeasonMigration => {
+    const result: SeasonMigration = { moved: [], waiting: 0 };
+    const store = storage();
+    const current = seasonKey(date);
+    for (const s of getAdventureLogSummaries()) {
+        if ((s.account ?? GUEST) !== account || !isSeasonalRealm(s.realm)) continue;
+        let log: AdventureLog;
+        try {
+            log = loadAdventureLog(s.id);
+        } catch {
+            continue;
+        }
+        if (!log.season) {
+            // an older seasonal hero joins this season, bringing the realm's old stash along
+            const plain = stashKey({ account: log.account, realm: log.realm });
+            log.season = current;
+            try {
+                const old = store.getItem(plain);
+                if (old !== null && store.getItem(stashKey(log)) === null) {
+                    store.setItem(stashKey(log), old);
+                    store.removeItem(plain);
+                }
+            } catch { /* the stash stays where it was */ }
+            saveAdventureLog(log);
+            continue;
+        }
+        if (seasonEnded(log, date)) {
+            log.migratedFrom = log.season;
+            log.realm = ETERNAL_REALM;
+            delete log.season;
+            saveAdventureLog(log);
+            result.moved.push(log.hero.name);
+        }
+    }
+    // pour every ended season's stash into the eternal stash (needs the stash lock)
+    if (gameSessionLock.status() !== 'held') return result;
+    const prefix = `${STASH_PREFIX}${encodeURIComponent(account)}:`;
+    const keys: string[] = [];
+    for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
+        if (key?.startsWith(prefix) && key.includes('@')) keys.push(key);
+    }
+    for (const key of keys) {
+        const [ realm, season ] = key.substring(prefix.length).split('@').map(decodeURIComponent);
+        if (!isSeasonalRealm(realm) || season === current) continue;
+        try {
+            const seasonal = readStash(store, { account, realm, season });
+            const eternalOwner = { account, realm: ETERNAL_REALM };
+            const eternal = recoverStash(store, eternalOwner);
+            const merged = mergeStash(eternal.stash, seasonal.stash, MAX_VAULT_TABS, VAULT_TAB_SLOTS);
+            store.setItem(stashKey(eternalOwner), JSON.stringify({ revision: eternal.revision + 1, stash: merged.stash }));
+            if (merged.leftover.length) {
+                store.setItem(key, JSON.stringify({ revision: seasonal.revision + 1, stash: { tabs: seasonal.stash.tabs, vault: merged.leftover } }));
+                result.waiting += merged.leftover.length;
+            } else {
+                store.removeItem(key);
+            }
+        } catch { /* a damaged stash is left alone for the restore tools */ }
+    }
+    return result;
 };

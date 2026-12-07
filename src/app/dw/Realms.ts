@@ -5,7 +5,8 @@
  */
 import type { DwGame } from './DwGame';
 import { KeyStore, getRealm, getSession, realmMods, realmRoom } from './aelmoor/accounts';
-import { StatMods } from './systems/stats';
+import { StatMods, addMods } from './systems/stats';
+import { blessingFor, blessingMods, blessingRank, inCurrentSeason } from './aelmoor/seasonRealms';
 
 const CHANNEL = 'aelmoor-realm-presence';
 const HEARTBEAT_MS = 4000;
@@ -70,8 +71,25 @@ export class Realms {
         return log?.realm ?? getSession(store() ?? { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })?.realm ?? 'emberfall';
     }
 
+    /** The season the character being played belongs to, if it is a seasonal hero. */
+    private season(): string | undefined {
+        return (this.game as unknown as { adventureLog?: { season?: string } }).adventureLog?.season;
+    }
+
+    /** Whether the hero is a seasonal hero in the season running now. */
+    seasonal(date = new Date()): boolean {
+        return inCurrentSeason({ realm: this.current(), season: this.season() }, date);
+    }
+
+    /** The season blessing's rank now (0 off the seasonal realm). */
+    blessingRank(): number {
+        const ext = (this.game as Partial<DwGame>).ext;
+        return this.seasonal() && ext ? blessingRank(ext.save.season.claimedChapters.length) : 0;
+    }
+
     mods(): StatMods {
-        return realmMods(this.current());
+        const base = realmMods(this.current());
+        return this.seasonal() ? addMods(base, blessingMods(blessingFor(new Date()), this.blessingRank())) : base;
     }
 
     /** Called when a character enters the world: apply realm rules, open the realm room, announce. */

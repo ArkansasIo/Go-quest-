@@ -4,7 +4,8 @@ import { ChoiceBubble } from './ChoiceBubble';
 import { InitialMenuState } from './InitialMenuState';
 import { AccountState, accountStore } from './AccountState';
 import { RealmWatcher } from './Realms';
-import { charactersByRealm, claimSaves, deleteAccountSaves, unclaimedSaves } from './AdventureLog';
+import { charactersByRealm, claimSaves, deleteAccountSaves, migrateEndedSeasons, unclaimedSaves } from './AdventureLog';
+import { isSeasonalRealm, seasonDaysLeft, seasonRealmTitle } from './aelmoor/seasonRealms';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import {
     GUEST, MAX_CHARACTERS_PER_REALM, REALMS, REALM_TYPE_LABEL, RealmDef, changePassword, customRealm, deleteAccount, getRealm, getSession, loadAccounts,
@@ -39,6 +40,15 @@ export class RealmSelectState extends BaseState {
 
     constructor(game: DwGame) {
         super(game);
+        // heroes of an ended season move to the eternal realm before the list is counted
+        try {
+            const moved = migrateEndedSeasons(this.account);
+            if (moved.moved.length) {
+                this.message = `${moved.moved.length} SEASON HERO(ES) MOVED TO ${REALMS[0].name}`;
+            }
+        } catch {
+            // saves that cannot be read stay where they are
+        }
         this.build(0);
     }
 
@@ -59,7 +69,8 @@ export class RealmSelectState extends BaseState {
             return e.id === 'private' ? 'PRIVATE REALM' : e.id === 'account' ? 'ACCOUNT SETTINGS' : this.account === GUEST ? 'BACK TO ACCOUNT' : 'LOG OUT';
         }
         const online = this.watcher.online(e.realm.id).length;
-        return `${pad(e.realm.name, 12)}${pad(REALM_TYPE_LABEL[e.realm.type], 9)}${pad(populationLabel(online), 5)}${this.chars[e.realm.id] ?? 0}`;
+        const name = isSeasonalRealm(e.realm.id) ? `${e.realm.name.substring(0, 8)} S${seasonRealmTitle(new Date()).split(' ')[0].substring(1)}` : e.realm.name;
+        return `${pad(name, 12)}${pad(REALM_TYPE_LABEL[e.realm.type], 9)}${pad(populationLabel(online), 5)}${this.chars[e.realm.id] ?? 0}`;
     }
 
     private chars: Record<string, number | undefined> = {};
@@ -221,7 +232,11 @@ export class RealmSelectState extends BaseState {
         const e = this.entries[this.bubble.getSelectedIndex()] as Entry | undefined;
         if (e?.kind === 'realm') {
             const online = this.watcher.online(e.realm.id);
-            const words = getRealm(e.realm.id).blurb.split(' ');
+            const now = new Date();
+            const blurb = isSeasonalRealm(e.realm.id)
+                ? `${seasonRealmTitle(now)}: ${seasonDaysLeft(now)} days left. Then heroes move to ${REALMS[0].name}.`
+                : getRealm(e.realm.id).blurb;
+            const words = blurb.split(' ');
             const lines: string[] = [];
             let cur = '';
             for (const w of words) {

@@ -13,6 +13,8 @@ import {
     TiledObject,
     Utils,
 } from 'gtp';
+import { seasonKey } from './systems/seasons';
+import { isSeasonalRealm } from './aelmoor/seasonRealms';
 import { Hero } from './Hero';
 import { Shield } from './Shield';
 import { Npc } from './Npc';
@@ -1839,6 +1841,8 @@ export class DwGame extends Game {
                 if (session) {
                     log.account = session.account;
                     log.realm = session.realm;
+                    // a seasonal hero belongs to the season it was made in
+                    log.season = isSeasonalRealm(session.realm) ? seasonKey(new Date()) : undefined;
                 }
             } catch {
                 // no storage
