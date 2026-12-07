@@ -68,16 +68,31 @@ export class AudioMenus {
                     item(`VOLUME  ${Math.round(voiceOver.settings.volume * 100)}%`, () => () => ({
                         title: 'VOICE VOLUME',
                         items: [
-                            item('LOUDER', () => { voiceOver.setVolume(Math.min(1, voiceOver.settings.volume + 0.1)); return undefined; }),
-                            item('QUIETER', () => { voiceOver.setVolume(Math.max(0, voiceOver.settings.volume - 0.1)); return undefined; }),
-                            item('MUTE VOICE', () => { voiceOver.setVolume(0); return undefined; }),
-                            item('RESTORE 90%', () => { voiceOver.setVolume(0.9); return undefined; }),
+                            item('LOUDER', () => {
+                                voiceOver.setVolume(Math.min(1, voiceOver.settings.volume + 0.1));
+                                return undefined;
+                            }),
+                            item('QUIETER', () => {
+                                voiceOver.setVolume(Math.max(0, voiceOver.settings.volume - 0.1));
+                                return undefined;
+                            }),
+                            item('MUTE VOICE', () => {
+                                voiceOver.setVolume(0);
+                                return undefined;
+                            }),
+                            item('RESTORE 90%', () => {
+                                voiceOver.setVolume(0.9);
+                                return undefined;
+                            }),
                         ],
                     })),
                     item(`VOICE  ${selected ? selected.name : 'AUTOMATIC'}`, () => () => ({
                         title: 'SELECT DEVICE VOICE',
                         items: [
-                            item('AUTOMATIC', () => { voiceOver.setVoice(''); return info(undefined, 'The browser chooses an installed voice.'); }),
+                            item('AUTOMATIC', () => {
+                                voiceOver.setVoice('');
+                                return info(undefined, 'The browser chooses an installed voice.');
+                            }),
                             ...voices.slice(0, 20).map((voice) => item(`${voice.name} [${voice.lang}]`, () => {
                                 voiceOver.setVoice(voice.name, voice.lang);
                                 return info('VOICE SELECTED', voice.name, voice.lang);
@@ -88,7 +103,10 @@ export class AudioMenus {
                         const played = voiceOver.speak('opening_narrator');
                         return info('VOICE TEST', played ? 'Playing the opening narration.' : 'Speech synthesis is unavailable or voice-over is disabled on this device.');
                     }),
-                    item('STOP SPEECH', () => { voiceOver.stop(); return undefined; }),
+                    item('STOP SPEECH', () => {
+                        voiceOver.stop();
+                        return undefined;
+                    }),
                     item('ABOUT', () => info('DEVICE VOICES',
                         'Voice-over uses speech voices installed on this device and browser.',
                         'Voice availability and pronunciation vary by platform. Captions remain available when speech is unavailable.')),
