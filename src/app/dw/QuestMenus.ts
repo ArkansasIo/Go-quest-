@@ -154,6 +154,16 @@ export class QuestMenus {
                 item('STORY', () => info(q.title, `${q.giver}:`, q.text, `Level ${q.level}  ${recommendedPower(q.level)} power recommended.`,
                     `Reward: ${q.xp} EXP, ${q.gold} gold.`)),
             ];
+            const ui = this.game.ui as Partial<DwGame['ui']> | undefined;
+            if (!done && typeof ui?.followWithCompass === 'function') {
+                const following = ui.state?.compassQuest === q.id;
+                items.push(item(following ? 'STOP FOLLOWING' : 'FOLLOW WITH COMPASS', () => {
+                    ui.followWithCompass!(following ? undefined : q.id);
+                    return info(undefined, following ? 'The compass follows thy tracked quests again.' :
+                        ui.questTarget?.(q) ? `The compass now points to: ${q.title}.` :
+                            `The compass follows ${q.title}. Its next step has no place on the map yet.`);
+                }, following ? undefined : 'blue'));
+            }
             q.objectives.forEach((o, i) => {
                 const line = this.qt.objectiveLine(q, i);
                 if (p && !done && o.type === 'check' && !line.startsWith('*')) {
