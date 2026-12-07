@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { getVoiceLine, VOICE_LINES } from './voiceover';
+
+describe('Aelmoor voice-over catalogue', () => {
+    it('contains unique stable dialogue IDs', () => {
+        expect(VOICE_LINES.length).toBeGreaterThanOrEqual(18);
+        expect(new Set(VOICE_LINES.map((entry) => entry.id)).size).toBe(VOICE_LINES.length);
+    });
+
+    it('provides complete, non-empty dialogue for every line', () => {
+        for (const entry of VOICE_LINES) {
+            expect(entry.text.trim().length).toBeGreaterThan(10);
+            expect(entry.rate).toBeGreaterThanOrEqual(0.75);
+            expect(entry.rate).toBeLessThanOrEqual(1.2);
+            expect(entry.pitch).toBeGreaterThanOrEqual(0.6);
+            expect(entry.pitch).toBeLessThanOrEqual(1.4);
+        }
+    });
+
+    it('looks up known lines and safely rejects unknown IDs', () => {
+        expect(getVoiceLine('opening_narrator')?.role).toBe('narrator');
+        expect(getVoiceLine('malgreth_phase_two')?.role).toBe('malgreth');
+        expect(getVoiceLine('not_a_real_line')).toBeUndefined();
+    });
+});
