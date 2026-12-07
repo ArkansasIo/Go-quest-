@@ -6,6 +6,7 @@ import { SPECIALIZATIONS, specsForJob } from './specializations';
 import { GUILD_UPGRADES, RIVAL_GUILDS, activeGuildEvents, nextGuildEvent, rivalScore, upgradeMods, warOver, warSpoils } from './guildOps';
 import { completeWord, parseChatInput, parseLogLine } from './chatRules';
 import { makeHeroTag } from './accounts';
+import { parseMessage } from '../multiplayer/protocol';
 
 describe('combat arts', () => {
     it('has 36 arts, 18 of each kind, unlocking from 1 to 100', () => {
@@ -91,6 +92,12 @@ describe('chat rules', () => {
         expect(parseLogLine('[W] to Bram: hi').prefix).toBe('To');
         expect(parseLogLine('Ash: hello').channel).toBe('say');
         expect(parseLogLine('Bram joins thy battle!').from).toBeUndefined();
+    });
+
+    it('rejects unknown wire chat channels instead of downgrading them to SAY', () => {
+        expect(parseMessage({ t: 'chat', text: 'hello', ch: 'raid' })).toBeUndefined();
+        expect(parseMessage({ t: 'chat', text: 'hello', ch: 'party' })).toEqual({ t: 'chat', text: 'hello', ch: 'party' });
+        expect(parseMessage({ t: 'chat', text: 'hello' })).toEqual({ t: 'chat', text: 'hello' });
     });
 
     it('parses commands and sticky channels', () => {
