@@ -1513,7 +1513,8 @@ export class RoamingState extends BaseState {
     }
 
     showWarpBubble() {
-        this.setSubstate('WARP_SELECTION');
+        this.extMenu = new ExtMenu(this.game, Cheats.warpMenu(this.game));
+        this.setSubstate('EXT_MENU');
     }
 
     startRoaming() {

@@ -63,6 +63,17 @@ export class LoadingState extends BaseState {
         return map;
     }
 
+    /** The named colours every copy of the font knows. */
+    static addFontVariants(font: BitmapFont) {
+        font.addVariant('blue', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xff });
+        font.addVariant('statIncrease', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xa0 });
+        font.addVariant('statDecrease', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xa0, toB: 0xa0 });
+        // rarity colours r1-r9 (Poor to Divine)
+        RARITY_TINT.forEach(([ r, g, bl ], i) => {
+            font.addVariant(`r${i + 1}`, { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: r, toG: g, toB: bl });
+        });
+    }
+
     private static createShieldArray(shields: EquipmentMap<Shield>): Shield[] {
 
         const shieldArray: Shield[] = [];
@@ -257,19 +268,14 @@ export class LoadingState extends BaseState {
 
                 const font: Image = game.assets.get('font');
                 const bitmapFont = new BitmapFont(font, 8, 9, 1, 1, game.scale);
-                bitmapFont.addVariant('blue',
-                    { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xff },
-                );
-                bitmapFont.addVariant('statIncrease',
-                    { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xa0 },
-                );
-                bitmapFont.addVariant('statDecrease',
-                    { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xa0, toB: 0xa0 },
-                );
-                // rarity colours r1-r9 (Poor to Divine)
-                RARITY_TINT.forEach(([ r, g, bl ], i) => {
-                    bitmapFont.addVariant(`r${i + 1}`, { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: r, toG: g, toB: bl });
-                });
+                LoadingState.addFontVariants(bitmapFont);
+                // A copy without the black behind each glyph, for the battle windows.
+                const clearImage = font.createRecoloredCopy();
+                clearImage.makeColorTranslucent(0, 0);
+                const clearFont = new BitmapFont(clearImage, 8, 9, 1, 1, game.scale);
+                LoadingState.addFontVariants(clearFont);
+                clearFont.addVariant('shadow', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x00, toG: 0x00, toB: 0x00 });
+                game.clearFont = clearFont;
                 game.assets.set('font', bitmapFont);
 
                 game.assets.addTmxMap(game.initLoadedMap('overworld.json'));

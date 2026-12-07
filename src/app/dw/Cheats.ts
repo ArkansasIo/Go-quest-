@@ -7,7 +7,7 @@ import { Armor } from './Armor';
 import { Shield } from './Shield';
 import { Weapon } from './Weapon';
 import { DUNGEONS, TOWNS } from './aelmoor/regions';
-import { WARP_DESTINATION_CATEGORIES } from './aelmoor/warpCatalog';
+import { mapForWarpDestination, WARP_DESTINATION_CATEGORIES } from './aelmoor/warpCatalog';
 
 export type CheatOption =
     'Change Gold...' |
@@ -216,8 +216,9 @@ export class Cheats {
                 break;
             default: {
                 const target = AELMOOR_WARPS.find(([ label ]) => label === location);
-                if (target) {
-                    game.loadMapAtEntry(target[1]);
+                const map = target?.[1] ?? mapForWarpDestination(location);
+                if (map) {
+                    game.loadMapAtEntry(map);
                     game.setStatusMessage(`Warping to ${location}...`);
                 }
             }

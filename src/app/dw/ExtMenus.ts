@@ -6,6 +6,7 @@ import { RUNE_PITY, jewelerStock } from './systems/socketSources';
 import { ledgerFor, restockLabel } from './systems/vendorRules';
 import { timeOfDay } from './aelmoor/features';
 import { DwGame } from './DwGame';
+import { Cheats } from './Cheats';
 import { HERB } from './Item';
 import { WorkshopMenus } from './WorkshopMenus';
 import { aboutLines } from './version';
@@ -201,6 +202,56 @@ export class ExtMenus {
                     ],
                 })),
                 item('GAME GUIDE', () => guideBook(), 'blue'),
+                ...this.game.getCheatsEnabled() && [
+                    item('DEVELOPER TOOLS', () => this.developerRoot()),
+                ] || [],
+            ],
+        });
+    }
+
+    /** Hidden, session-only tools unlocked by the developer button sequence. */
+    developerRoot(): MenuNodeFactory {
+        return () => ({
+            title: 'DEVELOPER TOOLS',
+            items: [
+                item('WARP DESTINATIONS', () => Cheats.warpMenu(this.game)),
+                item('PLAYER & PROGRESSION', () => () => ({
+                    title: 'PLAYER & PROGRESSION',
+                    items: [
+                        item('LEVEL UP', () => {
+                            const hero = this.game.hero;
+                            if (hero.level >= MAX_LEVEL) {
+                                return info('LEVEL UP', 'Maximum level reached.');
+                            }
+                            const lines = this.ext.gainExperience(hero, xpToNextLevel(hero.level, hero.exp));
+                            return info('LEVEL UP', lines[0] ?? `Level increased to ${hero.level}.`);
+                        }),
+                        item('MAX HP / MP', () => {
+                            this.game.setHeroStats(255, 255, 255, 255);
+                            return info('PLAYER STATS', 'HP and MP restored to maximum.');
+                        }),
+                        item('MIN HP / MP', () => {
+                            this.game.setHeroStats(1, 1, 1, 1);
+                            return info('PLAYER STATS', 'HP and MP reduced to one.');
+                        }),
+                    ],
+                })),
+                item('GOLD & ECONOMY', () => () => ({
+                    title: 'GOLD & ECONOMY',
+                    items: [ 9999, 1000, 1, 0 ].map((amount) => item(`${amount.toLocaleString()} GOLD`, () => {
+                        this.game.party.gold = amount;
+                        return info('GOLD UPDATED', `Gold set to ${amount.toLocaleString()}.`);
+                    })),
+                })),
+                item('ENCOUNTER TESTING', () => () => ({
+                    title: 'ENCOUNTER TESTING',
+                    items: [
+                        item('START RANDOM ENCOUNTER', () => {
+                            this.game.startRandomEncounter();
+                            return 'close';
+                        }),
+                    ],
+                })),
             ],
         });
     }
