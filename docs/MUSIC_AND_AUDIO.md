@@ -96,6 +96,4 @@ pipeline. Their lyrics and vocal direction are documented separately in
 `docs/SOUNDTRACK_SONGBOOK.md`; recorded human vocals are not synthesized by this tool.
 
 The expanded music remains generated from deterministic note motifs, chord progressions,
-rhythms and percussion patterns. Run `python3 tools/audio/gen_audio.py --missing` to render
-missing OGG and M4A files into `public/res/audio/`. The build/package process must include
-those generated files for the browser game to play the expanded catalogue.
+rhythms and percussion patterns. Run `python3 tools/audio/gen_audio.py --missing` to render missing OGG and M4A files into `public/res/audio/` (requires Python 3, NumPy and FFmpeg). All four GitHub build/deployment workflows now install these dependencies and generate missing audio before building, so published Pages and itch.io builds include the expanded catalogue.
