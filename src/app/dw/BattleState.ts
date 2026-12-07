@@ -1033,8 +1033,8 @@ Thy gold increases by ${result.gold}.`;
                 this.textBubble.addToConversation({ text: line });
             });
             if (run.rewardRarity && typeof this.game.endgame?.giveGear === 'function') {
-                // a capstone's first clear: a guaranteed piece of this grade or better
-                this.textBubble.addToConversation({ text: `Capstone reward: ${this.game.endgame.giveGear(run.rewardRarity)}.`, sound: 'questComplete' });
+                // a capstone's first clear, or any clear on HEROIC or harder: a piece of this grade or better
+                this.textBubble.addToConversation({ text: `Clear reward: ${this.game.endgame.giveGear(run.rewardRarity)}.`, sound: 'questComplete' });
             }
             if (run.done && typeof this.game.community?.goal === 'function') {
                 this.game.community.goal('instances');

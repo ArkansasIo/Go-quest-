@@ -17,7 +17,8 @@ import { factionForRegion } from './aelmoor/factionServices';
 import { BossKind, MECHANICS, bossMechanics } from './aelmoor/encounters';
 import { SIZES_FOR, groupRarityBonus } from './aelmoor/groups';
 import { ARCH_BOSSES } from './aelmoor/worldBosses';
-import { INSTANCE_COUNTS, InstanceDef, InstanceKind, availableInstances, instanceBoss, instanceClearGold, isLockedOut } from './systems/instances';
+import { INSTANCE_COUNTS, InstanceDef, InstanceKind, availableInstances, instanceBoss, instanceClearGold } from './systems/instances';
+import { isLockedOutOn } from './systems/difficulty';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -346,7 +347,7 @@ export class CommunityMenus {
     private journalEntry(inst: InstanceDef): MenuInfo {
         const boss = instanceBoss(inst);
         const rec = this.game.ext.save.instances[inst.id];
-        const locked = isLockedOut(this.game.ext.save.lockouts, inst);
+        const locked = isLockedOutOn(this.game.ext.save.lockouts, inst, this.game.ext.difficulty);
         const sizes = SIZES_FOR[inst.kind];
         const extra = [
             `${inst.kind.toUpperCase()} level ${inst.level}. ${inst.stages} fights, then the boss.`,
