@@ -6,6 +6,8 @@ import {
     DAILY_SUPPLY_LIMIT, REFUSAL_LINE, SURCHARGE_PCT, VendorAccess, VendorLedger, ledgerFor, recordPurchase, remainingToday, restockLabel,
 } from './systems/vendorRules';
 import type { DwGame } from './DwGame';
+import { Store, containerPrice } from './GridInventory';
+import { BACKPACK_SLOTS, BAG_SLOTS, ContainerKind, totalSquares, usedSquares } from './aelmoor/gridInventory';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { Trading } from './Trading';
 import { getItemByName } from './Item';
@@ -14,8 +16,8 @@ import { socketableName } from './systems/sockets';
 import { GEAR_SLOTS, GearSlot, OwnedGear, SLOT_LABEL, describeArmor, describeWeapon, gearTable } from './aelmoor/gearSystem';
 import { RARITY_NAMES, rarityColor, rarityName } from './aelmoor/rarity';
 import {
-    BankState, MAX_VAULT_TABS, PACK_MAX, PACK_STEP, VAULT_TAB_SLOTS, VaultState, createBank, packCapacity, packUpgradeCost, payInterest, stashAdd,
-    stashUsed, vaultAdd, vaultCapacity, vaultTabCost, vaultTake, vaultUsed,
+    BankState, MAX_VAULT_TABS, VAULT_TAB_SLOTS, VaultState, createBank, payInterest, stashAdd,
+    stashUsed, vaultAdd, vaultTabCost, vaultTake,
 } from './aelmoor/bank';
 import { VendorGear, VendorKind, gearPrice, sellPrice, vendorStock } from './aelmoor/vendors';
 import { timeOfDay } from './aelmoor/features';
@@ -89,8 +91,11 @@ export class InventoryMenus {
             return {
                 title: 'INVENTORY',
                 items: [
-                    item(`PACK ${this.game.armory.length}/${packCapacity(this.game.story.bank)}`, () => this.packMenu(),
-                        this.game.armory.length >= packCapacity(this.game.story.bank) ? 'statDecrease' : undefined),
+                    item(`PACK ${this.squares('pack')}`, () => this.packMenu(), this.game.bags.overflow('pack').length ? 'statDecrease' : undefined),
+                    item('BAGS & BACKPACKS (GRID)', () => {
+                        this.game.openBagsScreen('pack');
+                        return 'close';
+                    }, 'blue'),
                     item(`ITEMS ${this.game.party.getInventory().getSize()}`, () => this.itemsInfo()),
                     item(`MATERIALS ${mats}`, () => this.stackInfo('MATERIALS', this.tr.tradeables().filter((t) => t.kind === 'material'))),
                     item('GEMS & RUNES', () => this.stackInfo('GEMS & RUNES', this.tr.tradeables().filter((t) => t.kind === 'gem' || t.kind === 'rune'))),
@@ -113,7 +118,7 @@ export class InventoryMenus {
                     this.packSort === 'level' ? this.game.workshop.itemLevelOf(b.g) - this.game.workshop.itemLevelOf(a.g) || b.r - a.r :
                         b.r - a.r || this.game.workshop.itemLevelOf(b.g) - this.game.workshop.itemLevelOf(a.g));
             return {
-                title: `PACK ${this.game.armory.length}/${packCapacity(this.game.story.bank)}`,
+                title: `PACK ${this.squares('pack')}`,
                 items: [
                     item(`SHOW: ${this.minRarity === 1 ? 'ALL' : `${rarityName(this.minRarity)}+`}`, () => {
                         this.minRarity = this.minRarity % 9 + 1;
@@ -188,18 +193,14 @@ export class InventoryMenus {
                 items: [
                     item('DEPOSIT GOLD', () => this.goldMenu(true)),
                     item('WITHDRAW GOLD', () => this.goldMenu(false)),
-                    item(`VAULT ${vaultUsed(b)}/${vaultCapacity(b)}`, () => this.vaultMenu()),
+                    item(`VAULT ${this.squares('vault')}`, () => this.vaultMenu()),
+                    item('VAULT GRID', () => {
+                        this.game.openBagsScreen('vault');
+                        return 'close';
+                    }, 'blue'),
                     item('SHARED STASH', () => this.sharedStashMenu()),
                     item('STORE IN VAULT', () => this.storeMenu()),
-                    b.tabs < MAX_VAULT_TABS ? item(`BUY VAULT TAB ${vaultTabCost(b)}G`, () => {
-                        const cost = vaultTabCost(b);
-                        if (this.game.party.gold < cost) {
-                            return info(undefined, `A new tab costs ${cost} gold.`);
-                        }
-                        this.game.party.gold -= cost;
-                        b.tabs++;
-                        return info(undefined, `Vault tab ${b.tabs} opened: ${vaultCapacity(b)} slots.`);
-                    }) : item('VAULT FULLY EXPANDED', () => undefined),
+                    ...this.containerOffers('vault'),
                     item('ABOUT', () => info('LANTERN BANK', 'Gold in the bank earns 1% each day (up to 5000).',
                         'The personal vault is available at every Banker.', 'The shared stash is for heroes on this account and realm.',
                         'Gear keeps its rarity in storage.')),
@@ -233,6 +234,24 @@ export class InventoryMenus {
         };
     }
 
+    /** "52/120 SQ": squares used out of all equipped bags and backpacks. */
+    private squares(store: Store): string {
+        const l = this.game.bags.layout(store);
+        return `${usedSquares(l)}/${totalSquares(l)} SQ`;
+    }
+
+    /** Buy-another-bag and buy-another-backpack offers for the pack (merchant) or the vault (banker). */
+    private containerOffers(store: Store): MenuItem[] {
+        const l = this.game.bags.layout(store);
+        const offer = (kind: ContainerKind, owned: number, max: number, label: string): MenuItem => owned < max ?
+            item(`${pad(`${containerPrice(kind, owned)}G`, 7)}${label} ${owned + 1}/${max}`, () => info(undefined, this.game.bags.buyContainer(store, kind)), 'blue') :
+            item(`${label}S: ALL ${max}`, () => undefined);
+        return [
+            offer('bag', l.bags, BAG_SLOTS, store === 'vault' ? 'VAULT BAG 5X8' : 'BAG 5X8'),
+            offer('backpack', l.backpacks, BACKPACK_SLOTS, store === 'vault' ? 'VAULT PACK 10X8' : 'BACKPACK 10X8'),
+        ];
+    }
+
     private storeGear(g: OwnedGear): MenuInfo {
         const block = this.atBank();
         if (block) {
@@ -242,8 +261,8 @@ export class InventoryMenus {
         if (idx < 0) {
             return info(undefined, 'That piece is gone.');
         }
-        if (!vaultAdd(this.bank, { kind: 'gear', ref: g.key, count: 1, rarity: this.game.rarityOf(g) })) {
-            return info(undefined, 'The vault is full. Buy another tab.');
+        if (!vaultAdd(this.bank, { kind: 'gear', ref: g.key, count: 1, rarity: this.game.rarityOf(g) }, (e) => this.game.bags.vaultHasRoomFor(e))) {
+            return info(undefined, 'The vault is full. Buy another vault bag or backpack.');
         }
         this.game.armory.splice(idx, 1);
         return info(undefined, `${this.gearName(g)} stored in the vault.`);
@@ -262,7 +281,7 @@ export class InventoryMenus {
                     if (!this.tr.takeItem(t)) {
                         return info(undefined, 'Thou dost not have that.');
                     }
-                    if (!vaultAdd(this.bank, t)) {
+                    if (!vaultAdd(this.bank, t, (e) => this.game.bags.vaultHasRoomFor(e))) {
                         this.tr.giveItem(t);
                         return info(undefined, 'The vault is full.');
                     }
@@ -279,7 +298,7 @@ export class InventoryMenus {
                 .filter(({ v }) => this.vaultCategory === 'all' || v.kind === this.vaultCategory)
                 .sort((a, b) => this.tr.itemName(a.v).localeCompare(this.tr.itemName(b.v)));
             return {
-                title: `VAULT ${vaultUsed(b)}/${vaultCapacity(b)}`,
+                title: `VAULT ${this.squares('vault')}`,
                 items: [
                     item(`CATEGORY: ${this.vaultCategory.toUpperCase()}`, () => {
                         this.vaultCategory = VAULT_CATEGORIES[(VAULT_CATEGORIES.indexOf(this.vaultCategory) + 1) % VAULT_CATEGORIES.length];
@@ -295,10 +314,10 @@ export class InventoryMenus {
                             if (block) {
                                 return block;
                             }
-                            if (v.kind === 'gear' && this.game.armory.length >= packCapacity(b)) {
-                                return info(undefined, 'Thy pack is full.');
-                            }
                             const slot = v.kind === 'gear' ? this.tr.slotOf(v.ref) : undefined;
+                            if (v.kind === 'gear' && slot && !this.game.bags.packHasRoomFor({ slot })) {
+                                return info(undefined, 'Thy bags are full.');
+                            }
                             if (v.kind === 'gear' && !slot) {
                                 return info(undefined, 'Unknown gear. It remains in the vault.');
                             }
@@ -377,7 +396,7 @@ export class InventoryMenus {
                                 throw new Error('That item has changed. Reopen the stash.');
                             }
                             const name = this.tr.itemName(entry);
-                            if (!vaultAdd(bank, { kind: entry.kind, ref: entry.ref, count: entry.count, rarity: entry.rarity })) {
+                            if (!vaultAdd(bank, { kind: entry.kind, ref: entry.ref, count: entry.count, rarity: entry.rarity }, (e) => this.game.bags.vaultHasRoomFor(e))) {
                                 throw new Error('Thy personal vault is full.');
                             }
                             vaultTake(target, i, entry.count);
@@ -484,8 +503,8 @@ export class InventoryMenus {
                     if (this.game.party.gold < this.cost(s.price)) {
                         return info(undefined, `Thou needest ${this.cost(s.price)} gold.`);
                     }
-                    if (this.game.armory.length >= packCapacity(this.game.story.bank)) {
-                        return info(undefined, 'Thy pack is full. Sell or store something first.');
+                    if (!this.game.bags.packHasRoomFor({ slot: s.slot })) {
+                        return info(undefined, 'Thy bags are full. Sell or store something first.');
                     }
                     this.game.party.gold -= this.cost(s.price);
                     this.ledger().sold.push(s.id);
@@ -498,7 +517,6 @@ export class InventoryMenus {
 
     private itemShop(items: string[], shopId = 'items'): MenuNodeFactory {
         return () => {
-            const b = this.bank;
             const ext = this.game.ext.save;
             return {
                 title: `BUY  ${this.game.party.gold}G`,
@@ -526,15 +544,7 @@ export class InventoryMenus {
                         ext.supplies[id] = (ext.supplies[id] ?? 0) + 1;
                         return info(undefined, `Bought ${SUPPLIES[id].name}. ${SUPPLIES[id].description}`);
                     })),
-                    packCapacity(b) < PACK_MAX ? item(`${pad(`${packUpgradeCost(b)}G`, 7)}BIGGER PACK +${PACK_STEP}`, () => {
-                        const cost = packUpgradeCost(b);
-                        if (this.game.party.gold < cost) {
-                            return info(undefined, `Thou needest ${cost} gold.`);
-                        }
-                        this.game.party.gold -= cost;
-                        b.packBonus += PACK_STEP;
-                        return info(undefined, `Thy pack now holds ${packCapacity(b)} pieces.`);
-                    }, 'blue') : item('PACK FULLY UPGRADED', () => undefined),
+                    ...this.containerOffers('pack'),
                 ],
             };
         };

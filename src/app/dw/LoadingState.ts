@@ -1,4 +1,5 @@
 import { BitmapFont, FadeOutInState, Game, Image, ImageAtlas, ImageAtlasInfo, ImageMap, Utils } from 'gtp';
+import { ITEM_ICON_IDS, iconAsset } from './aelmoor/itemIcons';
 import { loadSoundInto } from './AudioDirector';
 import { JINGLES, SFX_IDS, TRACKS } from './aelmoor/soundtrack';
 import { BaseState } from './BaseState';
@@ -212,6 +213,10 @@ export class LoadingState extends BaseState {
             void game.assets.addJson('zone_tiles.json', 'res/maps/zone_tiles.json');
             void game.assets.addJson('area_tiles.json', 'res/maps/area_tiles.json');
             game.assets.addImage('font', 'res/font_8x9.png');
+            // item pictures for the bag grid
+            for (const id of ITEM_ICON_IDS) {
+                game.assets.addImage(iconAsset(id), `res/items/${id}.png`);
+            }
             game.assets.addImage('arklightLogo', 'res/branding/arklight_logo.png');
             void game.assets.addJson('enemies', 'res/enemies.json');
             void game.assets.addJson('enemyTerritories', 'res/enemyTerritories.json');

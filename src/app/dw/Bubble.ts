@@ -511,3 +511,25 @@ export const drawFfWindow = (ctx: CanvasRenderingContext2D, x: number, y: number
     ctx.stroke();
     ctx.restore();
 };
+
+/**
+ * The game's classic text-box frame: black inside, a white border inset by one scaled pixel,
+ * and a dot in each inner corner. The same look as every Bubble's default skin.
+ */
+export const drawClassicFrame = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, scale: number, fill = true): void => {
+    if (fill) {
+        ctx.fillStyle = 'rgb(0,0,0)';
+        ctx.fillRect(x, y, w, h);
+    }
+    ctx.fillStyle = 'rgb(255,255,255)';
+    const inset = scale;
+    const line = 2 * scale;
+    ctx.fillRect(x + inset + line / 2, y + inset, w - 2 * line, line);
+    ctx.fillRect(x + inset + line / 2, y + h - inset - line, w - 2 * line, line);
+    ctx.fillRect(x + w - inset - line, y + line, line, h - 2 * line);
+    ctx.fillRect(x + inset, y + line, line, h - 2 * line);
+    ctx.fillRect(x + inset + line, y + inset + line, scale, scale);
+    ctx.fillRect(x + w - inset - line - scale, y + inset + line, scale, scale);
+    ctx.fillRect(x + w - inset - line - scale, y + h - inset - line - scale, scale, scale);
+    ctx.fillRect(x + inset + line, y + h - inset - line - scale, scale, scale);
+};

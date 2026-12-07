@@ -18,7 +18,6 @@ import { MaterialFamily, contentLevel } from './systems/professions';
 import { timeOfDay } from './aelmoor/features';
 import { materialId, materialName, materialSlotForLevel } from './aelmoor/crafting';
 import { OwnedGear, gearTable, GEAR_SLOTS, rollLoot } from './aelmoor/gearSystem';
-import { packCapacity } from './aelmoor/bank';
 import {
     GUILD_FOUND_COST, GuildGoalKind, GuildMember, GuildRank, GuildState, MAX_GUILD_MEMBERS, addGuildXp, dailyTick, demote, foundGuild, goalProgress, goalReward,
     guildMods, promote, randomMotd, recruitBoard, weeklyGoals,
@@ -224,8 +223,8 @@ export class Community {
         if (!b || !gear) {
             return 'Nothing there.';
         }
-        if (this.game.armory.length >= packCapacity(this.game.story.bank)) {
-            return 'Thy pack is full.';
+        if (!this.game.bags.packHasRoomFor(gear)) {
+            return 'Thy bags are full.';
         }
         const r = withdrawItem(b, tab, index, this.game.hero.name.toUpperCase(), 'GUILD MASTER', this.day(), this.gearName(gear));
         if (r.ok && r.item) {
