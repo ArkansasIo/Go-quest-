@@ -701,6 +701,22 @@ export class Extended {
             }
         }
 
+        // Talismans are a separate nine-slot progression track. Bosses have the best
+        // chance, with raid/world/arc bosses weighted toward higher rarities.
+        const talismanChance = (boss
+            ? [ 'raid', 'world', 'arc' ].includes(boss.category) ? 0.28 : 0.18
+            : ctx.elite ? 0.035 : 0.004) * mfMult;
+        if (chance(this.rng, talismanChance)) {
+            const roll = this.rng();
+            const rarity: TalismanRarity = boss && [ 'raid', 'world', 'arc' ].includes(boss.category)
+                ? roll < 0.08 ? 'MYTHIC' : roll < 0.62 ? 'LEGENDARY' : 'RARE'
+                : boss ? roll < 0.04 ? 'MYTHIC' : roll < 0.5 ? 'LEGENDARY' : 'RARE'
+                    : ctx.elite ? roll < 0.12 ? 'LEGENDARY' : 'RARE'
+                        : roll < 0.5 ? 'RARE' : 'MAGIC';
+            const talisman = this.grantTalisman(level, rarity);
+            lines.push(`The ${ctx.enemyName} dropped a ${talisman.rarity} talisman: ${talisman.name} (iLvl ${talisman.itemLevel}, ${talisman.combatPower.toLocaleString()} CP)!`);
+        }
+
         if (boss) {
             lines.push(...this.bossRewards(boss, ctx, mf));
         }
