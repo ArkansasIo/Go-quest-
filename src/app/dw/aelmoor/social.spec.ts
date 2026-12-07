@@ -26,7 +26,8 @@ describe('social', () => {
         expect(parseMessage({ t: 'trade', op: 'offer', gold: -5, items: [ { slot: 'ring', key: 'x', rarity: 99 }, { bad: true } ] }))
             .toEqual({ t: 'trade', op: 'offer', gold: 0, items: [ { slot: 'ring', key: 'x', rarity: 8 } ] });
         expect(parseMessage({ t: 'chat', text: 'hi', ch: 'trade' })).toEqual({ t: 'chat', text: 'hi', ch: 'trade' });
-        expect(parseMessage({ t: 'chat', text: 'hi', ch: 'nope' })).toEqual({ t: 'chat', text: 'hi' });
+        // an unknown explicit channel is rejected rather than falling back to public SAY chat
+        expect(parseMessage({ t: 'chat', text: 'hi', ch: 'nope' })).toBeUndefined();
         expect(parseMessage({ t: 'war', on: 'yes' })).toBeUndefined();
         expect(parseMessage({ t: 'coop', op: 'dmg', amount: 12 })).toEqual({ t: 'coop', op: 'dmg', amount: 12 });
         expect(parseMessage({ t: 'auction', op: 'buy' })).toBeUndefined();

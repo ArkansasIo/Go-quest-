@@ -195,10 +195,9 @@ export class Social {
         return [
             item('WHISPER', () => {
                 openPanel({ title: `WHISPER ${p.name}`, lines: [ 'Only they will see it.' ], input: { label: 'Message:', submit: 'SEND', onSubmit: (text) => {
-                    const clean = text.replace(/[^\x20-\x7e]/g, '').trim().substring(0, 80);
-                    if (clean) {
-                        this.mp.sendTo(p.id, { t: 'whisper', text: clean });
-                        this.mp.logLine(`[W] to ${p.name}: ${clean}`);
+                    const error = this.mp.whisper(p, text);
+                    if (error) {
+                        this.mp.logLine(error);
                     }
                     closePanel();
                 } } });

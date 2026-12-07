@@ -2,6 +2,21 @@
 
 > **In this repository** (TypeScript): chat box: `src/app/dw/ChatBox.ts`, `aelmoor/chatRules.ts`; hero tags (NAME#1234): `aelmoor/accounts.ts` (`makeHeroTag`), `DwGame.heroTag()`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
 
+## Who hears each channel (TypeScript game)
+
+| Channel | Peer-to-peer play (`Multiplayer.ts`) | Realm server (`server/server.cjs`) |
+|---|---|---|
+| Say, yell | everyone connected | same realm and world; say only within 12 tiles in the same zone |
+| Trade, LFG, world, emote | everyone connected | same realm and world |
+| Party | only party members; refused with no party | same realm, same party |
+| Guild | only peers with the same guild tag (sent in the peer profile); refused with no guild | same realm, same guild |
+| Whisper | one peer; names with spaces work with `/w` | one player in the same realm, else "not online" |
+
+- Chat lines travel as structured data (channel, speaker, text). Game notices ("Auction: sold") are always shown as notices, so a name or message with a colon or `[W]` can't pose as another channel.
+- Party and guild lines from outside the party or guild are dropped on arrival.
+- Flood control: 5 lines per 10 seconds sent (as the realm server allows); lines from a peer past 8 per 10 seconds are dropped.
+- Ignored players' chat, whispers and emotes never arrive.
+
 ## Chat box (`src/chatbox.js`)
 
 The chat frame works like the chat box in a classic MMO.
