@@ -94,7 +94,7 @@ export class SkillTreeState extends BaseState {
         const rowLength = () => rowParts(this.ctx.tree, this.rowDef.id).length;
         if (im.isKeyDown(KEY_Q, true)) {
             this.switchTab(-1);
-        } else if (im.isKeyDown(KEY_E, true) || im.shift(true)) {
+        } else if (im.isKeyDown(KEY_E, true)) {
             this.switchTab(1);
         } else if (im.up(true)) {
             this.row = (this.row + rows - 1) % rows;
