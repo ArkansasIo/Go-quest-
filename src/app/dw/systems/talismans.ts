@@ -3,6 +3,7 @@
  * persist in ExtSave, and contribute their stat rolls to the normal derived-stat pipeline.
  */
 import { StatMods, SubstatKey, addMods, describeMods } from './stats';
+import { Sockets, socketableMods } from './sockets';
 
 export const TALISMAN_SLOT_COUNT = 9;
 export const TALISMAN_SLOTS = [
@@ -36,6 +37,8 @@ export interface Talisman {
     combatPower: number;
     /** Blacksmith upgrade rank; legacy saves default to zero. */
     enhancementLevel?: number;
+    /** One socket below item level 360; two from item level 360 onward. */
+    gemSockets?: Sockets;
     primaryStats: StatMods;
     subStats: StatMods;
     attributes: TalismanAttributeScores;
@@ -223,6 +226,40 @@ export const unequipTalisman = (state: TalismanState, slot: TalismanSlot): Talis
     delete equipped[slot];
     return { ...state, equipped };
 };
+
+
+/** Matching talisman powers form a set: two, four and six equipped copies unlock bonuses. */
+export const talismanSetMods = (state: TalismanState): StatMods => {
+    const byId = new Map(state.inventory.map((item) => [item.id, item]));
+    const counts = new Map<string, number>();
+    for (const slot of TALISMAN_SLOTS) {
+        const id = state.equipped[slot];
+        const item = id ? byId.get(id) : undefined;
+        if (item) counts.set(item.effect.id, (counts.get(item.effect.id) ?? 0) + 1);
+    }
+    const bonuses: StatMods[] = [];
+    for (const [effectId, count] of counts) {
+        const effect = state.inventory.find((item) => item.effect.id === effectId)?.effect;
+        if (!effect) continue;
+        if (count >= 2) bonuses.push(Object.fromEntries(Object.entries(effect.mods).map(([k,v]) => [k, (v ?? 0) * 0.2])) as StatMods);
+        if (count >= 4) bonuses.push(Object.fromEntries(Object.entries(effect.mods).map(([k,v]) => [k, (v ?? 0) * 0.3])) as StatMods);
+        if (count >= 6) bonuses.push(Object.fromEntries(Object.entries(effect.mods).map(([k,v]) => [k, (v ?? 0) * 0.5])) as StatMods);
+    }
+    return addMods(...bonuses);
+};
+
+/** Collection milestones reward unique talisman power families discovered in the inventory. */
+export const talismanCollectionMods = (state: TalismanState): StatMods => {
+    const count = new Set(state.inventory.map((item) => item.effect.id)).size;
+    return addMods(
+        ...(count >= 3 ? [{ hp: 50, resist: 2 }] : []),
+        ...(count >= 6 ? [{ dmg: 2, crit: 1 }] : []),
+        ...(count >= 9 ? [{ hp: 100, dmg: 3, resist: 3, crit: 1 }] : []),
+    );
+};
+
+export const talismanCollectionCount = (state: TalismanState): number =>
+    new Set(state.inventory.map((item) => item.effect.id)).size;
 
 export const totalTalismanPower = (state: TalismanState): number => {
     const byId = new Map(state.inventory.map((item) => [item.id, item]));
