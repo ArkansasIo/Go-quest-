@@ -143,11 +143,11 @@ export class CharacterCreationState extends BaseState {
             }
             game.drawString(row.toUpperCase(), x0 + 8 * sc, y, 'blue');
             const value = row === 'name' ? values[row] : `< ${values[row]} >`;
-            game.drawString(value.substring(0, 14), x0 + 8 * sc + game.stringWidth('CLASS '), y);
+            game.drawString(value.substring(0, 18), x0 + 8 * sc + game.stringWidth('CLASS '), y);
         });
 
-        // description of the current choice
-        const dy = py + size + 14 * sc;
+        // description of the current choice, below both the preview and the last row
+        const dy = Math.max(py + size, py + 2 * sc + ROWS.length * lh) + 14 * sc;
         ctx.fillStyle = 'rgba(216, 176, 72, 0.5)';
         ctx.fillRect(10 * sc, dy - 6 * sc, w - 20 * sc, sc);
         const dlh = game.stringHeight() + 4 * sc;

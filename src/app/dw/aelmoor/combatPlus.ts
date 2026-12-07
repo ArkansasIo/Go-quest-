@@ -93,8 +93,8 @@ const board = (id: string, name: string, normal: SubstatKey, magic: SubstatKey, 
 export const PARAGON_BOARDS: ParagonBoard[] = [
     board('start', 'STARTING BOARD', 'hp', 'dmg', 'crit', { critdmg: 20 }),
     board('brawler', 'BRAWLER', 'dmg', 'critdmg', 'crit', { dmg: 15 }),
-    board('arcanist', 'ARCANIST', 'mp', 'fire', 'lightning', { cold: 30 }),
-    board('warden', 'WARDEN', 'hp', 'resist', 'block', { hp: 200 }),
+    board('arcanist', 'MAGE', 'mp', 'fire', 'lightning', { cold: 30 }),
+    board('warden', 'WARRIOR', 'hp', 'resist', 'block', { hp: 200 }),
     board('fortune', 'FORTUNE', 'gf', 'mf', 'xp', { mf: 25 }),
 ];
 

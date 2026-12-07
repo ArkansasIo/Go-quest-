@@ -1319,7 +1319,7 @@ export class ExtMenus {
             title: 'COMPANION BOARD',
             items: COMPANIONS.map((c) => {
                 const known = !!this.ext.save.companions[c.id];
-                return item(`${pad(c.name, 9)}${pad(getJob(c.job).name, 12)}${known ? 'OWN' : `${c.fee}G`}`, () => {
+                return item(`${pad(c.name, 9)}${pad(getJob(c.job).name, 13)}${known ? 'OWN' : `${c.fee}G`}`, () => {
                     const r = this.ext.recruitCompanion(c.id, this.game.hero, this.game.party);
                     return info(undefined, r.message, ...r.ok ? this.ext.achievementLines(this.game.hero) : []);
                 }, this.game.hero.level >= c.levelReq ? undefined : 'blue');
