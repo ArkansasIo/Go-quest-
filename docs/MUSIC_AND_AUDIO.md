@@ -34,9 +34,9 @@ How the music is chosen:
 
 ## Loading and streaming
 
-The 11 core tracks, every jingle and every effect load with the game. The other 31 tracks
+The 11 core tracks, every jingle and every effect load with the game. The other 65 tracks
 download one at a time in the background once the title screen appears, at a lower bitrate
-(about 8 MB in total). If a track is needed before it has loaded, it downloads first and a
+(the exact download size depends on the generated encodes). If a track is needed before it has loaded, it downloads first and a
 core track of the same mood plays until it is ready, then the music fades over.
 
 A track that fails to download or decode is skipped and never blocks the game. Safari
