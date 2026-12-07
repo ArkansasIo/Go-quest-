@@ -16,7 +16,7 @@ import { EnemyAiResult } from './EnemyAI';
 import { ChoiceBubble } from './ChoiceBubble';
 import { BossDef, FIXED_BOSS_BY_ENEMY, getBoss , toBossScale } from './systems/bosses';
 import { EffectSet, EFFECTS } from './systems/effects';
-import { JobAbility, MonsterJob, RACE_ABILITIES, availableAbilities, getJob, rollMonsterJob, supportLevel } from './systems/jobs';
+import { JobAbility, MONSTER_JOBS, MonsterJob, MonsterJobId, RACE_ABILITIES, availableAbilities, getJob, rollMonsterJob, supportLevel } from './systems/jobs';
 import { HitContext, conditionalMultiplier, elementFromName, heroHit, incomingHit } from './systems/battleMath';
 import type { FiredPower } from './GearMastery';
 import type { PowerTrigger } from './systems/gearPowers';
@@ -24,7 +24,7 @@ import { Rng, defaultRng } from './systems/rng';
 import { StatMods, addMods, capMods } from './systems/stats';
 import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
 import { battleTrack, cueFor, isTownMusic } from './aelmoor/soundtrack';
-import { BossKind, CRUSH_GUARDED, EncounterState, absorbWithBarrier, createEncounter, drainHeal, encounterStatus, encounterTurn, interruptCharge } from './aelmoor/encounters';
+import { BossKind, CRUSH_GUARDED, EncounterState, MechanicId, absorbWithBarrier, createEncounter, drainHeal, encounterStatus, encounterTurn, interruptCharge } from './aelmoor/encounters';
 import { ELEMENT_SUBSTAT, SchoolSpell, getSchool , castableSpells } from './aelmoor/spellSchools';
 import { companionAssist, getCompanion } from './systems/companions';
 import { wearGear } from './systems/gear';
@@ -45,7 +45,7 @@ import {
     abilityMod, attackRoll, combineModes, critRangeFor, deathSave, describeCheck, heroArmorClass, monsterArmorClass, monsterAttackBonus,
     proficiencyBonus, saveDc, savingThrow,
 } from './systems/d20';
-import { biomeForTile, getBiome } from './systems/world';
+import { getBiome } from './systems/world';
 import { EndingState } from './EndingState';
 import { NIGHT_SCALE, masteryLevel } from './aelmoor/features';
 import { fusionResult, getCore, rollCore } from './systems/characters';
@@ -93,6 +93,10 @@ export interface BattleOptions {
     arena?: string;
     /** A spatial raid-wing encounter; enables raid boss mechanics and group scaling. */
     raid?: boolean;
+    /** Fixed elite role for an authored raid mob instead of the random elite roll. */
+    monsterJob?: MonsterJobId;
+    /** Authored boss mechanics; omitted encounters keep their seeded mechanic selection. */
+    mechanics?: MechanicId[];
     /** True only for the final raid boss, so the group receives a clear rather than a wing reset. */
     raidFinal?: boolean;
     /** Zone activity encounter currently resolved by this battle. */
@@ -214,7 +218,11 @@ export class BattleState extends BaseState {
             this.enemy.name = options.name;
         }
 
-        this.monsterJob = rollMonsterJob(this.rng, !!this.boss);
+        const forcedJob = options.monsterJob ? MONSTER_JOBS.find((job) => job.id === options.monsterJob) : undefined;
+        if (options.monsterJob && !forcedJob) {
+            throw new Error(`Unknown monster role: ${options.monsterJob}`);
+        }
+        this.monsterJob = forcedJob ?? rollMonsterJob(this.rng, !!this.boss);
         if (this.monsterJob) {
             const e = this.enemy;
             e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * this.monsterJob.hpMult));
@@ -293,7 +301,7 @@ export class BattleState extends BaseState {
             const o = options;
             const kind: BossKind = o.finalBoss || o.finalForm ? 'final' : o.archBoss ? 'arch' :
                 o.raid || o.instance && o.bossId && game.ext.save.activeRun?.instanceId.startsWith('raid') ? 'raid' : o.zoneBoss ? 'zone' : 'boss';
-            this.encounter = createEncounter(this.enemy.name, kind);
+            this.encounter = createEncounter(this.enemy.name, kind, o.mechanics);
         }
 
         // Supplies used before battle, and racial starts
@@ -359,7 +367,8 @@ export class BattleState extends BaseState {
     }
 
     private isBossFight(): boolean {
-        return !!this.boss || !!this.options.bossName || !!this.options.flag;
+        const bossFlag = this.options.flag && !this.options.flag.startsWith('zoneTrash:');
+        return !!this.boss || !!this.options.bossName || !!bossFlag;
     }
 
     /** Mana cost after COOLDOWN RED (cdr), never below 1 for a spell that costs mana. */
@@ -1984,8 +1993,7 @@ Thy gold increases by ${result.gold}.`;
             const map = game.getMap();
             let id: string = map.getProperty('battleBg', '');
             if (!id && map.name === 'overworld') {
-                const tile = map.getLayer('tileLayer').getData(game.hero.mapRow, game.hero.mapCol) - 1;
-                id = getBiome(biomeForTile(tile) ?? 'grassland')?.backdrop ?? 'grassland';
+                id = getBiome(game.currentOverworldBiome() ?? 'grassland')?.backdrop ?? 'grassland';
             } else if (!id) {
                 id = map.getProperty('requiresTorch', false) ? 'cave' : 'dungeon';
                 if (isTownMusic(map.getProperty<string>('music', ''))) {

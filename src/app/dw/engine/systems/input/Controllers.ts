@@ -3,9 +3,9 @@
  * and tablets, mouse, and extra keyboard keys. Settings live in localStorage and are changed
  * from ADVENTURER (H) > INTERFACE & STORY > CONTROLS & GAMEPAD.
  */
-import type { Bindings } from '../aelmoor/keybinds';
-import { defaultBindings } from '../aelmoor/keybinds';
-import { CORE_KEYCODE } from '../aelmoor/interfaceKit';
+import type { Bindings } from '../../../aelmoor/keybinds';
+import { defaultBindings } from '../../../aelmoor/keybinds';
+import { CORE_KEYCODE } from '../../../aelmoor/interfaceKit';
 import {
     ControlAction, KEYBOARD_ALIASES, MOUSE_BUTTONS, MOUSE_HOLD_MS, PAD_ACTIONS, PadFamily, PadRemap, REMAPPABLE_BUTTONS, TOUCH_FACE, TOUCH_SHORTCUTS,
     WHEEL_STEP_MS, diffKeys,

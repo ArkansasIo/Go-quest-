@@ -1,52 +1,54 @@
 # Controls
 
-| Button | Keyboard | Touch | In the field | In menus | In battle |
-|---|---|---|---|---|---|
-| D-pad | Arrows / WASD | d-pad | walk | move cursor (hold to repeat) | choose action / target |
-| A | Z / J / Space | A | talk, open, interact | confirm | confirm |
-| B | X / K / Esc / Backspace | B | mount or dismount | back | back |
-| START / OPTIONS / MENU | Enter | START | main menu | open / close menu | pause / menu |
-| SELECT | Shift / Tab | SELECT | world map | switch tab (sound test) | toggle auto-battle |
-| Hotbar | 1–9 / 0 | — | — | — | use matching spell or ability |
+The game accepts keyboard input and also supports gamepad, mouse, and touch. Core bindings can
+be changed in the in-game controls menu. Input varies by screen; the tables below summarize
+the browser page's advertised keyboard controls.
 
-## Extra keys (keyboard)
+## Keyboard
 
 | Key | Action |
 |---|---|
-| M | open or close the **Atlas of Valendria** |
-| F | toggle browser full screen |
-| C | show or hide the in-game chat overlay |
-| F3 or ` | profiler overlay (64-bit video mode) |
-| F9 | debug panel |
+| Arrow keys / WASD | Move or choose |
+| Z / J / Space | Confirm or interact |
+| X / K / Escape / Backspace | Cancel or go back |
+| Enter | Open the menu |
+| M | World map |
+| E | Equipment |
+| J | Codex journal |
+| C | Character status |
+| Q | Spells |
+| I | Items |
+| T | Talk |
+| F | Search |
+| G | Take stairs |
+| D | Open a door |
+| V | Take or open a chest |
+| H | Adventurer menu |
+| K | Controls and key bindings |
+| Numpad 8 / 4 / 6 / 2 | Move or choose |
 
-The title's **OPTIONS & SETTINGS** screen is available before loading a character. It controls gamepad, touch and mouse input, colour-vision filters, screen size and full screen. In-game, use **START → SETTINGS** for the full settings menu. Controller and accessibility choices are saved between sessions.
+Some keys have context-dependent actions. Use the current in-game menu labels when they differ
+from this quick reference.
+
+## Gamepad
+
+The game supports standard gamepads. On the advertised PlayStation layout, the D-pad or left
+stick moves and selects, Cross confirms, Circle cancels, Triangle opens the command menu, and
+Options opens the adventurer menu. Other controller layouts use their corresponding standard
+buttons. See **ADVENTURER → INTERFACE & STORY → CONTROLS & GAMEPAD** to configure controls.
+
+## Mouse and touch
+
+Mouse and touch inputs provide movement and menu actions, including on-screen directional and
+action buttons on supported devices. Their availability can be changed in the in-game
+interface and controller settings.
 
 ## World map
 
-| Input | Action |
-|---|---|
-| D-pad | move between zones |
-| A | zoom in (overview → detail → zone tiles); at zone level, travel if a waypoint is attuned |
-| B / SELECT | zoom out, then close |
-| START | legend |
-
-## Atlas
-
-| Input | Action |
-|---|---|
-| Drag / wheel / pinch | pan and zoom |
-| + − ⌂ (or + − keys, arrow keys) | zoom, reset, pan |
-| Click a zone | details: level, biome, roads, instances, bosses, quests, story |
-| ROUTE FROM HERE → ROUTE TO HERE | shortest road and sea path |
-| SHOW ON GAME MAP | (in game) jump the world map to that zone |
-| Esc | close details, then return to the game |
-
-## PlayStation and Xbox controller layouts
-
-The browser uses the standard Gamepad API mapping. On PlayStation controllers, CROSS confirms and CIRCLE cancels; on Xbox controllers, A confirms and B cancels. The directional pad or left stick navigates menus and moves the hero. OPTIONS / MENU opens the adventurer menu. In battle, hold L2 / LT and press CROSS, CIRCLE, SQUARE or TRIANGLE (Xbox A, B, X, Y) to activate skill-bar slots 1–4; hold R2 / RT with those same face buttons for slots 5–8. Releasing the trigger returns the face buttons to their normal actions. The controller guide in title-screen Options displays the connected controller's button names. Connect the controller before opening the guide so the correct family can be detected.
-
-Settings include **SWAP A/B** for players who prefer the other layout.
+The world map is opened with **M** or the map action. Its controls and available views are
+shown in game. The world guide has details about map markers, discovery, and navigation.
 
 ## Real-time combat
 
-Choose **START → SETTINGS → COMBAT MODE → REAL-TIME** to use action combat. The number keys or mouse can activate the ten hotbar slots during your turn. Actions share a global cooldown; active skills also have individual cooldowns. Enemies and AI companions act automatically. Press **B** to dodge and **Enter** to pause or resume. **TURN-BASED** remains available in Combat Mode settings.
+Real-time combat can be selected in **START → SETTINGS → COMBAT MODE**. Its action and pause
+controls are explained by the in-game settings and battle interface.

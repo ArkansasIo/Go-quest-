@@ -14,7 +14,7 @@
  */
 import { StatMods, addMods } from '../systems/stats';
 import { hashString, pick, seededRng } from '../systems/rng';
-import { REGIONS, ZONES, getRegion } from '../systems/world';
+import { LEGACY_ZONE_COUNT, REGIONS, ZONES, getRegion } from '../systems/world';
 
 // ------------------------------------------------------------------ weapon mastery
 
@@ -110,6 +110,8 @@ const WEATHER_BY_BIOME: Record<string, Weather[]> = {
     swamp: [ 'mist', 'rain', 'mist', 'clear' ], coast: [ 'clear', 'rain', 'storm' ], volcanic: [ 'ashfall', 'clear', 'ashfall' ],
     tundra: [ 'snow', 'clear', 'blizzard', 'snow' ], jungle: [ 'rain', 'clear', 'storm', 'mist' ], blight: [ 'mist', 'clear', 'mist' ],
     crystal: [ 'clear', 'clear', 'mist' ], dusk: [ 'mist', 'mist', 'storm' ],
+    lanternwood: [ 'mist', 'clear', 'rain', 'mist' ], siltsong: [ 'mist', 'rain', 'storm', 'mist' ],
+    mirrorglass: [ 'clear', 'mist', 'storm', 'clear' ],
 };
 
 /** Weather for a biome: changes every 3 in-game hours, the same for everyone at that time. */
@@ -229,7 +231,7 @@ export const fieldBossFlag = (boss: FieldBoss, gameMinutes: number): string => `
 
 /** Where a field boss stands: the centre of its region's farthest zone from town. */
 export const fieldBossZone = (boss: FieldBoss) => {
-    const zones = ZONES.filter((z) => z.country === boss.region && z.row !== undefined);
+    const zones = ZONES.filter((z) => z.index < LEGACY_ZONE_COUNT && z.country === boss.region && z.row !== undefined);
     return zones.sort((a, b) => b.minLevel - a.minLevel)[0];
 };
 

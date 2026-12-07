@@ -6,8 +6,8 @@ import { DwGame } from './DwGame';
 import { guideForMenu } from './aelmoor/gameGuide';
 import { guidePageMenu } from './GuideMenus';
 import { InfoBubble } from './InfoBubble';
-import { controllers } from './input/Controllers';
-import { padFamily } from './input/controllerMaps';
+import { controllers } from './engine/systems/input/Controllers';
+import { padFamily } from './engine/systems/input/controllerMaps';
 
 /** Text shown after a menu action, optionally titled. */
 export interface MenuInfo {

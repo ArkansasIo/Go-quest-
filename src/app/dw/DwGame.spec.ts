@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
+import worldJson from '../../../public/res/world.json';
 import { DwGame } from '@/app/dw/DwGame';
 import { ColoredTextSpan } from '@/app/dw/Bubble';
 import {
@@ -12,6 +13,8 @@ import { EnemyData } from '@/app/dw/Enemy';
 import { BattleState } from '@/app/dw/BattleState';
 import { BattleTransitionState } from '@/app/dw/BattleTransitionState';
 import { Shield } from '@/app/dw/Shield';
+import { weatherFor } from '@/app/dw/aelmoor/features';
+import { FRONTIER_ENCOUNTERS, WorldData, setWorldData } from '@/app/dw/systems/world';
 
 const mockFont = { cellW: 8, cellH: 9 };
 
@@ -192,11 +195,14 @@ describe('DwGame', () => {
 
         let bounty: MockInstance;
 
-        const stubMap = (territory: number, encounterPool: string | null = null) => {
+        const stubMap = (territory: number, encounterPool: string | null = null, area?: number) => {
             const map = {
+                name: area === undefined ? 'town' : 'overworld',
                 layersByName: new Map([ [ 'enemyTerritoryLayer', { getData: () => territory } ] ]),
                 getProperty: (name: string, def: unknown) => name === 'encounterPool' ? encounterPool : def,
                 getTilesetForGid: () => ({ firstgid: 10 }),
+                getLayerIfExists: (name: string) => name === 'areaLayer' && area !== undefined ? { getData: () => area } : undefined,
+                getLayer: () => ({ getData: () => 27 }),
             };
             vi.spyOn(game, 'getMap').mockReturnValue(map as never);
             (game as unknown as { map: unknown }).map = map;
@@ -229,6 +235,32 @@ describe('DwGame', () => {
             const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
             expect(game.startRandomEncounter()).toBe(true);
             expect(start).toHaveBeenCalledExactlyOnceWith('Drakee', { flag: 'wanted:x' });
+        });
+
+        it('uses a frontier biome for encounters and combat weather without enabling encounters on safe tiles', () => {
+            setWorldData(worldJson as unknown as WorldData);
+            game.loadAdventureLog();
+            bounty.mockReturnValue(undefined);
+            vi.spyOn(game.worldEvents, 'eventScale').mockReturnValue(1);
+            vi.spyOn(game as unknown as { possiblyStartRareBoss: () => boolean }, 'possiblyStartRareBoss').mockReturnValue(false);
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            stubMap(10, null, 446 + 90 * 3);
+            expect(game.currentOverworldBiome()).toBe('lanternwood');
+            expect(game.startRandomEncounter()).toBe(true);
+            expect(FRONTIER_ENCOUNTERS.lanternwood).toContain(start.mock.calls[0][0]);
+
+            const time = Array.from({ length: 32 }, (unused, i) => i * 180)
+                .find((minutes) => weatherFor('lanternwood', minutes) !== weatherFor('forest', minutes));
+            expect(time).toBeDefined();
+            game.story.clock = time!;
+            expect(game.endgame.weather()).toBe(weatherFor('lanternwood', time!));
+
+            stubMap(10, null, 0);
+            expect(game.endgame.weather()).toBe(weatherFor('forest', time!));
+            stubMap(3, null, 446 + 90 * 3);
+            start.mockClear();
+            expect(game.startRandomEncounter()).toBe(false);
+            expect(start).not.toHaveBeenCalled();
         });
     });
 

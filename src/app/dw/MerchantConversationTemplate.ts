@@ -1,6 +1,6 @@
 import { Conversation } from './Conversation';
 import { DwGame } from './DwGame';
-import { NpcText } from './mapLogic/MapLogic';
+import { NpcText } from './engine/systems/scripting/MapLogic';
 import { MerchantConversationArgs } from './ConversationSegment';
 import { Item } from './Item';
 import { findGear } from './aelmoor/gearSystem';

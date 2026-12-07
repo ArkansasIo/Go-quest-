@@ -46,6 +46,14 @@ describe('day and night', () => {
         expect([ 'snow', 'clear', 'blizzard' ]).toContain(weatherFor('tundra', 5000));
         expect(weatherFor('nowhere', 0)).toBe('clear');
     });
+
+    it('gives frontier biomes their own deterministic weather', () => {
+        for (const biome of [ 'lanternwood', 'siltsong', 'mirrorglass' ]) {
+            const cycle = Array.from({ length: 32 }, (unused, i) => weatherFor(biome, i * 180));
+            expect(new Set(cycle).size).toBeGreaterThan(1);
+            expect(cycle).toEqual(Array.from({ length: 32 }, (unused, i) => weatherFor(biome, i * 180)));
+        }
+    });
 });
 
 describe('contracts', () => {

@@ -29,5 +29,5 @@ device, so they apply to every save in this browser.
 
 - `src/app/dw/aelmoor/accessibility.ts`: colour correction and screen size
 - `src/app/dw/UiSystems.ts`: menu text size, reduce motion and the PAD BUTTONS menu
-- `src/app/dw/input/controllerMaps.ts`: `padAction`, `swapConfirmCancel` and `padKeyCodes` with remaps
-- `src/app/dw/input/Controllers.ts`: saves the pad remap
+- `src/app/dw/engine/systems/input/controllerMaps.ts`: `padAction`, `swapConfirmCancel` and `padKeyCodes` with remaps
+- `src/app/dw/engine/systems/input/Controllers.ts`: saves the pad remap

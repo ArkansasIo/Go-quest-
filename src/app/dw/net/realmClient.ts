@@ -1,10 +1,8 @@
 /**
- * Talks to the realm server in server/server.cjs: online accounts and cloud saves.
+ * Talks to the configured realm API for online accounts and cloud saves.
  *
- * The realm server serves the game itself, so when the game is opened from it the API is on
- * the same origin. When the game is opened anywhere else (the Vite dev server, GitHub Pages,
- * a plain file) the health check fails and the game stays fully offline; local accounts in
- * aelmoor/accounts.ts are not affected either way.
+ * By default the API shares the game's origin. VITE_REALM_URL configures a separate host for
+ * static deployments such as GitHub Pages or itch.io.
  *
  * Online accounts are separate from local accounts: the server hashes passwords itself, and
  * the browser keeps only the session token.
@@ -193,6 +191,17 @@ export class RealmClient {
 
     get online(): boolean {
         return this.status === 'online';
+    }
+
+    /** WebSocket endpoint for multiplayer rooms on this realm. */
+    get websocketUrl(): string {
+        const pageUrl = typeof location === 'undefined' ? 'http://localhost/' : location.href;
+        const url = new URL(this.baseUrl || pageUrl, pageUrl);
+        url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+        url.pathname = '/ws';
+        url.search = '';
+        url.hash = '';
+        return url.toString();
     }
 
     get signedIn(): boolean {

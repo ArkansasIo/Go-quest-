@@ -83,6 +83,11 @@ describe('RealmClient', () => {
         expect(calls[1].body).toEqual({ name: 'Moonrise', type: 'PvE' });
     });
 
+    it('derives a WebSocket room URL from the configured realm origin', () => {
+        expect(new RealmClient({ baseUrl: 'https://realm.example.com/api' }).websocketUrl).toBe('wss://realm.example.com/ws');
+        expect(new RealmClient({ baseUrl: 'http://127.0.0.1:8787' }).websocketUrl).toBe('ws://127.0.0.1:8787/ws');
+    });
+
     it('keeps the session token after logging in and sends it on later calls', async() => {
         const store = memoryStore();
         const { fetchFn, calls } = fakeFetch([

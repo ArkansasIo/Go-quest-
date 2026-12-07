@@ -19,7 +19,7 @@ source and keep dropping only their own gold and experience.
 | `dungeonBoss` | Story tyrants, Gatehall dungeon and trial guardians, zone dungeon bosses | gear, gold | 2 | 1.2 | 0.4 |
 | `raidBoss` | Zone raid wing bosses | gear, gold | 2, +1 per 5 players | 2.0 | 0.7 |
 | `raidFinal` | Last raid boss (Gatehall and zone raids, menu raid bosses) | 2 gear, gold, rune | 3, +1 per 5 players | 2.6 | 0.85 |
-| `worldBoss` | The 90 zone bosses | gear, gold | 1 | 1.5 | 0.3 |
+| `worldBoss` | The 102 zone bosses | gear, gold | 1 | 1.5 | 0.3 |
 | `archBoss` | The 14 biome arch-bosses | 2 gear, gold, gem | 2 | 2.5 | 0.6 |
 
 A roll picks one kind by weight: `gear`, `gold`, `item` (a consumable), `gem`, `rune` or

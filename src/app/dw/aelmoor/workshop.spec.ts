@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import worldJson from '../../../../public/res/world.json';
+import enemiesJson from '../../../../public/res/enemies.json';
 import {
     CRAFT_RECIPES, GATHERING_PROFESSIONS, MAX_PRIMARY, PRIMARY_PROFESSIONS, attemptCraft, canLearnPrimary, craftRecipesFor, gearTierForSlot,
     materialName, materialSlotForLevel, slotForGearTier,
@@ -17,7 +18,7 @@ import {
 } from './worldBosses';
 import { seededRng } from '@/app/dw/systems/rng';
 import { createProfessionState } from '@/app/dw/systems/professions';
-import { WorldData, ZONES, setWorldData } from '@/app/dw/systems/world';
+import { LEGACY_ZONE_COUNT, RIFT_BIOMES, WorldData, ZONES, setWorldData } from '@/app/dw/systems/world';
 
 describe('professions', () => {
     it('has eight primary and three gathering professions', () => {
@@ -154,15 +155,17 @@ describe('world bosses', () => {
         setWorldData(worldJson as unknown as WorldData);
     });
 
-    it('gives each of the 90 zones a boss', () => {
+    it('gives each zone a boss', () => {
         const bosses = zoneBosses();
         expect(bosses).toHaveLength(ZONES.length);
-        expect(bosses).toHaveLength(90);
-        expect(new Set(bosses.map((b) => b.id)).size).toBe(90);
+        expect(bosses).toHaveLength(102);
+        expect(new Set(bosses.map((b) => b.id)).size).toBe(102);
     });
 
     it('has an arch-boss per biome, in the overworld or the rifts', () => {
-        expect(ARCH_BOSSES).toHaveLength(14);
+        expect(ARCH_BOSSES).toHaveLength(17);
+        const enemies: Record<string, unknown> = enemiesJson;
+        expect(ARCH_BOSSES.filter((boss) => !enemies[boss.base])).toEqual([]);
         const riftOnly = riftOnlyBiomes();
         ARCH_BOSSES.forEach((a) => {
             expect(!!archBossZone(a.biome) || riftOnly.includes(a.biome)).toBe(true);
@@ -170,14 +173,32 @@ describe('world bosses', () => {
         expect(riftOnly.sort()).toEqual([ 'badlands', 'coast', 'crystal' ]);
     });
 
+    it('keeps new frontier biomes out of legacy rift selection and gives them themed bosses', () => {
+        for (const [ index, biome, base ] of [
+            [ 90, 'lanternwood', 'Druin' ], [ 91, 'siltsong', 'BogOoze' ], [ 100, 'mirrorglass', 'MirrorKnight' ],
+        ] as const) {
+            expect(ZONES[index].biome).toBe(biome);
+            expect(RIFT_BIOMES.some((b) => b.id === biome)).toBe(false);
+            expect(zoneBosses().find((boss) => boss.zone.index === index)?.base).toBe(base);
+        }
+    });
+
     it('wakes an arch-boss when its biome is cleared', () => {
         const biome = 'swamp';
-        const flags = zoneBosses().filter((b) => b.zone.biome === biome).map((b) => zoneBossFirstFlag(b.id));
+        const flags = zoneBosses().filter((b) => b.zone.index < LEGACY_ZONE_COUNT && b.zone.biome === biome).map((b) => zoneBossFirstFlag(b.id));
         expect(archBossAwake(flags.slice(1), biome)).toBe(false);
         expect(archBossAwake(flags, biome)).toBe(true);
         expect(bossFightLevel(20, 300, false)).toBe(20);
         expect(bossFightLevel(20, 300, true)).toBe(300);
         expect(bossBaseStats(6).str).toBeLessThan(bossBaseStats(30).str);
         expect(bossBaseStats(500)).toEqual(bossBaseStats(30));
+    });
+
+    it('wakes each frontier arch-boss when its zone boss has fallen', () => {
+        for (const [ index, biome ] of [ [ 90, 'lanternwood' ], [ 91, 'siltsong' ], [ 100, 'mirrorglass' ] ] as const) {
+            expect(archBossZone(biome)?.index).toBe(index);
+            expect(archBossAwake([], biome)).toBe(false);
+            expect(archBossAwake([ zoneBossFirstFlag(`zb${index}`) ], biome)).toBe(true);
+        }
     });
 });

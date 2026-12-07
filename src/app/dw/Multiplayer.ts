@@ -13,7 +13,7 @@ import { Hero } from './Hero';
 import { getJob } from './systems/jobs';
 import { companionMember, GroupMember, memberMaxHp, OPEN_WORLD_MAX } from './aelmoor/groups';
 import { Channel, EMOTES, Emote, Facing, Message, PROTOCOL_VERSION, PeerProfile, parseMessage, randomId } from './multiplayer/protocol';
-import { Link, LocalRoom, RtcLink } from './multiplayer/transport';
+import { Link, LocalRoom, RealmRoomLink, RtcLink } from './multiplayer/transport';
 import { closePanel, openPanel } from './multiplayer/overlay';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
@@ -155,7 +155,7 @@ export class Multiplayer {
     private send(msg: Message, to?: Peer) {
         const data = JSON.stringify(msg);
         if (to) {
-            to.link.send(data);
+            to.link.send(data, to.profile.id);
             return;
         }
         for (const link of this.links) {
@@ -168,6 +168,10 @@ export class Multiplayer {
         link.onOpen = () => {
             this.send({ t: 'hello', v: PROTOCOL_VERSION, profile: this.profile() });
             this.lastPos = '';
+            if (link.kind === 'realm') {
+                openPanel({ title: 'ROOM JOINED', lines: [ 'Thou art connected to the realm room.' ] });
+                setTimeout(closePanel, 2000);
+            }
         };
         link.onMessage = (data, from) => {
             this.receive(link, data, from);
@@ -179,6 +183,9 @@ export class Multiplayer {
                     this.dropPeer(id, `${p.profile.name} has left.`);
                 }
             }
+        };
+        link.onError = (error) => {
+            openPanel({ title: 'REALM CONNECTION FAILED', lines: [ error ] });
         };
     }
 
@@ -554,6 +561,26 @@ export class Multiplayer {
         this.game.setStatusMessage(`Local room ${clean} open.`);
     }
 
+    joinRealm(room: string) {
+        const realm = this.game.ui.realm;
+        if (!realm.signedIn || !realm.token) {
+            openPanel({ title: 'SIGN IN FIRST', lines: [ 'Sign in under ONLINE before joining a realm room.' ] });
+            return;
+        }
+        if (this.links.size >= MAX_PEERS) {
+            openPanel({ title: 'ROOM FULL', lines: [ `Up to ${MAX_PEERS} other players can join thee.` ] });
+            return;
+        }
+        const clean = room.trim();
+        if (!/^[A-Za-z0-9_-]{1,32}$/.test(clean)) {
+            openPanel({ title: 'INVALID ROOM', lines: [ 'Use 1-32 letters, numbers, _ or -.' ] });
+            return;
+        }
+        const link = new RealmRoomLink(realm.websocketUrl, realm.token, clean);
+        this.addLink(link);
+        openPanel({ title: 'CONNECTING', lines: [ `Joining realm room ${clean}...` ] });
+    }
+
     disconnect() {
         this.send({ t: 'bye' });
         for (const link of [ ...this.links ]) {
@@ -576,6 +603,20 @@ export class Multiplayer {
                 }),
                 item('JOIN WITH A CODE', () => {
                     this.join();
+                    return 'close';
+                }),
+                item('JOIN REALM ROOM', () => {
+                    if (!this.game.ui.realm.signedIn) {
+                        this.joinRealm('');
+                    } else {
+                        openPanel({
+                            title: 'JOIN REALM ROOM',
+                            lines: [ 'Connect to this room through the signed-in realm server.' ],
+                            input: { label: 'Room (1-32 letters, numbers, _ or -):', submit: 'JOIN', onSubmit: (room) => {
+                                this.joinRealm(room);
+                            } },
+                        });
+                    }
                     return 'close';
                 }),
                 item('LOCAL ROOM (TABS)', () => {

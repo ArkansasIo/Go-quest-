@@ -46,6 +46,14 @@ describe('BattleState', () => {
         vi.restoreAllMocks();
     });
 
+    it('uses the area-defined biome backdrop on the overworld', () => {
+        const backdrop = new Image();
+        game.assets.set('backdrop_lanternwood', backdrop);
+        vi.spyOn(game, 'getMap').mockReturnValue({ name: 'overworld', getProperty: (name: string, fallback: unknown) => fallback } as never);
+        vi.spyOn(game, 'currentOverworldBiome').mockReturnValue('lanternwood');
+        expect((battleState as unknown as { getBackdrop: () => HTMLImageElement }).getBackdrop()).toBe(backdrop);
+    });
+
     describe('enemyAttack() with fire', () => {
         let addToConversationSpy: MockInstance<TextBubble['addToConversation']>;
 

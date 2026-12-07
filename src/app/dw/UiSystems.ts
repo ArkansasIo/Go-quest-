@@ -12,7 +12,7 @@ import { CLOUD_SLOTS, CloudSlot, RealmClient } from './net/realmClient';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { playSfx } from './AudioDirector';
 import { StatMods, SUBSTATS } from './systems/stats';
-import { biomeForTile, getLandmarks, getRegion, getWorldData, landmarkForMap } from './systems/world';
+import { biomeForLocation, getLandmarks, getRegion, getWorldData, landmarkForMap } from './systems/world';
 import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
 import { currentMainQuests, getQuest, QuestDef , actDone, campaign } from './aelmoor/quests';
 import { sellPrice } from './aelmoor/vendors';
@@ -20,8 +20,8 @@ import { rarityName } from './aelmoor/rarity';
 import { AdventureLog, getSaveSlots, saveAdventureLog } from './AdventureLog';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { keyCodeFromCode } from './aelmoor/keybinds';
-import { controllers } from './input/Controllers';
-import { PAD_ACTIONS, PAD_LAYOUT, REMAPPABLE_BUTTONS, RIGHT_STICK, buttonName, padAction, swapConfirmCancel } from './input/controllerMaps';
+import { controllers } from './engine/systems/input/Controllers';
+import { PAD_ACTIONS, PAD_LAYOUT, REMAPPABLE_BUTTONS, RIGHT_STICK, buttonName, padAction, swapConfirmCancel } from './engine/systems/input/controllerMaps';
 import {
     AURAS, BIOME_COLORS, BLOCKED_COLOR, CORE_CONTROLS, CORE_KEYCODE, CUTSCENES, CoreControl, Cutscene, DIALOGUES, HERO_LOOKS, LANGUAGES, LOOT_FILTERS,
     LORE, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
@@ -34,6 +34,7 @@ const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ tit
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
 const pad = (text: string, width: number): string => text.length >= width ? text.substring(0, width) : text + ' '.repeat(width - text.length);
 const DEVICE_KEY = 'aelmoor.device';
+const REALM_BASE_URL = import.meta.env.VITE_REALM_URL ?? '';
 
 export interface UiState {
     tracker: boolean;
@@ -112,8 +113,8 @@ export class UiSystems {
     private tipCooldown = 0;
     private roamMillis = 0;
     private listening?: CoreControl;
-    /** Online accounts and cloud saves on a realm server (server/server.cjs). */
-    readonly realm = new RealmClient();
+    /** Online accounts and cloud saves on the configured realm API. */
+    readonly realm = new RealmClient({ baseUrl: REALM_BASE_URL });
     private cloudSlots?: (CloudSlot | null)[];
 
     constructor(private readonly game: DwGame) {
@@ -639,6 +640,7 @@ export class UiSystems {
         }
         const layer = map.getLayer('tileLayer');
         const coll = map.getLayerIfExists('collisionLayer');
+        const areas = map.getLayerIfExists('areaLayer');
         const rows = map.height;
         const cols = map.width;
         const canvas = document.createElement('canvas');
@@ -651,7 +653,8 @@ export class UiSystems {
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
                 const tile = layer.getData(r, c) - 1;
-                const biome = biomeForTile(tile);
+                const area = areas?.getData(r, c) ?? 0;
+                const biome = biomeForLocation(tile, area > 0 ? area - 446 : -1);
                 const blocked = (coll?.getData(r, c) ?? 0) !== 0;
                 ctx.fillStyle = biome ? BIOME_COLORS[biome] ?? '#5aa848' : blocked ? WATER_COLOR : BLOCKED_COLOR;
                 if (biome && blocked) {

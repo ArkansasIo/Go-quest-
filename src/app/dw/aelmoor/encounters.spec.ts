@@ -15,6 +15,12 @@ describe('encounters', () => {
         expect(new Set(bossMechanics('X', 'arch')).size).toEqual(3);
     });
 
+    it('uses authored mechanics for a bespoke raid boss', () => {
+        const s = createEncounter('Serrin, Unshadowed', 'raid', [ 'phases', 'telegraph', 'barrier', 'enrage' ]);
+        expect(s.mechanics).toEqual([ 'phases', 'telegraph', 'barrier', 'enrage' ]);
+        expect(s.enrageTurn).toBe(12);
+    });
+
     it('changes phase at 66% and 33% health', () => {
         const s = withMechanics([ 'phases' ]);
         const rng = seededRng(1);

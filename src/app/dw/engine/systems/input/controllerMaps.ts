@@ -5,8 +5,8 @@
  *
  * Everything here is pure, so it can be unit tested without a browser.
  */
-import type { Bindings, HotkeyAction } from '../aelmoor/keybinds';
-import { CORE_KEYCODE, CoreControl } from '../aelmoor/interfaceKit';
+import type { Bindings, HotkeyAction } from '../../../aelmoor/keybinds';
+import { CORE_KEYCODE, CoreControl } from '../../../aelmoor/interfaceKit';
 
 /** What a controller button does: a core control, a field hotkey, or the minimap toggle. */
 export type ControlAction = CoreControl | HotkeyAction | 'minimap';

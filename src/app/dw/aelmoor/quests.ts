@@ -11,7 +11,7 @@
  * beaten (by zone, region or biome), boss and instance flags, shrines, tower floors, rifts,
  * gathering and crafting, masterwork ranks, D20 ability checks, and story-boss fights.
  */
-import { REGIONS, SITES, SETTLEMENTS, ZONES, ZoneDef } from '../systems/world';
+import { LEGACY_ZONE_COUNT, REGIONS, SITES, SETTLEMENTS, ZONES, ZoneDef } from '../systems/world';
 import { MAX_LEVEL, xpForLevel } from '../systems/progression';
 import { hashString, seededRng } from '../systems/rng';
 import { BASE_ACTS, EXPANSIONS, Ability, ChallengeKind } from './campaignData';
@@ -299,7 +299,8 @@ const sideQuest = (id: string, act: string, n: number, level: number, zones: Zon
 const buildBase = (quests: Map<string, QuestDef>): ActDef[] => BASE_ACTS.map((outline, i) => {
     const actId = `base${i + 1}`;
     const [ lo, hi ] = regionLevels(outline.region);
-    const zones = ZONES.filter((z) => z.country === outline.region).sort((a, b) => a.minLevel - b.minLevel || a.index - b.index);
+    const zones = ZONES.filter((z) => z.index < LEGACY_ZONE_COUNT && z.country === outline.region)
+        .sort((a, b) => a.minLevel - b.minLevel || a.index - b.index);
     const town = townMapFor(outline.region);
     const dungeon = DUNGEONS.find((d) => d.region === outline.region);
     const top = [ ...zones ].sort((a, b) => b.maxLevel - a.maxLevel)[0] as ZoneDef | undefined;
@@ -328,7 +329,7 @@ const buildBase = (quests: Map<string, QuestDef>): ActDef[] => BASE_ACTS.map((ou
         add(7, `The Tyrant of ${titleCase(dungeon.name)}`, `Face the tyrant at the bottom of ${titleCase(dungeon.name)} and recover the Codex page.`,
             [ { type: 'flag', flag: `boss:${dungeon.boss}`, label: 'Defeat the tyrant' } ]);
     }
-    const sites = SITES.filter((s) => s.region === outline.region).map((s) => ({ map: s.map, name: s.name }));
+    const sites = SITES.filter((s) => s.zone < LEGACY_ZONE_COUNT && s.region === outline.region).map((s) => ({ map: s.map, name: s.name }));
     const gates = gatePortals().filter((p) => p.zone.country === outline.region && p.gate.level <= hi + 8).map((p) => p.gate);
     const side = Array.from({ length: BASE_SIDE_PER_ACT }, (u, n) =>
         sideQuest(`${actId}:s${n + 1}`, actId, n + i * 7, Math.min(hi, lo + Math.floor(n * (hi - lo + 1) / BASE_SIDE_PER_ACT)), zones,
@@ -373,7 +374,7 @@ export const expansionActLevels = (e: number, a: number): [number, number] => {
 const buildExpansions = (quests: Map<string, QuestDef>): ActDef[] => EXPANSIONS.flatMap((exp, ei) => exp.acts.map((outline, ai) => {
     const actId = `${exp.id}a${ai + 1}`;
     const [ lo, hi ] = expansionActLevels(ei + 1, ai + 1);
-    const zones = ZONES.filter((z) => exp.biomes.includes(z.biome) && z.row !== undefined);
+    const zones = ZONES.filter((z) => z.index < LEGACY_ZONE_COUNT && exp.biomes.includes(z.biome) && z.row !== undefined);
     const zone = zones.length ? pick(zones, ai * 5 + ei * 3) : ZONES[0];
     const gate = pick(GATES, ei * 6 + ai * 5 + 7);
     const levelAt = (stage: number) => Math.round(lo + stage * (hi - lo) / (EXP_MAIN_PER_ACT - 1));
@@ -396,7 +397,7 @@ const buildExpansions = (quests: Map<string, QuestDef>): ActDef[] => EXPANSIONS.
     add(5, `Confront ${outline.villain}`, `${outline.villain} waits. End this.`,
         [ { type: 'confront', villain: outline.villain, art: outline.art, level: hi, flag: `qboss:${actId}`, label: `Defeat ${outline.villain} (L${hi})` } ]);
     const gates = gatePortals().filter((p) => exp.biomes.includes(p.zone.biome)).map((p) => p.gate);
-    const sites = SITES.filter((s) => exp.biomes.includes(s.biome)).map((s) => ({ map: s.map, name: s.name }));
+    const sites = SITES.filter((s) => s.zone < LEGACY_ZONE_COUNT && exp.biomes.includes(s.biome)).map((s) => ({ map: s.map, name: s.name }));
     const side = Array.from({ length: EXP_SIDE_PER_ACT }, (u, n) =>
         sideQuest(`${actId}:s${n + 1}`, actId, n + ai * 5 + ei * 11, Math.min(hi, lo + Math.floor(n * (hi - lo + 1) / EXP_SIDE_PER_ACT)), zones,
             { sites, gates, endgame: true }));

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { seededRng } from '../systems/rng';
 import { spellsForLevel, spellsLearned } from '../Spell';
@@ -14,10 +15,13 @@ import { carveFloor, DUNGEON_THEMES } from './procgen';
 import {
     EquipmentTables, SCREEN_SLOTS, WEAPON_CLASS_LIST, equippedMods, findGear, rollLoot, setBonuses, shopStock,
 } from './gearSystem';
-import { CODEX_PAGES, addPage, createStoryState, duskmoorOpen, migrateStoryState, nextObjective, roman } from './story';
+import { CODEX_PAGES, addPage, createStoryState, duskmoorOpen, migrateStoryState, nextObjective, roman, workshopOf } from './story';
+import { createRift } from './rifts';
 import { DUNGEONS, TOWNS } from './regions';
 
-import { KINGDOMS, REGIONS, SITES, WorldData, ZONES, describeLocation, landmarkForMap, setWorldData, siteForMap } from '@/app/dw/systems/world';
+import {
+    FRONTIER_ENCOUNTERS, KINGDOMS, REGIONS, SITES, WorldData, ZONES, biomeForLocation, describeLocation, getBiome, landmarkForMap, setWorldData, siteForMap,
+} from '@/app/dw/systems/world';
 import { DwGame } from '@/app/dw/DwGame';
 
 const world = worldJson as unknown as WorldData & { regions: { id: string }[] };
@@ -234,6 +238,31 @@ describe('generated maps', () => {
         expect(f2.entry.row).toBeGreaterThanOrEqual(MAP_PAD);
     });
 
+    it('builds reachable frontier rift floors with their biome backdrops', () => {
+        for (const biome of [ 'lanternwood', 'siltsong', 'mirrorglass' ]) {
+            const game = fakeGame();
+            workshopOf(game.story).rift = createRift('normal', 40, 0, 123, biome);
+            for (let floor = 1; floor <= 3; floor++) {
+                const generated = buildGeneratedMap(game, `rift${floor}`)!;
+                const data = generated.data as unknown as { properties: { name: string; value: unknown }[] };
+                expect(data.properties.find((property) => property.name === 'battleBg')?.value).toBe(biome);
+                const reach = reachable(generated.data, generated.entry);
+                const warps = layersOf(generated.data).layers.find((layer) => layer.name === 'warpLayer')!.objects!;
+                for (const warp of warps) {
+                    expect(reach.has(`${warp.y / 16},${warp.x / 16}`)).toBe(true);
+                }
+            }
+            for (let floor = 1; floor < 3; floor++) {
+                const current = buildGeneratedMap(game, `rift${floor}`)!;
+                const next = buildGeneratedMap(game, `rift${floor + 1}`)!;
+                const warps = layersOf(current.data).layers.find((layer) => layer.name === 'warpLayer')!.objects!;
+                const down = warps.find((warp) => warp.name === 'down')!;
+                expect(Number(down.properties?.find((property) => property.name === 'row')?.value)).toBe(next.entry.row);
+                expect(Number(down.properties?.find((property) => property.name === 'col')?.value)).toBe(next.entry.col);
+            }
+        }
+    });
+
     it('carves floors whose stairs are connected', () => {
         for (let i = 0; i < 20; i++) {
             const plan = carveFloor(`test:${i}`, 40, 32, DUNGEON_THEMES.cave, 8);
@@ -248,14 +277,42 @@ describe('zones, kingdoms and sites', () => {
         setWorldData(world);
     });
 
-    it('divides the world into 6 kingdoms, 90 zones and 270 sub-zones', () => {
+    it('divides the world into 6 kingdoms, 102 zones and 306 sub-zones', () => {
         expect(KINGDOMS).toHaveLength(6);
         expect(KINGDOMS.flatMap((k) => k.regions).sort()).toEqual(REGIONS.map((r) => r.id).sort());
-        expect(ZONES).toHaveLength(90);
-        expect(ZONES.flatMap((z) => z.subZones)).toHaveLength(270);
-        expect(new Set(ZONES.map((z) => z.name)).size).toBe(90);
+        expect(ZONES).toHaveLength(102);
+        expect(ZONES.flatMap((z) => z.subZones)).toHaveLength(306);
+        expect(new Set(ZONES.map((z) => z.name)).size).toBe(102);
         for (const region of REGIONS) {
             expect(ZONES.filter((z) => z.country === region.id).length).toBeGreaterThanOrEqual(4);
+        }
+    });
+
+    it('gives each new frontier an enterable watch with its story dialogue', () => {
+        const frontiers = ZONES.slice(90);
+        expect(frontiers.map((z) => z.country)).toEqual(REGIONS.map((r) => r.id));
+        for (const zone of frontiers) {
+            const site = SITES.find((s) => s.zone === zone.index)!;
+            const game = fakeGame();
+            const map = buildGeneratedMap(game, site.map);
+            expect(site.kind).toBe('watchtower');
+            expect(site.lore?.length).toBeGreaterThan(0);
+            expect(map?.talks.scout(game)).toContain(site.lore);
+        }
+    });
+
+    it('resolves frontier biomes from their areas while retaining terrain-based legacy biomes', () => {
+        expect(biomeForLocation(26, 0)).toBe('grassland');
+        expect(biomeForLocation(26)).toBe('grassland');
+        for (const [ index, biome ] of [ [ 90, 'lanternwood' ], [ 91, 'siltsong' ], [ 100, 'mirrorglass' ] ] as const) {
+            const zone = ZONES[index];
+            const sub = index * 3 + 1;
+            const region = REGIONS.findIndex((r) => r.id === zone.country);
+            expect(biomeForLocation(26, sub)).toBe(biome);
+            expect(describeLocation('overworld', region, 26, undefined, sub).biome?.id).toBe(biome);
+            const backdrop = getBiome(biome)?.backdrop;
+            expect(existsSync(`public/res/backdrops/${backdrop}.png`)).toBe(true);
+            expect(FRONTIER_ENCOUNTERS[biome].every((key) => key in enemies)).toBe(true);
         }
     });
 

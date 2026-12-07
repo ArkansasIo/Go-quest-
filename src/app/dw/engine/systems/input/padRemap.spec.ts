@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultBindings } from '../aelmoor/keybinds';
+import { defaultBindings } from '../../../aelmoor/keybinds';
 import { PAD_LAYOUT, keyCodeFor, padAction, padKeyCodes, swapConfirmCancel } from './controllerMaps';
 import { loadControllerSettings } from './Controllers';
 
