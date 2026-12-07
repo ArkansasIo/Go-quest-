@@ -176,6 +176,9 @@ export class Groups {
 
     /** Builds a group for an instance and starts the run. */
     startGroupRun(instanceId: string, size: GroupSize): { ok: boolean; message: string } {
+        if (this.game.ext.save.activeRun) {
+            return { ok: false, message: 'Finish or abandon thy current run first.' };
+        }
         const instance = getInstance(instanceId);
         if (!instance) {
             return { ok: false, message: 'No such place.' };
