@@ -3,7 +3,6 @@ import { playSfx } from './AudioDirector';
 import { cueFor } from './aelmoor/soundtrack';
 import { ChoiceBubble } from './ChoiceBubble';
 import { DwGame } from './DwGame';
-import { drawClassicFrame } from './Bubble';
 import { GuidePage, guideForMenu } from './aelmoor/gameGuide';
 import { guidePageMenu } from './GuideMenus';
 import { InfoBubble } from './InfoBubble';
