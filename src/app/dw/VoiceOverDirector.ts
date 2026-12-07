@@ -32,7 +32,8 @@ export class VoiceOverDirector {
             const parsed = JSON.parse(raw) as Partial<VoiceOverSettings>;
             return {
                 enabled: parsed.enabled !== false,
-                volume: Math.max(0, Math.min(1, Number(parsed.volume ?? DEFAULT_SETTINGS.volume))),
+                volume: typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)
+                    ? Math.max(0, Math.min(1, parsed.volume)) : DEFAULT_SETTINGS.volume,
                 voiceName: typeof parsed.voiceName === 'string' ? parsed.voiceName : '',
                 language: typeof parsed.language === 'string' ? parsed.language : 'en-US',
             };
