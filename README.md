@@ -23,10 +23,9 @@ For three centuries, the Lantern Pact kept the dark beyond Aelmoor. Then the sun
 Duskmoor, and the Ember Codex was torn into twelve pages. Begin in Elderwood, explore the
 regions beyond it, and face the tyrants who hold the pages.
 
-Lanterns of Aelmoor is a browser-based role-playing game built on **DragonWarriorJS**, a
-TypeScript recreation of the classic Dragon Warrior game. The project keeps the familiar
-overhead exploration and menu-driven adventure while expanding the world, story, and
-role-playing systems.
+Lanterns of Aelmoor is a browser-based role-playing game powered by the **Arklight Engine**,
+an extensible TypeScript game engine. It combines overhead exploration and menu-driven
+adventure with an expanded world, story, and modern role-playing systems.
 
 ## Your journey
 
