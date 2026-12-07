@@ -187,7 +187,7 @@ export class Groups {
         const seed = finderSeed(this.day(), `${instanceId}:${size}:${this.state.clears[size] ?? 0}`);
         const group = findGroup(size, this.heroRole(), this.game.hero.level, this.heroItemLevel(), premade, seed, (name) => this.ignored(name));
         const check = readyCheck(group, Math.round(this.heroItemLevel() * 0.8));
-        const started = this.game.ext.startRun(instanceId, this.game.hero);
+        const started = this.game.ext.startRun(instanceId, this.game.hero, this.game.ext.difficulty);
         if (!started.ok) {
             return started;
         }
