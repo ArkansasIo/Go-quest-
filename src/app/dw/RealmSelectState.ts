@@ -5,7 +5,7 @@ import { InitialMenuState } from './InitialMenuState';
 import { AccountState, accountStore } from './AccountState';
 import { RealmWatcher } from './Realms';
 import { charactersByRealm, claimSaves, deleteAccountSaves, migrateEndedSeasons, unclaimedSaves } from './AdventureLog';
-import { isSeasonalRealm, seasonDaysLeft, seasonRealmTitle } from './aelmoor/seasonRealms';
+import { isSeasonalRealm, seasonDaysLeft, seasonRealmTitle, seasonTag } from './aelmoor/seasonRealms';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import {
     GUEST, MAX_CHARACTERS_PER_REALM, REALMS, REALM_TYPE_LABEL, RealmDef, changePassword, customRealm, deleteAccount, getRealm, getSession, loadAccounts,
@@ -69,7 +69,7 @@ export class RealmSelectState extends BaseState {
             return e.id === 'private' ? 'PRIVATE REALM' : e.id === 'account' ? 'ACCOUNT SETTINGS' : this.account === GUEST ? 'BACK TO ACCOUNT' : 'LOG OUT';
         }
         const online = this.watcher.online(e.realm.id).length;
-        const name = isSeasonalRealm(e.realm.id) ? `${e.realm.name.substring(0, 8)} S${seasonRealmTitle(new Date()).split(' ')[0].substring(1)}` : e.realm.name;
+        const name = isSeasonalRealm(e.realm.id) ? `${e.realm.name.substring(0, 8)} ${seasonTag(new Date())}` : e.realm.name;
         return `${pad(name, 12)}${pad(REALM_TYPE_LABEL[e.realm.type], 9)}${pad(populationLabel(online), 5)}${this.chars[e.realm.id] ?? 0}`;
     }
 

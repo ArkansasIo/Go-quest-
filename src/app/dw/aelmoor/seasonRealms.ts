@@ -2,7 +2,7 @@
  * Season realms, in the style of an ARPG's seasonal and eternal realms.
  *
  * - The seasonal realm (STARFALL) runs one season at a time: a new one every quarter (seasons.ts),
- *   numbered from the first, Season 1 in early 2026.
+ *   numbered from the first, Season 1 in January 2027. Before then the realm runs a PRESEASON.
  * - A character made on the seasonal realm belongs to that season. It starts fresh, with its own
  *   shared stash for the season, +25% XP and gold, and the season's **blessing**: bonuses that
  *   grow in three ranks as the hero claims chapters of the season journey (3, 6 and 9).
@@ -18,15 +18,21 @@ import { REALMS, getRealm } from './accounts';
 import type { VaultEntry, VaultState } from './bank';
 
 export const ETERNAL_REALM = REALMS[0].id;
-export const FIRST_SEASON_YEAR = 2026;
+export const FIRST_SEASON_YEAR = 2027;
 /** Journey chapters claimed for each blessing rank. */
 export const BLESSING_CHAPTERS = [ 3, 6, 9 ];
 
 export const isSeasonalRealm = (realm: string | undefined): boolean => getRealm(realm).type === 'SEASONAL';
 
-/** Season 1 is January-March 2026; one more each quarter. */
+/** Season 1 is January-March 2027, one more each quarter; 0 is the preseason before it. */
 export const seasonNumber = (date: Date): number =>
-    Math.max(1, (date.getUTCFullYear() - FIRST_SEASON_YEAR) * 4 + Math.floor(date.getUTCMonth() / 3) + 1);
+    Math.max(0, (date.getUTCFullYear() - FIRST_SEASON_YEAR) * 4 + Math.floor(date.getUTCMonth() / 3) + 1);
+
+/** "SEASON 1", or "PRESEASON" before Season 1. */
+export const seasonLabel = (date: Date): string => seasonNumber(date) ? `SEASON ${seasonNumber(date)}` : 'PRESEASON';
+
+/** "S1" for the realm list, or "PRE" before Season 1. */
+export const seasonTag = (date: Date): string => seasonNumber(date) ? `S${seasonNumber(date)}` : 'PRE';
 
 /** When the current season ends: the first moment of the next quarter (UTC). */
 export const seasonEnds = (date: Date): Date => {
@@ -61,7 +67,7 @@ export const blessingRank = (chaptersClaimed: number): number => BLESSING_CHAPTE
 export const blessingMods = (blessing: SeasonBlessing, rank: number): StatMods => rank > 0 ? blessing.ranks[Math.min(3, rank) - 1] : {};
 
 /** "STARFALL S4: SUNCROWN" for the realm list. */
-export const seasonRealmTitle = (date: Date): string => `S${seasonNumber(date)} ${seasonFor(date).name}`;
+export const seasonRealmTitle = (date: Date): string => `${seasonTag(date)} ${seasonFor(date).name}`;
 
 /** A seasonal character still in its season. */
 export const inCurrentSeason = (save: { realm?: string; season?: string }, date: Date): boolean =>

@@ -670,7 +670,7 @@ export const GUIDE_PAGES: GuidePage[] = [
         sections: [
             s('SEASONAL AND ETERNAL',
                 'STARFALL is the seasonal realm. Every other realm is eternal: heroes there stay forever.',
-                'A hero made on STARFALL belongs to the season running then: Season 1 began in January 2026, and a new one starts every quarter.'),
+                'A hero made on STARFALL belongs to the season running then: Season 1 begins in January 2027, and a new one starts every quarter. Until then STARFALL runs a preseason.'),
             s('A FRESH START',
                 'Seasonal heroes start from nothing, with a stash of their own for the season and +25% XP and gold.',
                 'The season blessing grows in three ranks as thou claimest journey chapters 3, 6 and 9.'),

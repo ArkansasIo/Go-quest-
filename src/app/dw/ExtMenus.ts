@@ -4,7 +4,7 @@
  */
 import { REALMS } from './aelmoor/accounts';
 import { SUBSTATS, describeMods } from './systems/stats';
-import { BLESSING_CHAPTERS, blessingFor, blessingMods, seasonDaysLeft, seasonNumber } from './aelmoor/seasonRealms';
+import { BLESSING_CHAPTERS, blessingFor, blessingMods, seasonDaysLeft, seasonLabel } from './aelmoor/seasonRealms';
 import { CAPSTONES, CAPSTONE_AFFIXES, capstoneChestGold, capstoneLock, capstoneScale, tierUnlocked } from './systems/capstones';
 import { RUNE_PITY, jewelerStock } from './systems/socketSources';
 import { ledgerFor, restockLabel } from './systems/vendorRules';
@@ -1413,7 +1413,7 @@ export class ExtMenus {
                         const seasonal = this.game.realms.seasonal(now);
                         const rank = this.game.realms.blessingRank();
                         const next = BLESSING_CHAPTERS.find((n) => n > st.claimedChapters.length);
-                        return info(`SEASON ${seasonNumber(now)}: ${season.name}`,
+                        return info(`${seasonLabel(now)}: ${season.name}`,
                             `${seasonDaysLeft(now)} days left in this season.`,
                             seasonal ? `${blessing.name} rank ${rank}/3: ${describeMods(blessingMods(blessing, rank)) || 'none yet'}` :
                                 `Thou art on an eternal realm. Make a hero on ${REALMS.find((r) => r.type === 'SEASONAL')?.name ?? 'the seasonal realm'} to play the season.`,
