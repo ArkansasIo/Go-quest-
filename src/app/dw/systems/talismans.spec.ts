@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Extended } from './Extended';
 import { createExtSave, migrateExtSave } from './ExtSave';
-import { TALISMAN_SLOTS, createTalisman, createTalismanState, equippedTalismanMods, totalTalismanPower } from './talismans';
+import { TALISMAN_SLOTS, createTalisman, createTalismanState, equippedTalismanMods, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem } from './talismans';
 import { seededRng } from './rng';
 
 describe('nine-slot talisman system', () => {
@@ -40,6 +40,33 @@ describe('nine-slot talisman system', () => {
         expect(ext.unequipTalisman(slot, hero).ok).toBe(true);
         expect(ext.talismanPower()).toBe(0);
         expect(totalTalismanPower(createTalismanState())).toBe(0);
+    });
+
+    it('supports tempering, adding an affix, and rerolling a secondary stat', () => {
+        const base = createTalisman(120, 'RARE', seededRng(90), 300);
+        const tempered = upgradeTalismanItem(base);
+        expect(tempered.enhancementLevel).toBe(1);
+        expect(tempered.combatPower).toBeGreaterThan(base.combatPower);
+        const enchanted = enchantTalismanItem(base, seededRng(91));
+        expect(enchanted).toBeDefined();
+        expect(Object.keys(enchanted!.subStats).length).toBe(Object.keys(base.subStats).length + 1);
+        const rerolled = rerollTalismanItem(base, seededRng(92));
+        expect(rerolled).toBeDefined();
+        expect(Object.keys(rerolled!.subStats)).toEqual(Object.keys(base.subStats));
+        expect(rerolled!.combatPower).toBeGreaterThan(0);
+    });
+
+    it('charges gold for talisman services and rejects insufficient funds', () => {
+        const ext = new Extended(createExtSave(), seededRng(93));
+        const hero = { level: 120, maxHp: 100, hp: 100, maxMp: 30, mp: 30 } as never;
+        const talisman = ext.grantTalisman(120, 'RARE');
+        const poor = { gold: 0 };
+        expect(ext.upgradeTalisman(talisman.id, poor, hero).ok).toBe(false);
+        const purse = { gold: 100000000 };
+        expect(ext.upgradeTalisman(talisman.id, purse, hero).ok).toBe(true);
+        expect(ext.enchantTalisman(talisman.id, purse, hero).ok).toBe(true);
+        expect(ext.rerollTalisman(talisman.id, purse, hero).ok).toBe(true);
+        expect(purse.gold).toBeLessThan(100000000);
     });
 
     it('rejects equipping an item that is not owned', () => {
