@@ -1399,7 +1399,9 @@ export class RoamingState extends BaseState {
             this.textBubble.paint(ctx);
         }
 
-        if (this.substate !== 'ROAMING' || this.showStats) {
+        // the field bars show health and mana while walking, so the stat window waits for menus
+        const bars = typeof this.game.ui === 'object' && this.game.ui.fieldHud.enabled;
+        if (this.substate !== 'ROAMING' || this.showStats && !bars) {
             this.statBubble.paint(ctx);
         }
         if (this.statusBubble) {
