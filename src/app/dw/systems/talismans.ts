@@ -112,7 +112,8 @@ export const talismanDisplay = (t: Talisman): string =>
     `${t.rarity} ${t.name} · iLvl ${t.itemLevel} · ${t.combatPower.toLocaleString()} CP`;
 
 export const describeTalisman = (t: Talisman): string[] => [
-    `ITEM LEVEL ${t.itemLevel}  |  COMBAT POWER ${t.combatPower.toLocaleString()}`,
+    `ITEM LEVEL ${t.itemLevel}  |  COMBAT POWER ${t.combatPower.toLocaleString()}  |  TEMPER +${t.enhancementLevel ?? 0}`,
+    `GEM SOCKETS: ${(t.gemSockets ?? []).map((id) => id ? id.toUpperCase() : 'EMPTY').join(', ') || 'NONE'}`,
     `RARITY: ${t.rarity}`,
     `PRIMARY: ${describeMods(t.primaryStats) || '—'}`,
     `SUB-STATS: ${describeMods(t.subStats) || '—'}`,
