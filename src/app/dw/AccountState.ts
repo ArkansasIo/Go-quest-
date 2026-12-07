@@ -4,7 +4,7 @@ import { ChoiceBubble } from './ChoiceBubble';
 import { RealmSelectState } from './RealmSelectState';
 import { TitleScreenState } from './TitleScreenState';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
-import { GUEST, KeyStore, createAccount, getSession, loadAccounts, login, memoryStore, setSession } from './aelmoor/accounts';
+import { GUEST, KeyStore, canHashPasswords, createAccount, getSession, loadAccounts, login, memoryStore, setSession } from './aelmoor/accounts';
 import { gameSessionLock } from './sessionLock';
 
 /** localStorage, or a throwaway store where storage is blocked. */
@@ -35,6 +35,10 @@ export class AccountState extends BaseState {
     constructor(game: DwGame) {
         super(game);
         this.build();
+        if (!canHashPasswords()) {
+            // plain-http pages (not localhost) cannot hash passwords; guests can still play
+            this.message = 'ACCOUNTS NEED HTTPS. GUEST OK.';
+        }
     }
 
     private build() {

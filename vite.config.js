@@ -35,6 +35,12 @@ export default defineConfig(({ mode }) => ({
     },
     server: {
         allowedHosts: ['5173-iy1j0kroaq7ir1pvb8k6g-59e4392b.us3.manus.computer'],
+        // `npm run dev` talks to a local realm server (`npm run server`) on the same origin,
+        // so accounts, cloud saves and seasons work while developing. REALM_PORT changes the port.
+        proxy: {
+            '/api': `http://127.0.0.1:${process.env.REALM_PORT || 8787}`,
+            '/ws': { target: `ws://127.0.0.1:${process.env.REALM_PORT || 8787}`, ws: true },
+        },
     },
     build: {
         rolldownOptions: {
