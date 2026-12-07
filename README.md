@@ -39,7 +39,8 @@ What's in the game, and how the world and content are generated, is described in
 * Six attributes with sub-attributes, 64 stats (offence, conditional damage buckets, defence,
   resistances), slot implicits and affix pools for all 12 slots, slot enhancement +0 to +100,
   legendary gear powers, and crowd control with diminishing returns ([docs](docs/STATS_AND_EFFECTS.md))
-* Rarity 1-9 on every piece of gear, a pack inventory, a Banker with a shared vault in every town,
+* Rarity 1-9 on every piece of gear, a pack inventory, personal vaults and an account-and-realm
+  shared stash at Bankers in every town,
   and vendors with daily stock, selling and buyback ([docs](docs/INVENTORY_BANK_VENDORS.md))
 * Turn-based or real-time battles, stances, Fury and EMBER BURST, and 35 buffs, debuffs and
   conditions ([docs](docs/COMBAT_SYSTEMS.md))

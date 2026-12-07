@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seededRng } from '../systems/rng';
 import { MAX_RARITY, RARITY_NAMES, RARITY_PRICE, RARITY_STAT, defaultRarity, rarityFloor, rarityItemLevel, rollRarity } from './rarity';
 import {
-    INTEREST_CAP, PACK_BASE, VAULT_TAB_SLOTS, createBank, packCapacity, payInterest, vaultAdd, vaultCapacity, vaultTake,
+    INTEREST_CAP, PACK_BASE, VAULT_TAB_SLOTS, VaultState, createBank, packCapacity, payInterest, stashAdd, stashUsed, vaultAdd, vaultCapacity, vaultTake,
 } from './bank';
 import { gearPrice, sellPrice } from './vendors';
 
@@ -61,5 +61,20 @@ describe('bank and vault', () => {
         expect(payInterest(b, 1)).toBe(0);
         b.gold = 10_000_000;
         expect(payInterest(b, 2)).toBe(INTEREST_CAP);
+    });
+
+    it('keeps stash tabs independent and allows stacking on a full tab', () => {
+        const stash: VaultState = { tabs: 2, vault: [] };
+        expect(stashAdd(stash, { kind: 'material', ref: 'ore', count: 2 }, 0)).toBe(true);
+        for (let i = 1; i < VAULT_TAB_SLOTS; i++) {
+            expect(stashAdd(stash, { kind: 'gear', ref: `g${i}`, count: 1 }, 0)).toBe(true);
+        }
+        expect(stashAdd(stash, { kind: 'material', ref: 'ore', count: 1 }, 0)).toBe(true);
+        expect(stashAdd(stash, { kind: 'gear', ref: 'extra', count: 1 }, 0)).toBe(false);
+        expect(stashAdd(stash, { kind: 'material', ref: 'ore', count: 4 }, 1)).toBe(true);
+        expect(stashUsed(stash, 0)).toBe(VAULT_TAB_SLOTS);
+        expect(stashUsed(stash, 1)).toBe(1);
+        expect(stash.vault.filter((entry) => entry.ref === 'ore').map((entry) => entry.count)).toEqual([ 3, 4 ]);
+        expect(stashAdd(stash, { kind: 'gear', ref: 'bad', count: 1 }, 2)).toBe(false);
     });
 });

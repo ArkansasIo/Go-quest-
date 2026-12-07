@@ -32,8 +32,8 @@ The code is in these files:
 
 ## Inventory (ADVENTURER > GEAR & INVENTORY > INVENTORY)
 
-* **Pack:** gear sorted by rarity and item level, with a rarity filter. Pieces can be equipped,
-  stored, discarded or inspected.
+* **Pack:** gear can be filtered by rarity and equipment slot, and sorted by rarity, item
+  level or name. Pieces can be equipped, stored, discarded or inspected.
 * **Other categories:** items, materials, gems and runes, boonstones, supplies, gold and bank
   balance, and a rarity guide.
 * **Pack size:** holds 40 pieces. Item merchants sell BIGGER PACK upgrades of 10 slots each,
@@ -45,10 +45,27 @@ A Banker stands in every town, city and village, and in the hand-made towns too.
 the town square.
 
 * **Bank:** deposit and withdraw gold. Banked gold earns 1% per in-game day, at most 5,000 a day.
-* **Vault:** shared by every Banker. It holds gear (keeping its rarity), materials, gems, runes
-  and boonstones; stacks share a slot.
-* **Vault tabs:** the vault starts with one tab of 30 slots. More tabs cost 1000, then 4000,
-  16000 and so on, up to 6 tabs.
+* **Personal vault:** available from every Banker. It holds gear (keeping its rarity),
+  materials, gems, runes and boonstones; stacks share a slot. Filter by category.
+* **Shared stash:** each account and realm has a separate stash, shared by its characters in
+  this browser. At a Banker, choose SHARED STASH, select a tab, and use STORE FROM VAULT
+  or select an item to move it back into the personal vault. Existing vaults stay personal
+  until items are moved. Guests share a guest stash on each realm.
+* **Storage tabs:** the personal vault and the shared stash each start with 30 slots and
+  can be expanded up to 6 tabs. Additional tabs cost 1000, then 4000, 16000 and so on.
+  Stash tabs have separate capacities and stacks; select a tab before storing items.
+* **Persistence:** stash transfers save the character and stash together through a
+  recoverable browser-storage journal. A game-session lock for this site prevents a
+  second tab from entering the game until the first is closed. Browsers without Web Locks
+  can still play, but shared-stash access and backups are disabled; a pending stash
+  transaction must be recovered in a supported browser before the character can be saved.
+* **Backups:** INTERFACE & STORY > SAVE EXPORT & IMPORT has separate shared-stash export
+  and restore actions. RESTORE STASH on the character-select screen also works when a
+  damaged stash prevents loading a character. The restore screen shows the source and target account and realm
+  and requires typing `REPLACE` before overwriting the entire target stash. Character save
+  codes and cloud saves do not include the stash; restoring an older stash or character
+  backup independently can make them inconsistent. Back up both together and review their
+  contents when restoring.
 
 ## Vendors
 

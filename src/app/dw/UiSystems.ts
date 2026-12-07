@@ -17,7 +17,8 @@ import { GearSlot, OwnedGear, gearTable } from './aelmoor/gearSystem';
 import { currentMainQuests, getQuest, QuestDef , actDone, campaign } from './aelmoor/quests';
 import { sellPrice } from './aelmoor/vendors';
 import { rarityName } from './aelmoor/rarity';
-import { AdventureLog, getSaveSlots, saveAdventureLog } from './AdventureLog';
+import { AdventureLog, encodeSharedStashBackup, getSaveSlots, saveAdventureLog } from './AdventureLog';
+import { openSharedStashRestore } from './SharedStashBackup';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { keyCodeFromCode } from './aelmoor/keybinds';
 import { controllers } from './input/Controllers';
@@ -1036,6 +1037,22 @@ export class UiSystems {
                             openPanel({ title: 'IMPORT FAILED', lines: [ error instanceof Error ? error.message : 'The save could not be written.' ] });
                         }
                     } } });
+                    return 'close';
+                }),
+                item('EXPORT SHARED STASH', () => {
+                    try {
+                        const log = this.game.getCurrentAdventureLogSnapshot();
+                        const code = encodeSharedStashBackup(log);
+                        openPanel({ title: 'SHARED STASH BACKUP', lines: [
+                            'Copy this separate stash backup. Character save codes do not include it.',
+                        ], code });
+                    } catch (error) {
+                        openPanel({ title: 'EXPORT FAILED', lines: [ error instanceof Error ? error.message : 'The stash could not be exported.' ] });
+                    }
+                    return 'close';
+                }),
+                item('RESTORE SHARED STASH', () => {
+                    openSharedStashRestore(() => this.game.getAdventureLog());
                     return 'close';
                 }),
             ],

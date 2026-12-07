@@ -3,6 +3,8 @@ import { Direction } from './Direction';
 import { ExtSave } from './systems/ExtSave';
 import { StoryState, createStoryState } from './aelmoor/story';
 import { OwnedGear } from './aelmoor/gearSystem';
+import { MAX_VAULT_TABS, VAULT_TAB_SLOTS, VaultState } from './aelmoor/bank';
+import { gameSessionLock } from './sessionLock';
 
 /**
  * Part of an adventure log that logs the status of a specific map.
@@ -156,6 +158,8 @@ const BACKUP_SUFFIX = ':backup';
 /** Where an earlier version kept the recovery copy; still read so those backups are not lost. */
 const LEGACY_BACKUP_PREFIX = 'dw:adventureLogBackup:';
 const INDEX_KEY = 'dw:adventureLogIndex';
+const STASH_PREFIX = 'dw:sharedStash:';
+const STASH_CODE_PREFIX = 'AELSTASH1.';
 
 export class SaveLoadError extends Error {
     constructor(message: string, readonly code: 'not-found' | 'corrupt' | 'storage') {
@@ -260,6 +264,205 @@ const parseStoredLog = (json: string | null, id: string): AdventureLog | undefin
     }
 };
 
+interface SharedStashRecord {
+    revision: number;
+    stash: VaultState;
+    pending?: AdventureLog;
+}
+
+const stashKey = (log: Pick<AdventureLog, 'account' | 'realm'>): string =>
+    `${STASH_PREFIX}${encodeURIComponent(log.account ?? GUEST)}:${encodeURIComponent(log.realm ?? REALMS[0].id)}`;
+
+const requireStashLock = () => {
+    const status = gameSessionLock.status();
+    if (status !== 'held') {
+        throw new SaveLoadError('Shared stash requires browser tab locking. Close other game tabs or use a supported browser.', 'storage');
+    }
+};
+
+const validStash = (value: unknown): value is VaultState => {
+    if (!isRecord(value) || typeof value.tabs !== 'number' || !Number.isInteger(value.tabs) ||
+        value.tabs < 1 || value.tabs > MAX_VAULT_TABS || !Array.isArray(value.vault)) return false;
+    const tabs = value.tabs;
+    const entries: unknown[] = value.vault;
+    if (!entries.every((entry) => isRecord(entry) &&
+        typeof entry.kind === 'string' && [ 'gear', 'material', 'gem', 'rune', 'boonstone' ].includes(entry.kind) &&
+        typeof entry.ref === 'string' && entry.ref.length > 0 &&
+        typeof entry.count === 'number' && Number.isSafeInteger(entry.count) && entry.count > 0 &&
+        (entry.kind !== 'gear' || entry.count === 1) &&
+        (entry.tab === undefined || typeof entry.tab === 'number' && Number.isInteger(entry.tab) && entry.tab >= 0 && entry.tab < tabs) &&
+        (entry.rarity === undefined || typeof entry.rarity === 'number' && Number.isInteger(entry.rarity) && entry.rarity >= 1 && entry.rarity <= 9))) {
+        return false;
+    }
+    return Array.from({ length: tabs }, (unused, tab) => entries.filter((entry) =>
+        isRecord(entry) && (entry.tab ?? 0) === tab).length).every((count) => count <= VAULT_TAB_SLOTS);
+};
+
+const readStash = (store: Storage, log: Pick<AdventureLog, 'account' | 'realm'>): SharedStashRecord => {
+    const raw = store.getItem(stashKey(log));
+    if (raw === null) return { revision: 0, stash: { tabs: 1, vault: [] } };
+    let value: unknown;
+    try {
+        value = JSON.parse(raw) as unknown;
+    } catch {
+        throw new SaveLoadError('The shared stash is damaged. Restore a backup before using it.', 'corrupt');
+    }
+    if (!isRecord(value) || typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision) ||
+        value.revision < 0 || !validStash(value.stash)) {
+        throw new SaveLoadError('The shared stash is damaged. Restore a backup before using it.', 'corrupt');
+    }
+    let pending: AdventureLog | undefined;
+    if (value.pending !== undefined) {
+        pending = normalizeAdventureLog(value.pending);
+        if (!pending || stashKey(pending) !== stashKey(log)) {
+            throw new SaveLoadError('The shared stash transaction is damaged. Restore a backup.', 'corrupt');
+        }
+    }
+    return {
+        revision: value.revision,
+        stash: value.stash,
+        pending,
+    };
+};
+
+/** Complete a transfer interrupted after its atomic journal write. */
+const recoverStash = (store: Storage, log: Pick<AdventureLog, 'account' | 'realm'>): SharedStashRecord => {
+    const record = readStash(store, log);
+    if (record.pending) {
+        requireStashLock();
+        persistAdventureLog(store, record.pending);
+        store.setItem(KEY_PREFIX + record.pending.id + BACKUP_SUFFIX, JSON.stringify(record.pending));
+        delete record.pending;
+        store.setItem(stashKey(log), JSON.stringify(record));
+    }
+    return record;
+};
+
+/** Read the shared stash for a character's account and realm. */
+export const loadSharedStash = (log: AdventureLog): SharedStashRecord => {
+    try {
+        requireStashLock();
+        return recoverStash(storage(), log);
+    } catch (error) {
+        if (error instanceof SaveLoadError) throw error;
+        throw new SaveLoadError('The shared stash could not be read or recovered. Check browser storage.', 'storage');
+    }
+};
+
+/**
+ * Atomically journal a stash change and the corresponding character snapshot. If completing
+ * the character save fails, the journal remains and is replayed before the next load or save.
+ */
+export const commitSharedStash = (log: AdventureLog, stash: VaultState, expectedRevision: number): 'saved' | 'pending' => {
+    requireStashLock();
+    const store = storage();
+    if (!validStash(stash)) throw new SaveLoadError('Invalid shared stash contents; no changes were saved.', 'corrupt');
+    const current = loadSharedStash(log);
+    if (current.revision !== expectedRevision) {
+        throw new SaveLoadError('The shared stash changed. Reopen it and try again.', 'storage');
+    }
+    if (current.revision === Number.MAX_SAFE_INTEGER) {
+        throw new SaveLoadError('The shared stash revision limit was reached; no changes were saved.', 'storage');
+    }
+    const next: SharedStashRecord = { revision: current.revision + 1, stash, pending: log };
+    try {
+        store.setItem(stashKey(log), JSON.stringify(next));
+    } catch {
+        throw new SaveLoadError('The stash transfer could not be saved. Check browser storage.', 'storage');
+    }
+    try {
+        recoverStash(store, log);
+        return 'saved';
+    } catch {
+        return 'pending';
+    }
+};
+
+export interface SharedStashBackup {
+    account: string;
+    realm: string;
+    stash: VaultState;
+}
+
+/** A portable stash backup, separate from character save codes. */
+export const encodeSharedStashBackup = (log: AdventureLog): string => {
+    const backup: SharedStashBackup & { version: number } = {
+        version: 1,
+        account: log.account ?? GUEST,
+        realm: log.realm ?? REALMS[0].id,
+        stash: loadSharedStash(log).stash,
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(backup));
+    let binary = '';
+    bytes.forEach((byte) => {
+        binary += String.fromCharCode(byte);
+    });
+    return STASH_CODE_PREFIX + btoa(binary);
+};
+
+export const decodeSharedStashBackup = (code: string): SharedStashBackup => {
+    const text = code.trim();
+    if (!text.startsWith(STASH_CODE_PREFIX) || text.length > 1_000_000) {
+        throw new SaveLoadError('That is not a valid shared stash backup.', 'corrupt');
+    }
+    let value: unknown;
+    try {
+        const binary = atob(text.substring(STASH_CODE_PREFIX.length));
+        value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)))) as unknown;
+    } catch {
+        throw new SaveLoadError('The shared stash backup is damaged or incomplete.', 'corrupt');
+    }
+    if (!isRecord(value) || value.version !== 1 || typeof value.account !== 'string' || !value.account ||
+        typeof value.realm !== 'string' || !value.realm || !validStash(value.stash)) {
+        throw new SaveLoadError('The shared stash backup has invalid contents.', 'corrupt');
+    }
+    return { account: value.account, realm: value.realm, stash: value.stash };
+};
+
+/** Capture the exact record to be replaced, including an unreadable one. */
+export const inspectSharedStashForRestore = (log: Pick<AdventureLog, 'account' | 'realm'>): { raw: string | null; damaged: boolean } => {
+    requireStashLock();
+    const store = storage();
+    try {
+        recoverStash(store, log);
+        return { raw: store.getItem(stashKey(log)), damaged: false };
+    } catch (error) {
+        if (error instanceof SaveLoadError && error.code === 'corrupt') {
+            return { raw: store.getItem(stashKey(log)), damaged: true };
+        }
+        if (error instanceof SaveLoadError) throw error;
+        throw new SaveLoadError('The shared stash could not be inspected. Check browser storage.', 'storage');
+    }
+};
+
+/** Replaces only the stash, provided it has not changed since confirmation was requested. */
+export const restoreSharedStash = (log: Pick<AdventureLog, 'account' | 'realm'>, stash: VaultState, expectedRaw: string | null): void => {
+    requireStashLock();
+    if (!validStash(stash)) throw new SaveLoadError('Invalid shared stash backup; no changes were saved.', 'corrupt');
+    const store = storage();
+    try {
+        const key = stashKey(log);
+        if (store.getItem(key) !== expectedRaw) {
+            throw new SaveLoadError('The shared stash changed. Reopen the restore screen and try again.', 'storage');
+        }
+        let revision = 0;
+        try {
+            const current = readStash(store, log);
+            if (current.pending) throw new SaveLoadError('A stash transfer is awaiting recovery; restore it first.', 'storage');
+            revision = current.revision;
+        } catch (error) {
+            if (!(error instanceof SaveLoadError && error.code === 'corrupt')) throw error;
+        }
+        if (revision === Number.MAX_SAFE_INTEGER) {
+            throw new SaveLoadError('The shared stash revision limit was reached; no changes were saved.', 'storage');
+        }
+        store.setItem(key, JSON.stringify({ revision: revision + 1, stash }));
+    } catch (error) {
+        if (error instanceof SaveLoadError) throw error;
+        throw new SaveLoadError('The shared stash could not be restored. Check browser storage.', 'storage');
+    }
+};
+
 const summaryFor = (log: AdventureLog): AdventureLogSummary => ({
     id: log.id,
     heroName: log.hero.name,
@@ -287,7 +490,18 @@ export const loadAdventureLog = (id?: string): AdventureLog => {
     } catch {
         throw new SaveLoadError('Browser storage could not be read. Check site storage permissions and try again.', 'storage');
     }
-    const primary = parseStoredLog(primaryRaw, id);
+    let primary = parseStoredLog(primaryRaw, id);
+    const initial = primary ?? parseStoredLog(backupRaw, id);
+    if (initial) {
+        try {
+            recoverStash(store, initial);
+            primaryRaw = store.getItem(key);
+            primary = parseStoredLog(primaryRaw, id);
+        } catch (error) {
+            if (error instanceof SaveLoadError) throw error;
+            throw new SaveLoadError('The shared stash transaction could not be recovered. Check browser storage.', 'storage');
+        }
+    }
     if (primary) {
         // Persist safe defaults for fields added by later game versions.
         const normalized = JSON.stringify(primary);
@@ -312,8 +526,7 @@ export const loadAdventureLog = (id?: string): AdventureLog => {
 };
 
 /** Persist the character first; the summary index is rebuildable and never blocks a valid save. */
-export const saveAdventureLog = (log: AdventureLog): void => {
-    const store = storage();
+const persistAdventureLog = (store: Storage, log: AdventureLog): void => {
     const key = KEY_PREFIX + log.id;
     let previous: string | null;
     const modifiedAt = new Date().toISOString();
@@ -336,6 +549,17 @@ export const saveAdventureLog = (log: AdventureLog): void => {
     } catch {
         // The index is only a cache. It is reconstructed from character records on next load.
     }
+};
+
+export const saveAdventureLog = (log: AdventureLog): void => {
+    const store = storage();
+    try {
+        recoverStash(store, log);
+    } catch (error) {
+        if (error instanceof SaveLoadError) throw error;
+        throw new SaveLoadError('The shared stash transaction could not be recovered. Check browser storage.', 'storage');
+    }
+    persistAdventureLog(store, log);
 };
 
 /** Rebuild the slot index from the actual character records, not from a potentially stale cache. */
@@ -373,6 +597,10 @@ export const getAdventureLogSummaries = (): AdventureLogSummary[] => {
 /** Deletes a saved adventure log and its recovery copy. */
 export const deleteAdventureLog = (id: string): void => {
     const store = storage();
+    const existing = parseStoredLog(store.getItem(KEY_PREFIX + id), id) ??
+        parseStoredLog(store.getItem(KEY_PREFIX + id + BACKUP_SUFFIX), id) ??
+        parseStoredLog(store.getItem(LEGACY_BACKUP_PREFIX + id), id);
+    if (existing) recoverStash(store, existing);
     store.removeItem(KEY_PREFIX + id);
     store.removeItem(KEY_PREFIX + id + BACKUP_SUFFIX);
     store.removeItem(LEGACY_BACKUP_PREFIX + id);
@@ -450,6 +678,16 @@ export const deleteAccountSaves = (account: string): number => {
     const mine = getAdventureLogSummaries().filter((s) => s.account === account);
     mine.forEach((s) => {
         deleteAdventureLog(s.id);
+    });
+    const store = storage();
+    const prefix = `${STASH_PREFIX}${encodeURIComponent(account)}:`;
+    const keys: string[] = [];
+    for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
+        if (key?.startsWith(prefix)) keys.push(key);
+    }
+    keys.forEach((key) => {
+        store.removeItem(key);
     });
     return mine.length;
 };

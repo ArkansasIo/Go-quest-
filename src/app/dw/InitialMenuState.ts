@@ -10,6 +10,8 @@ import { GUEST, getRealm, getSession, loadAccounts } from './aelmoor/accounts';
 import { RealmSelectState } from './RealmSelectState';
 import { accountStore } from './AccountState';
 import { StartOptionsState } from './StartOptionsState';
+import { openSharedStashRestore } from './SharedStashBackup';
+import { panelOpen } from './multiplayer/overlay';
 
 /** The account and realm whose characters this menu shows. */
 const currentScope = (): { account: string; realm: string } => {
@@ -20,7 +22,7 @@ const currentScope = (): { account: string; realm: string } => {
 type Substate = 'mainMenu' | 'slots' | 'confirm';
 type SlotMode = 'new' | 'load' | 'delete';
 
-const MENU = [ 'CONTINUE', 'NEW GAME', 'LOAD GAME', 'DELETE GAME', 'CHANGE REALM', 'OPTIONS & SETTINGS' ] as const;
+const MENU = [ 'CONTINUE', 'NEW GAME', 'LOAD GAME', 'DELETE GAME', 'CHANGE REALM', 'OPTIONS & SETTINGS', 'RESTORE STASH' ] as const;
 
 /**
  * The menu after the title screen: CONTINUE the latest quest, start a NEW GAME (choose one of
@@ -49,7 +51,9 @@ export class InitialMenuState extends BaseState {
         const h: number = 7 * tileSize;
         const x: number = (game.getWidth() - w) / 2;
         const y: number = 2 * tileSize;
-        return new ChoiceBubble<string>(this.game, x, y, w, h, [ ...MENU ]);
+        const bubble = new ChoiceBubble<string>(this.game, x, y, w, h, [ ...MENU ]);
+        bubble.setYInc(14);
+        return bubble;
     }
 
     private slotLabel(i: number): string {
@@ -104,6 +108,7 @@ export class InitialMenuState extends BaseState {
 
     override update(delta: number) {
         this.handleDefaultKeys();
+        if (panelOpen()) return;
         switch (this.substate) {
             case 'mainMenu':
                 this.updateMain(delta);
@@ -158,6 +163,9 @@ export class InitialMenuState extends BaseState {
             case 'OPTIONS & SETTINGS':
                 this.game.audio.playSound('menu');
                 this.game.setState(new StartOptionsState(this.game));
+                break;
+            case 'RESTORE STASH':
+                openSharedStashRestore(currentScope);
                 break;
         }
     }

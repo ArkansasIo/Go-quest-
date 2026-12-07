@@ -5,23 +5,28 @@
  *   10 slots each, up to PACK_MAX.
  * - **Bank:** a Banker stands in every town, city and village. They keep gold and pay 1%
  *   interest per in-game day, at most 5,000 a day.
- * - **Vault:** one shared vault holds gear (with its rarity), materials, gems, runes and
- *   boonstones, reachable from any Banker. It starts with one tab of 30 slots; more tabs can
- *   be bought, up to 6.
+ * - **Vault:** each hero has a personal vault reachable from any Banker.
+ * - **Stash:** heroes on the same account and realm share a tabbed stash.
+ *   Both hold gear, materials, gems, runes and boonstones and can be expanded to six tabs.
  */
 import { TradeItem } from './trading';
 
 export interface VaultEntry extends TradeItem {
     /** Gear rarity (1-9). */
     rarity?: number;
+    /** Zero-based shared stash tab; absent for personal vault entries. */
+    tab?: number;
 }
 
-export interface BankState {
+export interface VaultState {
+    vault: VaultEntry[];
+    tabs: number;
+}
+
+export interface BankState extends VaultState {
     gold: number;
     /** In-game day interest was last paid. */
     interestDay: number;
-    vault: VaultEntry[];
-    tabs: number;
     /** Extra pack slots bought. */
     packBonus: number;
 }
@@ -40,12 +45,30 @@ export const packCapacity = (b: BankState | undefined): number => Math.min(PACK_
 
 export const packUpgradeCost = (b: BankState): number => 500 * Math.pow(2, b.packBonus / PACK_STEP);
 
-export const vaultCapacity = (b: BankState): number => b.tabs * VAULT_TAB_SLOTS;
+export const vaultCapacity = (b: VaultState): number => b.tabs * VAULT_TAB_SLOTS;
 
-export const vaultTabCost = (b: BankState): number => 1000 * Math.pow(4, b.tabs - 1);
+export const vaultTabCost = (b: VaultState): number => 1000 * Math.pow(4, b.tabs - 1);
 
 /** Slots used: each gear piece takes one; stacks of the same thing share one. */
-export const vaultUsed = (b: BankState): number => b.vault.length;
+export const vaultUsed = (b: VaultState): number => b.vault.length;
+
+export const stashUsed = (b: VaultState, tab: number): number =>
+    b.vault.filter((entry) => (entry.tab ?? 0) === tab).length;
+
+/** Adds to a particular stash tab without moving or stacking items in other tabs. */
+export const stashAdd = (b: VaultState, item: VaultEntry, tab: number): boolean => {
+    if (!Number.isInteger(tab) || tab < 0 || tab >= b.tabs) return false;
+    if (item.kind !== 'gear') {
+        const stack = b.vault.find((entry) => (entry.tab ?? 0) === tab && entry.kind === item.kind && entry.ref === item.ref);
+        if (stack) {
+            stack.count += item.count;
+            return true;
+        }
+    }
+    if (stashUsed(b, tab) >= VAULT_TAB_SLOTS) return false;
+    b.vault.push({ ...item, tab });
+    return true;
+};
 
 /** Pays interest for whole in-game days since it was last paid. Returns the interest paid. */
 export const payInterest = (b: BankState, day: number): number => {
@@ -64,7 +87,7 @@ export const payInterest = (b: BankState, day: number): number => {
 };
 
 /** Adds to the vault, stacking non-gear items. Returns false when the vault is full. */
-export const vaultAdd = (b: BankState, item: VaultEntry): boolean => {
+export const vaultAdd = (b: VaultState, item: VaultEntry): boolean => {
     if (item.kind !== 'gear') {
         const stack = b.vault.find((v) => v.kind === item.kind && v.ref === item.ref);
         if (stack) {
@@ -80,7 +103,7 @@ export const vaultAdd = (b: BankState, item: VaultEntry): boolean => {
 };
 
 /** Takes `count` from a vault entry (removing it when empty). */
-export const vaultTake = (b: BankState, index: number, count: number): VaultEntry | undefined => {
+export const vaultTake = (b: VaultState, index: number, count: number): VaultEntry | undefined => {
     const entry = b.vault[index];
     if (!entry) {
         return undefined;

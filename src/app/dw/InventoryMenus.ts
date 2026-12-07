@@ -11,15 +11,16 @@ import { Trading } from './Trading';
 import { getItemByName } from './Item';
 import { SUPPLIES, SupplyId } from './systems/professions';
 import { socketableName } from './systems/sockets';
-import { OwnedGear, SLOT_LABEL, describeArmor, describeWeapon, gearTable } from './aelmoor/gearSystem';
+import { GEAR_SLOTS, GearSlot, OwnedGear, SLOT_LABEL, describeArmor, describeWeapon, gearTable } from './aelmoor/gearSystem';
 import { RARITY_NAMES, rarityColor, rarityName } from './aelmoor/rarity';
 import {
-    BankState, MAX_VAULT_TABS, PACK_MAX, PACK_STEP, createBank, packCapacity, packUpgradeCost, payInterest, vaultAdd, vaultCapacity, vaultTabCost,
-    vaultTake, vaultUsed,
+    BankState, MAX_VAULT_TABS, PACK_MAX, PACK_STEP, VAULT_TAB_SLOTS, VaultState, createBank, packCapacity, packUpgradeCost, payInterest, stashAdd,
+    stashUsed, vaultAdd, vaultCapacity, vaultTabCost, vaultTake, vaultUsed,
 } from './aelmoor/bank';
 import { VendorGear, VendorKind, gearPrice, sellPrice, vendorStock } from './aelmoor/vendors';
 import { timeOfDay } from './aelmoor/features';
 import { TradeItem } from './aelmoor/trading';
+import { AdventureLog, commitSharedStash, loadSharedStash } from './AdventureLog';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -27,11 +28,18 @@ const pad = (text: string, width: number): string => text.length >= width ? text
 
 /** Supplies the item merchant sells, and their prices. */
 const SUPPLY_PRICES: Partial<Record<SupplyId, number>> = { bandage: 30, elixir: 120, armorKit: 90, runeOil: 90 };
+const VAULT_CATEGORIES = [ 'all', 'gear', 'material', 'gem', 'rune', 'boonstone' ] as const;
+type VaultCategory = typeof VAULT_CATEGORIES[number];
 
 export class InventoryMenus {
 
     /** Lowest rarity shown in the pack (1 = everything). */
     private minRarity = 1;
+    private packSort: 'rarity' | 'name' | 'level' = 'rarity';
+    private packSlot: GearSlot | 'all' = 'all';
+    private vaultCategory: VaultCategory = 'all';
+    private stashCategory: VaultCategory = 'all';
+    private stashTab = 0;
     /** Pieces sold this session, for buyback. */
     private readonly buyback: (OwnedGear & { price: number })[] = [];
 
@@ -99,14 +107,25 @@ export class InventoryMenus {
 
     private packMenu(): MenuNodeFactory {
         return () => {
-            const list = this.game.armory.map((g, i) => ({ g, i, r: this.game.rarityOf(g) }))
-                .filter((x) => x.r >= this.minRarity)
-                .sort((a, b) => b.r - a.r || this.game.workshop.itemLevelOf(b.g) - this.game.workshop.itemLevelOf(a.g));
+            const list = this.game.armory.map((g) => ({ g, r: this.game.rarityOf(g) }))
+                .filter((x) => x.r >= this.minRarity && (this.packSlot === 'all' || x.g.slot === this.packSlot))
+                .sort((a, b) => this.packSort === 'name' ? this.gearName(a.g).localeCompare(this.gearName(b.g)) :
+                    this.packSort === 'level' ? this.game.workshop.itemLevelOf(b.g) - this.game.workshop.itemLevelOf(a.g) || b.r - a.r :
+                        b.r - a.r || this.game.workshop.itemLevelOf(b.g) - this.game.workshop.itemLevelOf(a.g));
             return {
                 title: `PACK ${this.game.armory.length}/${packCapacity(this.game.story.bank)}`,
                 items: [
                     item(`SHOW: ${this.minRarity === 1 ? 'ALL' : `${rarityName(this.minRarity)}+`}`, () => {
                         this.minRarity = this.minRarity % 9 + 1;
+                        return undefined;
+                    }, 'blue'),
+                    item(`SORT: ${this.packSort.toUpperCase()}`, () => {
+                        this.packSort = this.packSort === 'rarity' ? 'level' : this.packSort === 'level' ? 'name' : 'rarity';
+                        return undefined;
+                    }, 'blue'),
+                    item(`SLOT: ${this.packSlot.toUpperCase()}`, () => {
+                        const slots: (GearSlot | 'all')[] = [ 'all', ...GEAR_SLOTS ];
+                        this.packSlot = slots[(slots.indexOf(this.packSlot) + 1) % slots.length];
                         return undefined;
                     }, 'blue'),
                     ...list.map(({ g, r }) => item(`${pad(SLOT_LABEL[g.slot].substring(0, 4), 5)}${this.gearName(g)}`.substring(0, 26), () => this.packItemMenu(g), rarityColor(r))),
@@ -170,6 +189,7 @@ export class InventoryMenus {
                     item('DEPOSIT GOLD', () => this.goldMenu(true)),
                     item('WITHDRAW GOLD', () => this.goldMenu(false)),
                     item(`VAULT ${vaultUsed(b)}/${vaultCapacity(b)}`, () => this.vaultMenu()),
+                    item('SHARED STASH', () => this.sharedStashMenu()),
                     item('STORE IN VAULT', () => this.storeMenu()),
                     b.tabs < MAX_VAULT_TABS ? item(`BUY VAULT TAB ${vaultTabCost(b)}G`, () => {
                         const cost = vaultTabCost(b);
@@ -181,7 +201,8 @@ export class InventoryMenus {
                         return info(undefined, `Vault tab ${b.tabs} opened: ${vaultCapacity(b)} slots.`);
                     }) : item('VAULT FULLY EXPANDED', () => undefined),
                     item('ABOUT', () => info('LANTERN BANK', 'Gold in the bank earns 1% each day (up to 5000).',
-                        'The vault is shared by every Banker in Aelmoor.', 'Gear keeps its rarity in the vault.')),
+                        'The personal vault is available at every Banker.', 'The shared stash is for heroes on this account and realm.',
+                        'Gear keeps its rarity in storage.')),
                 ],
             };
         };
@@ -254,38 +275,140 @@ export class InventoryMenus {
     private vaultMenu(): MenuNodeFactory {
         return () => {
             const b = this.bank;
+            const entries = b.vault.map((v, i) => ({ v, i }))
+                .filter(({ v }) => this.vaultCategory === 'all' || v.kind === this.vaultCategory)
+                .sort((a, b) => this.tr.itemName(a.v).localeCompare(this.tr.itemName(b.v)));
             return {
                 title: `VAULT ${vaultUsed(b)}/${vaultCapacity(b)}`,
-                items: b.vault.length ? b.vault.map((v, i) => {
-                    const name = v.kind === 'gear' ? (() => {
-                        const slot = this.tr.slotOf(v.ref);
-                        return slot ? this.gearName({ slot, key: v.ref }) : v.ref;
-                    })() : this.tr.itemName(v);
-                    return item(name.substring(0, 26), () => {
-                        const block = this.atBank();
-                        if (block) {
-                            return block;
-                        }
-                        if (v.kind === 'gear' && this.game.armory.length >= packCapacity(b)) {
-                            return info(undefined, 'Thy pack is full.');
-                        }
-                        const taken = vaultTake(b, i, v.count);
-                        if (!taken) {
-                            return info(undefined, 'Nothing there.');
-                        }
-                        if (taken.kind === 'gear') {
-                            const slot = this.tr.slotOf(taken.ref);
-                            if (slot) {
-                                this.game.armory.push({ slot, key: taken.ref, rarity: taken.rarity });
+                items: [
+                    item(`CATEGORY: ${this.vaultCategory.toUpperCase()}`, () => {
+                        this.vaultCategory = VAULT_CATEGORIES[(VAULT_CATEGORIES.indexOf(this.vaultCategory) + 1) % VAULT_CATEGORIES.length];
+                        return undefined;
+                    }, 'blue'),
+                    ...entries.map(({ v, i }) => {
+                        const name = v.kind === 'gear' ? (() => {
+                            const slot = this.tr.slotOf(v.ref);
+                            return slot ? this.gearName({ slot, key: v.ref }) : v.ref;
+                        })() : this.tr.itemName(v);
+                        return item(name.substring(0, 26), () => {
+                            const block = this.atBank();
+                            if (block) {
+                                return block;
                             }
-                        } else {
-                            this.tr.giveItem(taken);
-                        }
-                        return info(undefined, `${name} taken from the vault.`);
-                    }, v.kind === 'gear' ? rarityColor(v.rarity) : undefined);
-                }) : [ item('The vault is empty.', () => undefined) ],
+                            if (v.kind === 'gear' && this.game.armory.length >= packCapacity(b)) {
+                                return info(undefined, 'Thy pack is full.');
+                            }
+                            const slot = v.kind === 'gear' ? this.tr.slotOf(v.ref) : undefined;
+                            if (v.kind === 'gear' && !slot) {
+                                return info(undefined, 'Unknown gear. It remains in the vault.');
+                            }
+                            const taken = vaultTake(b, i, v.count);
+                            if (!taken) {
+                                return info(undefined, 'Nothing there.');
+                            }
+                            if (taken.kind === 'gear') {
+                                if (slot) {
+                                    this.game.armory.push({ slot, key: taken.ref, rarity: taken.rarity });
+                                }
+                            } else {
+                                this.tr.giveItem(taken);
+                            }
+                            return info(undefined, `${name} taken from the vault.`);
+                        }, v.kind === 'gear' ? rarityColor(v.rarity) : undefined);
+                    }),
+                    ...entries.length ? [] : [ item('Nothing in this category.', () => undefined) ],
+                ],
             };
         };
+    }
+
+    private sharedChange(change: (log: AdventureLog, stash: VaultState) => string): MenuInfo {
+        const block = this.atBank();
+        if (block) return block;
+        if (!this.game.saveAdventureLog()) return info(undefined, 'Save failed. The stash was not changed.');
+        try {
+            const current = loadSharedStash(this.game.getAdventureLog());
+            const snapshot = this.game.getCurrentAdventureLogSnapshot();
+            const message = change(snapshot, current.stash);
+            const result = commitSharedStash(snapshot, current.stash, current.revision);
+            this.game.story.bank = snapshot.story?.bank;
+            this.game.party.gold = snapshot.party.gold;
+            return info(undefined, message, ...result === 'pending' ?
+                [ 'Transfer recorded, but save recovery is pending. Check browser storage.' ] : []);
+        } catch (error) {
+            return info(undefined, error instanceof Error ? error.message : 'The stash could not be changed.');
+        }
+    }
+
+    private sharedStashMenu(): MenuNodeFactory {
+        return () => {
+            try {
+                const stash = loadSharedStash(this.game.getAdventureLog()).stash;
+                this.stashTab = Math.min(this.stashTab, stash.tabs - 1);
+                const entries = stash.vault.map((v, i) => ({ v, i }))
+                    .filter(({ v }) => (v.tab ?? 0) === this.stashTab && (this.stashCategory === 'all' || v.kind === this.stashCategory))
+                    .sort((a, b) => this.tr.itemName(a.v).localeCompare(this.tr.itemName(b.v)));
+                return {
+                    title: `STASH ${stashUsed(stash, this.stashTab)}/${VAULT_TAB_SLOTS}`,
+                    items: [
+                        item(`TAB: ${this.stashTab + 1}/${stash.tabs}`, () => {
+                            this.stashTab = (this.stashTab + 1) % stash.tabs;
+                            return undefined;
+                        }, 'blue'),
+                        item(`CATEGORY: ${this.stashCategory.toUpperCase()}`, () => {
+                            this.stashCategory = VAULT_CATEGORIES[(VAULT_CATEGORIES.indexOf(this.stashCategory) + 1) % VAULT_CATEGORIES.length];
+                            return undefined;
+                        }, 'blue'),
+                        item('STORE FROM VAULT', () => this.sharedDepositMenu()),
+                        ...stash.tabs < MAX_VAULT_TABS ? [ item(`BUY TAB ${vaultTabCost(stash)}G`, () => this.sharedChange((log, target) => {
+                            if (target.tabs !== stash.tabs) throw new Error('The stash changed. Reopen it and try again.');
+                            const cost = vaultTabCost(target);
+                            if (log.party.gold < cost) throw new Error(`A new stash tab costs ${cost} gold.`);
+                            log.party.gold -= cost;
+                            target.tabs++;
+                            return `Stash tab ${target.tabs} opened.`;
+                        })) ] : [],
+                        ...entries.map(({ v, i }) => item(this.tr.itemName(v).substring(0, 26), () => this.sharedChange((log, target) => {
+                            const bank = log.story?.bank;
+                            const entry = target.vault[i];
+                            if (!bank || !entry) throw new Error('That item has changed. Reopen the stash.');
+                            if (entry.kind !== v.kind || entry.ref !== v.ref || entry.count !== v.count ||
+                                entry.rarity !== v.rarity || entry.tab !== v.tab) {
+                                throw new Error('That item has changed. Reopen the stash.');
+                            }
+                            const name = this.tr.itemName(entry);
+                            if (!vaultAdd(bank, { kind: entry.kind, ref: entry.ref, count: entry.count, rarity: entry.rarity })) {
+                                throw new Error('Thy personal vault is full.');
+                            }
+                            vaultTake(target, i, entry.count);
+                            return `${name} moved to thy vault.`;
+                        }), v.kind === 'gear' ? rarityColor(v.rarity) : undefined)),
+                        ...entries.length ? [] : [ item('Nothing in this category.', () => undefined) ],
+                    ],
+                };
+            } catch (error) {
+                return { title: 'SHARED STASH', items: [ item('STASH UNAVAILABLE', () =>
+                    info(undefined, error instanceof Error ? error.message : 'The stash could not be read.')) ] };
+            }
+        };
+    }
+
+    private sharedDepositMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'STORE FROM VAULT',
+            items: this.bank.vault.map((v, i) => item(this.tr.itemName(v).substring(0, 26), () => this.sharedChange((log, stash) => {
+                const bank = log.story?.bank;
+                const entry = bank?.vault[i];
+                if (!bank || !entry) throw new Error('That item has changed. Reopen the vault.');
+                if (entry.kind !== v.kind || entry.ref !== v.ref || entry.count !== v.count || entry.rarity !== v.rarity) {
+                    throw new Error('That item has changed. Reopen the vault.');
+                }
+                const name = this.tr.itemName(entry);
+                if (!stashAdd(stash, entry, this.stashTab)) throw new Error('This stash tab is full.');
+                vaultTake(bank, i, entry.count);
+                return `${name} moved to the shared stash.`;
+            }), v.kind === 'gear' ? rarityColor(v.rarity) : undefined)),
+        });
     }
 
     // ------------------------------------------------------------------------------ vendors

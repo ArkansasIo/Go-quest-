@@ -5,6 +5,7 @@ import { RealmSelectState } from './RealmSelectState';
 import { TitleScreenState } from './TitleScreenState';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { GUEST, KeyStore, createAccount, getSession, loadAccounts, login, memoryStore, setSession } from './aelmoor/accounts';
+import { gameSessionLock } from './sessionLock';
 
 /** localStorage, or a throwaway store where storage is blocked. */
 export const accountStore = (): KeyStore => {
@@ -28,6 +29,8 @@ export class AccountState extends BaseState {
     private options: string[] = [];
     private message = '';
     private busy = false;
+    private lockReady = false;
+    private checkingLock = false;
 
     constructor(game: DwGame) {
         super(game);
@@ -49,6 +52,25 @@ export class AccountState extends BaseState {
     override enter() {
         super.enter();
         this.build();
+        this.checkSessionLock();
+    }
+
+    private checkSessionLock() {
+        this.checkingLock = true;
+        this.message = 'CHECKING OTHER TABS...';
+        void gameSessionLock.acquire().then((status) => {
+            this.checkingLock = false;
+            this.lockReady = status === 'held' || status === 'unsupported';
+            this.message = status === 'busy' ? 'CLOSE OTHER TAB; SELECT RETRY' :
+                status === 'error' ? 'LOCK FAILED; SELECT TO RETRY' :
+                    status === 'unsupported' ? 'SHARED STASH UNAVAILABLE' : '';
+            if (status === 'unsupported') {
+                openPanel({ title: 'SHARED STASH UNAVAILABLE', lines: [
+                    'This browser cannot lock game tabs. Play is available, but the shared stash and its backups are disabled.',
+                    'Use a browser with Web Locks support to access the stash.',
+                ] });
+            }
+        });
     }
 
     private toRealms() {
@@ -90,8 +112,13 @@ export class AccountState extends BaseState {
         if (this.busy || panelOpen()) {
             return;
         }
+        if (this.checkingLock) return;
         this.bubble.update(delta);
         if (!this.bubble.handleInput()) {
+            return;
+        }
+        if (!this.lockReady) {
+            this.checkSessionLock();
             return;
         }
         const choice = this.options[this.bubble.getSelectedIndex()] as string | undefined;
