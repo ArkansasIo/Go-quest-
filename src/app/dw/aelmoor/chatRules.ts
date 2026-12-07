@@ -5,7 +5,7 @@
 import { EMOTE_WHEEL } from './socialTools';
 import { ChatChannel } from './social';
 
-export type ChatLineChannel = ChatChannel | 'whisper';
+export type ChatLineChannel = ChatChannel | 'whisper' | 'system';
 
 export interface ChatLine {
     channel: ChatLineChannel;
@@ -38,7 +38,7 @@ export const parseLogLine = (raw: string): ChatLine => {
 };
 
 export type ChatCommand =
-    | { kind: 'message'; channel: ChatLineChannel; to?: string; text: string; switched: boolean }
+    | { kind: 'message'; channel: ChatChannel | 'whisper'; to?: string; text: string; switched: boolean }
     | { kind: 'who' } | { kind: 'help' } | { kind: 'clear' } | { kind: 'roll'; max: number }
     | { kind: 'ignore'; name: string } | { kind: 'unignore'; name: string } | { kind: 'emote'; id: string }
     | { kind: 'error'; message: string };
@@ -96,3 +96,71 @@ export const completeWord = (word: string, options: string[]): string[] => {
     const w = word.toLowerCase();
     return options.filter((o) => o.toLowerCase().startsWith(w));
 };
+
+/**
+ * A game notice for the chat box ("[LFG] A group is ready", "Auction: sold", "Bram joins!").
+ * Notices never carry a speaker, so a notice with a colon can't pose as a player's line.
+ */
+export const parseSystemLine = (raw: string): ChatLine => {
+    const lfg = /^\[LFG\] ?(.*)$/.exec(raw);
+    if (lfg) {
+        return { channel: 'lfg', prefix: '*', text: lfg[1] };
+    }
+    const world = /^\[WORLD\] ?(.*)$/.exec(raw);
+    if (world) {
+        return { channel: 'system', prefix: 'WORLD:', text: world[1] };
+    }
+    return raw.startsWith('* ') ? { channel: 'system', text: raw.substring(2) } : { channel: 'system', prefix: '*', text: raw };
+};
+
+/** A chat line as plain text (the CHAT LOG menu). */
+export const formatChatLine = (line: ChatLine): string => {
+    const tag = line.channel === 'whisper' ? '[W] ' : line.channel !== 'say' && line.channel !== 'system' && line.from ? `[${line.channel.toUpperCase()}] ` : '';
+    const who = line.from ? `${line.prefix ? `${line.prefix} ` : ''}${line.from}: ` : line.prefix && line.prefix !== '*' ? `${line.prefix} ` : '';
+    return `${tag}${who}${line.text}`;
+};
+
+/**
+ * Who "/w ..." is for: the longest run of words that names someone known (names can have
+ * spaces), or a name that starts with the first word, else just the first word.
+ */
+export const resolveWhisperTarget = (words: string[], names: string[]): { to: string; text: string } | undefined => {
+    if (!words.length) {
+        return undefined;
+    }
+    const known = names.map((n) => n.toUpperCase());
+    for (let n = words.length; n >= 1; n--) {
+        const candidate = words.slice(0, n).join(' ').toUpperCase();
+        if (known.includes(candidate)) {
+            return { to: candidate, text: words.slice(n).join(' ') };
+        }
+    }
+    const first = words[0].toUpperCase();
+    const starts = known.filter((k) => k.startsWith(first));
+    return { to: starts.length === 1 ? starts[0] : first, text: words.slice(1).join(' ') };
+};
+
+/** Sliding-window flood control: at most `limit` messages per `windowMs` for each sender. */
+export class FloodGate {
+    private readonly sent = new Map<string, number[]>();
+
+    constructor(private readonly limit: number, private readonly windowMs: number) {}
+
+    /** Records a message and says whether it may pass. */
+    allow(key: string, now = Date.now()): boolean {
+        const recent = (this.sent.get(key) ?? []).filter((t) => t > now - this.windowMs);
+        if (recent.length >= this.limit) {
+            this.sent.set(key, recent);
+            return false;
+        }
+        recent.push(now);
+        this.sent.set(key, recent);
+        return true;
+    }
+
+    /** Seconds until the sender may speak again (0 if now). */
+    wait(key: string, now = Date.now()): number {
+        const recent = (this.sent.get(key) ?? []).filter((t) => t > now - this.windowMs);
+        return recent.length < this.limit ? 0 : Math.ceil((recent[0] + this.windowMs - now) / 1000);
+    }
+}
