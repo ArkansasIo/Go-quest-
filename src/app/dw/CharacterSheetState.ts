@@ -98,12 +98,12 @@ export class CharacterSheetState extends BaseState {
                     const offset = equippedId ? 1 : 0;
                     if (equippedId && this.talismanChoice === 0) {
                         const result = this.game.ext.unequipTalisman(slot, this.game.hero);
-                        this.info = new InfoBubble(this.game, 'TALISMAN SLOT', [result.message]);
+                        this.info = new InfoBubble(this.game, 'TALISMAN SLOT', [result.message ]);
                     } else {
                         const candidate = this.game.ext.save.talismans.inventory[this.talismanChoice - offset];
                         if (candidate) {
                             const result = this.game.ext.equipTalisman(slot, candidate.id, this.game.hero);
-                            this.info = new InfoBubble(this.game, 'TALISMAN SLOT', [result.message]);
+                            this.info = new InfoBubble(this.game, 'TALISMAN SLOT', [result.message ]);
                         }
                     }
                     this.talismanChoosing = false;
