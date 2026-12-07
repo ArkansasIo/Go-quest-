@@ -49,6 +49,7 @@ import {
 import { openPanel } from './multiplayer/overlay';
 import { SocketKind, addToBag, parseSocketable, socketableName } from './systems/sockets';
 import { SUBSTATS, describeMods } from './systems/stats';
+import { TALISMAN_SLOTS, TalismanSlot, describeTalisman, talismanDisplay } from './systems/talismans';
 import {
     ARMOR_CLASSES, ATTRIBUTES, ATTRIBUTE_INFO, CLASSES, CORE_RACES, GEAR_TIERS, ITEM_CATEGORIES, SKILL_CORES, WEAPON_TYPES,
     attributeModifier, coreSlotsFor, getClass, getCore,
@@ -275,6 +276,7 @@ export class ExtMenus {
                     item('JEWELER (GEMS & RUNES)', () => this.jewelerMenu()),
                     item(`BAG (${this.ext.save.bag.length})`, () => this.bagMenu()),
                     item('ARTIFACT & RELIC', () => this.wondrousMenu()),
+                    item(`TALISMANS (\${this.ext.talismanPower().toLocaleString()} CP)`, () => this.talismansRoot()),
                     item('REPAIR', () => this.repair()),
                     item('REFORGE', () => this.game.reforging.root()),
                     item('ALL BONUSES', () => this.bonusInfo()),
@@ -463,6 +465,38 @@ export class ExtMenus {
                 ],
             };
         };
+    }
+
+    /** Nine-slot talisman collection, slot assignment and full item stat inspection. */
+    private talismansRoot(): MenuNodeFactory {
+        return () => ({
+            title: `TALISMAN ALTAR · ${this.ext.talismanPower().toLocaleString()} CP`,
+            items: [
+                ...TALISMAN_SLOTS.map((slot) => {
+                    const id = this.ext.save.talismans.equipped[slot];
+                    const talisman = this.ext.save.talismans.inventory.find((entry) => entry.id === id);
+                    return item(`${slot}: ${talisman ? talisman.name : 'EMPTY'}`.substring(0, 30), () => () => ({
+                        title: slot,
+                        items: [
+                            ...(talisman ? [item('UNEQUIP CHARM', () => info(undefined, this.ext.unequipTalisman(slot, this.game.hero).message))] : []),
+                            ...this.ext.save.talismans.inventory.map((entry) => item(
+                                talismanDisplay(entry).substring(0, 30),
+                                () => info('TALISMAN EQUIPPED', this.ext.equipTalisman(slot, entry.id, this.game.hero).message),
+                                entry.rarity === 'MYTHIC' ? '#e6a23c' : entry.rarity === 'LEGENDARY' ? '#d58b35' : undefined,
+                            )),
+                            ...(!this.ext.save.talismans.inventory.length ? [item('NO TALISMANS OWNED', () => info('TALISMAN COLLECTION', 'Find talismans in elite, champion, boss, dungeon, raid, trial and tower reward pools.'))] : []),
+                        ],
+                    }));
+                }),
+                item(`COLLECTION (${this.ext.save.talismans.inventory.length})`, () => () => ({
+                    title: 'TALISMAN COLLECTION',
+                    items: this.ext.save.talismans.inventory.map((entry) => item(
+                        talismanDisplay(entry).substring(0, 30),
+                        () => info(entry.name, ...describeTalisman(entry)),
+                    )),
+                })),
+            ],
+        });
     }
 
     private wondrousMenu(): MenuNodeFactory {
