@@ -82,6 +82,7 @@ export class CharacterSheetState extends BaseState {
         // T toggles the twelve-slot paper doll and dedicated nine-slot talisman loadout.
         if (im.isKeyDown(Keys.KEY_T, true)) {
             this.talismanPage = !this.talismanPage;
+            this.talismanChoosing = false;
             this.selection = 0;
             this.game.audio.playSound('menu');
             return;
