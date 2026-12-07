@@ -6,6 +6,32 @@ const path = require('node:path');
 const { URL } = require('node:url');
 const { WebSocketServer } = require('ws');
 const { RoomHub, roomIdIsValid } = require('./rooms.cjs');
+const season = require('../season.cjs');
+const { listWorlds } = require('../worlds.cjs');
+const { REGIONS, listRegions } = require('../regions.cjs');
+
+/** Same rule as the Node realm server: 10 failures in 10 minutes locks an IP or a name out. */
+const THROTTLE_LIMIT = 10;
+const THROTTLE_MS = 10 * 60 * 1000;
+const REGION_IDS = new Set(REGIONS.map(region => region.id));
+
+function createThrottle(now = () => Date.now()) {
+  const fails = new Map();
+  const live = key => {
+    const f = fails.get(key);
+    if (f && now() - f.t > THROTTLE_MS) fails.delete(key);
+    return fails.get(key);
+  };
+  return {
+    blocked: key => (live(key)?.n ?? 0) >= THROTTLE_LIMIT,
+    fail: key => {
+      const f = live(key);
+      if (f) f.n++; else fails.set(key, { n: 1, t: now() });
+    },
+    clear: key => fails.delete(key),
+    sweep: () => { for (const key of [ ...fails.keys() ]) live(key); },
+  };
+}
 
 const GAME_NAME = 'LANTERNS OF AELMOOR';
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -86,7 +112,15 @@ const resolveClientFile = (clientDir, pathname) => {
 };
 
 function createApiServer({ repository, clientDir = path.resolve(__dirname, '../../dist'), realmName = 'LOCAL REALM',
-  allowedOrigins = [], roomHub = new RoomHub() }) {
+  allowedOrigins = [], roomHub = new RoomHub(), throttle = createThrottle(), trustProxy = false,
+  worldSettings = {}, regionId = 'north-america', now = () => new Date() }) {
+  const realms = [{ id: 'local', name: realmName, type: 'PvE', status: 'online' }];
+  const activeRegion = REGION_IDS.has(regionId) ? regionId : 'north-america';
+  const scoreSentAt = new Map();
+  const sweeper = setInterval(() => throttle.sweep(), THROTTLE_MS);
+  sweeper.unref?.();
+  const clientIp = req => (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '';
+  const hasSeasons = typeof repository.claimSeason === 'function';
   const origins = new Set([
     'http://localhost:5173',
     'http://127.0.0.1:5173',
@@ -120,16 +154,66 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         });
       }
       if (url.pathname === '/api/realms' && req.method === 'GET') {
-        return json(res, 200, { realms: [{ id: 'local', name: realmName, type: 'PvE', status: 'online' }] });
+        return json(res, 200, { realms });
+      }
+      if (url.pathname === '/api/season' && req.method === 'GET') return json(res, 200, season.schedule(now()));
+      if (url.pathname === '/api/regions' && req.method === 'GET') {
+        const realmId = String(url.searchParams.get('realm') || '');
+        if (!realms.some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+        const regions = listRegions(realmId, worldSettings, {}, activeRegion);
+        return json(res, 200, { realmId, activeRegionId: activeRegion, regions,
+          totalWorlds: regions.reduce((sum, region) => sum + region.worldCount, 0),
+          dataCenterCount: REGIONS.reduce((sum, region) => sum + region.dataCenters.length, 0) });
+      }
+      if (url.pathname === '/api/worlds' && req.method === 'GET') {
+        const realmId = String(url.searchParams.get('realm') || '');
+        if (!realms.some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+        const region = url.searchParams.get('region');
+        if (region && !REGION_IDS.has(region)) return json(res, 400, { error: 'Choose a valid region.' });
+        const worlds = listWorlds(realms, worldSettings).filter(world => world.realmId === realmId && (!region || world.regionId === region));
+        return json(res, 200, { realmId, regionId: region || null, worlds, worldCount: worlds.length,
+          totalWorldsPerRealm: worlds.length, maxPlayersPerWorld: worlds[0]?.maxPlayers ?? 0 });
+      }
+      if (url.pathname === '/api/matchmaking' && req.method === 'GET') {
+        const preferredRealm = url.searchParams.get('realm');
+        const preferredRegion = url.searchParams.get('region');
+        if (preferredRegion && !REGION_IDS.has(preferredRegion)) return json(res, 400, { error: 'Choose a valid region.' });
+        if (preferredRealm && !realms.some(realm => realm.id === preferredRealm)) return json(res, 400, { error: 'Choose a valid realm.' });
+        // this backend hosts one region; pick the emptiest world there, preferring the asked-for region
+        const candidates = listWorlds(realms, worldSettings)
+          .filter(world => world.players < world.maxPlayers && world.regionId === activeRegion)
+          .sort((a, b) => a.players / a.maxPlayers - b.players / b.maxPlayers || a.index - b.index);
+        if (!candidates.length) return json(res, 200, { status: 'full', reason: 'all-worlds-full' });
+        return json(res, 200, { status: 'available', selected: { ...candidates[0], endpoint: null },
+          reason: !preferredRegion || preferredRegion === activeRegion ? 'preferred-realm-available' : 'overflow-realm-or-world',
+          alternativesChecked: candidates.length });
       }
       if (url.pathname === '/api/register' && req.method === 'POST') {
+        const ip = clientIp(req);
+        if (throttle.blocked(`reg:${ip}`)) return json(res, 429, { error: 'Too many attempts. Try later.' });
+        throttle.fail(`reg:${ip}`); // every registration counts toward the limit
         const { username, password } = await readJson(req);
         const result = await repository.register(username, password);
         return json(res, 201, result);
       }
       if (url.pathname === '/api/login' && req.method === 'POST') {
+        const ip = clientIp(req);
         const { username, password } = await readJson(req);
-        return json(res, 200, await repository.login(username, password));
+        const nameKey = `u:${String(username || '').toLowerCase()}`;
+        if (throttle.blocked(`ip:${ip}`) || throttle.blocked(nameKey)) {
+          return json(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
+        }
+        try {
+          const result = await repository.login(username, password);
+          throttle.clear(nameKey);
+          return json(res, 200, result);
+        } catch (error) {
+          if (error.status === 401 || error.status === 400) {
+            throttle.fail(`ip:${ip}`);
+            throttle.fail(nameKey);
+          }
+          throw error;
+        }
       }
 
       const token = tokenFrom(req);
@@ -145,6 +229,43 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
       }
       if (url.pathname === '/api/saves' && req.method === 'GET') {
         return json(res, 200, { slots: await repository.listSaves(session.account.id) });
+      }
+      if (url.pathname.startsWith('/api/season/')) {
+        if (!hasSeasons) return json(res, 501, { error: 'Seasons are not available on this realm.' });
+        const uid = session.account.id;
+        const when = now();
+        if (url.pathname === '/api/season/claim' && req.method === 'POST') {
+          const { kind, id } = await readJson(req);
+          const r = season.rewardFor(String(kind || ''), String(id ?? ''), when);
+          if (r.error) return json(res, 400, { error: r.error });
+          const claimed = await repository.claimSeason(uid, `${kind}:${r.cycle}:${id}`, when.getTime());
+          return json(res, 200, { ok: true, duplicate: claimed.duplicate, reward: r.reward, claimedAt: claimed.claimedAt });
+        }
+        if (url.pathname === '/api/season/scores' && req.method === 'PUT') {
+          if (when.getTime() - (scoreSentAt.get(uid) || 0) < 5000) {
+            return json(res, 429, { error: 'Scores were just sent; try again in a few seconds.' });
+          }
+          scoreSentAt.set(uid, when.getTime());
+          const { scores } = await readJson(req);
+          const key = season.seasonOf(when).key;
+          const board = await repository.listSeasonScores(key);
+          const view = { seasonScores: { [key]: board } };
+          const r = season.submitScores(view, uid, session.account.name, scores, when);
+          if (r.error) return json(res, 400, { error: r.error });
+          await repository.putSeasonScore(key, uid, view.seasonScores[key][uid]);
+          return json(res, 200, r);
+        }
+        if (url.pathname === '/api/season/rankings' && req.method === 'GET') {
+          const key = String(url.searchParams.get('season') || season.seasonOf(when).key);
+          const view = { seasonScores: { [key]: await repository.listSeasonScores(key) }, seasonHidden: await repository.listSeasonHidden() };
+          const r = season.rankings(view, String(url.searchParams.get('category') || 'renown'), key, uid);
+          return r.error ? json(res, 400, { error: r.error }) : json(res, 200, r);
+        }
+        if (url.pathname === '/api/season/privacy' && req.method === 'POST') {
+          const { hidden } = await readJson(req);
+          return json(res, 200, { hidden: await repository.setSeasonHidden(uid, hidden === true) });
+        }
+        return json(res, 404, { error: 'No such season operation.' });
       }
       const match = url.pathname.match(/^\/api\/saves\/(\d+)$/);
       if (match) {
@@ -229,6 +350,7 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
       });
     },
     async close() {
+      clearInterval(sweeper);
       roomHub.closeAll();
       await new Promise(resolve => server.close(() => resolve()));
       await new Promise(resolve => wss.close(() => resolve()));
@@ -259,4 +381,4 @@ function serveClient(res, clientDir, pathname) {
   });
 }
 
-module.exports = { createApiServer, MAX_BODY_BYTES, readJson, resolveClientFile };
+module.exports = { createApiServer, createThrottle, MAX_BODY_BYTES, THROTTLE_LIMIT, readJson, resolveClientFile };

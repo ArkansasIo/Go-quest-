@@ -31,3 +31,29 @@ CREATE TABLE IF NOT EXISTS cloud_saves (
     CONSTRAINT cloud_saves_account_fk FOREIGN KEY (account_id)
         REFERENCES accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS season_claims (
+    account_id CHAR(36) NOT NULL,
+    claim_key VARCHAR(96) NOT NULL,
+    claimed_at BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (account_id, claim_key),
+    CONSTRAINT season_claims_account_fk FOREIGN KEY (account_id)
+        REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS season_scores (
+    season_key VARCHAR(32) NOT NULL,
+    account_id CHAR(36) NOT NULL,
+    display_name VARCHAR(16) NOT NULL,
+    scores JSON NOT NULL,
+    scored_at JSON NOT NULL,
+    PRIMARY KEY (season_key, account_id),
+    CONSTRAINT season_scores_account_fk FOREIGN KEY (account_id)
+        REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS season_hidden (
+    account_id CHAR(36) NOT NULL PRIMARY KEY,
+    CONSTRAINT season_hidden_account_fk FOREIGN KEY (account_id)
+        REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB;

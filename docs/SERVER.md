@@ -77,3 +77,27 @@ Passwords are hashed with scrypt; the database stores a digest of each bearer se
 Cloud saves are limited to 1 MiB per slot. The MySQL server is separate from the legacy
 JSON-backed `server/server.cjs` server and does not provide its extra endpoints. In particular,
 neither implementation currently provides authoritative MMORPG simulation.
+
+## Accounts and the two backends
+
+The Node realm server (`npm run server`) and the MySQL backend (`server/mysql/`) answer the
+same account routes, so the game works the same against either:
+
+| Route | Node | MySQL |
+| --- | --- | --- |
+| register, login, logout, me | yes | yes |
+| cloud saves (3 slots) | yes | yes |
+| season calendar, claims, scores, rankings, privacy | yes | yes (tables `season_claims`, `season_scores`, `season_hidden`) |
+| regions, worlds, matchmaking | yes (many realms, overflow realms) | yes (one realm, its own region) |
+| login throttling (10 failures in 10 minutes per IP and per name) | yes | yes |
+
+Set `GBQ_TRUST_PROXY=1` behind a reverse proxy so throttling sees the real client address, and
+`GBQ_REGION_ID` for the region a backend hosts.
+
+**While developing:** `npm run dev` forwards `/api` and `/ws` to a realm server on port 8787
+(`REALM_PORT` changes it). Start `npm run server` alongside it to use accounts, cloud saves
+and seasons. Without a server, the game shows the realm as offline.
+
+**Local accounts** (the ACCOUNT screen after the title) hash passwords in the browser. That
+needs a secure page: https, or `localhost` / `127.0.0.1`. On a plain-http LAN address the
+screen says so, and guests can still play.

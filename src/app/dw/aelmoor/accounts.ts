@@ -91,7 +91,27 @@ const saveAccounts = (store: KeyStore, accounts: Record<string, AccountRecord | 
 
 export type Result = { ok: true } | { ok: false; error: string };
 
-export const createAccount = async(store: KeyStore, username: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => {
+/** Shown when the browser has no secure hashing (a plain-http page that is not localhost). */
+export const NEEDS_SECURE_PAGE = 'Accounts need a secure page. Open the game over https, or at localhost.';
+export const STORAGE_FAILED = 'The account could not be read or saved. Check that this site may store data.';
+const WRONG_LOGIN = 'Wrong account name or password.';
+
+/** Whether this page can hash passwords (crypto.subtle only exists on secure pages). */
+export const canHashPasswords = (): boolean => typeof crypto !== 'undefined' && !!(crypto as Partial<Crypto>).subtle;
+
+/** Runs an account operation that never throws: hashing or storage failures become an error result. */
+const guarded = async(run: () => Promise<Result>): Promise<Result> => {
+    if (!canHashPasswords()) {
+        return { ok: false, error: NEEDS_SECURE_PAGE };
+    }
+    try {
+        return await run();
+    } catch {
+        return { ok: false, error: STORAGE_FAILED };
+    }
+};
+
+export const createAccount = async(store: KeyStore, username: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => guarded(async() => {
     const bad = validateUsername(username) ?? validatePassword(password);
     if (bad) {
         return { ok: false, error: bad };
@@ -105,18 +125,18 @@ export const createAccount = async(store: KeyStore, username: string, password: 
     accounts[user] = { username: user, display: username.trim().substring(0, 16), salt, hash: await hashPassword(password, salt, iterations), created: new Date().toISOString(), customRealms: [] };
     saveAccounts(store, accounts);
     return { ok: true };
-};
+});
 
-export const verifyLogin = async(store: KeyStore, username: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => {
+export const verifyLogin = async(store: KeyStore, username: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => guarded(async() => {
     const acc = loadAccounts(store)[normalizeUser(username)];
-    const wrong = { ok: false as const, error: 'Wrong account name or password.' };
+    const wrong = { ok: false as const, error: WRONG_LOGIN };
     if (!acc) {
         return wrong;
     }
     return await hashPassword(password, acc.salt, iterations) === acc.hash ? { ok: true } : wrong;
-};
+});
 
-export const login = async(store: KeyStore, username: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => {
+export const login = async(store: KeyStore, username: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => guarded(async() => {
     const r = await verifyLogin(store, username, password, iterations);
     if (r.ok) {
         const accounts = loadAccounts(store);
@@ -128,16 +148,17 @@ export const login = async(store: KeyStore, username: string, password: string, 
         setSession(store, { account: normalizeUser(username), realm: acc?.lastRealm });
     }
     return r;
-};
+});
 
-export const changePassword = async(store: KeyStore, username: string, oldPw: string, newPw: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => {
+export const changePassword = async(store: KeyStore, username: string, oldPw: string, newPw: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => guarded(async() => {
     const bad = validatePassword(newPw);
     if (bad) {
         return { ok: false, error: bad };
     }
     const r = await verifyLogin(store, username, oldPw, iterations);
     if (!r.ok) {
-        return { ok: false, error: 'The old password is wrong.' };
+        // only a wrong password is the old password's fault; pass other failures on as they are
+        return r.error === WRONG_LOGIN ? { ok: false, error: 'The old password is wrong.' } : r;
     }
     const accounts = loadAccounts(store);
     const acc = accounts[normalizeUser(username)];
@@ -148,7 +169,7 @@ export const changePassword = async(store: KeyStore, username: string, oldPw: st
     acc.hash = await hashPassword(newPw, acc.salt, iterations);
     saveAccounts(store, accounts);
     return { ok: true };
-};
+});
 
 export const updateAccount = (store: KeyStore, username: string, change: (a: AccountRecord) => void): void => {
     const accounts = loadAccounts(store);
@@ -159,7 +180,7 @@ export const updateAccount = (store: KeyStore, username: string, change: (a: Acc
     }
 };
 
-export const deleteAccount = async(store: KeyStore, username: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => {
+export const deleteAccount = async(store: KeyStore, username: string, password: string, iterations = PBKDF2_ITERATIONS): Promise<Result> => guarded(async() => {
     const r = await verifyLogin(store, username, password, iterations);
     if (!r.ok) {
         return r;
@@ -171,7 +192,7 @@ export const deleteAccount = async(store: KeyStore, username: string, password: 
         store.removeItem(SESSION_KEY);
     }
     return { ok: true };
-};
+});
 
 export const getSession = (store: KeyStore): Session | undefined => {
     try {

@@ -27,6 +27,9 @@ async function start() {
     realmName: process.env.REALM || 'AELMOOR REALM',
     clientDir: process.env.GBQ_CLIENT_DIR || undefined,
     allowedOrigins: (process.env.ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean),
+    // same switches as the Node realm server: trust X-Forwarded-For behind a proxy, and the hosted region
+    trustProxy: process.env.GBQ_TRUST_PROXY === '1',
+    regionId: process.env.GBQ_REGION_ID || 'north-america',
   });
   const port = Number(process.env.PORT || 8787);
   const host = process.env.HOST || '0.0.0.0';
