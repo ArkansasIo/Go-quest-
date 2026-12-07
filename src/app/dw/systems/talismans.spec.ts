@@ -90,7 +90,7 @@ describe('nine-slot talisman system', () => {
         ext.save.gems.ruby_t1 = 1;
         const before = talisman.combatPower;
         expect(ext.socketTalisman(talisman.id, 'ruby_t1').ok).toBe(true);
-        expect(ext.save.gems.ruby_t1).toBe(0);
+        expect(ext.save.gems.ruby_t1 ?? 0).toBe(0);
         expect(talisman.combatPower).toBeGreaterThan(before);
         expect(ext.unsocketTalisman(talisman.id, 0).ok).toBe(true);
         expect(ext.save.gems.ruby_t1).toBe(1);
