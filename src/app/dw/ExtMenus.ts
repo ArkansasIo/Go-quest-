@@ -493,6 +493,31 @@ export class ExtMenus {
             `STAT DELTAS: ${deltaText || 'No net stat change.'}`,
             'Positive values favour the candidate; negative values favour the equipped charm.');
     }
+    private talismanLoadoutsMenu(): MenuNodeFactory {
+        const names = [ 'General', 'Boss Slayer', 'Dungeon Delver', 'PvP Duelist', 'Treasure Hunter' ];
+        return () => ({
+            title: 'TALISMAN LOADOUTS',
+            items: [
+                ...names.map((name) => item(`SAVE: ${name.toUpperCase()}`, () =>
+                    info('TALISMAN LOADOUT', this.ext.saveTalismanLoadout(name).message))),
+                ...(this.ext.save.talismans.presets ?? []).map((preset) => item(preset.name.toUpperCase().substring(0, 28), () => () => ({
+                    title: preset.name.toUpperCase(),
+                    items: [
+                        item('EQUIP THIS LOADOUT', () => info('TALISMAN LOADOUT', this.ext.applyTalismanLoadout(preset.name, this.game.hero).message)),
+                        item('INSPECT SLOT ASSIGNMENTS', () => info(preset.name, ...TALISMAN_SLOTS.map((slot) => {
+                            const charm = this.ext.save.talismans.inventory.find((entry) => entry.id === preset.equipped[slot]);
+                            return `${slot}: ${charm ? talismanDisplay(charm) : 'EMPTY / NO LONGER OWNED'}`;
+                        }))),
+                        item('DELETE LOADOUT', () => info('TALISMAN LOADOUT', this.ext.deleteTalismanLoadout(preset.name).message)),
+                    ],
+                }))),
+                ...!(this.ext.save.talismans.presets ?? []).length
+                    ? [ item('NO SAVED LOADOUTS YET', () => info('LOADOUTS', 'Save a named setup above. Up to eight presets are retained.')) ]
+                    : [],
+            ],
+        });
+    }
+
     private talismansRoot(): MenuNodeFactory {
         return () => ({
             title: `TALISMAN ALTAR · ${this.ext.talismanPower().toLocaleString()} CP`,
@@ -513,6 +538,7 @@ export class ExtMenus {
                         ],
                     }));
                 }),
+                item('SAVED LOADOUTS', () => this.talismanLoadoutsMenu()),
                 item('CHARACTER SHEET · TALISMAN BUILD', () => () => ({
                     title: 'TALISMAN CHARACTER SHEET',
                     items: [
