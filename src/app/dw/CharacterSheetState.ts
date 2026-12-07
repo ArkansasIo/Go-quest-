@@ -114,8 +114,8 @@ export class CharacterSheetState extends BaseState {
             }
             const col = this.selection % 3;
             const row = Math.floor(this.selection / 3);
-            if (im.up(true)) this.selection = ((row + 2) % 3) * 3 + col;
-            else if (im.down(true)) this.selection = ((row + 1) % 3) * 3 + col;
+            if (im.up(true)) this.selection = (row + 2) % 3 * 3 + col;
+            else if (im.down(true)) this.selection = (row + 1) % 3 * 3 + col;
             else if (im.left(true)) this.selection = row * 3 + (col + 2) % 3;
             else if (im.right(true)) this.selection = row * 3 + (col + 1) % 3;
             else if (this.game.actionKeyPressed() || im.enter(true)) {
@@ -356,7 +356,7 @@ export class CharacterSheetState extends BaseState {
             const slot = TALISMAN_SLOTS[i];
             const charmId = save.equipped[slot];
             const charm = save.inventory.find((entry) => entry.id === charmId);
-            const x = x0 + (i % 3) * (cell + gap);
+            const x = x0 + i % 3 * (cell + gap);
             const y = y0 + Math.floor(i / 3) * (cell + gap);
             ctx.fillStyle = '#101820';
             ctx.fillRect(x, y, cell, cell);
@@ -364,11 +364,11 @@ export class CharacterSheetState extends BaseState {
             ctx.strokeStyle = i === this.selection ? '#fff' : rarity === 'MYTHIC' ? '#d8a6ff' : rarity === 'LEGENDARY' ? '#e6a23c' : rarity === 'RARE' ? '#66aaff' : charm ? '#b8c0cc' : '#555';
             ctx.lineWidth = (i === this.selection ? 2 : 1) * sc;
             ctx.strokeRect(x + sc / 2, y + sc / 2, cell - sc, cell - sc);
-            game.drawString('CHARM ' + (i + 1), x + 4 * sc, y + 5 * sc, 'blue');
+            game.drawString(`CHARM ${i + 1}`, x + 4 * sc, y + 5 * sc, 'blue');
             const name = charm ? talismanDisplay(charm) : 'EMPTY';
             const max = Math.max(5, Math.floor((cell - 8 * sc) / game.stringWidth('M')));
             game.drawString(name.length > max ? name.substring(0, max) : name, x + 4 * sc, y + cell / 2, charm ? undefined : 'r1');
-            if (charm) game.drawString(charm.combatPower + ' CP', x + 4 * sc, y + cell - lh - 5 * sc, 'statIncrease');
+            if (charm) game.drawString(`${charm.combatPower} CP`, x + 4 * sc, y + cell - lh - 5 * sc, 'statIncrease');
         }
         const selectedSlot = TALISMAN_SLOTS[this.selection];
         const selectedId = save.equipped[selectedSlot];
@@ -381,7 +381,7 @@ export class CharacterSheetState extends BaseState {
             y += lh + 4 * sc;
         };
         put('EQUIPPED POWER ' + power.toLocaleString() + ' CP', 'blue');
-        put(save.inventory.length + ' TALISMANS OWNED');
+        put(`${save.inventory.length} TALISMANS OWNED`);
         put('SELECTED: ' + selectedSlot, 'blue');
         if (this.talismanChoosing) {
             put('CHOOSE A CHARM', 'blue');
@@ -399,8 +399,8 @@ export class CharacterSheetState extends BaseState {
         } else if (selected) {
             const color = selected.rarity === 'MYTHIC' ? '#d8a6ff' : selected.rarity === 'LEGENDARY' ? '#e6a23c' : selected.rarity === 'RARE' ? '#66aaff' : '#b8c0cc';
             put(selected.name, color);
-            put('ITEM LEVEL ' + selected.itemLevel);
-            put('COMBAT POWER ' + selected.combatPower);
+            put(`ITEM LEVEL ${selected.itemLevel}`);
+            put(`COMBAT POWER ${selected.combatPower}`);
             for (const line of describeTalisman(selected).slice(0, 5)) put(line);
         } else {
             put('NO CHARM EQUIPPED');
