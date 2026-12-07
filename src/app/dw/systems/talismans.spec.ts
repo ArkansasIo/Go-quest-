@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Extended } from './Extended';
 import { createExtSave, migrateExtSave } from './ExtSave';
-import { TALISMAN_SLOTS, createTalisman, createTalismanState, equippedTalismanMods, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem } from './talismans';
+import { TALISMAN_SLOTS, createTalisman, createTalismanState, equippedTalismanMods, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods } from './talismans';
 import { seededRng } from './rng';
 
 describe('nine-slot talisman system', () => {
@@ -67,6 +67,34 @@ describe('nine-slot talisman system', () => {
         expect(ext.enchantTalisman(talisman.id, purse, hero).ok).toBe(true);
         expect(ext.rerollTalisman(talisman.id, purse, hero).ok).toBe(true);
         expect(purse.gold).toBeLessThan(100000000);
+    });
+
+    it('activates matching-power set bonuses and unique-power collection milestones', () => {
+        const first = createTalisman(100, 'RARE', seededRng(101), 401);
+        const second = { ...createTalisman(100, 'RARE', seededRng(102), 402), effect: first.effect };
+        const state = {
+            inventory: [first, second],
+            equipped: { [TALISMAN_SLOTS[0]]: first.id, [TALISMAN_SLOTS[1]]: second.id },
+        };
+        expect(Object.keys(talismanSetMods(state)).length).toBeGreaterThan(0);
+        const collection = { inventory: [first, second, ...Array.from({ length: 5 }, (_, i) => ({
+            ...createTalisman(100, 'RARE', seededRng(110 + i), 410 + i),
+            effect: { ...createTalisman(100, 'RARE', seededRng(120 + i), 420 + i).effect, id: `collection-${i}` },
+        }))], equipped: {} };
+        expect(Object.keys(talismanCollectionMods(collection)).length).toBeGreaterThan(0);
+    });
+
+    it('sockets and unsockets talisman gems through the existing gem bag', () => {
+        const ext = new Extended(createExtSave(), seededRng(130));
+        const hero = { level: 200, maxHp: 100, hp: 100, maxMp: 30, mp: 30 } as never;
+        const talisman = ext.grantTalisman(200, 'RARE');
+        ext.save.gems.ruby_t1 = 1;
+        const before = talisman.combatPower;
+        expect(ext.socketTalisman(talisman.id, 'ruby_t1').ok).toBe(true);
+        expect(ext.save.gems.ruby_t1).toBe(0);
+        expect(talisman.combatPower).toBeGreaterThan(before);
+        expect(ext.unsocketTalisman(talisman.id, 0).ok).toBe(true);
+        expect(ext.save.gems.ruby_t1).toBe(1);
     });
 
     it('rejects equipping an item that is not owned', () => {
