@@ -2,7 +2,7 @@
 
 ## Runtime voice-over
 
-The game includes a browser-native voice-over director at `src/app/dw/VoiceOverDirector.ts`.
+The game includes a browser-native voice-over director at `src/app/dw/VoiceOverDirector.ts`, integrated into the AUDIO & MUSIC menu.
 It speaks stable dialogue IDs from `src/app/dw/aelmoor/voiceover.ts` using the device's
 installed Web Speech voices. It supports enable/disable, voice selection, language, volume,
 interrupt/stop, and per-line rate and pitch. Settings persist in local storage.
@@ -39,5 +39,4 @@ game.voiceOver.speak('elder_first_meeting');
 game.voiceOver.stop();
 ```
 
-The current implementation exposes the director to game systems. Scene-specific trigger
-points and recorded voice assets can be added without changing the dialogue IDs.
+The opening, region campaign, Duskmoor approach and ending cutscenes now trigger the corresponding stable voice line per shot. The voice-over menu exposes enable/disable, volume, installed voice selection, a narration test and stop control. Scenes without a mapped line remain subtitle-only.
