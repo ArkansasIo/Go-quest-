@@ -1,5 +1,5 @@
 /**
- * Menus for the audio system: volumes, mute, the Music Room (42 tracks) and a sound test.
+ * Menus for the audio system: volumes, mute, the Music Room (76 tracks) and a sound test.
  */
 import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
@@ -42,7 +42,7 @@ export class AudioMenus {
                         return info(undefined, 'The music of this place returns.');
                     }),
                     item('ABOUT', () => info('AUDIO',
-                        `${TRACKS.length} music tracks, ${SFX_IDS.length} sound effects and 7 jingles, all original chiptune.`,
+                        `${TRACKS.length} music tracks, ${SFX_IDS.length} sound effects and 7 jingles, original procedural game music.`,
                         'Each region, town type, dungeon type and instance has its own theme; riding, night and bosses change it.',
                         `Streamed tracks loaded: ${stream.loaded}/${stream.total}. Until a track loads, a similar one plays.`,
                         'Tracks unlock in the Music Room once heard.')),
