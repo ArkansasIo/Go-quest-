@@ -1241,7 +1241,28 @@ export class DwGame extends Game {
 
     drawString(text: string | number, x: number, y: number, color?: string) {
         const textStr: string = typeof text === 'number' ? text.toString() : text;
+        if (this.clearTextDepth > 0 && this.clearFont) {
+            // see-through glyphs with a soft shadow, for the battle windows
+            const ctx = this.getRenderingContext();
+            this.clearFont.drawString(ctx, textStr, x + this.scale, y + this.scale, 'shadow');
+            this.clearFont.drawString(ctx, textStr, x, y, color);
+            return;
+        }
         this.getFont().drawString(this.getRenderingContext(), textStr, x, y, color);
+    }
+
+    /** The font without a black background behind each glyph (set when assets load). */
+    clearFont?: BitmapFont;
+    private clearTextDepth = 0;
+
+    /** Runs a drawing callback with see-through text (the battle windows). */
+    withClearText(paint: () => void) {
+        this.clearTextDepth++;
+        try {
+            paint();
+        } finally {
+            this.clearTextDepth--;
+        }
     }
 
     drawStringWithColor(text: string, spans: ColoredTextSpan[], x: number, y: number): void {
