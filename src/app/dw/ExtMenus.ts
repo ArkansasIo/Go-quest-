@@ -488,6 +488,26 @@ export class ExtMenus {
                         ],
                     }));
                 }),
+                item('CHARACTER SHEET · TALISMAN BUILD', () => () => ({
+                    title: 'TALISMAN CHARACTER SHEET',
+                    items: [
+                        item(`TOTAL CHARM POWER · ${this.ext.talismanPower().toLocaleString()}`, () => info('TALISMAN POWER', 'Combined combat power from all nine equipped charm slots.')),
+                        ...TALISMAN_SLOTS.map((slot) => {
+                            const id = this.ext.save.talismans.equipped[slot];
+                            const charm = this.ext.save.talismans.inventory.find((entry) => entry.id === id);
+                            return item(`${slot}: ${charm ? charm.name : 'EMPTY'}`.substring(0, 30),
+                                () => charm ? info(charm.name, ...describeTalisman(charm)) : info(slot, 'No charm equipped.'));
+                        }),
+                        item(`COLLECTION POWERS · ${this.ext.talismanCollectionProgress()}/9`, () => info('COLLECTION MILESTONES',
+                            '3 unique powers: +50 HP, +2 resistance.',
+                            '6 unique powers: +2 damage, +1 critical chance.',
+                            '9 unique powers: +100 HP, +3 damage, +3 resistance, +1 critical chance.')),
+                        item('SET BONUS RULES', () => info('TALISMAN SETS',
+                            'Equip 2 matching powers: +20% of that power.',
+                            'Equip 4 matching powers: +30% additional power.',
+                            'Equip 6 matching powers: +50% additional power.')),
+                    ],
+                })),
                 item(`COLLECTION (${this.ext.save.talismans.inventory.length})`, () => () => ({
                     title: 'TALISMAN COLLECTION',
                     items: this.ext.save.talismans.inventory.map((entry) => item(
@@ -499,6 +519,17 @@ export class ExtMenus {
                                 item(`TEMPER +${(entry.enhancementLevel ?? 0)}/20`, () => info('TALISMAN TEMPERING', this.ext.upgradeTalisman(entry.id, this.game.party, this.game.hero).message)),
                                 item('ENCHANT · ADD AFFIX', () => info('TALISMAN ENCHANTING', this.ext.enchantTalisman(entry.id, this.game.party, this.game.hero).message)),
                                 item('REROLL SECONDARY STAT', () => info('TALISMAN ENCHANTING', this.ext.rerollTalisman(entry.id, this.game.party, this.game.hero).message)),
+                                item(`GEM SOCKETS · ${(entry.gemSockets ?? []).filter(Boolean).length}/${entry.itemLevel >= 360 ? 2 : 1}`, () => () => ({
+                                    title: 'TALISMAN GEM SOCKETS',
+                                    items: [
+                                        ...Object.entries(this.ext.save.gems).filter(([, count]) => count > 0).map(([gemId, count]) =>
+                                            item(`${socketableName(gemId)} ×${count}`, () => info('TALISMAN SOCKET', this.ext.socketTalisman(entry.id, gemId).message))),
+                                        ...(entry.gemSockets ?? []).map((gemId, index) => item(
+                                            `SOCKET ${index + 1}: ${gemId ? socketableName(gemId) : 'EMPTY'}`,
+                                            () => info('TALISMAN SOCKET', gemId ? this.ext.unsocketTalisman(entry.id, index).message : 'This socket is empty.'))),
+                                        ...(!Object.values(this.ext.save.gems).some((count) => count > 0) ? [item('NO GEMS IN BAG', () => info('GEM BAG', 'Find gems from monsters, bosses, mining and reward chests.'))] : []),
+                                    ],
+                                })),
                             ],
                         }),
                         entry.rarity === 'MYTHIC' ? '#e6a23c' : entry.rarity === 'LEGENDARY' ? '#d58b35' : undefined,
