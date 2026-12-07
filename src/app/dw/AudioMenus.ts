@@ -32,6 +32,7 @@ export class AudioMenus {
                     item(`MASTER  ${Math.round(s.master * 100)}%`, () => this.volumeMenu('master', 'MASTER')),
                     item(`MUSIC   ${Math.round(s.music * 100)}%`, () => this.volumeMenu('music', 'MUSIC')),
                     item(`EFFECTS ${Math.round(s.sfx * 100)}%`, () => this.volumeMenu('sfx', 'EFFECTS')),
+                    item(`VOICE-OVER ${this.game.voiceOver.settings.enabled ? 'ON' : 'OFF'}`, () => this.voiceOverMenu()),
                     item(s.muted ? 'UNMUTE' : 'MUTE', () => {
                         this.game.toggleMuted();
                         return undefined;
@@ -47,6 +48,50 @@ export class AudioMenus {
                         'Each region, town type, dungeon type and instance has its own theme; riding, night and bosses change it.',
                         `Streamed tracks loaded: ${stream.loaded}/${stream.total}. Until a track loads, a similar one plays.`,
                         'Tracks unlock in the Music Room once heard.')),
+                ],
+            };
+        };
+    }
+
+    private voiceOverMenu(): MenuNodeFactory {
+        return () => {
+            const voiceOver = this.game.voiceOver;
+            const voices = voiceOver.voices();
+            const selected = voices.find((voice) => voice.name === voiceOver.settings.voiceName);
+            return {
+                title: 'VOICE-OVER',
+                items: [
+                    item(voiceOver.settings.enabled ? 'DISABLE VOICE-OVER' : 'ENABLE VOICE-OVER', () => {
+                        voiceOver.setEnabled(!voiceOver.settings.enabled);
+                        return info('VOICE-OVER', voiceOver.settings.enabled ? 'Spoken dialogue enabled.' : 'Spoken dialogue disabled.');
+                    }),
+                    item(`VOLUME  ${Math.round(voiceOver.settings.volume * 100)}%`, () => () => ({
+                        title: 'VOICE VOLUME',
+                        items: [
+                            item('LOUDER', () => { voiceOver.setVolume(Math.min(1, voiceOver.settings.volume + 0.1)); return undefined; }),
+                            item('QUIETER', () => { voiceOver.setVolume(Math.max(0, voiceOver.settings.volume - 0.1)); return undefined; }),
+                            item('MUTE VOICE', () => { voiceOver.setVolume(0); return undefined; }),
+                            item('RESTORE 90%', () => { voiceOver.setVolume(0.9); return undefined; }),
+                        ],
+                    })),
+                    item(`VOICE  ${selected ? selected.name : 'AUTOMATIC'}`, () => () => ({
+                        title: 'SELECT DEVICE VOICE',
+                        items: [
+                            item('AUTOMATIC', () => { voiceOver.setVoice(''); return info(undefined, 'The browser chooses an installed voice.'); }),
+                            ...voices.slice(0, 20).map((voice) => item(`${voice.name} [${voice.lang}]`, () => {
+                                voiceOver.setVoice(voice.name, voice.lang);
+                                return info('VOICE SELECTED', voice.name, voice.lang);
+                            })),
+                        ],
+                    })),
+                    item('TEST NARRATION', () => {
+                        const played = voiceOver.speak('opening_narrator');
+                        return info('VOICE TEST', played ? 'Playing the opening narration.' : 'Speech synthesis is unavailable or voice-over is disabled on this device.');
+                    }),
+                    item('STOP SPEECH', () => { voiceOver.stop(); return undefined; }),
+                    item('ABOUT', () => info('DEVICE VOICES',
+                        'Voice-over uses speech voices installed on this device and browser.',
+                        'Voice availability and pronunciation vary by platform. Captions remain available when speech is unavailable.')),
                 ],
             };
         };
