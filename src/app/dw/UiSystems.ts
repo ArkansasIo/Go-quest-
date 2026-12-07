@@ -36,6 +36,38 @@ const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ tit
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
 const pad = (text: string, width: number): string => text.length >= width ? text.substring(0, width) : text + ' '.repeat(width - text.length);
 const DEVICE_KEY = 'aelmoor.device';
+const CUTSCENE_VOICE_LINES: Record<string, string[]> = {
+    intro: [ 'opening_narrator', 'opening_narrator_2', 'hero_oath' ],
+    level10: [ 'elder_first_meeting', 'oracle_warning' ],
+    skyreach: [ 'oracle_warning', 'elder_codex' ],
+    level30: [ 'hero_oath', 'eleven_pages_recovered' ],
+    raid: [ 'oracle_warning', 'elder_codex' ],
+    'elderwood-call': [ 'elder_first_meeting', 'elder_codex', 'hero_oath' ],
+    'hollowmere-lament': [ 'hollowmere_intro', 'oracle_warning' ],
+    'thornwood-crown': [ 'oracle_warning', 'elder_codex' ],
+    'greypeak-oath': [ 'elder_codex', 'hero_oath' ],
+    'sandspire-buried': [ 'emberwaste_intro', 'oracle_warning' ],
+    'saltreach-storm': [ 'oracle_warning', 'elder_codex' ],
+    'emberwaste-forge': [ 'emberwaste_intro', 'hero_oath' ],
+    'frostmarch-whiteout': [ 'frostmarch_intro', 'oracle_warning' ],
+    'verdantdeep-awakening': [ 'hollowmere_intro', 'oracle_warning' ],
+    'ashenbarrows-procession': [ 'ashenbarrows_intro', 'oracle_warning' ],
+    'silverhaven-mirror': [ 'oracle_warning', 'elder_codex' ],
+    'duskmoor-approach': [ 'eleven_pages_recovered', 'duskmoor_intro', 'malgreth_phase_one' ],
+    'dawn-after-dusk': [ 'ending_narrator', 'ending_hero', 'ending_narrator' ],
+};
+
+const cutsceneVoiceLine = (id: string, shot: number): string | undefined => {
+    const lines = CUTSCENE_VOICE_LINES[id];
+    if (lines) return lines[Math.min(shot, lines.length - 1)];
+    if (id.includes('hollowmere')) return 'hollowmere_intro';
+    if (id.includes('frostmarch')) return 'frostmarch_intro';
+    if (id.includes('ashenbarrows')) return 'ashenbarrows_intro';
+    if (id.includes('emberwaste')) return 'emberwaste_intro';
+    if (id.includes('duskmoor')) return 'duskmoor_intro';
+    return undefined;
+};
+
 const REALM_BASE_URL = import.meta.env.VITE_REALM_URL ?? '';
 
 export interface UiState {
@@ -488,6 +520,9 @@ export class UiSystems {
         let typer = 0;
         const draw = () => {
             const shot = c.shots[i];
+            const voiceLine = cutsceneVoiceLine(c.id, i);
+            if (voiceLine) this.game.voiceOver.speak(voiceLine);
+            else this.game.voiceOver.stop();
             const ctx = canvas.getContext('2d');
             if (ctx) {
                 const g = ctx.createLinearGradient(0, 0, 0, 360);
@@ -514,6 +549,7 @@ export class UiSystems {
             i++;
             if (i >= c.shots.length) {
                 clearInterval(typer);
+                this.game.voiceOver.stop();
                 box.remove();
                 window.removeEventListener('keydown', next, true);
                 return;
