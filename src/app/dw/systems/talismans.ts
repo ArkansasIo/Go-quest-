@@ -84,11 +84,10 @@ const statWeight: Partial<Record<SubstatKey, number>> = {
     xp: 0.8, mf: 0.7, gf: 0.5, haste: 1.8, cdr: 2.1, spellPower: 1.5,
 };
 
-const powerOf = (mods: StatMods, attributes: TalismanAttributeScores): number => {
+const powerOf = (mods: StatMods): number => {
     const statPower = Object.entries(mods).reduce((sum, [key, value]) =>
         sum + Math.abs(value ?? 0) * (statWeight[key as SubstatKey] ?? 1), 0);
-    const attributePower = ATTRIBUTE_KEYS.reduce((sum, key) => sum + attributes[key] * 2, 0);
-    return Math.max(1, Math.round(statPower + attributePower));
+    return Math.max(1, Math.round(statPower));
 };
 
 export const talismanMods = (talisman: Talisman): StatMods =>
@@ -160,7 +159,7 @@ export const createTalisman = (
         rarity, itemLevel, combatPower: 0, primaryStats, subStats, attributes, subAttributes,
         effect: { ...effect, mods: { ...effect.mods } }, createdAt: now,
     };
-    draft.combatPower = powerOf(talismanMods(draft), attributes);
+    draft.combatPower = powerOf(talismanMods(draft));
     return draft;
 };
 
