@@ -1,27 +1,15 @@
-import { Image, Keys, SpriteSheet } from 'gtp';
+import { Keys } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { EquipmentState } from './EquipmentState';
-import { paintGear } from './heroGear';
-import { GearSlot, ScreenSlot, SLOT_LABEL, gearTable } from './aelmoor/gearSystem';
-import { RARITY_TINT, clampRarity, rarityColor } from './aelmoor/rarity';
-import { gearIcon, iconAsset } from './aelmoor/itemIcons';
+import { SLOT_LABEL } from './aelmoor/gearSystem';
 import { drawClassicFrame } from './Bubble';
+import { MUTED, drawAvatar, drawSlotBox, fitText, slotAt, slotItemColor, slotItemName } from './paperDoll';
 import { InfoBubble } from './InfoBubble';
-import { gearDisplayName, rarityGrade } from './systems/gear';
 import { computeAttributes } from './systems/characters';
 import { getJob, getRace } from './systems/jobs';
 import { levelProgress, MAX_LEVEL, xpToNextLevel } from './systems/progression';
 import { TALISMAN_SLOTS, describeTalisman, talismanDisplay } from './systems/talismans';
-
-const LEFT_SLOTS: ScreenSlot[] = [ 'helm', 'armor', 'gauntlets', 'greaves', 'cloak', 'belt' ];
-/** What an empty box says. */
-const SLOT_SHORT: Record<ScreenSlot, string> = {
-    helm: 'HED', armor: 'BDY', gauntlets: 'HND', greaves: 'FT', cloak: 'BCK', belt: 'BLT',
-    weapon: 'WPN', shield: 'OFF', amulet: 'NCK', ring: 'RNG', relic: 'REL', artifact: 'ART',
-};
-const RIGHT_SLOTS: ScreenSlot[] = [ 'weapon', 'shield', 'amulet', 'ring', 'relic', 'artifact' ];
-const MUTED = '#929da5';
 
 /**
  * The character screen, laid out like an ARPG paper doll: the hero in the middle with six gear
@@ -41,28 +29,6 @@ export class CharacterSheetState extends BaseState {
     constructor(game: DwGame, returnTo: BaseState) {
         super(game);
         this.returnTo = returnTo;
-    }
-
-    private isGearSlot(slot: ScreenSlot): slot is GearSlot {
-        return slot !== 'relic' && slot !== 'artifact';
-    }
-
-    private itemName(slot: ScreenSlot): string {
-        const game = this.game;
-        if (this.isGearSlot(slot)) {
-            const key = game.getWorn(slot);
-            return key ? gearTable(game.getEquipment(), slot)[key]?.displayName ?? key : 'Empty';
-        }
-        const item = game.ext.save[slot];
-        return item ? gearDisplayName(item) : 'Empty';
-    }
-
-    private itemColor(slot: ScreenSlot): string {
-        if (this.isGearSlot(slot)) {
-            return this.game.getWorn(slot) ? rarityColor(this.game.wornRarityOf(slot)) : MUTED;
-        }
-        const item = this.game.ext.save[slot];
-        return item ? rarityColor(rarityGrade(item.quality)) : MUTED;
     }
 
     private openEquipment() {
@@ -138,98 +104,6 @@ export class CharacterSheetState extends BaseState {
             this.game.setState(this.returnTo);
         }
     }
-    /** Characters of the game font that fit in a width. */
-    private fit(text: string, width: number): string {
-        const max = Math.max(1, Math.floor(width / this.game.stringWidth('M')));
-        return text.length > max ? text.substring(0, max) : text;
-    }
-
-    /** The slot shown at a place on the screen (left column, then right). */
-    private slotAt(index: number): ScreenSlot {
-        return index < 6 ? LEFT_SLOTS[index] : RIGHT_SLOTS[index - 6];
-    }
-
-    /** The picture of what is worn in a slot, if any. */
-    private slotIcon(slot: ScreenSlot): Image | undefined {
-        const game = this.game;
-        let id: string | undefined;
-        if (this.isGearSlot(slot)) {
-            const key = game.getWorn(slot);
-            if (!key) {
-                return undefined;
-            }
-            id = gearIcon(slot, gearTable(game.getEquipment(), slot)[key]);
-        } else if (game.ext.save[slot]) {
-            id = slot === 'relic' ? 'boonstone' : 'gem';
-        }
-        try {
-            return id ? game.assets.get(iconAsset(id)) : undefined;
-        } catch {
-            return undefined;
-        }
-    }
-
-    /** One square gear box: picture (or the slot's name when empty), rarity border, white when selected. */
-    private drawSlotBox(ctx: CanvasRenderingContext2D, slot: ScreenSlot, x: number, y: number, size: number, selected: boolean) {
-        const game = this.game;
-        const sc = game.scale;
-        ctx.fillStyle = '#000';
-        ctx.fillRect(x, y, size, size);
-        const worn = this.isGearSlot(slot) ? !!game.getWorn(slot) : !!game.ext.save[slot];
-        const grade = this.isGearSlot(slot) ? game.wornRarityOf(slot) : rarityGrade(game.ext.save[slot]?.quality ?? 'Common');
-        const [ r, g, b ] = RARITY_TINT[clampRarity(grade) - 1];
-        ctx.strokeStyle = selected ? '#fff' : worn ? `rgb(${r}, ${g}, ${b})` : '#555';
-        ctx.lineWidth = selected ? 2 * sc : sc;
-        ctx.strokeRect(x + sc / 2, y + sc / 2, size - sc, size - sc);
-        const icon = this.slotIcon(slot);
-        if (icon) {
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            const pad = 6 * sc;
-            const s = Math.min((size - 2 * pad) / icon.width, (size - 2 * pad) / icon.height);
-            icon.drawScaled(ctx, x + (size - icon.width * s) / 2, y + (size - icon.height * s) / 2, icon.width * s, icon.height * s);
-            ctx.restore();
-        } else {
-            const label = this.fit(SLOT_SHORT[slot], size - 4 * sc);
-            game.drawString(label, x + (size - game.stringWidth(label)) / 2, y + (size - game.stringHeight()) / 2, worn ? undefined : 'r1');
-        }
-    }
-
-    private drawAvatar(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
-        const game = this.game;
-        const eq = game.getEquipment();
-        const weaponKey = game.getWorn('weapon');
-        const armorKey = game.getWorn('armor');
-        const shieldKey = game.getWorn('shield');
-        const weapon = weaponKey ? gearTable(eq, 'weapon')[weaponKey] : undefined;
-        const armor = armorKey ? gearTable(eq, 'armor')[armorKey] : undefined;
-        const shield = shieldKey ? gearTable(eq, 'shield')[shieldKey] : undefined;
-        const look = {
-            weaponClass: weapon?.class ?? weapon?.subclass,
-            weaponRarity: game.wornRarityOf('weapon'),
-            armorTier: armor?.tier,
-            armorRarity: game.wornRarityOf('armor'),
-            shield: !!shield,
-            shieldRarity: game.wornRarityOf('shield'),
-        };
-        const sprite: SpriteSheet = game.assets.get('hero');
-        const tile = game.getTileSize();
-        const scale = size / tile;
-        const frame = Math.floor(this.time / 300) % 2;
-        ctx.save();
-        ctx.fillStyle = 'rgba(32, 58, 67, 0.45)';
-        ctx.beginPath();
-        ctx.ellipse(x + size / 2, y + size * 0.95, size * 0.45, size * 0.12, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.imageSmoothingEnabled = false;
-        ctx.translate(x, y);
-        ctx.scale(scale, scale);
-        paintGear(ctx, 0, 0, tile, look, 'south', frame, true);
-        sprite.drawSprite(ctx, 0, 0, game.heroLook, 0);
-        paintGear(ctx, 0, 0, tile, look, 'south', frame, false);
-        ctx.restore();
-    }
-
     override render(ctx: CanvasRenderingContext2D) {
         const game = this.game;
         const sc = game.scale;
@@ -254,7 +128,7 @@ export class CharacterSheetState extends BaseState {
         // title bar: who, and how strong
         drawClassicFrame(ctx, m, m, w - 2 * m, barH, sc);
         const ty = m + (barH - lh) / 2;
-        game.drawString(this.fit(`${hero.name.toUpperCase()}  LV ${hero.level} ${job.name.toUpperCase()}`, w * 0.6), m + 10 * sc, ty, 'blue');
+        game.drawString(fitText(this.game, `${hero.name.toUpperCase()}  LV ${hero.level} ${job.name.toUpperCase()}`, w * 0.6), m + 10 * sc, ty, 'blue');
         const power = `ILV ${game.workshop.heroItemLevel()}  PWR ${game.workshop.power().total}`;
         game.drawString(power, w - m - 10 * sc - game.stringWidth(power), ty);
 
@@ -270,14 +144,14 @@ export class CharacterSheetState extends BaseState {
             const right = i >= 6;
             const bx = right ? m + dollW - pad - box : m + pad;
             const by = top + pad + i % 6 * (box + gap);
-            this.drawSlotBox(ctx, this.slotAt(i), bx, by, box, i === this.selection);
+            drawSlotBox(this.game, ctx, slotAt(i), bx, by, box, i === this.selection);
         }
         const innerX = m + pad + box + pad;
         const innerW = dollW - 2 * (pad + box + pad);
         const size = Math.min(innerW, (bottom - top) * 0.62);
         const ay = top + (bottom - top - size) / 2 - lh;
-        this.drawAvatar(ctx, innerX + (innerW - size) / 2, ay, size);
-        const role = this.fit(`${race.name} ${job.role}`.toUpperCase(), innerW);
+        drawAvatar(this.game, ctx, innerX + (innerW - size) / 2, ay, size, this.time);
+        const role = fitText(this.game, `${race.name} ${job.role}`.toUpperCase(), innerW);
         game.drawString(role, innerX + (innerW - game.stringWidth(role)) / 2, ay + size + 4 * sc, 'blue');
 
         // stats panel
@@ -293,10 +167,10 @@ export class CharacterSheetState extends BaseState {
             game.drawString(text.substring(0, cols), sx + 8 * sc, y, color);
             y += lh + 4 * sc;
         };
-        const selected = this.slotAt(this.selection);
+        const selected = slotAt(this.selection);
         put(SLOT_LABEL[selected]);
-        for (const part of InfoBubble.wrap(this.itemName(selected).toUpperCase(), cols).slice(0, 2)) {
-            put(part, this.itemColor(selected));
+        for (const part of InfoBubble.wrap(slotItemName(this.game, selected).toUpperCase(), cols).slice(0, 2)) {
+            put(part, slotItemColor(this.game, selected));
         }
         y += 4 * sc;
         put('CORE STATS', 'blue');

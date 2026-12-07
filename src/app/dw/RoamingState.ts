@@ -552,6 +552,10 @@ export class RoamingState extends BaseState {
                     this.showInventory();
                 });
                 break;
+            case 'inventory':
+                this.startRoaming();
+                game.openInventory();
+                break;
             case 'talk':
                 game.setNpcsPaused(true);
                 this.talkToNpc();

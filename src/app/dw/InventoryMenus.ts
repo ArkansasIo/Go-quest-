@@ -91,6 +91,10 @@ export class InventoryMenus {
             return {
                 title: 'INVENTORY',
                 items: [
+                    item('CHARACTER INVENTORY', () => {
+                        this.game.openInventory();
+                        return 'close';
+                    }, 'yellow'),
                     item(`PACK ${this.squares('pack')}`, () => this.packMenu(), this.game.bags.overflow('pack').length ? 'statDecrease' : undefined),
                     item('BAGS & BACKPACKS (GRID)', () => {
                         this.game.openBagsScreen('pack');
