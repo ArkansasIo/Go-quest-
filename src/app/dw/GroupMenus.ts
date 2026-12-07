@@ -141,7 +141,7 @@ export class GroupMenus {
     // ------------------------------------------------------------------------------ Diablo-style dungeon finder
 
     /** Quick match, specific-dungeon browsing, and per-dungeon difficulty selection. */
-    private dungeonFinderMenu(): MenuNodeFactory {
+    dungeonFinderMenu(): MenuNodeFactory {
         return () => {
             const dungeons = availableInstances('dungeon', this.game.hero.level);
             const eligible = dungeons.filter((inst) =>
