@@ -3,7 +3,7 @@ Generates the Aelmoor overworld: public/res/maps/overworld.json and public/res/w
 
 The original 124x100 continent is kept tile-for-tile as the heartland (Elderwood, Thornwood,
 Greypeak, Sandspire) and eight new regions are grown around it. Every land tile is tagged
-with its region (zoneLayer), its terrain decides its biome, water gets proper shore
+with its region (zoneLayer), terrain or frontier areas decide its biome, water gets proper shore
 autotiles, and collision/encounter layers are rebuilt from the terrain.
 
 Run:  python3 tools/world/gen_world.py
@@ -69,6 +69,57 @@ REGIONS = [
 ]
 RIDX = {r['id']: i for i, r in enumerate(REGIONS)}
 
+# Existing activity entrances are fixed so regenerating the overworld preserves saved locations.
+ACTIVITY_ENTRANCES = [
+    ('elderwood', 21, 30, 'GOBLIN WARREN INSTANCE', 22, 29, 'THE GOBLIN WARCAMP'),
+    ('hollowmere', 103, 50, 'DROWNED SHRINE INSTANCE', 104, 49, 'THE DROWNED CATHEDRAL'),
+    ('thornwood', 19, 18, 'BRIAR HOLLOW INSTANCE', 20, 17, 'THE THORN COURT'),
+    ('greypeak', 19, 80, 'STONEKIN DEEP INSTANCE', 20, 79, "THE STORM GIANT'S HALL"),
+    ('sandspire', 43, 112, 'BONE CRYPT INSTANCE', 44, 111, 'THE SAND KINGDOM'),
+    ('saltreach', 89, 137, "WRECKERS' COVE INSTANCE", 90, 136, "THE KRAKEN'S MAW"),
+    ('emberwaste', 77, 186, 'MOLTEN FORGE INSTANCE', 78, 185, 'THE CINDERHEART CALDERA'),
+    ('frostmarch', 13, 176, 'RIME PALACE INSTANCE', 14, 175, 'THE RIME DYNASTY'),
+    ('verdantdeep', 145, 100, 'IDOL TEMPLE INSTANCE', 146, 99, 'THE WORLD ROOT'),
+    ('ashenbarrows', 147, 40, "KINGS' BARROW INSTANCE", 148, 39, 'THE BARROW KINGS'),
+    ('silverhaven', 148, 155, 'CRYSTAL VAULT INSTANCE', 149, 154, 'THE SILVER CITADEL'),
+    ('duskmoor', 137, 194, 'DUSK CITADEL INSTANCE', 138, 195, 'THE ETERNAL NIGHT'),
+]
+
+# Appended in region order so existing zone and site identifiers remain stable.
+STORY_FRONTIERS = [
+    ('elderwood', 'LANTERNROOT GLADE', ('OATH TREE', 'FIREFLY CLEARING', 'OLD PACT PATH'),
+     'The first lantern keepers met beneath the oath tree. Gruk sends scouts to steal their old lamps.'),
+    ('hollowmere', 'SILTSONG FEN', ('REED CHOIR', 'SUNKEN BOARDWALK', 'STILLWATER POOL'),
+     'Silt sings beneath the flooded shrine. We mark the safe boards for families seeking their missing children.'),
+    ('thornwood', 'THORNBOUND GARDENS', ('BRIAR GATE', 'WILD ROSE WALK', 'CROWNED COPSE'),
+     'The Briarqueen claims every rose as her subject. Her thorns have swallowed the old road.'),
+    ('greypeak', 'OATHBREAKER HEIGHTS', ('CAIRN ROAD', 'SPLINTERED RIDGE', 'STONE OATH'),
+     'Khalvorn shattered the mountain oath. Our cairns remember the miners who held the pass.'),
+    ('sandspire', 'BURIED SUN REACH', ('DRIFTING TOMBS', 'MIRAGE TRACK', 'BONE DUNES'),
+     'The crypt trembles at night. The Dune Devourer follows the light buried beneath the sand.'),
+    ('saltreach', 'FALSELIGHT SHORE', ('WRECKER WATCH', 'FOAM CUT', 'BROKEN BEACON'),
+     'Verra lights false beacons along this coast. We relight the true ones whenever the wreckers leave.'),
+    ('emberwaste', 'CINDER OATHFIELDS', ('ASHEN ROAD', 'COOLING VEINS', 'FORGE WATCH'),
+     'The Molten Forge once armed the Lantern Pact. Pyrrhax turned its hearth against its makers.'),
+    ('frostmarch', 'RIMEBOUND MARCH', ('FROZEN TRACK', 'PALE SHELTER', 'WINTER WATCH'),
+     'Isvara sends silent soldiers across the snow. We guide survivors toward Rimehollow.'),
+    ('verdantdeep', 'ROOTWHISPER WILDS', ('VINE CROSSING', 'IDOL SHADE', 'CANOPY FALL'),
+     'The Old Idol wakes in the temple. The roots carry its whisper far beyond the ruins.'),
+    ('ashenbarrows', 'MOURNER OATHLANDS', ('CROW PATH', 'FORGOTTEN CAIRN', 'GREY VIGIL'),
+     'Vael Morrow sought a life without end. The barrow dead now walk where their families mourn.'),
+    ('silverhaven', 'MIRRORFALL REACH', ('SHARD GARDEN', 'PALE REFLECTION', 'GLASS PATH'),
+     'Serrin promises safety in her mirrors. Some reflections show the darkness gathering beyond them.'),
+    ('duskmoor', 'LASTLIGHT APPROACH', ('NIGHT ROAD', 'DIM VIGIL', 'CITADEL SHADOW'),
+     'Eleven pages brought us this far. Beyond the dark road, the Dusk King holds the final light.'),
+]
+
+# These frontiers use area-defined biomes rather than changing legacy terrain tile IDs.
+FRONTIER_BIOMES = {
+    'elderwood': 'lanternwood',
+    'hollowmere': 'siltsong',
+    'silverhaven': 'mirrorglass',
+}
+
 # New landmasses: centre, radii, noise seed
 BLOBS = {
     'hollowmere': [((96, 34), 18, 28), ((104, 52), 10, 14)],
@@ -111,6 +162,8 @@ def load_heartland():
 
 
 def main():
+    from PIL import Image, ImageDraw
+
     src, L = load_heartland()
     sw, sh = src['width'], src['height']
     terrain = [[T['water']] * W for _ in range(H)]
@@ -601,6 +654,110 @@ def main():
     print('zones:', len(zones), 'sub-zones:', sum(len(z['subZones']) for z in zones), 'sites:', len(sites),
           {k: sum(1 for s in sites if s['kind'] == k) for k in WORDS})
 
+    first_activity = len(warps)
+    for rid, dungeon_row, dungeon_col, dungeon_name, raid_row, raid_col, raid_name in ACTIVITY_ENTRANCES:
+        for kind, row, col, name in (
+                ('dungeon', dungeon_row, dungeon_col, dungeon_name),
+                ('raid', raid_row, raid_col, raid_name)):
+            mapname = f'zoneactivity_{rid}_{kind}'
+            if not walkable(row, col) or any(w['x'] == col * 16 and w['y'] == row * 16 for w in warps):
+                raise ValueError(f'Activity entrance is blocked or occupied: {mapname} at {row},{col}')
+            landmarks.append(dict(name=name, kind=kind, region=rid, row=row, col=col, map=mapname))
+            warps.append(dict(name=name, type='warp', x=col * 16, y=row * 16, width=16, height=16,
+                              properties=[dict(name='map', type='string', value=mapname), dict(name='row', type='string', value='1'),
+                                          dict(name='col', type='string', value='1')]))
+
+    # Add small frontiers after the original world and sites have been assigned their IDs.
+    # Keep every existing landmark and zone anchor in its original area.
+    protected = {(lm['row'], lm['col']) for lm in landmarks}
+    protected.update((site['row'], site['col']) for site in sites)
+    for zone in zones:
+        protected.add((zone['row'], zone['col']))
+        protected.update((sub['row'], sub['col']) for sub in zone['subZones'])
+    taken.update((lm['row'], lm['col']) for lm in landmarks)
+
+    for rid, name, sub_names, lore in STORY_FRONTIERS:
+        home = town_by_region[rid]
+        reachable = {home}
+        queue = deque([home])
+        while queue:
+            y, x = queue.popleft()
+            for dy, dx in ((-1, 0), (0, 1), (1, 0), (0, -1)):
+                point = (y + dy, x + dx)
+                if (0 <= point[0] < H and 0 <= point[1] < W and point not in reachable
+                        and terrain[point[0]][point[1]] not in SOLID_TERRAIN):
+                    reachable.add(point)
+                    queue.append(point)
+        candidates = []
+        for y, x in region_tiles[RIDX[rid]]:
+            if not (2 <= y < H - 2 and 2 <= x < W - 2) or not walkable(y, x) or (y, x) not in reachable:
+                continue
+            if any(abs(y - py) + abs(x - px) < 3 for py, px in taken):
+                continue
+            if (y, x) in protected:
+                continue
+            if sum(walkable(y + dy, x + dx) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1))) < 3:
+                continue
+            candidates.append((y, x))
+        preferred = REGIONS[RIDX[rid]]['biome']
+        candidates.sort(key=lambda p: (
+            BIOME_BY_TILE.get(terrain[p[0]][p[1]]) != preferred,
+            zones[zone_of[p[0]][p[1]]]['biome'] != preferred,
+            p,
+        ))
+        area = []
+        for start in candidates:
+            original_zone = zone_of[start[0]][start[1]]
+            queue = deque([start])
+            seen = {start}
+            while queue and len(area) < 48:
+                y, x = queue.popleft()
+                if (zone_of[y][x] != original_zone or region[y][x] != RIDX[rid] or not walkable(y, x)
+                        or (y, x) in protected):
+                    continue
+                area.append((y, x))
+                for dy, dx in ((-1, 0), (0, 1), (1, 0), (0, -1)):
+                    neighbour = (y + dy, x + dx)
+                    if (0 <= neighbour[0] < H and 0 <= neighbour[1] < W and neighbour not in seen
+                            and abs(neighbour[0] - start[0]) + abs(neighbour[1] - start[1]) <= 8):
+                        seen.add(neighbour)
+                        queue.append(neighbour)
+            if len(area) >= 18:
+                break
+            area = []
+        if len(area) < 18:
+            raise ValueError(f'No safe frontier site found in {rid}')
+
+        zid = len(zones)
+        parent = zones[original_zone]
+        assign, centres = kmeans(area, 3, f'frontier:{rid}')
+        subs = []
+        for i, centre in enumerate(centres):
+            members = [point for point, group in zip(area, assign) if group == i and point != start]
+            if not members:
+                raise ValueError(f'Frontier sub-zone is empty: {rid} {i}')
+            row, col = min(members, key=lambda p: (p[0] - centre[0]) ** 2 + (p[1] - centre[1]) ** 2)
+            subs.append(dict(id=f'z{zid}s{i}', index=zid * 3 + i, name=sub_names[i], row=row, col=col))
+        for (y, x), group in zip(area, assign):
+            zone_of[y][x] = zid
+            sub_of[y][x] = zid * 3 + group
+        parent['tiles'] -= len(area)
+        biome = FRONTIER_BIOMES.get(rid, parent['biome'])
+        zones.append(dict(id=f'z{zid}', index=zid, name=name, region=rid, biome=biome,
+                          levels=parent['levels'][:], row=start[0], col=start[1], tiles=len(area), subZones=subs))
+
+        y, x = start
+        sid = len(sites)
+        site_name = f'{name} WATCH'
+        mapname = f'site{sid}'
+        terrain[y][x] = SITE_TILE['watchtower']
+        taken.add((y, x))
+        sites.append(dict(id=sid, kind='watchtower', name=site_name, zone=zid, region=rid, row=y, col=x,
+                          level=sum(parent['levels']) // 2, floors=0, biome=biome, map=mapname, lore=lore))
+        warps.append(dict(name=site_name, type='warp', x=x * 16, y=y * 16, width=16, height=16,
+                          properties=[dict(name='map', type='string', value=mapname), dict(name='row', type='string', value='1'),
+                                      dict(name='col', type='string', value='1')]))
+
     # ---- shore autotiles
     final = [row[:] for row in terrain]
 
@@ -659,13 +816,14 @@ def main():
 
     npc_objs = [o for o in L['npcLayer']['objects']]
     for i, o in enumerate(warps):
-        o['id'] = 100 + i
+        # Object 317 was reserved when the activity entrances were originally added.
+        o['id'] = 100 + i + (1 if i >= first_activity else 0)
         o.setdefault('rotation', 0)
         o.setdefault('visible', True)
     out = dict(
         compressionlevel=-1, width=W, height=H, infinite=False, orientation='orthogonal', renderorder='right-down',
         tiledversion='1.11.2', version='1.11', type='map', tilewidth=16, tileheight=16,
-        nextlayerid=9, nextobjectid=100 + len(warps),
+        nextlayerid=9, nextobjectid=101 + len(warps),
         properties=[dict(name='logicFile', type='string', value='overworld'),
                     dict(name='music', type='string', value='MUSIC_OVERWORLD')],
         tilesets=[dict(firstgid=1, source='tileset_tiles.json'), dict(firstgid=COLL_GID, source='collision_tiles.json'),
@@ -702,8 +860,8 @@ def main():
                    tilecount=12, tiledversion='1.11.2', tileheight=16, tilewidth=16, type='tileset', version='1.11')
     with open(os.path.join(MAPS, 'zone_tiles.json'), 'w') as f:
         json.dump(zone_ts, f, indent=1)
-    # area tileset (one tint per sub-zone, for viewing the 270 sub-zones in Tiled)
-    n_sub = ZONE_TOTAL * 3
+    # area tileset (one tint per sub-zone)
+    n_sub = len(zones) * 3
     cols = 18
     rows_ = (n_sub + cols - 1) // cols
     area_ts = dict(columns=cols, image='../area_colors.png', imageheight=rows_ * 17 - 1, imagewidth=cols * 17 - 1, margin=0,
@@ -711,29 +869,21 @@ def main():
                    version='1.11')
     with open(os.path.join(MAPS, 'area_tiles.json'), 'w') as f:
         json.dump(area_ts, f, indent=1)
-    try:
-        from PIL import Image, ImageDraw
-        aimg = Image.new('RGBA', (cols * 17 - 1, rows_ * 17 - 1), (0, 0, 0, 0))
-        ad = ImageDraw.Draw(aimg)
-        ar = random.Random('areacolors')
-        for i in range(n_sub):
-            x0, y0 = (i % cols) * 17, (i // cols) * 17
-            ad.rectangle([x0, y0, x0 + 15, y0 + 15], fill=(ar.randrange(40, 255), ar.randrange(40, 255), ar.randrange(40, 255), 120))
-        aimg.save(os.path.join(ROOT, 'public', 'res', 'area_colors.png'))
-    except ImportError:
-        pass
-    try:
-        from PIL import Image, ImageDraw
-        img = Image.new('RGBA', (67, 50), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
-        cols = [(80, 160, 80), (70, 110, 90), (40, 110, 50), (140, 140, 160), (220, 190, 120), (90, 170, 210),
-                (220, 90, 40), (220, 235, 250), (40, 150, 60), (120, 90, 140), (150, 220, 240), (70, 50, 120)]
-        for i, c in enumerate(cols):
-            x, y = (i % 4) * 17, (i // 4) * 17
-            d.rectangle([x, y, x + 15, y + 15], fill=c + (160,))
-        img.save(os.path.join(ROOT, 'public', 'res', 'zone_colors.png'))
-    except ImportError:
-        pass
+    aimg = Image.new('RGBA', (cols * 17 - 1, rows_ * 17 - 1), (0, 0, 0, 0))
+    ad = ImageDraw.Draw(aimg)
+    ar = random.Random('areacolors')
+    for i in range(n_sub):
+        x0, y0 = (i % cols) * 17, (i // cols) * 17
+        ad.rectangle([x0, y0, x0 + 15, y0 + 15], fill=(ar.randrange(40, 255), ar.randrange(40, 255), ar.randrange(40, 255), 120))
+    aimg.save(os.path.join(ROOT, 'public', 'res', 'area_colors.png'))
+    img = Image.new('RGBA', (67, 50), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cols = [(80, 160, 80), (70, 110, 90), (40, 110, 50), (140, 140, 160), (220, 190, 120), (90, 170, 210),
+            (220, 90, 40), (220, 235, 250), (40, 150, 60), (120, 90, 140), (150, 220, 240), (70, 50, 120)]
+    for i, c in enumerate(cols):
+        x, y = (i % 4) * 17, (i // 4) * 17
+        d.rectangle([x, y, x + 15, y + 15], fill=c + (160,))
+    img.save(os.path.join(ROOT, 'public', 'res', 'zone_colors.png'))
 
     # summary
     counts = {}

@@ -41,7 +41,7 @@ import {
     abilityMod, attackRoll, combineModes, critRangeFor, deathSave, describeCheck, heroArmorClass, monsterArmorClass, monsterAttackBonus,
     proficiencyBonus, saveDc, savingThrow,
 } from './systems/d20';
-import { biomeForTile, getBiome } from './systems/world';
+import { getBiome } from './systems/world';
 import { EndingState } from './EndingState';
 import { NIGHT_SCALE, masteryLevel } from './aelmoor/features';
 import { fusionResult, getCore, rollCore } from './systems/characters';
@@ -1962,8 +1962,7 @@ Thy gold increases by ${result.gold}.`;
             const map = game.getMap();
             let id: string = map.getProperty('battleBg', '');
             if (!id && map.name === 'overworld') {
-                const tile = map.getLayer('tileLayer').getData(game.hero.mapRow, game.hero.mapCol) - 1;
-                id = getBiome(biomeForTile(tile) ?? 'grassland')?.backdrop ?? 'grassland';
+                id = getBiome(game.currentOverworldBiome() ?? 'grassland')?.backdrop ?? 'grassland';
             } else if (!id) {
                 id = map.getProperty('requiresTorch', false) ? 'cave' : 'dungeon';
                 if (isTownMusic(map.getProperty<string>('music', ''))) {

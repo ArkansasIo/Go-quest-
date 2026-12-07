@@ -85,9 +85,12 @@ fusing, and **boonstones**.
 ## Rifts
 
 The Riftkeeper opens a **rift** at the hero's level.
-* **Floors and theme:** a rift has three floors, themed by one of the 14 biomes.
+* **Floors and theme:** a rift has three floors. Random rifts use the 14 original biomes;
+  **FRONTIER RIFTS** lets players select Lanternwood, Siltsong Fen or Mirrorglass for a normal
+  or greater rift. Their floors use level-scaled encounters.
 * **Progress:** every monster beaten adds 8-14% progress.
-* **Guardian:** at 100% the rift guardian attacks. It is the biome's arch-boss, or an echo of it.
+* **Guardian:** at 100% the rift guardian attacks. Frontier guardians are echoes and do not
+  count as defeats of the overworld arch-bosses.
 * **Rewards:** beating the guardian pays rift shards, gear and a **keystone**. It may also drop
   a boonstone or an arch ember. The hero then returns to the Gatehall.
 
@@ -104,17 +107,19 @@ A **greater rift** costs a keystone and runs at a chosen tier from 1 to 150.
 
 ## World bosses
 
-* **Zone bosses:** each of the 90 overworld zones has a zone boss, made from a biome monster's
+* **Zone bosses:** each of the 102 overworld zones has a zone boss, made from a biome monster's
   art and named for its zone.
   * It stands in the zone until beaten and returns each in-game day.
   * After the first kill it fights at the hero's level (when that is higher), with paragon
     scaling, so every zone stays worth a visit.
   * Drops: ore, hides, rift shards, sometimes a boonstone, and gear.
-* **Arch-bosses:** each of the 14 biomes has an arch-boss, for example the Greenwood Ancient,
-  the Rime Sovereign and the Gloom Herald.
-  * It wakes in the biome's highest zone once every zone boss of that biome has fallen.
-  * The badlands, coast and crystal biomes have no overworld zones. Their arch-bosses are the
-    guardians of rifts of their biome.
+* **Arch-bosses:** the 14 original biomes and three new frontier biomes have 17 arch-bosses.
+  * It wakes in the biome's original highest zone once every original zone boss of that biome
+    has fallen. Frontier bosses do not reset existing unlock progress.
+  * The badlands, coast and crystal biomes have no original overworld zones. Their arch-bosses
+    are the guardians of rifts of their biome.
+  * Defeating the frontier zone boss wakes the Oathroot Keeper in Lanternwood, the Drowned
+    Cantor in Siltsong Fen or the Shardbound Regent in Mirrorglass.
   * Drops: arch embers, a boonstone and two pieces of gear.
 
 Bosses borrow only a monster's art. Their stats come from their level (`bossBaseStats`),

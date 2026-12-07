@@ -28,7 +28,7 @@ export const arrowTo = (fromRow: number, fromCol: number, toRow: number, toCol: 
 export const BIOME_COLORS: Record<string, string> = {
     grassland: '#5aa848', forest: '#2f7a34', hills: '#8a9a4a', mountain: '#8a8178', desert: '#d8c27a', badlands: '#b5764a',
     swamp: '#4f6b44', coast: '#d9cf9a', volcanic: '#6b2a20', tundra: '#dfe8ee', jungle: '#2e8a52', blight: '#5b4f63',
-    crystal: '#9fd0e8', dusk: '#3d2f5a',
+    crystal: '#9fd0e8', dusk: '#3d2f5a', lanternwood: '#8fae53', siltsong: '#537b75', mirrorglass: '#cfb9ed',
 };
 export const WATER_COLOR = '#2f62c8';
 export const BLOCKED_COLOR = '#444a3c';

@@ -9,7 +9,7 @@ import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { playSfx } from './AudioDirector';
 import { defaultRng, hashString, pick, seededRng } from './systems/rng';
 import { StatMods, SUBSTATS, addMods } from './systems/stats';
-import { getRegion, SETTLEMENTS } from './systems/world';
+import { getBiome, getRegion, SETTLEMENTS } from './systems/world';
 import { bossBaseStats } from './aelmoor/worldBosses';
 import { paragonGrowth } from './systems/progression';
 import { rollLoot } from './aelmoor/gearSystem';
@@ -125,7 +125,8 @@ export class Endgame {
 
     weather() {
         const region = this.game.currentRegion();
-        const biome = region ? getRegion(region)?.biome : undefined;
+        const local = this.game.currentOverworldBiome();
+        const biome = local && getBiome(local)?.areaDefined ? local : region ? getRegion(region)?.biome : undefined;
         return weatherFor(biome ?? 'grassland', this.game.story.clock);
     }
 

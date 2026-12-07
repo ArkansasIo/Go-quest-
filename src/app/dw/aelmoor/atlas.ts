@@ -8,7 +8,7 @@
  * in each zone, matched by level. Instances are entered from these gates or from the
  * Gatehall wardens.
  */
-import { REGIONS, SITES, ZONES, ZoneDef, getLandmarks } from '../systems/world';
+import { LEGACY_ZONE_COUNT, REGIONS, SITES, ZONES, ZoneDef, getLandmarks } from '../systems/world';
 import { GATES, GateDef, TOWER_FLOORS, gateUnlockLevel } from './gates';
 import { dungeonForMap } from './regions';
 import { FIELD_BOSSES, fieldBossZone } from './features';
@@ -61,7 +61,7 @@ const LANDMARK_CATEGORY: Record<string, PoiCategory> = {
 
 /** Pairs the 90 instances with zones, lowest level with lowest level. */
 export const gatePortals = (): { gate: GateDef; zone: ZoneDef; row: number; col: number }[] => {
-    const zones = ZONES.filter((z) => z.row !== undefined && z.col !== undefined)
+    const zones = ZONES.filter((z) => z.index < LEGACY_ZONE_COUNT && z.row !== undefined && z.col !== undefined)
         .sort((a, b) => a.maxLevel - b.maxLevel || a.minLevel - b.minLevel || a.index - b.index);
     if (!zones.length) {
         return [];

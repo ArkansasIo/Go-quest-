@@ -4,7 +4,7 @@
  * the door, 6 to 11 floors of monsters and chests, and the tower's boss on the top floor.
  */
 import { INSTANCES, InstanceDef } from '../systems/instances';
-import { ZONES, ZoneDef } from '../systems/world';
+import { LEGACY_ZONE_COUNT, ZONES, ZoneDef } from '../systems/world';
 
 export interface WorldTower {
     index: number;
@@ -32,7 +32,7 @@ export const worldTowers = (): WorldTower[] => {
         return cache;
     }
     const towers = INSTANCES.filter((i) => i.kind === 'tower').sort((a, b) => a.level - b.level);
-    const zones = ZONES.filter((z) => z.row !== undefined && z.col !== undefined)
+    const zones = ZONES.filter((z) => z.index < LEGACY_ZONE_COUNT && z.row !== undefined && z.col !== undefined)
         .sort((a, b) => a.maxLevel - b.maxLevel || a.minLevel - b.minLevel || a.index - b.index);
     if (!zones.length) {
         return [];

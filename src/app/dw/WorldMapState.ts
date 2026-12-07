@@ -2,7 +2,7 @@ import { ImageUtils, InputManager, TiledLayer } from 'gtp';
 import { playSfx } from './AudioDirector';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
-import { KINGDOMS, REGIONS, ZONES, biomeForTile, getBiome, getRegion, kingdomForRegion, landmarkForMap } from './systems/world';
+import { KINGDOMS, REGIONS, ZONES, biomeForLocation, biomeForTile, getBiome, getRegion, kingdomForRegion, landmarkForMap } from './systems/world';
 import { hasFlag } from './aelmoor/story';
 import {
     AtlasContext, CATEGORY_LABEL, MapPoi, POI_CATEGORIES, PoiCategory, atlasPois, atlasTotals, poiDiscovered, poiDone, poiStatus,
@@ -16,7 +16,7 @@ import { actDone, campaign } from './aelmoor/quests';
 const BIOME_COLOR: Record<string, string> = {
     grassland: '#5f9640', forest: '#2c6a42', hills: '#86a45a', mountain: '#7c8498', desert: '#dcc48c', badlands: '#b4583a',
     swamp: '#4c6040', coast: '#e6d4a0', volcanic: '#5e5450', tundra: '#e6eef6', jungle: '#2e8a3a', blight: '#5e4e6a',
-    crystal: '#9ad6ea', dusk: '#2c2848',
+    crystal: '#9ad6ea', dusk: '#2c2848', lanternwood: '#8fae53', siltsong: '#537b75', mirrorglass: '#cfb9ed',
 };
 const TILE_COLOR = new Map<number, string>([
     [ 80, '#e66024' ], [ 76, '#c0cad8' ], [ 81, '#3a3230' ], [ 29, '#6a7286' ], [ 41, '#6a7286' ], [ 34, '#8a6440' ], [ 94, '#8c6ebe' ],
@@ -132,6 +132,7 @@ export class WorldMapState extends BaseState {
         }
         const tiles: TiledLayer = ow.getLayer('tileLayer');
         const zones: TiledLayer | undefined = ow.getLayerIfExists('zoneLayer');
+        const areas: TiledLayer | undefined = ow.getLayerIfExists('areaLayer');
         const w = ow.width;
         const h = ow.height;
         const availW = game.getWidth() - 16;
@@ -150,8 +151,9 @@ export class WorldMapState extends BaseState {
                 const t = tiles.getData(r, c) - 1;
                 const z = zones ? zones.getData(r, c) : 0;
                 const regionIdx = z > 0 ? z - 434 : -1;
-                const biome = biomeForTile(t);
-                grid.push(biome);
+                const area = areas?.getData(r, c) ?? 0;
+                const biome = biomeForLocation(t, area > 0 ? area - 446 : -1);
+                grid.push(biomeForTile(t));
                 let color = TILE_COLOR.get(t) ?? (t >= 48 && t <= 71 ? WATER : BIOME_COLOR[biome ?? ''] ?? WATER);
                 const region = REGIONS[regionIdx];
                 const hidden = !!region && !visited(region.id);
@@ -186,7 +188,6 @@ export class WorldMapState extends BaseState {
         const kctx = kc.getContext('2d')!;
         const zc = ImageUtils.createCanvas(w * this.scale, h * this.scale);
         const zctx = zc.getContext('2d')!;
-        const areas: TiledLayer | undefined = ow.getLayerIfExists('areaLayer');
         const zoneAt = (r: number, c: number) => {
             const v = areas ? areas.getData(r, c) : 0;
             return v > 0 ? Math.floor((v - 446) / 3) : -1;

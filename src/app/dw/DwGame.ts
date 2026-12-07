@@ -107,7 +107,7 @@ import {
     EXTRA_SLOTS, EquipmentTables, ExtraSlot, GearSlot, OwnedGear, equippedMods, extraDefense, findGear, gearTable,
 } from '@/app/dw/aelmoor/gearSystem';
 import { armorClassMods } from '@/app/dw/systems/characters';
-import { REGIONS, ZONES, getWorldData, regionForMap } from '@/app/dw/systems/world';
+import { FRONTIER_ENCOUNTERS, REGIONS, ZONES, biomeForLocation, getWorldData, regionForMap } from '@/app/dw/systems/world';
 import { Bindings, loadBindings } from '@/app/dw/aelmoor/keybinds';
 import {
     Contract, FIELD_BOSSES, MS_PER_GAME_MINUTE, advanceContracts, collectionMods, dayKey, fieldBossFlag, fieldBossZone,
@@ -450,6 +450,19 @@ export class DwGame extends Game {
             return { zone: zone?.index, region: zone?.country ?? region, biome: zone?.biome };
         }
         return { region, biome: REGIONS.find((r) => r.id === region)?.biome };
+    }
+
+    /** The terrain or area-defined biome under the hero on the overworld. */
+    currentOverworldBiome(): string | undefined {
+        const map = this.map;
+        if (map?.name !== 'overworld') {
+            return undefined;
+        }
+        const row = this.hero.mapRow;
+        const col = this.hero.mapCol;
+        const area = map.getLayerIfExists('areaLayer')?.getData(row, col) ?? 0;
+        const tile = map.getLayer('tileLayer').getData(row, col) - 1;
+        return biomeForLocation(tile, area > 0 ? area - 446 : -1);
     }
 
     /** Content level where the hero stands: zone, rift, tower floor, instance or region. */
@@ -2112,7 +2125,7 @@ export class DwGame extends Game {
                     return true;
                 }
                 const territories: string[][] = this.assets.get('enemyTerritories');
-                const possibleEnemies: string[] = territories[territory];
+                const possibleEnemies: readonly string[] = FRONTIER_ENCOUNTERS[this.currentOverworldBiome() ?? ''] ?? territories[territory];
                 const enemyName: string = possibleEnemies[Utils.randomInt(0, possibleEnemies.length)];
                 if (this.wardRepels(enemyName)) {
                     return false;

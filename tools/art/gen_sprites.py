@@ -296,6 +296,9 @@ BACKDROPS = {
     'blight': ('1e1a2a', '4a3a5a', '3f3450', '2a2238', '56465f', '8c6ebe'),
     'crystal': ('3a5a8a', 'c4e8f8', '8ad2e6', '4a8cb4', 'b8c8d8', 'd4f6ff'),
     'dusk': ('0c0a18', '2c2848', '1e1c34', '141228', '2c2848', 'c4a8f0'),
+    'lanternwood': ('182c32', '6a7750', '344d32', '285238', '3b5832', 'f6c95d'),
+    'siltsong': ('20373e', '708b83', '395c56', '34574b', '4b6657', 'a4d0b4'),
+    'mirrorglass': ('272c57', 'c0b9e8', '777bb4', '7b8cc1', 'aebbd7', 'f4deff'),
     'dungeon': ('0c0c14', '1e1e2a', '2a2a36', '1a1a24', '3a3a46', '6c7488'),
     'cave': ('0a0a0e', '1a1a20', '2a2a30', '1e1e24', '34343c', '5a5a66'),
     'tower': ('141030', '3a2a5a', '4a4060', '2a2440', '5a5470', 'd8b048'),
@@ -329,7 +332,7 @@ def backdrop(name, cols):
                 put(a, x, 29, rgb('fff0a0'))
         return a
     # stars at night-ish palettes
-    if name in ('dusk', 'blight', 'forest', 'volcanic'):
+    if name in ('dusk', 'blight', 'forest', 'volcanic', 'lanternwood'):
         for _ in range(26):
             put(a, r.randrange(w), r.randrange(30), lighter(acc, 0.5))
     if name == 'dusk':
@@ -355,17 +358,20 @@ def backdrop(name, cols):
         top = int(40 + n2[1, x] * 10)
         vline(a, x, top, 58, mid)
     # trees / features
-    if name in ('forest', 'jungle', 'grassland', 'hills', 'swamp'):
+    if name in ('forest', 'jungle', 'grassland', 'hills', 'swamp', 'lanternwood', 'siltsong'):
         for x0 in range(-4, w, 13 if name != 'grassland' else 26):
             cx = x0 + r.randrange(6)
             cy = 42 + r.randrange(6)
             tm = mask_ellipse(w, h, cx, cy, 6, 8)
             shade_mask(a, tm, mid, acc, darker(mid, 0.6))
             vline(a, cx, cy + 6, cy + 14, rgb('3a2a1a'))
-    elif name == 'crystal':
+            if name == 'lanternwood':
+                rect(a, cx - 1, cy + 6, cx + 1, cy + 8, acc)
+    elif name in ('crystal', 'mirrorglass'):
         for x0 in range(4, w, 16):
             pts = [(x0 - 3, 58), (x0, 34 + r.randrange(10)), (x0 + 3, 58)]
-            shade_mask(a, mask_poly(w, h, pts), rgb('8ad2e6'), rgb('d4f6ff'), rgb('4a8cb4'), light_dir=(-1, 0))
+            colors = (rgb('8ad2e6'), rgb('d4f6ff'), rgb('4a8cb4')) if name == 'crystal' else (mid, acc, far)
+            shade_mask(a, mask_poly(w, h, pts), *colors, light_dir=(-1, 0))
     elif name == 'blight':
         for x0 in range(6, w, 18):
             vline(a, x0, 34, 58, rgb('1a1424'))

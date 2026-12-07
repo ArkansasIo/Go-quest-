@@ -1087,8 +1087,8 @@ const buildBuildingSite = (game: DwGame, site: SiteDef): GeneratedMap => {
             decor(TILE.stairsUp, [ [ 2, 2 ] ]);
             decor(TILE.barrels, [ [ 2, W - 3 ] ]);
             npc('scout', site.kind === 'lighthouse' ? 'sailor' : 'soldier_gray', 5, 9, () => say(
-                site.kind === 'lighthouse' ? 'I keep the light burning so the ships find home. Not many ships, lately.' :
-                    'From up top I can see half the region.', ...rumours.slice(0, 2)));
+                site.lore ?? (site.kind === 'lighthouse' ? 'I keep the light burning so the ships find home. Not many ships, lately.' :
+                    'From up top I can see half the region.'), ...rumours.slice(0, 2)));
             chest(0, 3, 12, 0.3);
             break;
         case 'farm':

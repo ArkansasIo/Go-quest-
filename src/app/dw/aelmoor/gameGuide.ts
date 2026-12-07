@@ -508,7 +508,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     {
         id: 'instances', title: 'DUNGEONS, RAIDS & BOSSES', category: 'ADVENTURE',
         menus: [ 'ADVENTURE', 'DUNGEONS', 'DUNGEONS, RAIDS & BOSSES', 'BOSSES', 'ZONE BOSSES', 'ARCH-BOSSES', 'GROUP', 'STRONGHOLDS', 'TOWER FLOOR' ],
-        summary: 'Dungeons, raids, trials and towers, plus a boss in every zone and an arch-boss in every biome.',
+        summary: 'Dungeons, raids, trials and towers, plus zone bosses and arch-bosses.',
         sections: [
             s('INSTANCES',
                 'Every zone with a campaign dungeon has a dungeon for 1-5 players and a raid for 10-20.',
@@ -518,7 +518,8 @@ export const GUIDE_PAGES: GuidePage[] = [
                 'One boss stands in each overworld zone until beaten, then returns each in-game day.',
                 'After the first kill it scales up to thy level, so every zone stays worth a visit.'),
             s('ARCH-BOSSES',
-                'An arch-boss wakes in its biome\'s highest zone once every zone boss of that biome has fallen at least once.'),
+                'An original arch-boss wakes when every original zone boss of its biome falls.',
+                'Each frontier arch-boss wakes when its own zone boss falls.'),
             s('BOSS MECHANICS',
                 'PHASES: stronger at 66% and 33% health. ENRAGE: +50% after 10 turns.',
                 'CRUSHING BLOW: charges, then hits for 2.5x. GUARD on the strike or stun it while it charges.',
@@ -527,12 +528,13 @@ export const GUIDE_PAGES: GuidePage[] = [
         ],
     },
     {
-        id: 'rifts', title: 'RIFTS', category: 'ADVENTURE', menus: [ 'RIFTS', 'GREATER RIFT', 'RIFT TEARS NEAR' ],
-        summary: 'Timed runs through waves of foes, ending with a rift guardian.',
+        id: 'rifts', title: 'RIFTS', category: 'ADVENTURE', menus: [ 'RIFTS', 'FRONTIER RIFTS', 'GREATER RIFT', 'RIFT TEARS NEAR' ],
+        summary: 'Battle through rifts and defeat their guardians.',
         sections: [
             s('HOW IT WORKS',
-                'Each rift takes the biome of where it opens. Clear its waves, then defeat the guardian to complete it.',
-                'Greater rifts have numbered tiers. Each one cleared opens the next.',
+                'The Riftkeeper opens random rifts or lets thee choose a frontier biome. Defeat monsters to summon the guardian.',
+                'Frontier guardians are echoes and do not count as overworld arch-boss kills.',
+                'Greater rifts cost a keystone and have numbered tiers and a 700-step limit.',
                 'Rift guardians give Valor and better loot than ordinary foes.'),
         ],
     },

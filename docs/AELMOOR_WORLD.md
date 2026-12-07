@@ -9,7 +9,8 @@ describe a different, much larger design.)
 
 The overworld (`public/res/maps/overworld.json`, 200x160) keeps the original continent as the
 heartland and adds eight regions around it. Every land tile belongs to a region (a hidden
-`zoneLayer`), and the terrain under the hero decides the biome.
+`zoneLayer`), and the terrain under the hero normally decides the biome; three frontiers
+define their biomes through the area layer instead.
 
 | # | Region | Biome | Levels | Town | Dungeon (tyrant, page) |
 |---|---|---|---|---|---|
@@ -31,9 +32,10 @@ heartland and adds eight regions around it. Every land tile belongs to a region 
 The 12 regions are grouped into **6 kingdoms**: Lanternhold (Elderwood, Thornwood), the
 Stonekin Dominion (Greypeak, Sandspire), Fenmarch (Hollowmere, Ashen Barrows), the Free Ports
 of Saltreach (Saltreach, Verdant Deep), the Ember-Rime Concord (Emberwaste, Frostmarch) and the
-Crystal Throne (Silverhaven, Duskmoor). Each region is split into named **zones**, 90 in all
-(4-14 per region by size), and every zone into 3 **sub-zones** (270), named by their compass
-position ("NORTHERN AMBERTHICKET"). A zone takes its biome from its terrain, and its level
+Crystal Throne (Silverhaven, Duskmoor). Each region is split into named **zones**, 102 in all,
+and every zone into 3 **sub-zones** (306). The original 90 zones have compass-named
+sub-zones ("NORTHERN AMBERTHICKET"); the 12 story frontiers have authored place names.
+A zone normally takes its biome from its terrain, and its level
 range rises with distance from the region's town. The status line names the sub-zone, biome
 and level range as you walk; the world map's Z key cycles between region, kingdom and zone
 views. Sub-zones are stored in the overworld's hidden `areaLayer` (value - 446 = sub-zone
@@ -41,15 +43,43 @@ index; zone = index / 3).
 
 ### Places in every zone
 
-Each zone holds one or two of **178 generated places**, all of which can be entered:
+The world has **190 generated places**, all of which can be entered:
 
 * **Villages (28) and towns (12):** inn, item shop and Lantern Keeper (towns add weapon and
   armour shops); villagers who name nearby places and their direction.
 * **Towers (20, 3-5 floors)** and **underground areas (48: caves, mines, crypts, catacombs,
   2-3 floors):** monsters at the zone's level, chests, and a guardian at the top or bottom.
-* **Buildings (70):** forts (garrison, armoury chest), ruins (a shade guarding treasure),
+* **Buildings (82):** forts (garrison, armoury chest), ruins (a shade guarding treasure),
   temples (save and a free heal), watchtowers (a scout with rumours), farms (herb seller) and
   camps (a travelling trader).
+
+Each region now has a story frontier with three named sub-zones, a zone boss and an enterable
+watchtower whose scout connects it to the regional campaign:
+
+| Region | Frontier |
+|---|---|
+| Elderwood | Lanternroot Glade |
+| Hollowmere | Siltsong Fen |
+| Thornwood | Thornbound Gardens |
+| Greypeak | Oathbreaker Heights |
+| Sandspire | Buried Sun Reach |
+| Saltreach | Falselight Shore |
+| Emberwaste | Cinder Oathfields |
+| Frostmarch | Rimebound March |
+| Verdant Deep | Rootwhisper Wilds |
+| Ashen Barrows | Mourner Oathlands |
+| Silverhaven | Mirrorfall Reach |
+| Duskmoor | Lastlight Approach |
+
+Lanternroot Glade, Siltsong Fen and Mirrorfall Reach introduce the **Lanternwood**, **Siltsong
+Fen** and **Mirrorglass** biomes. Their area-defined environments have distinct overworld tints,
+weather (including its combat effects), encounter pools, zone bosses, battle backdrops and map
+colors. They reuse existing terrain tiles and monsters rather than adding new terrain types or
+landmasses. Other frontier areas continue to use existing biomes.
+
+The original campaign quests, gates, towers, random rifts and arch-boss requirements stay unchanged.
+Each new biome has an arch-boss awakened by its frontier zone boss, and can be selected for a
+normal or greater rift at the Gatehall's Riftkeeper.
 
 Every region also has a **Lantern Shrine** on the overworld: step on it to heal, save, and
 make it your Homeward point. The **Dusk Bridge** to Duskmoor is sealed until the hero holds
@@ -69,7 +99,7 @@ the hero hasn't visited stay dark.
   LOCKED LV12, AWAKE, LIT or FLOOR 30/100. Finished places get a green outline. The summary
   line counts what has been found and done.
 * **Instance gates:** each of the Gatehall's 90 instances also has a gate in the world, one
-  per zone, matched by level. The gate's warden sends the hero in once they are strong
+  per original zone, matched by level. The gate's warden sends the hero in once they are strong
   enough. Leaving an instance returns the hero to the Gatehall. The data behind the map is
   in `src/app/dw/aelmoor/atlas.ts`.
 
@@ -216,14 +246,18 @@ swamp and dusk-glow floors hurt to cross.
 
 ## Regenerating content
 
-All generators are deterministic; run them from the repository root.
+All generators are deterministic; run them from the repository root. The overworld generator
+preserves the existing zone, site, dungeon-instance, and raid entrance identifiers and
+positions. The generator and its regression test require Pillow (`python3 -m pip install Pillow`);
+the generator fails before writing files if it is missing. Run `python3 -m unittest tools.world.test_gen_world` to check the generated world
+and overworld against the checked-in assets before changing them.
 
 | Script | Writes |
 |---|---|
 | `python3 tools/art/gen_tiles.py` | `public/res/tiles.png` (360 original tiles; names in `tools/art/tile_index.json`) |
-| `python3 tools/art/gen_sprites.py` | `hero.png`, `npcs.png` (20 character types), `backdrops/*.png` (17 battle backdrops) |
+| `python3 tools/art/gen_sprites.py` | `hero.png`, `npcs.png` (20 character types), `backdrops/*.png` (20 battle backdrops) |
 | `python3 tools/content/gen_content.py` | `enemies.json`, `enemyTerritories.json`, `monsters.png`, `enemyAtlas.json`, `equipment.json` |
-| `python3 tools/world/gen_world.py` | `maps/overworld.json`, `maps/zone_tiles.json`, `maps/area_tiles.json`, `world.json` (kingdoms, 90 zones, sites) |
+| `python3 tools/world/gen_world.py` | `maps/overworld.json`, `maps/zone_tiles.json`, `maps/area_tiles.json`, their color images, `world.json` (kingdoms, 102 zones, sites) |
 | `python3 tools/audio/gen_audio.py` | `public/res/audio/*.ogg` (needs ffmpeg) |
 | `python3 tools/world/preview_map.py <map.json> <out.png>` | a PNG preview of any map |
 
