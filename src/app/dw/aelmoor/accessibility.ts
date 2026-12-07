@@ -108,8 +108,8 @@ export const ensureColorFilters = (doc: Document): void => {
 export type DisplaySize = 'normal' | 'large' | 'huge' | 'fit';
 
 /** The game's native canvas width and height, in CSS pixels, at the normal size. */
-export const BASE_WIDTH = 544;
-export const BASE_HEIGHT = 480;
+export const BASE_WIDTH = 1200;
+export const BASE_HEIGHT = 800;
 
 export const DISPLAY_SIZES: { id: DisplaySize; name: string; help: string }[] = [
     { id: 'normal', name: 'NORMAL', help: 'The standard size.' },

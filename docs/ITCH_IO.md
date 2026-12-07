@@ -20,7 +20,7 @@ extract GitHub's outer artifact ZIP; upload the inner
 
 The workflow builds and packages only; it does not publish to itch.io. In the itch.io project
 settings, set the project kind to **HTML**, upload the package, and tick **This file will be
-played in the browser**. The game is 544 × 480; use an embedded viewport of at least 640 × 565.
+played in the browser**. The game is 1200 × 800; use an embedded viewport of 1200 × 800 (it scales down to fit smaller windows).
 Enable **Mobile friendly** for touch controls and the **Fullscreen button** if desired.
 
 For a game hosted separately from its realm server, include the server's HTTPS origin in the
