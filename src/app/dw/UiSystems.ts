@@ -1390,7 +1390,10 @@ export class UiSystems {
                         return () => ({
                             title: d.title,
                             items: [
-                                item(`${d.speaker.toUpperCase()}...`.substring(0, 28), () => info(d.speaker.toUpperCase(), ...d.lines)),
+                                item(`${d.speaker.toUpperCase()}...`.substring(0, 28), () => {
+                                    this.game.voiceOver.speak(`dialogue_${d.id}`);
+                                    return info(d.speaker.toUpperCase(), ...d.lines);
+                                }),
                                 ...d.choices.map((c) => item(c.label, () => {
                                     if (c.gold && c.gold < 0 && this.game.party.gold < -c.gold) {
                                         return info(undefined, `That needs ${-c.gold} gold.`);
