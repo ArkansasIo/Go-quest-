@@ -3,6 +3,7 @@
  * legendary aspects, item traits, world tiers, talent loadouts, class mechanics, elixirs and
  * incense, damage numbers and the combat log, and hardcore mode. See aelmoor/combatPlus.ts.
  */
+import { spentPoints } from './aelmoor/skillTree';
 import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { playSfx } from './AudioDirector';
@@ -49,7 +50,6 @@ export const createCombatPlusState = (): CombatPlusState => ({
     consumables: {}, hardcore: false, combatLog: [],
 });
 
-const spentTotal = (t: Record<string, number | undefined>): number => Object.values(t).reduce<number>((n, v) => n + (v ?? 0), 0);
 
 const barKey = (s: BarSlot) => `${s.kind}:${s.ref}`;
 
@@ -411,13 +411,13 @@ export class CombatPlus {
                 title: 'TALENT LOADOUTS',
                 items: [ 0, 1, 2 ].map((i) => {
                     const spec = s.specs[i];
-                    return item(`${i === s.activeSpec ? '*' : ' '}${i + 1} ${spec ? spec.name : 'EMPTY'} (${spec ? spentTotal(spec.talents) : 0})`, () => () => ({
+                    return item(`${i === s.activeSpec ? '*' : ' '}${i + 1} ${spec ? spec.name : 'EMPTY'} (${spec ? spentPoints(this.game.heroSystems.tree(), spec.talents) : 0})`, () => () => ({
                         title: `LOADOUT ${i + 1}`,
                         items: [
                             item('SAVE CURRENT TALENTS', () => {
                                 s.specs[i] = { name: [ 'DAMAGE', 'DEFENSE', 'SUPPORT' ][i], talents: { ...talents } };
                                 s.activeSpec = i;
-                                return info(undefined, `Saved ${spentTotal(talents)} points to loadout ${i + 1}.`);
+                                return info(undefined, `Saved ${spentPoints(this.game.heroSystems.tree(), talents)} points to loadout ${i + 1}.`);
                             }),
                             ...spec ? [ item('SWITCH TO THIS', () => {
                                 if (!this.game.workshop.atSettlement()) {

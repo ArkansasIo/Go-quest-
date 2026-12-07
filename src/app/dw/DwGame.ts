@@ -78,6 +78,7 @@ import { HeroSystems } from './HeroSystems';
 import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
 import { fieldTrack } from './aelmoor/soundtrack';
+import { SkillTreeState } from './SkillTreeState';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
 import { HiddenItem, HiddenItemType } from '@/app/dw/HiddenItem';
 import { Kol } from '@/app/dw/mapLogic/kol';
@@ -585,6 +586,11 @@ export class DwGame extends Game {
             default:
                 return this.gear[slot];
         }
+    }
+
+    /** Opens the class skill tree screen. */
+    openSkillTree() {
+        this.setState(new SkillTreeState(this, this.state as never));
     }
 
     /** Opens the Diablo-style grid of the hero's bags, or of the vault. */

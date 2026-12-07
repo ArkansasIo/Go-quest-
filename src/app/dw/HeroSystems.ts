@@ -15,9 +15,8 @@ import { GEAR_SLOTS, GearSlot, gearTable } from './aelmoor/gearSystem';
 import { materialId, materialName, materialSlotForLevel } from './aelmoor/crafting';
 import { highestSkyFloor } from './aelmoor/skyreach';
 import { worldTowerFlag, worldTowers } from './aelmoor/worldTowers';
-import {
-    MAX_RANK, POINTS_PER_TIER, TALENTS, TREES, TalentRanks, TreeId, learn, respecCost, spentIn, spentTotal, talentMods, talentPoints, tierOpen,
-} from './aelmoor/talents';
+import { TalentRanks, respecCost, talentPoints } from './aelmoor/talents';
+import { ClassTree, SUB_ROWS, classTree, resetTree, skillTreeMods, spentPoints } from './aelmoor/skillTree';
 import {
     EGG_PRICE, MAX_PET_LEVEL, PETS, PET_RARITY_NAMES, PetState, addPet, createPetState, feedPetXp, getPet, hatchEgg, petBonus, petMods, petXpFor,
     rollPetDrop,
@@ -64,7 +63,11 @@ export class HeroSystems {
     }
 
     mods(): StatMods {
-        return this.hasStory() ? addMods(talentMods(this.state.talents), petMods(this.state.pets)) : {};
+        if (!this.hasStory()) {
+            return {};
+        }
+        const job = this.game.ext.save.job;
+        return addMods(skillTreeMods(this.tree(), this.state.talents, this.game.ext.save.subclasses[job]), petMods(this.state.pets));
     }
 
     private pay(n: number): boolean {
@@ -77,17 +80,26 @@ export class HeroSystems {
 
     // ------------------------------------------------------------------------------ talents
 
+    /** The current class's skill tree. */
+    tree(): ClassTree {
+        return classTree(this.game.ext.save.job);
+    }
+
     talentsRoot(): MenuNodeFactory {
         return () => {
             const level = this.game.hero.level;
-            const free = talentPoints(level) - spentTotal(this.state.talents);
+            const tree = this.tree();
+            const spent = spentPoints(tree, this.state.talents);
             return {
-                title: `TALENTS (${free} FREE)`,
+                title: `TALENTS (${talentPoints(level) - spent} FREE)`,
                 items: [
-                    ...TREES.map((t) => item(`${pad(t.name, 8)} ${spentIn(this.state.talents, t.id)} PTS`, () => this.treeMenu(t.id))),
+                    item(`${tree.name} SKILL TREE`, () => {
+                        this.game.openSkillTree();
+                        return 'close';
+                    }, 'blue'),
                     item(`RESPEC ${respecCost(level)}G`, () => {
-                        if (!spentTotal(this.state.talents)) {
-                            return info(undefined, 'Thou hast no talents to unlearn.');
+                        if (!spent) {
+                            return info(undefined, 'Thou hast no skills to unlearn.');
                         }
                         if (!this.game.workshop.atSettlement()) {
                             return info(undefined, 'Respec at a trainer in any town.');
@@ -95,33 +107,16 @@ export class HeroSystems {
                         if (!this.pay(respecCost(level))) {
                             return info(undefined, `Respec costs ${respecCost(level)} gold.`);
                         }
-                        this.state.talents = {};
-                        return info(undefined, 'Thy talents are reset. All points are free again.');
+                        resetTree(tree, this.state.talents);
+                        return info(undefined, `Thy ${tree.name} tree is reset. All points are free again.`);
                     }),
-                    item('ABOUT', () => info('TALENTS', `One point per level to 30, then one per 12 levels (${talentPoints(720)} at 720).`,
-                        `Each tree has 5 tiers; a tier opens after ${POINTS_PER_TIER} points per tier in that tree. Talents have ${MAX_RANK} ranks.`,
-                        'Respec in any town for gold.')),
+                    item('ABOUT', () => info('SKILL TREE', `One point per level to 30, then one per 12 levels (${talentPoints(720)} at 720). Every class has its own tree and its own points.`,
+                        `Three main categories, each with ${SUB_ROWS.map((r) => `${r.name} (${r.unlock})`).join(', ')}: a sub-category opens after that many points in its category.`,
+                        'Actives have 5 ranks, an enhancement and a choice of 2 upgrades. Passives have 3 ranks. One ultimate only.',
+                        'The SUBCLASS category opens the skills of thy chosen subclass. Respec in any town for gold.')),
                 ],
             };
         };
-    }
-
-    private treeMenu(tree: TreeId): MenuNodeFactory {
-        return () => ({
-            title: `${tree.toUpperCase()} ${spentIn(this.state.talents, tree)} PTS`,
-            items: TALENTS.filter((t) => t.tree === tree).map((t) => {
-                const r = this.state.talents[t.id] ?? 0;
-                const open = tierOpen(this.state.talents, tree, t.tier);
-                const unit = SUBSTATS[t.key].unit === '%' ? '%' : '';
-                return item(`T${t.tier} ${pad(t.name, 13)} ${r}/${MAX_RANK} +${t.perRank}${unit}`, () => {
-                    const res = learn(this.state.talents, t.id, this.game.hero.level);
-                    if (res.ok) {
-                        playSfx(this.game, 'buff');
-                    }
-                    return info(undefined, res.message, `${SUBSTATS[t.key].name} +${t.perRank * (this.state.talents[t.id] ?? 0)}${unit} now.`);
-                }, open ? undefined : 'blue');
-            }),
-        });
     }
 
     // ------------------------------------------------------------------------------ pets
