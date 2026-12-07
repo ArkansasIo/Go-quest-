@@ -43,6 +43,7 @@ import {
     tierForItemLevel, unsocketToBag, emptySockets, socketCapacity,
 } from './sockets';
 import { StatMods, addMods, capMods } from './stats';
+import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower } from './talismans';
 import {
     AttributeScores, SUBCLASS_LEVEL, SkillCoreDef, attributeMods, computeAttributes, coreSlotsFor, getClass, getCore,
     getSubclass, rollCore, rollGearBase,
@@ -181,8 +182,40 @@ export class Extended {
             getSubclass(this.save.job, this.save.subclasses[this.save.job])?.mods,
             ...this.save.equippedCores.map((id) => getCore(id)?.mods),
             aggregateEquipmentStats(this.equippedPieces()),
+            equippedTalismanMods(this.save.talismans),
             this.companionMods(),
         )));
+    }
+
+    // -----------------------------------------------------------------------
+    // Talismans: nine independently rolled charm slots
+
+    /** Add a generated talisman to the collection; callers decide the reward source. */
+    grantTalisman(level: number, rarity: TalismanRarity = 'RARE', hero?: HeroLike): Talisman {
+        const talisman = createTalisman(level, rarity, this.rng);
+        this.save.talismans = addTalisman(this.save.talismans, talisman);
+        if (hero) this.applyDerived(hero);
+        return talisman;
+    }
+
+    equipTalisman(slot: TalismanSlot, id: string, hero: HeroLike): { ok: boolean; message: string } {
+        const item = this.save.talismans.inventory.find((entry) => entry.id === id);
+        if (!item) return { ok: false, message: 'That talisman is not in thy collection.' };
+        this.save.talismans = equipTalisman(this.save.talismans, slot, id);
+        this.applyDerived(hero);
+        return { ok: true, message: `${item.name} equipped in ${slot}.` };
+    }
+
+    unequipTalisman(slot: TalismanSlot, hero: HeroLike): { ok: boolean; message: string } {
+        const id = this.save.talismans.equipped[slot];
+        if (!id) return { ok: false, message: 'That charm slot is already empty.' };
+        this.save.talismans = unequipTalisman(this.save.talismans, slot);
+        this.applyDerived(hero);
+        return { ok: true, message: `${slot} emptied.` };
+    }
+
+    talismanPower(): number {
+        return totalTalismanPower(this.save.talismans);
     }
 
     // -----------------------------------------------------------------------
