@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Extended } from './Extended';
 import { createExtSave, migrateExtSave } from './ExtSave';
-import { TALISMAN_SLOTS, createTalisman, createTalismanState, equippedTalismanMods, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods, TalismanState } from './talismans';
+import { TALISMAN_SLOTS, createTalisman, createTalismanState, equippedTalismanMods, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods, TalismanState, saveTalismanPreset, applyTalismanPreset, deleteTalismanPreset } from './talismans';
 import { seededRng } from './rng';
 
 describe('nine-slot talisman system', () => {
@@ -26,6 +26,7 @@ describe('nine-slot talisman system', () => {
         const old = migrateExtSave({ job: 'hero', difficulty: 3 });
         expect(old.talismans.inventory).toEqual([]);
         expect(old.talismans.equipped).toEqual({});
+        expect(old.talismans.presets).toEqual([]);
         expect(old.difficulty).toBe(3);
     });
 
@@ -119,6 +120,26 @@ describe('nine-slot talisman system', () => {
         expect(ext.save.talismans.equipped[first]).toBeUndefined();
         expect(ext.save.talismans.equipped[second]).toBe(talisman.id);
         expect(ext.talismanPower()).toBe(talisman.combatPower);
+    });
+
+    it('saves, restores and deletes named talisman loadouts without duplicating charms', () => {
+        const first = createTalisman(100, 'RARE', seededRng(201), 501);
+        const second = createTalisman(100, 'RARE', seededRng(202), 502);
+        const state: TalismanState = {
+            inventory: [ first, second ],
+            equipped: { [TALISMAN_SLOTS[0]]: first.id, [TALISMAN_SLOTS[1]]: second.id },
+        };
+        const saved = saveTalismanPreset(state, '  Boss Slayer  ');
+        expect(saved.presets).toHaveLength(1);
+        expect(saved.presets?.[0].name).toBe('Boss Slayer');
+        const changed: TalismanState = { ...saved, equipped: { [TALISMAN_SLOTS[0]]: second.id } };
+        const restored = applyTalismanPreset(changed, 'Boss Slayer');
+        expect(restored.equipped[TALISMAN_SLOTS[0]]).toBe(first.id);
+        expect(restored.equipped[TALISMAN_SLOTS[1]]).toBe(second.id);
+        const missingOwned: TalismanState = { ...restored, inventory: [ first ] };
+        expect(applyTalismanPreset(missingOwned, 'Boss Slayer').equipped).toEqual({ [TALISMAN_SLOTS[0]]: first.id });
+        expect(deleteTalismanPreset(restored, 'Boss Slayer').presets).toEqual([]);
+        expect(saveTalismanPreset(state, '   ')).toBe(state);
     });
 
     it('rejects equipping an item that is not owned', () => {
