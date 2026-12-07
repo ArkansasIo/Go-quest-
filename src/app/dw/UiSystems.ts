@@ -4,6 +4,7 @@
  * dialogue choices, cutscenes, the appearance editor, photo mode, the lore codex and menu
  * languages. See aelmoor/interfaceKit.ts.
  */
+import { FieldHud } from './FieldHud';
 import {
     COLOR_MODES, ColorMode, DISPLAY_SIZES, DisplaySize, canvasFilterCss, displayWidthCss, ensureColorFilters, isColorMode, isDisplaySize,
 } from './aelmoor/accessibility';
@@ -66,8 +67,8 @@ export const MINIMAP_SPANS = [ 24, 40, 72 ];
 /** Panel and HUD text sizes. */
 export const OVERLAY_SCALES = [ 1, 1.25, 1.5 ];
 
-export type HudSection = 'effects' | 'abilities' | 'party' | 'quest' | 'compass' | 'tooltips';
-export const HUD_SECTIONS: HudSection[] = [ 'effects', 'abilities', 'party', 'quest', 'compass', 'tooltips' ];
+export type HudSection = 'bars' | 'effects' | 'abilities' | 'party' | 'quest' | 'compass' | 'tooltips';
+export const HUD_SECTIONS: HudSection[] = [ 'bars', 'effects', 'abilities', 'party', 'quest', 'compass', 'tooltips' ];
 
 /** Turns a click on the minimap into a map tile, or a zoom button. */
 export const minimapHit = (rect: { x: number; y: number; size: number; span: number; row: number; col: number; button: number },
@@ -108,6 +109,9 @@ interface DeviceSettings {
 
 export class UiSystems {
 
+    /** The on-canvas bars: top bar, health and mana orbs with the skill bar, party frames. */
+    readonly fieldHud: FieldHud;
+
     private device: DeviceSettings = { language: 'en', remap: {}, gamepad: true, colorMode: 'off', displaySize: 'normal' };
     private remap = new Map<number, number>();
     private photo = false;
@@ -123,6 +127,7 @@ export class UiSystems {
     private cloudSlots?: (CloudSlot | null)[];
 
     constructor(private readonly game: DwGame) {
+        this.fieldHud = new FieldHud(game);
         this.loadDevice();
         if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             window.addEventListener('keydown', (e) => {
@@ -169,6 +174,11 @@ export class UiSystems {
         }
         s.waypoint = { row: hit.row, col: hit.col };
         this.game.setStatusMessage('Waypoint set.');
+    }
+
+    /** Height of the top bar when the field bars are on, else 0. */
+    private hudTop(): number {
+        return this.fieldHud.enabled ? this.fieldHud.layout().top.h : 0;
     }
 
     /** Whether a HUD part is shown (all are by default). */
@@ -603,6 +613,13 @@ export class UiSystems {
         const sc = g.scale;
         const s = this.state;
         const onOverworld = g.getMap().name === 'overworld';
+        const bars = this.fieldHud.enabled;
+        const hudLayout = bars ? this.fieldHud.layout() : undefined;
+        if (bars) {
+            this.fieldHud.render(ctx);
+        }
+        /** Where the left-side text starts: under the party frames when the bars are on. */
+        const leftTop = hudLayout ? hudLayout.leftBelow + 4 * sc : 10 * sc;
         ctx.save();
         ctx.font = `bold ${5 * sc}px sans-serif`;
         ctx.lineWidth = 3;
@@ -618,13 +635,13 @@ export class UiSystems {
                 s.waypoint = undefined;
                 g.setStatusMessage('Thou hast reached thy waypoint.');
             } else {
-                label(`WAYPOINT  ${dir.arrow} ${dir.dist}`, 6 * sc, (s.tracker ? 10 + this.trackedQuests().length * 16 : 10) * sc, '#7fe8ff');
+                label(`WAYPOINT  ${dir.arrow} ${dir.dist}`, 6 * sc, leftTop + (s.tracker ? this.trackedQuests().length * 16 * sc : 0), '#7fe8ff');
             }
         }
         if (s.tracker) {
             const quests = this.trackedQuests();
             quests.forEach((q, i) => {
-                const y = 10 * sc + i * 16 * sc;
+                const y = leftTop + i * 16 * sc;
                 const target = onOverworld ? this.questTarget(q) : undefined;
                 const dir = target ? arrowTo(g.hero.mapRow, g.hero.mapCol, target.row, target.col) : undefined;
                 label(`${q.title.toUpperCase().substring(0, 26)}${dir ? `  ${dir.arrow} ${dir.dist}` : ''}`, 6 * sc, y, '#ffd860');
@@ -672,7 +689,7 @@ export class UiSystems {
         const sc = g.scale;
         const r = 17 * sc;
         const cx = g.getWidth() - 6 * sc - 28 * sc;
-        const cy = (belowMinimap ? 6 + 56 + 2 + 7 + 6 : 6) * sc + r;
+        const cy = (belowMinimap ? 6 + 56 + 2 + 7 + 6 : 6) * sc + r + this.hudTop();
         const reading = onOverworld && target.target ? compassReading(g.hero.mapRow, g.hero.mapCol, target.target.row, target.target.col) : undefined;
         ctx.save();
         // the dial: dark glass with a gold rim and tick marks
@@ -803,7 +820,7 @@ export class UiSystems {
         const size = 56 * sc;
         const span = MINIMAP_SPANS[this.state.minimapZoom ?? 1] ?? 40; // tiles shown across
         const x0 = g.getWidth() - size - 6 * sc;
-        const y0 = 6 * sc;
+        const y0 = 6 * sc + this.hudTop();
         const hr = g.hero.mapRow;
         const hc = g.hero.mapCol;
         ctx.save();
