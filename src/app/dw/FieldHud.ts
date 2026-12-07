@@ -1,9 +1,10 @@
 /**
  * The field HUD drawn on the game canvas, laid out like an ARPG's with MMO party frames:
  *
- * - **Top bar:** where the hero is, the day and time, then level, gold and world tier.
- * - **Bottom bar:** a health orb on the left and a mana orb on the right, the eight SKILL BAR
- *   keys between them, the hero's herbs, and the experience bar along its top edge.
+ * - **Top bar:** where the hero is, the day and time, then level, gold, herbs and world tier.
+ * - **Bottom bar:** an 8-bit window like the NES games: segmented HP and MP bars with their
+ *   numbers on the left, the eight SKILL BAR keys on the right, and a full-width EXP bar under
+ *   them. HP blinks when it runs low.
  * - **Left side:** party frames for the open-world party (up to 3 allies), or compact raid
  *   frames in two columns when a bigger group is in an instance run.
  * - Effects (buffs and wards) as badges above the health orb.
@@ -14,6 +15,7 @@
 import type { DwGame } from './DwGame';
 import type { GroupMember } from './aelmoor/groups';
 import { hudAbilities, hudEffects } from './ModernHud';
+import { drawClassicFrame } from './Bubble';
 import { timeOfDay } from './aelmoor/features';
 import { getJob } from './systems/jobs';
 import { describeLocation, getRegion } from './systems/world';
@@ -21,8 +23,11 @@ import { xpForLevel } from './systems/progression';
 
 /** Heights and sizes in game pixels (multiply by the scale). */
 export const TOP_BAR = 10;
-export const BOTTOM_BAR = 30;
-export const ORB_RADIUS = 22;
+export const BOTTOM_BAR = 36;
+/** Width of one bar segment and the gap after it, in game pixels. */
+export const SEGMENT = 3;
+export const SEGMENT_GAP = 1;
+const BAR_H = 6;
 const SLOT = 16;
 const SLOT_GAP = 2;
 const FRAME_W = 72;
@@ -40,8 +45,10 @@ export interface Box {
 export interface FieldHudLayout {
     top: Box;
     bottom: Box;
-    hpOrb: { x: number; y: number; r: number };
-    mpOrb: { x: number; y: number; r: number };
+    /** The segmented bars (the label sits to the left of each, the numbers to the right). */
+    hpBar: Box;
+    mpBar: Box;
+    xpBar: Box;
     slots: Box[];
     frames: Box[];
     /** Where the left-side text (quest tracker) can start below the frames. */
@@ -51,14 +58,20 @@ export interface FieldHudLayout {
 /** Where every part of the HUD goes on a canvas, for a party of `members` allies. */
 export const fieldHudLayout = (width: number, height: number, sc: number, members: number, slots = 8): FieldHudLayout => {
     const top: Box = { x: 0, y: 0, w: width, h: TOP_BAR * sc };
-    const r = ORB_RADIUS * sc;
-    const bottom: Box = { x: 2 * r + 6 * sc, y: height - BOTTOM_BAR * sc, w: width - 2 * (2 * r + 6 * sc), h: BOTTOM_BAR * sc };
-    const hpOrb = { x: 3 * sc + r, y: height - 3 * sc - r, r };
-    const mpOrb = { x: width - 3 * sc - r, y: height - 3 * sc - r, r };
+    const bottom: Box = { x: 0, y: height - BOTTOM_BAR * sc, w: width, h: BOTTOM_BAR * sc };
+    const pad = 8 * sc;
+    const label = 20 * sc;
     const slotW = slots * SLOT * sc + (slots - 1) * SLOT_GAP * sc;
-    const slotY = bottom.y + bottom.h - SLOT * sc - 4 * sc;
+    const slotX = width - pad - slotW;
+    // the bars fill the left part, leaving room for the numbers before the skill keys
+    const barX = pad + label;
+    const barW = segmentWidth(slotX - barX - 44 * sc, sc);
+    const hpBar: Box = { x: barX, y: bottom.y + 6 * sc, w: barW, h: BAR_H * sc };
+    const mpBar: Box = { x: barX, y: hpBar.y + (BAR_H + 4) * sc, w: barW, h: BAR_H * sc };
+    const xpBar: Box = { x: barX, y: bottom.y + bottom.h - 8 * sc, w: segmentWidth(width - barX - pad, sc), h: 3 * sc };
+    const slotY = bottom.y + 5 * sc;
     const slotBoxes = Array.from({ length: slots }, (u, i): Box =>
-        ({ x: bottom.x + (bottom.w - slotW) / 2 + i * (SLOT + SLOT_GAP) * sc, y: slotY, w: SLOT * sc, h: SLOT * sc }));
+        ({ x: slotX + i * (SLOT + SLOT_GAP) * sc, y: slotY, w: SLOT * sc, h: SLOT * sc }));
     const frames: Box[] = [];
     const fx = 4 * sc;
     const fy = top.h + 4 * sc;
@@ -73,8 +86,17 @@ export const fieldHudLayout = (width: number, height: number, sc: number, member
         }
     }
     const last = frames[frames.length - 1] as Box | undefined;
-    return { top, bottom, hpOrb, mpOrb, slots: slotBoxes, frames, leftBelow: last ? last.y + last.h + 6 * sc : fy + 6 * sc };
+    return { top, bottom, hpBar, mpBar, xpBar, slots: slotBoxes, frames, leftBelow: last ? last.y + last.h + 6 * sc : fy + 6 * sc };
 };
+
+/** A width rounded down to whole segments, so a bar ends on a segment. */
+export const segmentWidth = (width: number, sc: number): number => {
+    const step = (SEGMENT + SEGMENT_GAP) * sc;
+    return Math.max(step, Math.floor((width + SEGMENT_GAP * sc) / step) * step - SEGMENT_GAP * sc);
+};
+
+/** How many of a bar's segments are lit: at least one while the value is above zero. */
+export const litSegments = (segments: number, part: number): number => part <= 0 ? 0 : Math.max(1, Math.round(segments * Math.min(1, part)));
 
 /** 0-1 of a bar, safe for zero maximums. */
 export const fraction = (value: number, max: number): number => max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
@@ -178,36 +200,32 @@ export class FieldHud {
             this.text(ctx, `DAY ${t.day}  ${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}  ${t.phase.toUpperCase()}`, b.w / 2, y, '#ffffff', 'center');
         }
         const tier = typeof g.ext === 'object' ? g.ext.save.worldTier : 1;
-        this.text(ctx, `LV ${g.hero.level}   ${g.party.gold} G   WT ${tier}`, b.w - 6 * sc, y, '#ffd860', 'right');
+        const herbs = g.party.getInventory().getItems().filter((it) => it.name === 'Herb').length;
+        this.text(ctx, `LV ${g.hero.level}   ${g.party.gold} G   HERB ${herbs}   WT ${tier}`, b.w - 6 * sc, y, '#ffd860', 'right');
     }
 
-    private orb(ctx: CanvasRenderingContext2D, o: { x: number; y: number; r: number }, part: number, color: [ string, string ], label: string) {
+    /**
+     * An 8-bit bar: a white frame around a black well, lit segments in the bar's colour with a
+     * lighter top row, like the NES games drew them.
+     */
+    private segBar(ctx: CanvasRenderingContext2D, bar: Box, part: number, color: string, light: string) {
         const sc = this.game.scale;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-        ctx.fillStyle = '#0b0a09';
-        ctx.fill();
-        ctx.clip();
-        // the liquid, filled from the bottom
-        const top = o.y + o.r - 2 * o.r * part;
-        const fill = ctx.createLinearGradient(0, o.y - o.r, 0, o.y + o.r);
-        fill.addColorStop(0, color[0]);
-        fill.addColorStop(1, color[1]);
-        ctx.fillStyle = fill;
-        ctx.fillRect(o.x - o.r, top, 2 * o.r, o.y + o.r - top);
-        // a glassy highlight
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-        ctx.beginPath();
-        ctx.ellipse(o.x - o.r * 0.3, o.y - o.r * 0.45, o.r * 0.45, o.r * 0.25, -0.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        ctx.beginPath();
-        ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-        ctx.lineWidth = 2 * sc;
-        ctx.strokeStyle = '#b99a61';
-        ctx.stroke();
-        this.text(ctx, label, o.x, o.y, '#ffffff', 'center', 5);
+        const step = (SEGMENT + SEGMENT_GAP) * sc;
+        const segments = Math.round((bar.w + SEGMENT_GAP * sc) / step);
+        const lit = litSegments(segments, part);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(bar.x - 2 * sc, bar.y - 2 * sc, bar.w + 4 * sc, bar.h + 4 * sc);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(bar.x - sc, bar.y - sc, bar.w + 2 * sc, bar.h + 2 * sc);
+        for (let i = 0; i < segments; i++) {
+            const x = bar.x + i * step;
+            ctx.fillStyle = i < lit ? color : '#202020';
+            ctx.fillRect(x, bar.y, SEGMENT * sc, bar.h);
+            if (i < lit && bar.h > 3 * sc) {
+                ctx.fillStyle = light;
+                ctx.fillRect(x, bar.y, SEGMENT * sc, sc);
+            }
+        }
     }
 
     private renderBottom(ctx: CanvasRenderingContext2D, layout: FieldHudLayout) {
@@ -215,37 +233,45 @@ export class FieldHud {
         const sc = g.scale;
         const hero = g.hero;
         const b = layout.bottom;
-        this.panel(ctx, b, 'top');
-        // experience along the top edge of the bar
+        // the window: black with the double white border of the game's text boxes
+        drawClassicFrame(ctx, b.x, b.y, b.w, b.h, sc);
+        const lh = g.stringHeight();
+        const label = (text: string, bar: Box, color?: string) => {
+            g.drawString(text, 8 * sc, bar.y + (bar.h - lh) / 2, color);
+        };
+        const number = (text: string, bar: Box, color?: string) => {
+            g.drawString(text, bar.x + bar.w + 5 * sc, bar.y + (bar.h - lh) / 2, color);
+        };
+        const hp = fraction(hero.hp, hero.maxHp);
+        // low health blinks red, as the old games warned
+        const low = hp > 0 && hp <= 0.25;
+        const blink = low && Math.floor((typeof performance === 'undefined' ? 0 : performance.now()) / 300) % 2 === 0;
+        label('HP', layout.hpBar, low ? 'statDecrease' : undefined);
+        this.segBar(ctx, layout.hpBar, hp, blink ? '#f8f8f8' : '#d82800', blink ? '#ffffff' : '#fc7460');
+        number(`${hero.hp}/${hero.maxHp}`, layout.hpBar, low ? 'statDecrease' : undefined);
+        label('MP', layout.mpBar);
+        this.segBar(ctx, layout.mpBar, fraction(hero.mp, hero.maxMp), '#0058f8', '#6888fc');
+        number(`${hero.mp}/${hero.maxMp}`, layout.mpBar);
         const base = xpForLevel(hero.level);
         const next = xpForLevel(hero.level + 1);
-        const xp = fraction(hero.exp - base, next - base);
-        ctx.fillStyle = '#2a2418';
-        ctx.fillRect(b.x, b.y + sc, b.w, 2 * sc);
-        ctx.fillStyle = '#d8b04a';
-        ctx.fillRect(b.x, b.y + sc, b.w * xp, 2 * sc);
+        label('XP', { ...layout.xpBar, y: layout.xpBar.y - 1 * sc, h: layout.xpBar.h + 2 * sc }, 'r8');
+        this.segBar(ctx, layout.xpBar, fraction(hero.exp - base, next - base), '#f8b800', '#fce0a8');
         if (this.shows('abilities')) {
             const slots = hudAbilities(g);
             layout.slots.forEach((s, i) => {
                 const a = slots[i] as typeof slots[number] | undefined;
                 const ready = a?.state === 'ready';
-                ctx.fillStyle = '#16120e';
+                ctx.fillStyle = '#000';
                 ctx.fillRect(s.x, s.y, s.w, s.h);
-                ctx.strokeStyle = ready ? '#b99a61' : '#4a4038';
+                ctx.strokeStyle = ready ? '#fff' : '#555';
                 ctx.lineWidth = sc;
                 ctx.strokeRect(s.x + sc / 2, s.y + sc / 2, s.w - sc, s.h - sc);
-                this.text(ctx, String(a?.key ?? i + 1), s.x + 3 * sc, s.y + 3.5 * sc, '#e8d3a0', 'left', 4);
+                this.text(ctx, String(a?.key ?? i + 1), s.x + 3 * sc, s.y + 3.5 * sc, '#f8b800', 'left', 4);
                 if (a?.label) {
-                    this.text(ctx, a.label.substring(0, 4).toUpperCase(), s.x + s.w / 2, s.y + s.h * 0.62, ready ? '#ffffff' : a.state === 'nomp' ? '#6a8fd0' : '#777777', 'center', 4);
+                    this.text(ctx, a.label.substring(0, 4).toUpperCase(), s.x + s.w / 2, s.y + s.h * 0.62, ready ? '#ffffff' : a.state === 'nomp' ? '#6888fc' : '#777777', 'center', 4);
                 }
             });
         }
-        // herbs, by the health orb
-        const herbs = g.party.getInventory().getItems().filter((it) => it.name === 'Herb').length;
-        this.text(ctx, `HERB x${herbs}`, b.x + 6 * sc, b.y + b.h / 2 + sc, herbs ? '#7fe08a' : '#777777');
-        this.text(ctx, `MP ${hero.mp}/${hero.maxMp}`, b.x + b.w - 6 * sc, b.y + b.h / 2 + sc, '#9fc0ff', 'right');
-        this.orb(ctx, layout.hpOrb, fraction(hero.hp, hero.maxHp), [ '#e04848', '#6a0c0c' ], `${hero.hp}/${hero.maxHp}`);
-        this.orb(ctx, layout.mpOrb, fraction(hero.mp, hero.maxMp), [ '#5a8cff', '#0c1a6a' ], `${hero.mp}/${hero.maxMp}`);
     }
 
     private renderFrames(ctx: CanvasRenderingContext2D, frames: Box[]) {
@@ -281,7 +307,7 @@ export class FieldHud {
     private renderEffects(ctx: CanvasRenderingContext2D, layout: FieldHudLayout) {
         const sc = this.game.scale;
         const effects = hudEffects(this.game);
-        const y = layout.hpOrb.y - layout.hpOrb.r - 8 * sc;
+        const y = layout.bottom.y - 6 * sc;
         effects.slice(0, 6).forEach((e, i) => {
             const x = 3 * sc + i * 22 * sc;
             ctx.fillStyle = e.kind === 'buff' ? '#2e7d32' : e.kind === 'debuff' ? '#b23b3b' : '#6a3fa0';
