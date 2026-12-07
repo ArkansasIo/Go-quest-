@@ -1,4 +1,4 @@
-import { Image, SpriteSheet } from 'gtp';
+import { Image, Keys, SpriteSheet } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { EquipmentState } from './EquipmentState';
@@ -12,6 +12,7 @@ import { gearDisplayName, rarityGrade } from './systems/gear';
 import { computeAttributes } from './systems/characters';
 import { getJob, getRace } from './systems/jobs';
 import { levelProgress, MAX_LEVEL, xpToNextLevel } from './systems/progression';
+import { TALISMAN_SLOTS, describeTalisman, talismanDisplay } from './systems/talismans';
 
 const LEFT_SLOTS: ScreenSlot[] = [ 'helm', 'armor', 'gauntlets', 'greaves', 'cloak', 'belt' ];
 /** What an empty box says. */
@@ -30,6 +31,8 @@ const MUTED = '#929da5';
 export class CharacterSheetState extends BaseState {
 
     private selection = 0;
+    private talismanPage = false;
+    private info?: InfoBubble;
     private time = 0;
     private readonly returnTo: BaseState;
 
@@ -69,23 +72,47 @@ export class CharacterSheetState extends BaseState {
         this.handleDefaultKeys();
         this.time += delta;
         const im = this.game.inputManager;
-        // two columns of six: up/down within a column, left/right across to the same row
+        if (this.info) {
+            this.info.update(delta);
+            if (this.info.handleInput()) delete this.info;
+            return;
+        }
+        // T toggles the twelve-slot paper doll and dedicated nine-slot talisman loadout.
+        if (im.isKeyDown(Keys.KEY_T, true)) {
+            this.talismanPage = !this.talismanPage;
+            this.selection = 0;
+            this.game.audio.playSound('menu');
+            return;
+        }
+        if (this.talismanPage) {
+            const col = this.selection % 3;
+            const row = Math.floor(this.selection / 3);
+            if (im.up(true)) this.selection = ((row + 2) % 3) * 3 + col;
+            else if (im.down(true)) this.selection = ((row + 1) % 3) * 3 + col;
+            else if (im.left(true)) this.selection = row * 3 + (col + 2) % 3;
+            else if (im.right(true)) this.selection = row * 3 + (col + 1) % 3;
+            else if (this.game.actionKeyPressed() || im.enter(true)) {
+                const slot = TALISMAN_SLOTS[this.selection];
+                const id = this.game.ext.save.talismans.equipped[slot];
+                const charm = this.game.ext.save.talismans.inventory.find((entry) => entry.id === id);
+                this.info = new InfoBubble(this.game, charm?.name ?? slot, charm ? describeTalisman(charm) : [ 'EMPTY SLOT', 'Open MORE > CHARACTER > TALISMAN ALTAR to equip a charm.' ]);
+            } else if (this.game.cancelKeyPressed()) {
+                this.talismanPage = false;
+                this.selection = 0;
+            }
+            return;
+        }
         const col = Math.floor(this.selection / 6);
         const row = this.selection % 6;
-        if (im.up(true)) {
-            this.selection = col * 6 + (row + 5) % 6;
-        } else if (im.down(true)) {
-            this.selection = col * 6 + (row + 1) % 6;
-        } else if (im.left(true) || im.right(true)) {
-            this.selection = (1 - col) * 6 + row;
-        } else if (this.game.actionKeyPressed() || im.enter(true)) {
-            this.openEquipment();
-        } else if (this.game.cancelKeyPressed()) {
+        if (im.up(true)) this.selection = col * 6 + (row + 5) % 6;
+        else if (im.down(true)) this.selection = col * 6 + (row + 1) % 6;
+        else if (im.left(true) || im.right(true)) this.selection = (1 - col) * 6 + row;
+        else if (this.game.actionKeyPressed() || im.enter(true)) this.openEquipment();
+        else if (this.game.cancelKeyPressed()) {
             this.game.audio.playSound('menu');
             this.game.setState(this.returnTo);
         }
     }
-
     /** Characters of the game font that fit in a width. */
     private fit(text: string, width: number): string {
         const max = Math.max(1, Math.floor(width / this.game.stringWidth('M')));
@@ -185,6 +212,11 @@ export class CharacterSheetState extends BaseState {
         const h = game.getHeight();
         const lh = game.stringHeight();
         const hero = game.hero;
+        if (this.talismanPage) {
+            this.renderTalismanPage(ctx);
+            this.info?.paint(ctx);
+            return;
+        }
         const save = game.ext.save;
         const race = getRace(save.race);
         const job = getJob(save.job);
@@ -266,5 +298,78 @@ export class CharacterSheetState extends BaseState {
         // controls bar
         drawClassicFrame(ctx, m, h - m - barH, w - 2 * m, barH, sc);
         game.drawString('ARROWS SELECT  Z CHANGE  X BACK', m + 10 * sc, h - m - barH + (barH - lh) / 2);
+    }
+    /** Nine-slot talisman loadout page navigable with keyboard, PS5 or Xbox D-pad/stick. */
+    private renderTalismanPage(ctx: CanvasRenderingContext2D) {
+        const game = this.game;
+        const sc = game.scale;
+        const w = game.getWidth();
+        const h = game.getHeight();
+        const lh = game.stringHeight();
+        const m = 4 * sc;
+        const barH = lh + 10 * sc;
+        const save = game.ext.save.talismans;
+        const power = game.ext.talismanPower();
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, h);
+        drawClassicFrame(ctx, m, m, w - 2 * m, barH, sc);
+        game.drawString('TALISMAN LOADOUT · NINE-SLOT RESONANCE', m + 10 * sc, m + (barH - lh) / 2, 'blue');
+        const top = m + barH + m;
+        const bottom = h - m - barH - m;
+        const gridW = Math.round((w - 3 * m) * 0.62);
+        const sideX = 2 * m + gridW;
+        const sideW = w - 3 * m - gridW;
+        drawClassicFrame(ctx, m, top, gridW, bottom - top, sc);
+        drawClassicFrame(ctx, sideX, top, sideW, bottom - top, sc);
+        const pad = 10 * sc;
+        const gap = 7 * sc;
+        const cell = Math.floor(Math.min((gridW - 2 * pad - 2 * gap) / 3, (bottom - top - 2 * pad - 2 * gap) / 3));
+        const totalW = cell * 3 + gap * 2;
+        const x0 = m + (gridW - totalW) / 2;
+        const y0 = top + (bottom - top - totalW) / 2;
+        for (let i = 0; i < TALISMAN_SLOTS.length; i++) {
+            const slot = TALISMAN_SLOTS[i];
+            const charmId = save.equipped[slot];
+            const charm = save.inventory.find((entry) => entry.id === charmId);
+            const x = x0 + (i % 3) * (cell + gap);
+            const y = y0 + Math.floor(i / 3) * (cell + gap);
+            ctx.fillStyle = '#101820';
+            ctx.fillRect(x, y, cell, cell);
+            const rarity = charm?.rarity;
+            ctx.strokeStyle = i === this.selection ? '#fff' : rarity === 'MYTHIC' ? '#d8a6ff' : rarity === 'LEGENDARY' ? '#e6a23c' : rarity === 'RARE' ? '#66aaff' : charm ? '#b8c0cc' : '#555';
+            ctx.lineWidth = (i === this.selection ? 2 : 1) * sc;
+            ctx.strokeRect(x + sc / 2, y + sc / 2, cell - sc, cell - sc);
+            game.drawString('CHARM ' + (i + 1), x + 4 * sc, y + 5 * sc, 'blue');
+            const name = charm ? talismanDisplay(charm) : 'EMPTY';
+            const max = Math.max(5, Math.floor((cell - 8 * sc) / game.stringWidth('M')));
+            game.drawString(name.length > max ? name.substring(0, max) : name, x + 4 * sc, y + cell / 2, charm ? undefined : 'r1');
+            if (charm) game.drawString(charm.combatPower + ' CP', x + 4 * sc, y + cell - lh - 5 * sc, 'statIncrease');
+        }
+        const selectedSlot = TALISMAN_SLOTS[this.selection];
+        const selectedId = save.equipped[selectedSlot];
+        const selected = save.inventory.find((entry) => entry.id === selectedId);
+        const cols = Math.max(8, Math.floor((sideW - 16 * sc) / game.stringWidth('M')));
+        let y = top + 8 * sc;
+        const put = (line: string, color?: string) => {
+            if (y + lh > bottom - 5 * sc) return;
+            game.drawString(line.substring(0, cols), sideX + 8 * sc, y, color);
+            y += lh + 4 * sc;
+        };
+        put('EQUIPPED POWER ' + power.toLocaleString() + ' CP', 'blue');
+        put(save.inventory.length + ' TALISMANS OWNED');
+        put('SELECTED: ' + selectedSlot, 'blue');
+        if (selected) {
+            const color = selected.rarity === 'MYTHIC' ? '#d8a6ff' : selected.rarity === 'LEGENDARY' ? '#e6a23c' : selected.rarity === 'RARE' ? '#66aaff' : '#b8c0cc';
+            put(selected.name, color);
+            put('ITEM LEVEL ' + selected.itemLevel);
+            put('COMBAT POWER ' + selected.combatPower);
+            for (const line of describeTalisman(selected).slice(0, 5)) put(line);
+        } else {
+            put('NO CHARM EQUIPPED');
+            put('Use the TALISMAN ALTAR', 'r1');
+            put('to fill this slot.');
+        }
+        drawClassicFrame(ctx, m, h - m - barH, w - 2 * m, barH, sc);
+        game.drawString('D-PAD / STICK SELECT  CROSS / Z INSPECT  T / CIRCLE BACK', m + 10 * sc, h - m - barH + (barH - lh) / 2);
     }
 }
