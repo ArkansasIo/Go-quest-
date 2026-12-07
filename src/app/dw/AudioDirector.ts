@@ -1,6 +1,6 @@
 /**
  * The audio system on top of the engine's AudioSystem: master, music and effects volume,
- * streaming of the 31 non-core music tracks, safe playback of anything not loaded yet, and
+ * streaming of the 65 non-core music tracks, safe playback of anything not loaded yet, and
  * the Music Room's list of heard tracks. See aelmoor/soundtrack.ts.
  */
 import { AudioSystem, Sound } from 'gtp';
