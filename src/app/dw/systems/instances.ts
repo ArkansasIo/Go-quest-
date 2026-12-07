@@ -104,12 +104,18 @@ export const instanceBoss = (instance: InstanceDef): BossDef => {
 export interface InstanceRun {
     instanceId: string;
     stage: number;
+    /** Difficulty 1-5 (difficulty.ts); absent means NORMAL. */
+    difficulty?: number;
 }
 
 export interface InstanceRecord {
     clears: number;
     best?: number;
     lastClear?: string;
+    /** The hardest difficulty cleared. */
+    bestDifficulty?: number;
+    /** Every difficulty cleared at least once (first-clear chests). */
+    clearedOn?: number[];
 }
 
 /** A raid cleared this week is locked until next week. */

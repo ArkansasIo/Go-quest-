@@ -7,6 +7,7 @@
  * on story progress (a defeated tyrant is gone).
  */
 import { TiledMapData } from 'gtp';
+import { getDifficulty } from '../systems/difficulty';
 import type { DwGame } from '../DwGame';
 import { Conversation } from '../Conversation';
 import { NpcText } from '../engine/systems/scripting/MapLogic';
@@ -435,7 +436,7 @@ const buildInstanceMap = (game: DwGame, inst: InstanceDef): GeneratedMap => {
             }
             return [
                 { text: `This is ${inst.name}, a ${inst.kind} of ${getRegion(inst.country)?.name ?? inst.country}.` },
-                { text: `${inst.stages ? `${inst.stages} guardians, then ` : ''}${instanceBoss(inst).name}. Shall I open the way?`,
+                { text: `${inst.stages ? `${inst.stages} guardians, then ` : ''}${instanceBoss(inst).name}, on ${getDifficulty(g.ext.difficulty).name}. Shall I open the way?`,
                     choices: [ { text: 'Yes', next: 'begin' }, { text: 'No', next: 'later' } ] },
                 { id: 'begin', text: 'The way is open. The first guardian awaits.', action: () => {
                     const r = g.ext.startRun(inst.id, g.hero);

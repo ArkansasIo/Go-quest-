@@ -56,9 +56,10 @@ import {
 import { BIOMES, CONTINENTS, COUNTRIES, SETTLEMENTS, UNDERGROUND, ZONES, getBiome, getCountry } from './systems/world';
 import {
     InstanceDef, heroContentLevel,
-    INSTANCE_COUNTS, InstanceKind, WORLD_TIER_NAMES, availableInstances, instanceBoss, instanceClearGold, isLockedOut,
+    INSTANCE_COUNTS, InstanceKind, WORLD_TIER_NAMES, availableInstances, instanceBoss, instanceClearGold,
     worldTierScaling, worldTierUnlockLevel,
 } from './systems/instances';
+import { DIFFICULTIES, bestDifficulty, difficultyLock, getDifficulty, isLockedOutOn } from './systems/difficulty';
 import { MAPPED_KINDS, instanceMapName, instancesInZone } from './aelmoor/instanceMaps';
 import { EFFECTS } from './systems/effects';
 import { FACTIONS, factionStanding, factionVendorDiscount } from './systems/factions';
@@ -721,6 +722,7 @@ export class ExtMenus {
                 items.push(item('ABANDON RUN', () => info(undefined, this.ext.abandonRun())));
             }
             items.push(item(`CAPSTONE DUNGEONS ${this.ext.save.capstones.length}/${CAPSTONES.length}`, () => this.capstoneMenu()));
+            items.push(item(`DIFFICULTY: ${getDifficulty(this.ext.difficulty).name}`, () => this.difficultyMenu()));
             items.push(item('RIFTS', () => this.workshopMenus.riftRoot()));
             items.push(item('WORLD BOSSES', () => this.workshopMenus.bossesRoot()));
             const zone = this.game.zoneActivities();
@@ -773,7 +775,7 @@ export class ExtMenus {
             title: (getCountry(zoneId)?.name ?? zoneId).toUpperCase().substring(0, 24),
             items: instancesInZone(zoneId).map((inst) => {
                 const reach = heroContentLevel(this.game.hero.level) + 20 >= inst.level;
-                const locked = isLockedOut(this.ext.save.lockouts, inst);
+                const locked = isLockedOutOn(this.ext.save.lockouts, inst, this.ext.difficulty);
                 const tag = inst.kind === 'dungeon' ? 'D' : inst.kind === 'raid' ? 'R' : 'T';
                 return item(`${tag} ${pad(inst.name, 21)}${inst.level}`, () => this.instanceDoor(inst), locked || !reach ? 'blue' : undefined);
             }),
@@ -796,6 +798,7 @@ export class ExtMenus {
                     return 'close';
                 }, 'yellow'),
                 item('WALK IN WITH GROUP', () => this.groupMenus.sizeMenu(inst)),
+                item(`DIFFICULTY: ${getDifficulty(this.ext.difficulty).name}`, () => this.difficultyMenu(inst)),
                 item('QUICK RUN (MENU FIGHTS)', () => {
                     const r = this.ext.startRun(inst.id, this.game.hero);
                     return r.ok ? this.startRunFight() : info(undefined, r.message);
@@ -805,7 +808,7 @@ export class ExtMenus {
                     return info(inst.name, `${inst.kind.toUpperCase()} level ${inst.level}, ${getCountry(inst.country)?.name ?? ''}`,
                         inst.stages ? `${inst.stages} guardians, then ${boss.name} (${bossRank(boss.level)})` : `One fight against ${boss.name} (${bossRank(boss.level)})`,
                         `First clear chest: ${instanceClearGold(inst)} gold`,
-                        `Cleared ${this.ext.save.instances[inst.id]?.clears ?? 0} times`,
+                        `Cleared ${this.ext.save.instances[inst.id]?.clears ?? 0} times, best ${getDifficulty(bestDifficulty(this.ext.save.instances[inst.id]) || 1).name}`,
                         inst.kind === 'raid' ? 'Raids lock for the week after a clear.' : '');
                 }),
             ],
@@ -817,7 +820,7 @@ export class ExtMenus {
             title: `${kind.toUpperCase()}S`,
             items: availableInstances(kind, this.game.hero.level).map((inst) => {
                 const rec = this.ext.save.instances[inst.id];
-                const locked = isLockedOut(this.ext.save.lockouts, inst);
+                const locked = isLockedOutOn(this.ext.save.lockouts, inst, this.ext.difficulty);
                 return item(`${rec?.clears ? '*' : ' '}${pad(inst.name, 21)}${inst.level}`, () => {
                     const boss = instanceBoss(inst);
                     if (locked) {
@@ -832,17 +835,44 @@ export class ExtMenus {
                                 return r.ok ? this.startRunFight() : info(undefined, r.message);
                             }),
                             item('ENTER WITH GROUP', () => this.groupMenus.sizeMenu(inst)),
+                            item(`DIFFICULTY: ${getDifficulty(this.ext.difficulty).name}`, () => this.difficultyMenu(inst)),
                             item('DETAILS', () => info(inst.name,
                                 `${kind.toUpperCase()} level ${inst.level}, ${getCountry(inst.country)?.name ?? ''}`,
                                 `${inst.stages} fights, then ${boss.name} (${bossRank(boss.level)})`,
                                 `First clear chest: ${instanceClearGold(inst)} gold`,
-                                `Cleared ${rec?.clears ?? 0} times`,
+                                `Cleared ${rec?.clears ?? 0} times, best ${rec?.clears ? getDifficulty(bestDifficulty(rec)).name : 'none'}`,
                                 kind === 'raid' ? 'Raids lock for the week after a clear.' : '')),
                         ],
                     });
                 }, locked ? 'blue' : undefined);
             }),
         });
+    }
+
+    /**
+     * Difficulty 1-5 for instances. With an instance, shows which are open there; choosing one
+     * sets the difficulty for every run that follows.
+     */
+    private difficultyMenu(inst?: InstanceDef): MenuNodeFactory {
+        return () => {
+            const record = inst ? this.ext.save.instances[inst.id] : undefined;
+            return {
+                title: inst ? `${inst.name} DIFFICULTY`.substring(0, 24) : 'INSTANCE DIFFICULTY',
+                items: DIFFICULTIES.map((d) => {
+                    const lock = inst ? difficultyLock(inst, record, d.level) : undefined;
+                    const label = `${d.level === this.ext.difficulty ? '*' : ' '}${d.level} ${pad(d.name, 10)} FOES x${d.scale}`;
+                    return item(label, () => {
+                        if (lock) {
+                            return info(d.name, lock, d.blurb);
+                        }
+                        return info(d.name, this.ext.setDifficulty(d.level),
+                            `Foes x${d.scale}, boss x${Math.round(d.scale * d.bossScale * 100) / 100}. First clear chest x${d.reward} gold.`,
+                            d.dropRarity ? 'Every clear drops a piece of gear.' : 'No gear drop on clear.',
+                            'Each difficulty opens after a clear on the one below. Raids lock per difficulty.');
+                    }, lock ? 'blue' : undefined);
+                }),
+            };
+        };
     }
 
     private startRunFight(): MenuResult {

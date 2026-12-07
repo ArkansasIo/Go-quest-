@@ -6,7 +6,8 @@ import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { Groups } from './Groups';
 import { getJob } from './systems/jobs';
-import { InstanceDef, InstanceKind, availableInstances, isLockedOut } from './systems/instances';
+import { InstanceDef, InstanceKind, availableInstances } from './systems/instances';
+import { isLockedOutOn } from './systems/difficulty';
 import { MAPPED_KINDS, instanceMapName } from './aelmoor/instanceMaps';
 import { GROUP_FORMATS, GroupMember, GroupSize, OPEN_WORLD_MAX, SIZES_FOR, groupHpScale, partyXpBonus } from './aelmoor/groups';
 
@@ -138,7 +139,7 @@ export class GroupMenus {
         return () => ({
             title: `GROUP ${kind.toUpperCase()}S`,
             items: availableInstances(kind, this.game.hero.level).map((inst) => {
-                const locked = isLockedOut(this.game.ext.save.lockouts, inst);
+                const locked = isLockedOutOn(this.game.ext.save.lockouts, inst, this.game.ext.difficulty);
                 return item(`${inst.name.substring(0, 20).padEnd(20)} ${inst.level}`, () =>
                     locked ? info(inst.name, 'Locked until next week.') : this.sizeMenu(inst), locked ? 'blue' : undefined);
             }),

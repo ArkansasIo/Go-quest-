@@ -544,6 +544,22 @@ export const GUIDE_PAGES: GuidePage[] = [
         ],
     },
     {
+        id: 'difficulty', title: 'INSTANCE DIFFICULTY', category: 'ADVENTURE', menus: [ 'INSTANCE DIFFICULTY' ],
+        summary: 'Dungeons, raids, trials and towers can be run on five difficulties, from STORY to LEGENDARY.',
+        sections: [
+            s('THE FIVE',
+                '1 STORY: weaker foes, half the gold. 2 NORMAL: as built.',
+                '3 HEROIC, 4 MYTHIC and 5 LEGENDARY: foes much stronger, and the boss stronger still.'),
+            s('OPENING THEM',
+                'STORY and NORMAL are always open. Each harder one opens for a place once it is cleared on the one below.',
+                'Choose the difficulty from the ADVENTURE menu or at any instance\'s door; it holds for every run after.'),
+            s('REWARDS',
+                'The first clear on each difficulty pays its own chest; harder ones pay more gold.',
+                'From HEROIC up, every clear drops a piece of gear: Rare, Epic, then Legendary.',
+                'Raids lock for the week per difficulty, so a NORMAL clear does not lock HEROIC.'),
+        ],
+    },
+    {
         id: 'rifts', title: 'RIFTS', category: 'ADVENTURE', menus: [ 'RIFTS', 'FRONTIER RIFTS', 'GREATER RIFT', 'RIFT TEARS NEAR' ],
         summary: 'Battle through rifts and defeat their guardians.',
         sections: [

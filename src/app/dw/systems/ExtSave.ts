@@ -3,6 +3,7 @@
  * so older saves without it load fine (see {@link migrateExtSave}).
  */
 import { grandfatheredCapstones } from './capstones';
+import { DEFAULT_DIFFICULTY, clampDifficulty } from './difficulty';
 import { Counters } from './achievements';
 import { BossProgress, createBossProgress } from './bosses';
 import { CompanionState } from './companions';
@@ -72,6 +73,8 @@ export interface ExtSave {
     worldTier: number;
     /** Capstone dungeons cleared (each unlocks the next world tier). */
     capstones: string[];
+    /** The difficulty 1-5 chosen for dungeons, raids, trials and towers (difficulty.ts). */
+    difficulty: number;
     /**
      * Highest level whose paragon stat growth is already in the hero's base stats. Saves
      * from before paragon growth existed stopped growing at 30 and catch up on load.
@@ -118,6 +121,7 @@ export const createExtSave = (now = new Date()): ExtSave => ({
     zonesVisited: [],
     worldTier: 1,
     capstones: [],
+    difficulty: DEFAULT_DIFFICULTY,
     instances: {},
     lockouts: {},
     factionReputation: {},
@@ -143,5 +147,6 @@ export const migrateExtSave = (raw: Partial<ExtSave> | undefined, now = new Date
     if (!Array.isArray(raw.capstones)) {
         merged.capstones = grandfatheredCapstones(merged.worldTier);
     }
+    merged.difficulty = clampDifficulty(merged.difficulty);
     return merged;
 };

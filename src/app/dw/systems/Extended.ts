@@ -5,6 +5,10 @@
  * canvas or the gtp engine.
  */
 import {
+    DEFAULT_DIFFICULTY, MAX_DIFFICULTY, bestDifficulty, clampDifficulty, difficultyLock, difficultyScale, firstClearOn, getDifficulty, isLockedOutOn,
+    lockoutKey,
+} from './difficulty';
+import {
     CAPSTONE_AFFIXES, CAPSTONE_REWARD_RARITY, capstoneChestGold, capstoneForTier, capstoneLock, capstoneScale, getCapstone, tierUnlocked,
 } from './capstones';
 import { MINING_RUNE_CHANCE, applyRunePity, gatherGemTier, openRaidChest } from './socketSources';
@@ -44,7 +48,7 @@ import {
     getSubclass, rollCore, rollGearBase,
 } from './characters';
 import {
-    MAX_WORLD_TIER, WORLD_TIER_NAMES, getInstance, heroContentLevel, instanceBoss, instanceClearGold, isLockedOut,
+    MAX_WORLD_TIER, WORLD_TIER_NAMES, getInstance, heroContentLevel, instanceBoss, instanceClearGold,
     stageEnemy, worldTierScaling, worldTierUnlockLevel,
 } from './instances';
 
@@ -261,7 +265,19 @@ export class Extended {
     // -----------------------------------------------------------------------
     // Instances (dungeons, raids, trials, towers)
 
-    startRun(instanceId: string, hero: HeroLike): { ok: boolean; message: string } {
+    /** The difficulty chosen for instances, 1-5. */
+    get difficulty(): number {
+        return clampDifficulty(this.save.difficulty);
+    }
+
+    /** Chooses the difficulty for the next instance run. */
+    setDifficulty(d: number): string {
+        this.save.difficulty = clampDifficulty(d);
+        const def = getDifficulty(this.save.difficulty);
+        return `Difficulty is now ${def.level}: ${def.name}. ${def.blurb}`;
+    }
+
+    startRun(instanceId: string, hero: HeroLike, difficulty = this.difficulty): { ok: boolean; message: string } {
         const instance = findRunPlace(instanceId);
         if (!instance) {
             return { ok: false, message: 'No such place.' };
@@ -275,14 +291,20 @@ export class Extended {
             this.save.activeRun = { instanceId, stage: 0 };
             return { ok: true, message: `Thou enterest the capstone ${capstone.name}. ${capstone.affixes.map((a) => CAPSTONE_AFFIXES[a].name).join(', ')}.` };
         }
-        if (isLockedOut(this.save.lockouts, instance)) {
-            return { ok: false, message: 'Thou hast cleared this raid this week. It resets next week.' };
+        const d = clampDifficulty(difficulty);
+        const def = getDifficulty(d);
+        if (isLockedOutOn(this.save.lockouts, instance, d)) {
+            return { ok: false, message: `Thou hast cleared this raid on ${def.name} this week. It resets next week.` };
         }
         if (heroContentLevel(hero.level) + 20 < instance.level) {
             return { ok: false, message: 'Thou art not strong enough to enter.' };
         }
-        this.save.activeRun = { instanceId, stage: 0 };
-        return { ok: true, message: `Thou enterest ${instance.name}.` };
+        const lock = difficultyLock(instance, this.save.instances[instance.id], d);
+        if (lock) {
+            return { ok: false, message: lock };
+        }
+        this.save.activeRun = { instanceId, stage: 0, difficulty: d };
+        return { ok: true, message: `Thou enterest ${instance.name} (${def.name}).` };
     }
 
     /** The encounter for the current stage of the active run. */
@@ -293,13 +315,22 @@ export class Extended {
             return undefined;
         }
         const capstone = getCapstone(run.instanceId);
-        if (run.stage >= instance.stages) {
-            const boss = instanceBoss(instance);
-            return capstone ? { enemy: boss.baseEnemy, bossId: boss.id, label: `${capstone.name}: ${capstone.bossName}`, scale: capstoneScale(capstone, true) } :
-                { enemy: boss.baseEnemy, bossId: boss.id, label: `${instance.name}: BOSS` };
+        const boss = run.stage >= instance.stages;
+        if (capstone) {
+            if (boss) {
+                const def = instanceBoss(instance);
+                return { enemy: def.baseEnemy, bossId: def.id, label: `${capstone.name}: ${capstone.bossName}`, scale: capstoneScale(capstone, true) };
+            }
+            return { enemy: stageEnemy(instance, run.stage + 2), label: `${instance.name} ${run.stage + 1}/${instance.stages}`, scale: capstoneScale(capstone, false) };
         }
-        const label = `${instance.name} ${run.stage + 1}/${instance.stages}`;
-        return capstone ? { enemy: stageEnemy(instance, run.stage + 2), label, scale: capstoneScale(capstone, false) } : { enemy: stageEnemy(instance, run.stage), label };
+        const scale = difficultyScale(run.difficulty, boss);
+        const tag = run.difficulty && run.difficulty !== DEFAULT_DIFFICULTY ? ` [${getDifficulty(run.difficulty).name}]` : '';
+        const scaled = scale === 1 ? {} : { scale };
+        if (boss) {
+            const def = instanceBoss(instance);
+            return { enemy: def.baseEnemy, bossId: def.id, label: `${instance.name}${tag}: BOSS`, ...scaled };
+        }
+        return { enemy: stageEnemy(instance, run.stage), label: `${instance.name}${tag} ${run.stage + 1}/${instance.stages}`, ...scaled };
     }
 
     /**
@@ -317,12 +348,15 @@ export class Extended {
         }
         // Boss defeated: the run is complete
         delete this.save.activeRun;
+        const d = clampDifficulty(run.difficulty);
         const record = this.save.instances[instance.id] ??= { clears: 0 };
-        const first = record.clears === 0;
+        const firstEver = record.clears === 0;
+        const firstHere = firstClearOn(record, d);
+        const wasBest = bestDifficulty(record);
         record.clears++;
         record.lastClear = new Date().toISOString();
         if (instance.kind === 'raid') {
-            this.save.lockouts[instance.id] = weekKey(new Date());
+            this.save.lockouts[lockoutKey(instance, d)] = weekKey(new Date());
         }
         if (instance.kind === 'tower') {
             record.best = Math.max(record.best ?? 0, instance.stages);
@@ -342,12 +376,18 @@ export class Extended {
             }
             return { done: true, lines };
         }
-        if (first) {
-            const gold = Math.round(instanceClearGold(instance) * worldTierScaling(this.save.worldTier).rewardMult);
+        const def = getDifficulty(d);
+        record.clearedOn = [ ...new Set([ ...record.clearedOn ?? (firstEver ? [] : [ DEFAULT_DIFFICULTY ]), d ]) ].sort((a, b) => a - b);
+        record.bestDifficulty = Math.max(wasBest, d);
+        if (firstHere) {
+            const gold = Math.round(instanceClearGold(instance) * def.reward * worldTierScaling(this.save.worldTier).rewardMult);
             this.addGold(party, gold);
-            lines.push(`First clear chest: ${gold} gold.`);
+            lines.push(`First ${def.name} clear chest: ${gold} gold.`);
         }
-        return { done: true, lines };
+        if (d > wasBest && d < MAX_DIFFICULTY && d >= DEFAULT_DIFFICULTY) {
+            lines.push(`${getDifficulty(d + 1).name} difficulty is now open here.`);
+        }
+        return { done: true, lines, ...def.dropRarity ? { rewardRarity: def.dropRarity } : {} };
     }
 
     abandonRun(): string {
