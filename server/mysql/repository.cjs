@@ -156,6 +156,55 @@ function createRepository(pool) {
       await pool.execute('DELETE FROM cloud_saves WHERE account_id = ? AND slot = ?', [accountId, slot]);
     },
 
+    // ---------------------------------------------------------------- seasons
+
+    /** Records a claim once. Returns { duplicate, claimedAt }. */
+    async claimSeason(accountId, claimKey, at) {
+      const [result] = await pool.execute(
+        'INSERT IGNORE INTO season_claims (account_id, claim_key, claimed_at) VALUES (?, ?, ?)',
+        [accountId, claimKey, at],
+      );
+      if (result.affectedRows === 1) return { duplicate: false, claimedAt: at };
+      const [rows] = await pool.execute(
+        'SELECT claimed_at FROM season_claims WHERE account_id = ? AND claim_key = ? LIMIT 1',
+        [accountId, claimKey],
+      );
+      return { duplicate: true, claimedAt: Number(rows[0]?.claimed_at ?? at) };
+    },
+
+    /** Every entry on a season's board, as season.cjs expects: { [accountId]: { name, scores, at } }. */
+    async listSeasonScores(seasonKey) {
+      const [rows] = await pool.execute(
+        'SELECT account_id, display_name, scores, scored_at FROM season_scores WHERE season_key = ?',
+        [seasonKey],
+      );
+      const parse = value => (typeof value === 'string' ? JSON.parse(value) : value) || {};
+      return Object.fromEntries(rows.map(row => [row.account_id, { name: row.display_name, scores: parse(row.scores), at: parse(row.scored_at) }]));
+    },
+
+    async putSeasonScore(seasonKey, accountId, entry) {
+      await pool.execute(
+        `INSERT INTO season_scores (season_key, account_id, display_name, scores, scored_at) VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), scores = VALUES(scores), scored_at = VALUES(scored_at)`,
+        [seasonKey, accountId, String(entry.name).slice(0, 16), JSON.stringify(entry.scores), JSON.stringify(entry.at)],
+      );
+    },
+
+    /** Accounts hidden from the rankings: { [accountId]: true }. */
+    async listSeasonHidden() {
+      const [rows] = await pool.query('SELECT account_id FROM season_hidden');
+      return Object.fromEntries(rows.map(row => [row.account_id, true]));
+    },
+
+    async setSeasonHidden(accountId, hidden) {
+      if (hidden) {
+        await pool.execute('INSERT IGNORE INTO season_hidden (account_id) VALUES (?)', [accountId]);
+      } else {
+        await pool.execute('DELETE FROM season_hidden WHERE account_id = ?', [accountId]);
+      }
+      return hidden;
+    },
+
     close() {
       return pool.end();
     },

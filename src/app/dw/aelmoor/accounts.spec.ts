@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    GUEST, REALMS, changePassword, createAccount, customRealm, deleteAccount, getRealm, getSession, inScope, loadAccounts, login, logout,
+    GUEST, NEEDS_SECURE_PAGE, REALMS, STORAGE_FAILED, changePassword, createAccount, customRealm, deleteAccount, getRealm, getSession, inScope, loadAccounts, login, logout,
     memoryStore, populationLabel, realmMods, realmRoom, validatePassword, validateUsername,
 } from './accounts';
 
@@ -60,5 +60,30 @@ describe('accounts', () => {
         expect(inScope({}, 'hero', 'emberfall')).toBe(false);
         expect(inScope({ account: 'hero', realm: 'duskmoor' }, 'hero', 'duskmoor')).toBe(true);
         expect(inScope({ account: 'hero', realm: 'duskmoor' }, 'hero', 'emberfall')).toBe(false);
+    });
+
+    describe('when the browser cannot hash or store', () => {
+        afterEach(() => {
+            vi.unstubAllGlobals();
+        });
+
+        it('explains that accounts need a secure page instead of throwing', async() => {
+            vi.stubGlobal('crypto', { getRandomValues: (b: Uint8Array) => b });
+            const store = memoryStore();
+            await expect(createAccount(store, 'hero', 'secret1', IT)).resolves.toEqual({ ok: false, error: NEEDS_SECURE_PAGE });
+            await expect(login(store, 'hero', 'secret1', IT)).resolves.toEqual({ ok: false, error: NEEDS_SECURE_PAGE });
+            await expect(changePassword(store, 'hero', 'secret1', 'secret2', IT)).resolves.toEqual({ ok: false, error: NEEDS_SECURE_PAGE });
+            await expect(deleteAccount(store, 'hero', 'secret1', IT)).resolves.toEqual({ ok: false, error: NEEDS_SECURE_PAGE });
+        });
+
+        it('reports storage that cannot be written as an error instead of throwing', async() => {
+            const store = memoryStore();
+            expect((await createAccount(store, 'hero', 'secret1', IT)).ok).toBe(true);
+            store.setItem = () => {
+                throw new Error('quota');
+            };
+            await expect(createAccount(store, 'other', 'secret1', IT)).resolves.toEqual({ ok: false, error: STORAGE_FAILED });
+            await expect(changePassword(store, 'hero', 'secret1', 'secret2', IT)).resolves.toEqual({ ok: false, error: STORAGE_FAILED });
+        });
     });
 });
