@@ -12,7 +12,7 @@ Open **SOCIAL & MULTIPLAYER > PARTY & GROUPS > DUNGEON FINDER**.
 - Each dungeon offers STORY, NORMAL, HEROIC, MYTHIC and LEGENDARY difficulty choices. Higher tiers unlock by clearing the same dungeon on the previous tier.
 - **Enter Solo** starts the selected dungeon alone. **Find Party of 4** or **Find Party of 6** builds a role-balanced group, keeping eligible party members and friends before filling open seats.
 - The group roster shows each member's role and class. You can begin the run or walk into the mapped entrance where a map is available.
-- The selected difficulty is saved as the default for the next instance run.
+- The selected difficulty is saved as the default and is passed into both solo and grouped dungeon runs.
 
 The browser build simulates unconnected group members. Live player queues and ready checks are handled by the separate Multiplayer Group Finder; this menu does not claim to connect players to a central matchmaking server.
 
