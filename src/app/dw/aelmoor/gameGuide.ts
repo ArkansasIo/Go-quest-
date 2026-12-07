@@ -528,6 +528,22 @@ export const GUIDE_PAGES: GuidePage[] = [
         ],
     },
     {
+        id: 'capstones', title: 'CAPSTONE DUNGEONS', category: 'ADVENTURE', menus: [ 'CAPSTONE DUNGEONS' ],
+        summary: 'Eight hard dungeons that stand between the world tiers. Clear one to open the next tier.',
+        sections: [
+            s('HOW IT WORKS',
+                'Capstone 1 opens world tier 2 (HARD); capstone 8 opens world tier 9 (APOCALYPSE).',
+                'Each needs a hero level and the world tier it belongs to (or higher).',
+                'A run is four guarded halls, then the capstone\'s own boss.'),
+            s('AFFIXES',
+                'Every capstone has two affixes, such as FORTIFIED (sturdier foes) or TYRANNICAL (a stronger boss).',
+                'Foes and the boss are much stronger than in an ordinary dungeon; the menu shows how much.'),
+            s('REWARDS',
+                'The first clear opens the next world tier and pays a large chest of gold and a guaranteed Legendary piece.',
+                'Capstones can be run again for practice.'),
+        ],
+    },
+    {
         id: 'rifts', title: 'RIFTS', category: 'ADVENTURE', menus: [ 'RIFTS', 'FRONTIER RIFTS', 'GREATER RIFT', 'RIFT TEARS NEAR' ],
         summary: 'Battle through rifts and defeat their guardians.',
         sections: [

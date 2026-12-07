@@ -2,6 +2,7 @@
  * Saved state of every extended system. Stored on the adventure log as <code>ext</code>,
  * so older saves without it load fine (see {@link migrateExtSave}).
  */
+import { grandfatheredCapstones } from './capstones';
 import { Counters } from './achievements';
 import { BossProgress, createBossProgress } from './bosses';
 import { CompanionState } from './companions';
@@ -69,6 +70,8 @@ export interface ExtSave {
     zonesVisited: string[];
     /** World tier 1-9. */
     worldTier: number;
+    /** Capstone dungeons cleared (each unlocks the next world tier). */
+    capstones: string[];
     /**
      * Highest level whose paragon stat growth is already in the hero's base stats. Saves
      * from before paragon growth existed stopped growing at 30 and catch up on load.
@@ -114,6 +117,7 @@ export const createExtSave = (now = new Date()): ExtSave => ({
     equippedCores: [],
     zonesVisited: [],
     worldTier: 1,
+    capstones: [],
     instances: {},
     lockouts: {},
     factionReputation: {},
@@ -134,6 +138,10 @@ export const migrateExtSave = (raw: Partial<ExtSave> | undefined, now = new Date
     merged.factionReputation = { ...fresh.factionReputation, ...raw.factionReputation ?? {} };
     if (!merged.jobs[merged.job]) {
         merged.jobs[merged.job] = { level: 1, xp: 0 };
+    }
+    // saves from before capstones keep their world tier: the capstones below it count as cleared
+    if (!Array.isArray(raw.capstones)) {
+        merged.capstones = grandfatheredCapstones(merged.worldTier);
     }
     return merged;
 };
