@@ -170,7 +170,7 @@ export const createTalisman = (
 
 
 /** Recalculate displayed power after a stat mutation. */
-const refreshPower = (t: Talisman): Talisman => ({ ...t, combatPower: powerOf(talismanMods(t)) });
+export const refreshTalismanPower = (t: Talisman): Talisman => ({ ...t, combatPower: powerOf(talismanMods(t)) });
 
 /** Temper a charm. Each rank strengthens its rolled stats by 5%; item level is unchanged. */
 export const upgradeTalismanItem = (t: Talisman): Talisman => {
@@ -181,7 +181,7 @@ export const upgradeTalismanItem = (t: Talisman): Talisman => {
     ) as StatMods;
     const attributes = { ...t.attributes };
     for (const key of ATTRIBUTE_KEYS) if (attributes[key] > 0) attributes[key] += Math.max(1, Math.round(attributes[key] * 0.05));
-    return refreshPower({
+    return refreshTalismanPower({
         ...t, enhancementLevel: nextRank, attributes,
         primaryStats: scaleMods(t.primaryStats), subStats: scaleMods(t.subStats),
         subAttributes: scaleMods(t.subAttributes),
