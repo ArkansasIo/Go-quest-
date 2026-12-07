@@ -3,6 +3,8 @@ import { playSfx } from './AudioDirector';
 import { cueFor } from './aelmoor/soundtrack';
 import { ChoiceBubble } from './ChoiceBubble';
 import { DwGame } from './DwGame';
+import { guideForMenu } from './aelmoor/gameGuide';
+import { guidePageMenu } from './GuideMenus';
 import { InfoBubble } from './InfoBubble';
 import { controllers } from './input/Controllers';
 import { padFamily } from './input/controllerMaps';
@@ -26,6 +28,8 @@ export interface MenuItem {
 export interface MenuNode {
     title: string;
     items: MenuItem[];
+    /** Leave out the ? GUIDE entry (the guide's own menus). */
+    noGuide?: boolean;
 }
 
 /** Menus are rebuilt from their factory after each action so labels stay current. */
@@ -78,9 +82,12 @@ export class ExtMenu {
 
     private rebuild(entry: StackEntry) {
         const node = entry.factory();
-        const pageCount = Math.max(1, Math.ceil(node.items.length / PAGE_SIZE));
+        // Every menu with a guide page can explain itself, on every page of a long list.
+        const guide = node.noGuide ? undefined : guideForMenu(node.title);
+        const pageSize = guide ? PAGE_SIZE - 1 : PAGE_SIZE;
+        const pageCount = Math.max(1, Math.ceil(node.items.length / pageSize));
         entry.page = Math.min(entry.page, pageCount - 1);
-        let items = node.items.slice(entry.page * PAGE_SIZE, (entry.page + 1) * PAGE_SIZE);
+        let items = node.items.slice(entry.page * pageSize, (entry.page + 1) * pageSize);
         if (pageCount > 1) {
             items = items.concat([
                 { label: `NEXT (${entry.page + 1}/${pageCount})`, color: 'blue', run: () => {
@@ -92,6 +99,9 @@ export class ExtMenu {
         }
         if (!items.length) {
             items = [ { label: '(nothing)', run: () => undefined } ];
+        }
+        if (guide) {
+            items = items.concat([ { label: '? GUIDE', color: 'blue', run: () => guidePageMenu(guide) } ]);
         }
 
         const game = this.game;

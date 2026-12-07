@@ -45,12 +45,13 @@ describe('ExtMenu', () => {
 
     it('shows a changed setting in the parent menu after backing out of a submenu', () => {
         let colour = 'OFF';
+        // Titles without a guide page, so no ? GUIDE entry is added.
         const root: MenuNodeFactory = () => ({
-            title: 'SETTINGS',
+            title: 'SAMPLE OPTIONS',
             items: [
                 { label: 'SOUND: ON', run: () => undefined },
                 { label: `COLOURS: ${colour}`, run: () => () => ({
-                    title: 'COLOURS',
+                    title: 'SAMPLE COLOURS',
                     items: [ 'OFF', 'HIGH CONTRAST' ].map((c) => ({ label: c, run: () => {
                         colour = c;
                         return undefined;
@@ -66,12 +67,35 @@ describe('ExtMenu', () => {
         expect(topOf(menu).labels).toEqual([ 'OFF', 'HIGH CONTRAST' ]);
         press('down');
         press('action'); // choose HIGH CONTRAST
-        press('cancel'); // back to SETTINGS
+        press('cancel'); // back to SAMPLE OPTIONS
 
         expect(menu.isClosed()).toBe(false);
         expect(topOf(menu)).toEqual({ labels: [ 'SOUND: ON', 'COLOURS: HIGH CONTRAST' ], selected: 1 });
 
         press('cancel');
         expect(menu.isClosed()).toBe(true);
+    });
+
+    it('adds a ? GUIDE entry to a menu with a guide page and opens that page', () => {
+        menu = new ExtMenu(game, () => ({ title: 'MAILBOX (2 NEW)', items: [ { label: 'LETTER', run: () => undefined } ] }));
+        expect(topOf(menu).labels).toEqual([ 'LETTER', '? GUIDE' ]);
+
+        press('down');
+        press('action');
+        expect(topOf(menu).labels[0]).toEqual('OVERVIEW');
+        expect(topOf(menu).labels).not.toContain('? GUIDE');
+    });
+
+    it('leaves the guide entry out of menus without a page', () => {
+        menu = new ExtMenu(game, () => ({ title: 'SAMPLE OPTIONS', items: [ { label: 'A', run: () => undefined } ] }));
+        expect(topOf(menu).labels).toEqual([ 'A' ]);
+    });
+
+    it('keeps the guide entry on every page of a long list', () => {
+        const items = Array.from({ length: 20 }, (unused, i) => ({ label: `ITEM ${i}`, run: () => undefined }));
+        menu = new ExtMenu(game, () => ({ title: 'INVENTORY', items }));
+        const labels = topOf(menu).labels;
+        expect(labels).toHaveLength(10);
+        expect(labels.slice(-2)).toEqual([ 'NEXT (1/3)', '? GUIDE' ]);
     });
 });
