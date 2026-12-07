@@ -782,6 +782,8 @@ const server = http.createServer(async (req, res) => {
         const now = Date.now(), times = (chatWindows.get(uid) || []).filter(t => t > now - 10000);
         if (times.length >= db.realmSettings.chatMessagesPer10Seconds) { log.info('chat rate limit hit', { reqId, account: sess.acct.name, channel }); return json(res, 429, { error: 'Chat rate limit reached.' }); }
         times.push(now); chatWindows.set(uid, times);
+        // forget accounts that have been quiet for a while, so the map does not grow forever
+        if (chatWindows.size > 1000) for (const [k, v] of chatWindows) if (!v.some(t => t > now - 10000)) chatWindows.delete(k);
         const group = (pid, player) => player.presence && player.presence.j || player.presence && player.presence.h && pid || null;
         const myGroup = group(peer, c);
         if (channel === 'party' && !myGroup) return json(res, 400, { error: 'Join or host a party first.' });
@@ -789,11 +791,15 @@ const server = http.createServer(async (req, res) => {
         let target = null;
         if (channel === 'whisper') {
           target = clients.get(String(data.to || ''));
-          if (!target || target === c) return json(res, 404, { error: 'Whisper target is not online.' });
+          // whispers never cross realms
+          if (!target || target === c || target.realmId !== c.realmId) return json(res, 404, { error: 'Whisper target is not online.' });
         }
         const safeData = { channel, text: message, name: String(c.presence.n || c.name).slice(0, 24), to: channel === 'whisper' ? String(data.to) : '', from: peer };
         for (const [pid, dest] of clients) {
           if (pid === peer) continue;
+          // chat stays inside the realm; open channels (say, yell, trade, lfg, world, emote) inside the world too
+          if (dest.realmId !== c.realmId) continue;
+          if (!['party', 'guild', 'whisper'].includes(channel) && dest.worldId !== c.worldId) continue;
           const presence = dest.presence || {}, source = c.presence || {};
           if (channel === 'whisper' && pid !== data.to) continue;
           if ((channel === 'say' || channel === 'yell') && (String(presence.z || '') !== String(source.z || ''))) continue;

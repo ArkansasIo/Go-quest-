@@ -5,6 +5,7 @@
  * gifts and duel for arena rating.
  */
 import { SpriteSheet } from 'gtp';
+import { ChatLine, FloodGate, formatChatLine, parseSystemLine } from './aelmoor/chatRules';
 import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { playSfx } from './AudioDirector';
@@ -53,6 +54,10 @@ export class Multiplayer {
     private readonly peers = new Map<string, Peer>();
     private readonly links = new Set<Link>();
     private readonly chatLog: string[] = [];
+    /** Our own chat: 5 lines per 10 seconds, like the realm server allows. */
+    private readonly outgoing = new FloodGate(5, 10_000);
+    /** Each peer's chat: lines past 8 per 10 seconds are dropped. */
+    private readonly incoming = new FloodGate(8, 10_000);
     private lastPos = '';
     private lastPosAt = 0;
     private lastHelloAt = 0;
@@ -77,8 +82,26 @@ export class Multiplayer {
         this.send(msg);
     }
 
-    logLine(line: string) {
+    logLine(line: string | ChatLine) {
         this.log(line);
+    }
+
+    /** Whispers a peer. Returns why it could not be sent, or undefined. */
+    whisper(peer: Peer | PeerProfile, text: string): string | undefined {
+        const target = 'profile' in peer ? peer : this.peers.get(peer.id);
+        const clean = text.replace(/[^\x20-\x7e]/g, '').trim().substring(0, 80);
+        if (!target) {
+            return 'That player is not online.';
+        }
+        if (!clean) {
+            return undefined;
+        }
+        if (!this.outgoing.allow('me')) {
+            return `Slow down: wait ${this.outgoing.wait('me')}s.`;
+        }
+        this.send({ t: 'whisper', text: clean }, target);
+        this.log({ channel: 'whisper', prefix: 'To', from: target.profile.name, text: clean });
+        return undefined;
     }
 
     /**
@@ -149,7 +172,14 @@ export class Multiplayer {
             id: this.id, name: hero.name.toUpperCase().substring(0, 12), level: hero.level, job, role: getJob(job).role,
             look: this.game.heroLook, itemLevel: this.game.workshop.heroItemLevel(), power: this.game.workshop.power().total,
             attack: hero.getStrength(), defense: hero.getDefense(), maxHp: hero.maxHp, agility: hero.agility,
+            ...this.guildTag() ? { guild: this.guildTag() } : {},
         };
+    }
+
+    /** The hero's guild tag, if in a guild. */
+    guildTag(): string | undefined {
+        const community = (this.game as Partial<DwGame>).community;
+        return typeof community === 'object' ? community.guild?.tag.toUpperCase().substring(0, 24) : undefined;
     }
 
     private send(msg: Message, to?: Peer) {
@@ -200,11 +230,13 @@ export class Multiplayer {
         this.game.setStatusMessage(note.substring(0, 33));
     }
 
-    private log(line: string) {
+    /** A player's chat line (structured) or a game notice (text) for the chat box and CHAT LOG. */
+    private log(line: string | ChatLine) {
+        const structured = typeof line === 'string' ? parseSystemLine(line) : line;
         if (typeof this.game.chatBox === 'object') {
-            this.game.chatBox.push(line);
+            this.game.chatBox.pushLine(structured);
         }
-        this.chatLog.unshift(line);
+        this.chatLog.unshift(formatChatLine(structured));
         this.chatLog.length = Math.min(this.chatLog.length, 30);
     }
 
@@ -266,11 +298,18 @@ export class Multiplayer {
                 }
                 break;
             }
-            case 'chat':
-                this.log(`${msg.ch && msg.ch !== 'say' ? `[${msg.ch.toUpperCase()}] ` : ''}${name}: ${msg.text}`);
+            case 'chat': {
+                const ch = msg.ch ?? 'say';
+                // party and guild lines only count from our own party and guild, and floods are dropped
+                if (ch === 'party' && !peer.partied || ch === 'guild' && (!this.guildTag() || peer.profile.guild !== this.guildTag()) ||
+                    !this.incoming.allow(peer.profile.id)) {
+                    break;
+                }
+                this.log({ channel: ch, from: name, text: msg.text });
                 this.game.setStatusMessage(`${name}: ${msg.text}`.substring(0, 33));
                 playSfx(this.game, 'talk');
                 break;
+            }
             case 'emote':
                 peer.emote = { text: msg.emote, until: Date.now() + 2500 };
                 this.log(`${name} ${msg.emote.toLowerCase()}s.`);
@@ -339,7 +378,10 @@ export class Multiplayer {
                 }
                 break;
             case 'whisper':
-                this.log(`[W] ${name}: ${msg.text}`);
+                if (!this.incoming.allow(peer.profile.id)) {
+                    break;
+                }
+                this.log({ channel: 'whisper', from: name, text: msg.text });
                 this.game.setStatusMessage(`${name} whispers: ${msg.text}`.substring(0, 33));
                 playSfx(this.game, 'talk');
                 break;
@@ -715,26 +757,52 @@ export class Multiplayer {
         openPanel({
             title: 'SAY', lines: [ 'Everyone connected will see it.' ],
             input: { label: 'Message:', submit: 'SEND', onSubmit: (text) => {
-                this.say(text);
+                const error = this.say(text);
+                if (error) {
+                    this.log(error);
+                }
             } },
         });
     }
 
-    say(text: string, ch: Channel = 'say') {
+    /**
+     * Says something on a channel: say, trade and LFG reach everyone connected, party only the
+     * party, guild only peers with the same guild. Returns why it could not be sent, or undefined.
+     */
+    say(text: string, ch: Channel = 'say'): string | undefined {
         const clean = text.replace(/[^\x20-\x7e]/g, '').trim().substring(0, 80);
         if (!clean) {
-            return;
+            return undefined;
         }
-        const party = ch === 'party' ? this.peerList().filter((p) => p.partied) : undefined;
-        if (party) {
-            party.forEach((p) => {
+        let to: Peer[] | undefined;
+        if (ch === 'party') {
+            to = this.peerList().filter((p) => p.partied);
+            if (!to.length) {
+                return 'Thou art not in a party.';
+            }
+        } else if (ch === 'guild') {
+            const tag = this.guildTag();
+            if (!tag) {
+                return 'Thou art not in a guild.';
+            }
+            to = this.peerList().filter((p) => p.profile.guild === tag);
+        }
+        if (!this.outgoing.allow('me')) {
+            return `Slow down: wait ${this.outgoing.wait('me')}s.`;
+        }
+        if (to) {
+            to.forEach((p) => {
                 this.send({ t: 'chat', text: clean, ch }, p);
             });
         } else {
             this.send({ t: 'chat', text: clean, ch });
         }
-        this.log(`${ch !== 'say' ? `[${ch.toUpperCase()}] ` : ''}${this.game.hero.name.toUpperCase()}: ${clean}`);
+        this.log({ channel: ch, from: this.game.hero.name.toUpperCase(), text: clean });
         this.game.setStatusMessage(`YOU: ${clean}`.substring(0, 33));
+        if (ch === 'guild' && !to?.length) {
+            this.log('No guildmates are online to hear thee.');
+        }
+        return undefined;
     }
 
     emote(e: Emote) {
