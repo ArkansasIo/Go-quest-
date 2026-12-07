@@ -14,6 +14,7 @@ import { MasteryStat } from './progression';
 import { SeasonState, createSeasonState } from './seasons';
 import { SocketableBag } from './sockets';
 import { InstanceRecord, InstanceRun } from './instances';
+import { TalismanState, createTalismanState } from './talismans';
 
 export const EXT_SAVE_VERSION = 1;
 export const BAG_MAX_SIZE = 30;
@@ -85,6 +86,8 @@ export interface ExtSave {
     lockouts: Record<string, string>;
     /** Local faction reputation by faction id; online authority is not implemented here. */
     factionReputation: Record<string, number>;
+    /** Nine independent charm slots and the owned talisman collection. */
+    talismans: TalismanState;
     activeRun?: InstanceRun;
 }
 
@@ -125,6 +128,7 @@ export const createExtSave = (now = new Date()): ExtSave => ({
     instances: {},
     lockouts: {},
     factionReputation: {},
+    talismans: createTalismanState(),
 });
 
 /**
@@ -140,6 +144,9 @@ export const migrateExtSave = (raw: Partial<ExtSave> | undefined, now = new Date
     merged.season = { ...fresh.season, ...raw.season ?? {} };
     merged.jobs = { ...fresh.jobs, ...raw.jobs ?? {} };
     merged.factionReputation = { ...fresh.factionReputation, ...raw.factionReputation ?? {} };
+    merged.talismans = raw.talismans && typeof raw.talismans === 'object'
+        ? { ...createTalismanState(), ...raw.talismans, inventory: Array.isArray(raw.talismans.inventory) ? raw.talismans.inventory : [], equipped: raw.talismans.equipped && typeof raw.talismans.equipped === 'object' ? raw.talismans.equipped : {} }
+        : createTalismanState();
     if (!merged.jobs[merged.job]) {
         merged.jobs[merged.job] = { level: 1, xp: 0 };
     }
