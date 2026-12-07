@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { JOBS } from '../systems/jobs';
+import { parseMessage } from '../multiplayer/protocol';
 import { COMBAT_ARTS, MAX_ARTS, artGroupsFor, artMultiplier, artsFor } from './combatArts';
 import { GEAR_TIERS, MAX_STARS, gearLevel, guardFor, powerLevel, rankFor, starCost, starMods, tierFor, tierImplicit } from './gearTiers';
 import { SPECIALIZATIONS, specsForJob } from './specializations';
 import { GUILD_UPGRADES, RIVAL_GUILDS, activeGuildEvents, nextGuildEvent, rivalScore, upgradeMods, warOver, warSpoils } from './guildOps';
 import { completeWord, parseChatInput, parseLogLine } from './chatRules';
 import { makeHeroTag } from './accounts';
-import { parseMessage } from '../multiplayer/protocol';
 
 describe('combat arts', () => {
     it('has 36 arts, 18 of each kind, unlocking from 1 to 100', () => {
