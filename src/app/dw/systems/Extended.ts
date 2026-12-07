@@ -43,7 +43,7 @@ import {
     tierForItemLevel, unsocketToBag, emptySockets, socketCapacity,
 } from './sockets';
 import { StatMods, addMods, capMods } from './stats';
-import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem } from './talismans';
+import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods, talismanCollectionCount } from './talismans';
 import {
     AttributeScores, SUBCLASS_LEVEL, SkillCoreDef, attributeMods, computeAttributes, coreSlotsFor, getClass, getCore,
     getSubclass, rollCore, rollGearBase,
@@ -183,6 +183,8 @@ export class Extended {
             ...this.save.equippedCores.map((id) => getCore(id)?.mods),
             aggregateEquipmentStats(this.equippedPieces()),
             equippedTalismanMods(this.save.talismans),
+            talismanSetMods(this.save.talismans),
+            talismanCollectionMods(this.save.talismans),
             this.companionMods(),
         )));
     }
@@ -216,6 +218,34 @@ export class Extended {
 
     talismanPower(): number {
         return totalTalismanPower(this.save.talismans);
+    }
+
+    talismanCollectionProgress(): number {
+        return talismanCollectionCount(this.save.talismans);
+    }
+
+    /** Socket a gem into an owned talisman; two sockets unlock at item level 360. */
+    socketTalisman(id: string, gemId: string): { ok: boolean; message: string } {
+        const item = this.save.talismans.inventory.find((entry) => entry.id === id);
+        if (!item) return { ok: false, message: 'That talisman is not in thy collection.' };
+        const capacity = item.itemLevel >= 360 ? 2 : 1;
+        const sockets = item.gemSockets ?? new Array<string | null>(capacity).fill(null);
+        while (sockets.length < capacity) sockets.push(null);
+        const index = sockets.indexOf(null);
+        if (index < 0) return { ok: false, message: 'Every talisman gem socket is full.' };
+        const result = socketFromBag('gem', this.save.gems, sockets, index, gemId);
+        if (!result.ok) return { ok: false, message: result.error };
+        item.gemSockets = result.sockets;
+        return { ok: true, message: `${socketableName(gemId)} socketed into ${item.name}.` };
+    }
+
+    unsocketTalisman(id: string, index: number): { ok: boolean; message: string } {
+        const item = this.save.talismans.inventory.find((entry) => entry.id === id);
+        if (!item?.gemSockets) return { ok: false, message: 'That talisman has no gem sockets.' };
+        const result = unsocketToBag(this.save.gems, item.gemSockets, index);
+        if (!result.ok) return { ok: false, message: result.error };
+        item.gemSockets = result.sockets;
+        return { ok: true, message: `${socketableName(result.removed!)} returned to the gem bag.` };
     }
 
     /** Temper a talisman with gold. Upgrades are capped at rank 20. */
