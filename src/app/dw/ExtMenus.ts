@@ -474,7 +474,10 @@ export class ExtMenus {
         const equippedId = this.ext.save.talismans.equipped[slot];
         const equipped = this.ext.save.talismans.inventory.find((entry) => entry.id === equippedId);
         if (!candidate) return info('TALISMAN COMPARE', 'That charm is no longer in the collection.');
-        if (!equipped) return info('TALISMAN COMPARE', `${slot} is empty.`, 'Equip this charm here to gain its full bonuses.');
+        if (!equipped) return info('TALISMAN COMPARE',
+            `${slot} is empty; this charm would add ${candidate.combatPower.toLocaleString()} CP.`,
+            `CANDIDATE: ${candidate.name} · ${candidate.rarity} · IL${candidate.itemLevel}`,
+            ...describeTalisman(candidate));
         const a = talismanMods(candidate);
         const b = talismanMods(equipped);
         const keys = [ ...new Set([ ...Object.keys(a), ...Object.keys(b) ]) ].sort();
@@ -531,7 +534,14 @@ export class ExtMenus {
                             ...talisman ? [ item('UNEQUIP CHARM', () => info(undefined, this.ext.unequipTalisman(slot, this.game.hero).message)) ] : [],
                             ...this.ext.save.talismans.inventory.map((entry) => item(
                                 talismanDisplay(entry).substring(0, 30),
-                                () => info('TALISMAN EQUIPPED', this.ext.equipTalisman(slot, entry.id, this.game.hero).message),
+                                () => () => ({
+                                    title: entry.name.substring(0, 24),
+                                    items: [
+                                        item('COMPARE WITH THIS SLOT', () => this.talismanComparison(entry.id, slot)),
+                                        item('EQUIP IN THIS SLOT', () => info('TALISMAN EQUIPPED', this.ext.equipTalisman(slot, entry.id, this.game.hero).message)),
+                                        item('INSPECT FULL STATS', () => info(entry.name, ...describeTalisman(entry))),
+                                    ],
+                                }),
                                 entry.rarity === 'MYTHIC' ? '#d8a6ff' : entry.rarity === 'LEGENDARY' ? '#e6a23c' : entry.rarity === 'RARE' ? '#66aaff' : '#b8c0cc',
                             )),
                             ...!this.ext.save.talismans.inventory.length ? [ item('NO TALISMANS OWNED', () => info('TALISMAN COLLECTION', 'Find talismans in elite, champion, boss, dungeon, raid, trial and tower reward pools.')) ] : [],
