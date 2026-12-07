@@ -59,8 +59,8 @@ export const createTalismanState = (): TalismanState => ({ inventory: [], equipp
 const clampLevel = (level: number): number => Math.max(1, Math.min(720, Math.floor(level || 1)));
 const round = (n: number): number => Math.round(n * 10) / 10;
 
-const ATTRIBUTE_KEYS: (keyof TalismanAttributeScores)[] = ['str', 'agi', 'int', 'wil', 'sta', 'fai'];
-const PRIMARY_POOL: SubstatKey[] = ['hit', 'acb', 'hp', 'mp', 'dmg', 'resist', 'crit', 'critdmg', 'dodge', 'block'];
+const ATTRIBUTE_KEYS: (keyof TalismanAttributeScores)[] = ['str', 'agi', 'int', 'wil', 'sta', 'fai' ];
+const PRIMARY_POOL: SubstatKey[] = ['hit', 'acb', 'hp', 'mp', 'dmg', 'resist', 'crit', 'critdmg', 'dodge', 'block' ];
 const SUBSTAT_POOL: SubstatKey[] = [
     'mastery', 'versatility', 'overpower', 'overpowerDmg', 'vulnDmg', 'ccDmg', 'eliteDmg',
     'bossDmg', 'physical', 'poison', 'armorPen', 'luckyHit', 'cdr', 'resourceGen', 'spellPower',
@@ -90,18 +90,18 @@ const statWeight: Partial<Record<SubstatKey, number>> = {
 };
 
 const powerOf = (mods: StatMods): number => {
-    const statPower = Object.entries(mods).reduce((sum, [key, value]) =>
+    const statPower = Object.entries(mods).reduce((sum, [key, value ]) =>
         sum + Math.abs(value ?? 0) * (statWeight[key as SubstatKey] ?? 1), 0);
     return Math.max(1, Math.round(statPower));
 };
 
 export const talismanMods = (talisman: Talisman): StatMods =>
     addMods(talisman.primaryStats, talisman.subStats, talisman.subAttributes, talisman.effect.mods,
-        Object.fromEntries(ATTRIBUTE_KEYS.map((key) => [key, talisman.attributes[key]])) as StatMods,
+        Object.fromEntries(ATTRIBUTE_KEYS.map((key) => [key, talisman.attributes[key] ])) as StatMods,
         ...(talisman.gemSockets ?? []).filter((id): id is string => !!id).map(socketableMods));
 
 export const equippedTalismanMods = (state: TalismanState): StatMods => {
-    const byId = new Map(state.inventory.map((item) => [item.id, item]));
+    const byId = new Map(state.inventory.map((item) => [item.id, item ]));
     return addMods(...TALISMAN_SLOTS.map((slot) => {
         const id = state.equipped[slot];
         const talisman = id ? byId.get(id) : undefined;
@@ -134,7 +134,7 @@ export const createTalisman = (
     const itemLevel = clampLevel(level);
     const scale = Math.max(1, itemLevel / 10) * rarityScale[rarity];
     const take = <T,>(pool: T[], count: number): T[] => {
-        const copy = [...pool];
+        const copy = [...pool ];
         const result: T[] = [];
         while (copy.length && result.length < count) {
             const index = Math.min(copy.length - 1, Math.floor(random() * copy.length));
@@ -148,7 +148,7 @@ export const createTalisman = (
             'fortify', 'barrier', 'tenacity', 'regen', 'parry', 'fire', 'cold', 'lightning', 'necrotic', 'radiant',
             'physical', 'poison', 'armorPen', 'luckyHit', 'drClose', 'drDistant', 'drElite', 'resFire', 'resCold',
             'resShock', 'resShadow', 'resHoly', 'resPoison', 'overpower', 'overpowerDmg', 'vulnDmg', 'ccDmg',
-            'injuredDmg', 'healthyDmg', 'eliteDmg', 'bossDmg', 'closeDmg', 'distantDmg', 'dotDmg', 'resourceGen', 'saves'].includes(key);
+            'injuredDmg', 'healthyDmg', 'eliteDmg', 'bossDmg', 'closeDmg', 'distantDmg', 'dotDmg', 'resourceGen', 'saves' ].includes(key);
         return round((1 + random() * 2.5) * scale * factor * (percent ? 0.1 : 1));
     };
     const primaryStats: StatMods = {};
@@ -162,7 +162,7 @@ export const createTalisman = (
     const effect = EFFECTS[Math.min(EFFECTS.length - 1, Math.floor(random() * EFFECTS.length))];
     const id = `talisman-${now.toString(36)}-${Math.floor(random() * 0xffffff).toString(36)}`;
     const draft: Talisman = {
-        id, enhancementLevel: 0, name: `${['Ashen', 'Astral', 'Runebound', 'Eclipse', 'Dawnforged', 'Umbral'][Math.floor(random() * 6)]} ${['Charm', 'Sigil', 'Talisman', 'Seal', 'Idol'][Math.floor(random() * 5)]}`,
+        id, enhancementLevel: 0, name: `${['Ashen', 'Astral', 'Runebound', 'Eclipse', 'Dawnforged', 'Umbral' ][Math.floor(random() * 6)]} ${['Charm', 'Sigil', 'Talisman', 'Seal', 'Idol' ][Math.floor(random() * 5)]}`,
         rarity, itemLevel, combatPower: 0, primaryStats, subStats, attributes, subAttributes,
         effect: { ...effect, mods: { ...effect.mods } }, createdAt: now,
     };
@@ -179,7 +179,7 @@ export const upgradeTalismanItem = (t: Talisman): Talisman => {
     const nextRank = (t.enhancementLevel ?? 0) + 1;
     const factor = 1.05;
     const scaleMods = (mods: StatMods): StatMods => Object.fromEntries(
-        Object.entries(mods).map(([key, value]) => [key, round((value ?? 0) * factor)]),
+        Object.entries(mods).map(([key, value ]) => [key, round((value ?? 0) * factor) ]),
     ) as StatMods;
     const attributes = { ...t.attributes };
     for (const key of ATTRIBUTE_KEYS) if (attributes[key] > 0) attributes[key] += Math.max(1, Math.round(attributes[key] * 0.05));
@@ -198,7 +198,7 @@ export const enchantTalismanItem = (t: Talisman, random: () => number = Math.ran
     const available = SUBSTAT_POOL.filter((key) => !current.includes(key));
     if (!available.length) return undefined;
     const key = available[Math.min(available.length - 1, Math.floor(random() * available.length))];
-    const percent = ['dmg','resist','crit','critdmg','dodge','block','mastery','versatility','overpower','overpowerDmg','cdr','haste','spellPower','mf','gf','xp','leech','fortify','barrier','tenacity','regen','parry','fire','cold','lightning','necrotic','radiant','physical','poison','armorPen','luckyHit','drClose','drDistant','drElite','resFire','resCold','resShock','resShadow','resHoly','resPoison','vulnDmg','ccDmg','eliteDmg','bossDmg','resourceGen','saves'].includes(key);
+    const percent = ['dmg','resist','crit','critdmg','dodge','block','mastery','versatility','overpower','overpowerDmg','cdr','haste','spellPower','mf','gf','xp','leech','fortify','barrier','tenacity','regen','parry','fire','cold','lightning','necrotic','radiant','physical','poison','armorPen','luckyHit','drClose','drDistant','drElite','resFire','resCold','resShock','resShadow','resHoly','resPoison','vulnDmg','ccDmg','eliteDmg','bossDmg','resourceGen','saves' ].includes(key);
     const value = round((1 + random() * 2) * Math.max(1, t.itemLevel / 10) * rarityScale[t.rarity] * (percent ? 0.1 : 0.65));
     return refreshTalismanPower({ ...t, subStats: { ...t.subStats, [key]: value } });
 };
@@ -215,7 +215,7 @@ export const rerollTalismanItem = (t: Talisman, random: () => number = Math.rand
 
 export const addTalisman = (state: TalismanState, talisman: Talisman): TalismanState => ({
     ...state,
-    inventory: [...state.inventory.filter((item) => item.id !== talisman.id), talisman],
+    inventory: [...state.inventory.filter((item) => item.id !== talisman.id), talisman ],
 });
 
 export const equipTalisman = (state: TalismanState, slot: TalismanSlot, id: string): TalismanState => {
@@ -232,7 +232,7 @@ export const unequipTalisman = (state: TalismanState, slot: TalismanSlot): Talis
 
 /** Matching talisman powers form a set: two, four and six equipped copies unlock bonuses. */
 export const talismanSetMods = (state: TalismanState): StatMods => {
-    const byId = new Map(state.inventory.map((item) => [item.id, item]));
+    const byId = new Map(state.inventory.map((item) => [item.id, item ]));
     const counts = new Map<string, number>();
     for (const slot of TALISMAN_SLOTS) {
         const id = state.equipped[slot];
@@ -240,12 +240,12 @@ export const talismanSetMods = (state: TalismanState): StatMods => {
         if (item) counts.set(item.effect.id, (counts.get(item.effect.id) ?? 0) + 1);
     }
     const bonuses: StatMods[] = [];
-    for (const [effectId, count] of counts) {
+    for (const [effectId, count ] of counts) {
         const effect = state.inventory.find((item) => item.effect.id === effectId)?.effect;
         if (!effect) continue;
-        if (count >= 2) bonuses.push(Object.fromEntries(Object.entries(effect.mods).map(([k,v]) => [k, (v ?? 0) * 0.2])) as StatMods);
-        if (count >= 4) bonuses.push(Object.fromEntries(Object.entries(effect.mods).map(([k,v]) => [k, (v ?? 0) * 0.3])) as StatMods);
-        if (count >= 6) bonuses.push(Object.fromEntries(Object.entries(effect.mods).map(([k,v]) => [k, (v ?? 0) * 0.5])) as StatMods);
+        if (count >= 2) bonuses.push(Object.fromEntries(Object.entries(effect.mods).map(([k,v ]) => [k, (v ?? 0) * 0.2 ])) as StatMods);
+        if (count >= 4) bonuses.push(Object.fromEntries(Object.entries(effect.mods).map(([k,v ]) => [k, (v ?? 0) * 0.3 ])) as StatMods);
+        if (count >= 6) bonuses.push(Object.fromEntries(Object.entries(effect.mods).map(([k,v ]) => [k, (v ?? 0) * 0.5 ])) as StatMods);
     }
     return addMods(...bonuses);
 };
@@ -254,9 +254,9 @@ export const talismanSetMods = (state: TalismanState): StatMods => {
 export const talismanCollectionMods = (state: TalismanState): StatMods => {
     const count = new Set(state.inventory.map((item) => item.effect.id)).size;
     return addMods(
-        ...(count >= 3 ? [{ hp: 50, resist: 2 }] : []),
-        ...(count >= 6 ? [{ dmg: 2, crit: 1 }] : []),
-        ...(count >= 9 ? [{ hp: 100, dmg: 3, resist: 3, crit: 1 }] : []),
+        ...(count >= 3 ? [{ hp: 50, resist: 2 } ] : []),
+        ...(count >= 6 ? [{ dmg: 2, crit: 1 } ] : []),
+        ...(count >= 9 ? [{ hp: 100, dmg: 3, resist: 3, crit: 1 } ] : []),
     );
 };
 
@@ -264,7 +264,7 @@ export const talismanCollectionCount = (state: TalismanState): number =>
     new Set(state.inventory.map((item) => item.effect.id)).size;
 
 export const totalTalismanPower = (state: TalismanState): number => {
-    const byId = new Map(state.inventory.map((item) => [item.id, item]));
+    const byId = new Map(state.inventory.map((item) => [item.id, item ]));
     return TALISMAN_SLOTS.reduce((sum, slot) => {
         const id = state.equipped[slot];
         return sum + (id ? byId.get(id)?.combatPower ?? 0 : 0);
