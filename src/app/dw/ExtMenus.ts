@@ -2,6 +2,9 @@
  * Menu trees for the extended systems: GEAR (equipment, gem/rune forges, bag, repairs)
  * and MORE (journals, jobs, professions, supplies, companions, mounts, season).
  */
+import { REALMS } from './aelmoor/accounts';
+import { SUBSTATS, describeMods } from './systems/stats';
+import { BLESSING_CHAPTERS, blessingFor, blessingMods, seasonDaysLeft, seasonNumber } from './aelmoor/seasonRealms';
 import { CAPSTONES, CAPSTONE_AFFIXES, capstoneChestGold, capstoneLock, capstoneScale, tierUnlocked } from './systems/capstones';
 import { RUNE_PITY, jewelerStock } from './systems/socketSources';
 import { ledgerFor, restockLabel } from './systems/vendorRules';
@@ -48,7 +51,6 @@ import {
 } from './systems/seasons';
 import { openPanel } from './multiplayer/overlay';
 import { SocketKind, addToBag, parseSocketable, socketableName, socketCapacity } from './systems/sockets';
-import { SUBSTATS, describeMods } from './systems/stats';
 import { TALISMAN_SLOTS, describeTalisman, talismanDisplay, talismanMods } from './systems/talismans';
 import {
     ARMOR_CLASSES, ATTRIBUTES, ATTRIBUTE_INFO, CLASSES, CORE_RACES, GEAR_TIERS, ITEM_CATEGORIES, SKILL_CORES, WEAPON_TYPES,
@@ -1406,6 +1408,19 @@ export class ExtMenus {
                         `Season pass tier ${passTier(st)}/${PASS_TIERS}`,
                         `This month: ${monthlyEvent(now)}`,
                         `Challenge affix: ${season.affix}`)),
+                    item('SEASON REALM', () => {
+                        const blessing = blessingFor(now);
+                        const seasonal = this.game.realms.seasonal(now);
+                        const rank = this.game.realms.blessingRank();
+                        const next = BLESSING_CHAPTERS.find((n) => n > st.claimedChapters.length);
+                        return info(`SEASON ${seasonNumber(now)}: ${season.name}`,
+                            `${seasonDaysLeft(now)} days left in this season.`,
+                            seasonal ? `${blessing.name} rank ${rank}/3: ${describeMods(blessingMods(blessing, rank)) || 'none yet'}` :
+                                `Thou art on an eternal realm. Make a hero on ${REALMS.find((r) => r.type === 'SEASONAL')?.name ?? 'the seasonal realm'} to play the season.`,
+                            seasonal && next ? `Claim journey chapter ${next} for the next rank.` : blessing.blurb,
+                            'Seasonal heroes start fresh with a stash of their own, +25% XP and gold.',
+                            `When the season ends they move to ${REALMS[0].name} with all they carry; their stash joins the eternal stash.`);
+                    }),
                     item('JOURNEY', () => () => ({
                         title: 'JOURNEY',
                         items: JOURNEY.map((ch) => item(`${st.claimedChapters.includes(ch.chapter) ? '*' : chapterComplete(st, ch) ? '!' : ' '}${ch.chapter} ${ch.text}`.substring(0, 30), () => {

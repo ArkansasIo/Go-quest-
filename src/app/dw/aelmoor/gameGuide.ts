@@ -664,6 +664,22 @@ export const GUIDE_PAGES: GuidePage[] = [
                 'Thy season rank goes from Initiate to Paragon. Signed in, realm rankings compare thee with other players.'),
         ],
     },
+    {
+        id: 'season_realms', title: 'SEASON REALMS', category: 'ADVENTURE', menus: [],
+        summary: 'Play each season fresh on the seasonal realm, STARFALL; when it ends thy heroes move to the eternal realm.',
+        sections: [
+            s('SEASONAL AND ETERNAL',
+                'STARFALL is the seasonal realm. Every other realm is eternal: heroes there stay forever.',
+                'A hero made on STARFALL belongs to the season running then: Season 1 began in January 2026, and a new one starts every quarter.'),
+            s('A FRESH START',
+                'Seasonal heroes start from nothing, with a stash of their own for the season and +25% XP and gold.',
+                'The season blessing grows in three ranks as thou claimest journey chapters 3, 6 and 9.'),
+            s('WHEN THE SEASON ENDS',
+                'Its heroes move to EMBERFALL with all they carry, the next time thy realm list opens.',
+                'Their season stash is poured into the eternal stash; anything that does not fit waits and is tried again.',
+                'The blessing stays with the season. See SEASON > SEASON REALM for the days left.'),
+        ],
+    },
 
     // ------------------------------------------------------------------ social
     {
