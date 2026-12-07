@@ -28,6 +28,7 @@ import {
     keyName, loreUnlocked, modsDiff, remapTable, setUiLanguage,
 } from './aelmoor/interfaceKit';
 import { CAMPAIGN_CUTSCENES } from './aelmoor/campaignCutscenes';
+import { ARRIVED_TILES, CompassCandidate, compassCaption, compassReading, pickCompassQuest } from './aelmoor/questCompass';
 import { CutsceneContext, EXPANSION_CUTSCENES, cutsceneDue } from './aelmoor/expansionCutscenes';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
@@ -53,6 +54,8 @@ export interface UiState {
     waypoint?: { row: number; col: number };
     /** Which parts of the modern HUD are shown, and whether its icons have tooltips. */
     hudLayout?: Partial<Record<HudSection, boolean>>;
+    /** The quest the quest compass follows (chosen in the quest log). */
+    compassQuest?: string;
 }
 
 /** Overworld tiles shown across the minimap at each zoom level. */
@@ -61,8 +64,8 @@ export const MINIMAP_SPANS = [ 24, 40, 72 ];
 /** Panel and HUD text sizes. */
 export const OVERLAY_SCALES = [ 1, 1.25, 1.5 ];
 
-export type HudSection = 'effects' | 'abilities' | 'party' | 'quest' | 'tooltips';
-export const HUD_SECTIONS: HudSection[] = [ 'effects', 'abilities', 'party', 'quest', 'tooltips' ];
+export type HudSection = 'effects' | 'abilities' | 'party' | 'quest' | 'compass' | 'tooltips';
+export const HUD_SECTIONS: HudSection[] = [ 'effects', 'abilities', 'party', 'quest', 'compass', 'tooltips' ];
 
 /** Turns a click on the minimap into a map tile, or a zoom button. */
 export const minimapHit = (rect: { x: number; y: number; size: number; span: number; row: number; col: number; button: number },
@@ -627,6 +630,119 @@ export class UiSystems {
         if (s.minimap && onOverworld) {
             this.renderMinimap(ctx);
         }
+        ctx.restore();
+        if (this.hudShows('compass')) {
+            this.renderCompass(ctx, onOverworld, s.minimap && onOverworld);
+        }
+    }
+
+    // ------------------------------------------------------------------------------ quest compass
+
+    /** Follows a quest with the compass, or stops (undefined). */
+    followWithCompass(questId: string | undefined) {
+        this.state.compassQuest = questId;
+    }
+
+    /** The quest the compass follows now, with where its next objective is. */
+    compassTarget(): CompassCandidate | undefined {
+        if (!this.hasStory() || typeof this.game.quests !== 'object') {
+            return undefined;
+        }
+        const followed = this.state.compassQuest;
+        const done = this.game.quests.log.done;
+        const followedQuest = followed && !done.includes(followed) ? getQuest(followed) : undefined;
+        const quests = [ ...followedQuest ? [ followedQuest ] : [], ...this.trackedQuests() ];
+        return pickCompassQuest(followed, [ ...new Map(quests.map((q) => [ q.id, q ])).values() ]
+            .map((q) => ({ id: q.id, title: q.title, target: this.questTarget(q) })));
+    }
+
+    /** A compass rose whose needle points at the followed quest's next objective. */
+    private renderCompass(ctx: CanvasRenderingContext2D, onOverworld: boolean, belowMinimap: boolean) {
+        const target = this.compassTarget();
+        if (!target) {
+            return;
+        }
+        const g = this.game;
+        const sc = g.scale;
+        const r = 17 * sc;
+        const cx = g.getWidth() - 6 * sc - 28 * sc;
+        const cy = (belowMinimap ? 6 + 56 + 2 + 7 + 6 : 6) * sc + r;
+        const reading = onOverworld && target.target ? compassReading(g.hero.mapRow, g.hero.mapCol, target.target.row, target.target.col) : undefined;
+        ctx.save();
+        // the dial: dark glass with a gold rim and tick marks
+        const dial = ctx.createRadialGradient(cx, cy - r * 0.3, r * 0.1, cx, cy, r);
+        dial.addColorStop(0, '#2c2a26');
+        dial.addColorStop(1, '#0b0a09');
+        ctx.fillStyle = dial;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 1.5 * sc;
+        ctx.strokeStyle = '#c9a25a';
+        ctx.stroke();
+        ctx.lineWidth = Math.max(1, sc / 2);
+        for (let i = 0; i < 16; i++) {
+            const a = i * Math.PI / 8;
+            const len = i % 4 === 0 ? 4 * sc : i % 2 === 0 ? 2.5 * sc : 1.5 * sc;
+            ctx.strokeStyle = i % 4 === 0 ? '#e8d3a0' : '#7a6a4a';
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.sin(a) * (r - 1.5 * sc), cy - Math.cos(a) * (r - 1.5 * sc));
+            ctx.lineTo(cx + Math.sin(a) * (r - 1.5 * sc - len), cy - Math.cos(a) * (r - 1.5 * sc - len));
+            ctx.stroke();
+        }
+        ctx.font = `bold ${5 * sc}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        [ [ 'N', 0 ], [ 'E', 90 ], [ 'S', 180 ], [ 'W', 270 ] ].forEach(([ letter, deg ]) => {
+            const a = (deg as number) * Math.PI / 180;
+            ctx.fillStyle = letter === 'N' ? '#ff6a5a' : '#e8d3a0';
+            ctx.fillText(letter as string, cx + Math.sin(a) * (r - 9 * sc), cy - Math.cos(a) * (r - 9 * sc));
+        });
+        // the needle: gold toward the objective, dark behind; it pulses when the hero arrives
+        if (reading) {
+            const arrived = reading.dist <= ARRIVED_TILES;
+            const a = reading.bearing * Math.PI / 180;
+            const len = r - 6 * sc;
+            const w = 2.5 * sc;
+            const tipX = cx + Math.sin(a) * len;
+            const tipY = cy - Math.cos(a) * len;
+            const tailX = cx - Math.sin(a) * len * 0.6;
+            const tailY = cy + Math.cos(a) * len * 0.6;
+            const px = Math.cos(a) * w;
+            const py = Math.sin(a) * w;
+            ctx.fillStyle = '#3a3a44';
+            ctx.beginPath();
+            ctx.moveTo(tailX, tailY);
+            ctx.lineTo(cx + px, cy + py);
+            ctx.lineTo(cx - px, cy - py);
+            ctx.closePath();
+            ctx.fill();
+            const pulse = arrived && !this.reduceMotion ? 0.6 + 0.4 * Math.sin((typeof performance === 'undefined' ? 0 : performance.now()) / 180) : 1;
+            ctx.globalAlpha = pulse;
+            ctx.fillStyle = arrived ? '#7dff7d' : '#ffd860';
+            ctx.beginPath();
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(cx + px, cy + py);
+            ctx.lineTo(cx - px, cy - py);
+            ctx.closePath();
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = '#c9a25a';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 1.5 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        // quest name and distance under the dial
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#000';
+        const caption = (text: string, y: number, color: string) => {
+            ctx.fillStyle = color;
+            ctx.strokeText(text, cx, y);
+            ctx.fillText(text, cx, y);
+        };
+        ctx.font = `bold ${4.5 * sc}px sans-serif`;
+        caption(target.title.toUpperCase().substring(0, 18), cy + r + 5 * sc, this.state.compassQuest === target.id ? '#ffd860' : '#e8d3a0');
+        caption(compassCaption(reading, onOverworld), cy + r + 10 * sc, reading && reading.dist <= ARRIVED_TILES ? '#7dff7d' : '#ffffff');
         ctx.restore();
     }
 
