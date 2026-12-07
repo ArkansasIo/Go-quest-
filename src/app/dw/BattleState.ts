@@ -1734,6 +1734,11 @@ Thy gold increases by ${result.gold}.`;
             for (const art of this.game.gearProgress.readyArts()) {
                 choices.push({ ability: { name: art.name, level: art.level, effect: art.effect }, label: `${art.name} ART` });
             }
+            for (const skill of this.game.gearProgress.readyTreeSkills()) {
+                if (!choices.some((c) => c.ability.name === skill.name)) {
+                    choices.push({ ability: { name: skill.name, level: 1, effect: skill.effect }, label: `${skill.name} CD${skill.cooldown}`.substring(0, 18) });
+                }
+            }
         }
         const ready = choices.filter((c) => !this.usedAbilities.has(c.ability.name));
         return this.fury >= FURY_MAX ? [ { ability: EMBER_BURST, label: 'EMBER BURST (FURY)' }, ...ready ] : ready;
@@ -1766,7 +1771,11 @@ Thy gold increases by ${result.gold}.`;
         }
         const art = typeof this.game.gearProgress === 'object' && this.game.gearProgress.state.arts.includes(getArtByName(ability.name)?.id ?? '') ?
             getArtByName(ability.name) : undefined;
-        if (!art && ability.name !== EMBER_BURST.name) {
+        // a skill tree active recharges over turns instead of once per battle
+        const treeSkill = !art && typeof this.game.gearProgress === 'object' ? this.game.gearProgress.treeSkills().find((t) => t.name === ability.name) : undefined;
+        if (treeSkill) {
+            this.game.gearProgress.useTreeSkill(treeSkill);
+        } else if (!art && ability.name !== EMBER_BURST.name) {
             this.usedAbilities.add(ability.name);
         }
         const artBonus = art ? this.game.gearProgress.useArt(art) * artMultiplier(art, this.enemy.hp / Math.max(1, this.enemy.maxHp) * 100) : 1;

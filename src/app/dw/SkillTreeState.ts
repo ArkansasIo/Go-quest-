@@ -4,8 +4,8 @@ import { drawClassicFrame } from './Bubble';
 import { InfoBubble } from './InfoBubble';
 import { playSfx } from './AudioDirector';
 import {
-    PartRef, RowDef, SkillNode, TabDef, TreeContext, classTree, freePoints, getNode, learnBlock, learnNode, modsText, partLearned, rowBlock,
-    rowParts, spentInTab, spentPoints,
+    PartRef, RowDef, SkillNode, TabDef, TreeContext, abilityText, classTree, freePoints, getNode, learnBlock, learnNode, modsText, partLearned, rowBlock,
+    rowParts, spentInTab, spentPoints, treeAbility,
 } from './aelmoor/skillTree';
 import { talentPoints } from './aelmoor/talents';
 
@@ -339,6 +339,13 @@ export class SkillTreeState extends BaseState {
         put(`${this.tabDef.name} > ${this.rowDef.name}`, 'blue');
         put(node.name, node.kind === 'ultimate' ? TEXT_GOLD : undefined);
         put(`${kind}  RANK ${rank}/${node.maxRank}`, TEXT_GREY);
+        if (node.kind !== 'passive') {
+            // what it does in battle now, or at rank 1 if not learned yet
+            const preview = treeAbility(node, rank ? tc.ranks : { ...tc.ranks, [node.id]: 1 });
+            if (preview) {
+                put(`${rank ? 'IN BATTLE' : 'AT RANK 1'}: ${abilityText(preview)}`, 'statIncrease');
+            }
+        }
         gap();
         put(ref.part === 'rank' ? '> PER RANK' : 'PER RANK', 'blue');
         put(modsText(node.perRank));
