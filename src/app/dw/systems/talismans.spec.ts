@@ -73,11 +73,11 @@ describe('nine-slot talisman system', () => {
         const first = createTalisman(100, 'RARE', seededRng(101), 401);
         const second = { ...createTalisman(100, 'RARE', seededRng(102), 402), effect: first.effect };
         const state: TalismanState = {
-            inventory: [first, second ],
+            inventory: [ first, second ],
             equipped: { [TALISMAN_SLOTS[0]]: first.id, [TALISMAN_SLOTS[1]]: second.id },
         };
         expect(Object.keys(talismanSetMods(state)).length).toBeGreaterThan(0);
-        const collection: TalismanState = { inventory: [first, second, ...Array.from({ length: 5 }, (_, i) => ({
+        const collection: TalismanState = { inventory: [ first, second, ...Array.from({ length: 5 }, (_, i) => ({
             ...createTalisman(100, 'RARE', seededRng(110 + i), 410 + i),
             effect: { ...createTalisman(100, 'RARE', seededRng(120 + i), 420 + i).effect, id: `collection-${i}` },
         })) ], equipped: {} };
