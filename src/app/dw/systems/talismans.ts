@@ -220,7 +220,13 @@ export const addTalisman = (state: TalismanState, talisman: Talisman): TalismanS
 
 export const equipTalisman = (state: TalismanState, slot: TalismanSlot, id: string): TalismanState => {
     if (!state.inventory.some((item) => item.id === id)) return state;
-    return { ...state, equipped: { ...state.equipped, [slot]: id } };
+    // A physical charm can occupy only one of the nine slots at a time.
+    // Moving it clears its previous slot before assigning the new one.
+    const equipped = Object.fromEntries(
+        Object.entries(state.equipped).filter(([ equippedSlot, equippedId ]) =>
+            equippedSlot === slot || equippedId !== id),
+    ) as TalismanLoadout;
+    return { ...state, equipped: { ...equipped, [slot]: id } };
 };
 
 export const unequipTalisman = (state: TalismanState, slot: TalismanSlot): TalismanState => {
