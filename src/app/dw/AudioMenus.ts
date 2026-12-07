@@ -1,5 +1,5 @@
 /**
- * Menus for the audio system: volumes, mute, the Music Room (76 tracks) and a sound test.
+ * Menus for audio and voice-over: volumes, mute, the Music Room (76 tracks), device voice controls and sound test.
  */
 import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
