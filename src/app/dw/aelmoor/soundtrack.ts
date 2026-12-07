@@ -96,7 +96,7 @@ export const TRACKS: TrackDef[] = [
     lazy('MUSIC_TOWN_SACRED', 'town_sacred', 'Sanctuary of Bells', 'town', 'MUSIC_TOWN'),
     lazy('MUSIC_DUNGEON_ABYSS', 'dungeon_abyss', 'The Abyss Hungers', 'dungeon', 'MUSIC_DUNGEON_FLOOR_1'),
     lazy('MUSIC_DUNGEON_SHADOW', 'dungeon_shadow', 'Cathedral of the Hollow', 'dungeon', 'MUSIC_DUNGEON_FLOOR_1'),
-    lazy('MUSIC_DUNGEON_DRAGON', 'dungeon_dragon', 'The Dragon\'s Sepulchre', 'dungeon', 'MUSIC_FIRE_DEPTHS'),
+    lazy('MUSIC_DUNGEON_DRAGON', 'dungeon_dragon', 'The Dragon\'s Sepulchre', 'dungeon', 'MUSIC_DUNGEON_FLOOR_1'),
     lazy('MUSIC_INSTANCE_CITADEL', 'instance_citadel', 'Citadel of Shadowbane', 'instance', 'MUSIC_BOSS'),
     lazy('MUSIC_INSTANCE_WAR', 'instance_war', 'The Twelve Banners', 'instance', 'MUSIC_BOSS'),
     lazy('MUSIC_INSTANCE_SANCTUM', 'instance_sanctum', 'Sanctum of the First Flame', 'instance', 'MUSIC_DUNGEON_FLOOR_1'),
