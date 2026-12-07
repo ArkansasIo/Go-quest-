@@ -86,7 +86,6 @@ describe('nine-slot talisman system', () => {
 
     it('sockets and unsockets talisman gems through the existing gem bag', () => {
         const ext = new Extended(createExtSave(), seededRng(130));
-        const hero = { level: 200, maxHp: 100, hp: 100, maxMp: 30, mp: 30 } as never;
         const talisman = ext.grantTalisman(200, 'RARE');
         ext.save.gems.ruby_t1 = 1;
         const before = talisman.combatPower;
