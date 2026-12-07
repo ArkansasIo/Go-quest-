@@ -97,7 +97,8 @@ const powerOf = (mods: StatMods): number => {
 
 export const talismanMods = (talisman: Talisman): StatMods =>
     addMods(talisman.primaryStats, talisman.subStats, talisman.subAttributes, talisman.effect.mods,
-        Object.fromEntries(ATTRIBUTE_KEYS.map((key) => [key, talisman.attributes[key]])) as StatMods);
+        Object.fromEntries(ATTRIBUTE_KEYS.map((key) => [key, talisman.attributes[key]])) as StatMods,
+        ...(talisman.gemSockets ?? []).filter((id): id is string => !!id).map(socketableMods));
 
 export const equippedTalismanMods = (state: TalismanState): StatMods => {
     const byId = new Map(state.inventory.map((item) => [item.id, item]));
