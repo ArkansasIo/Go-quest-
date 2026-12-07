@@ -49,7 +49,7 @@ import {
 import { openPanel } from './multiplayer/overlay';
 import { SocketKind, addToBag, parseSocketable, socketableName } from './systems/sockets';
 import { SUBSTATS, describeMods } from './systems/stats';
-import { TALISMAN_SLOTS, describeTalisman, talismanDisplay } from './systems/talismans';
+import { TALISMAN_SLOTS, describeTalisman, talismanDisplay, talismanMods } from './systems/talismans';
 import {
     ARMOR_CLASSES, ATTRIBUTES, ATTRIBUTE_INFO, CLASSES, CORE_RACES, GEAR_TIERS, ITEM_CATEGORIES, SKILL_CORES, WEAPON_TYPES,
     attributeModifier, coreSlotsFor, getClass, getCore,
@@ -468,6 +468,27 @@ export class ExtMenus {
     }
 
     /** Nine-slot talisman collection, slot assignment and full item stat inspection. */
+    /** Compare an owned charm against the charm currently occupying a chosen slot. */
+    private talismanComparison(candidateId: string, slot: typeof TALISMAN_SLOTS[number]): MenuInfo {
+        const candidate = this.ext.save.talismans.inventory.find((entry) => entry.id === candidateId);
+        const equippedId = this.ext.save.talismans.equipped[slot];
+        const equipped = this.ext.save.talismans.inventory.find((entry) => entry.id === equippedId);
+        if (!candidate) return info('TALISMAN COMPARE', 'That charm is no longer in the collection.');
+        if (!equipped) return info('TALISMAN COMPARE', `${slot} is empty.`, 'Equip this charm here to gain its full bonuses.');
+        const a = talismanMods(candidate);
+        const b = talismanMods(equipped);
+        const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+        const deltas = Object.fromEntries(keys.map((key) => [key, (a[key as keyof typeof a] ?? 0) - (b[key as keyof typeof b] ?? 0)])) as typeof a;
+        const deltaText = describeMods(deltas);
+        const cpDelta = candidate.combatPower - equipped.combatPower;
+        return info('TALISMAN COMPARISON',
+            `CANDIDATE: ${candidate.name} · ${candidate.rarity} · IL${candidate.itemLevel} · ${candidate.combatPower} CP`,
+            `EQUIPPED: ${equipped.name} · ${equipped.rarity} · IL${equipped.itemLevel} · ${equipped.combatPower} CP`,
+            `COMBAT POWER: ${cpDelta >= 0 ? '+' : ''}${cpDelta} CP`,
+            `ITEM LEVEL: ${candidate.itemLevel - equipped.itemLevel >= 0 ? '+' : ''}${candidate.itemLevel - equipped.itemLevel}`,
+            `STAT DELTAS: ${deltaText || 'No net stat change.'}`,
+            'Positive values favour the candidate; negative values favour the equipped charm.');
+    }
     private talismansRoot(): MenuNodeFactory {
         return () => ({
             title: `TALISMAN ALTAR · ${this.ext.talismanPower().toLocaleString()} CP`,
@@ -482,7 +503,7 @@ export class ExtMenus {
                             ...this.ext.save.talismans.inventory.map((entry) => item(
                                 talismanDisplay(entry).substring(0, 30),
                                 () => info('TALISMAN EQUIPPED', this.ext.equipTalisman(slot, entry.id, this.game.hero).message),
-                                entry.rarity === 'MYTHIC' ? '#e6a23c' : entry.rarity === 'LEGENDARY' ? '#d58b35' : undefined,
+                                entry.rarity === 'MYTHIC' ? '#d8a6ff' : entry.rarity === 'LEGENDARY' ? '#e6a23c' : entry.rarity === 'RARE' ? '#66aaff' : '#b8c0cc',
                             )),
                             ...(!this.ext.save.talismans.inventory.length ? [item('NO TALISMANS OWNED', () => info('TALISMAN COLLECTION', 'Find talismans in elite, champion, boss, dungeon, raid, trial and tower reward pools.'))] : []),
                         ],
@@ -515,6 +536,11 @@ export class ExtMenus {
                         () => () => ({
                             title: entry.name,
                             items: [
+                                item('COMPARE AGAINST EQUIPPED', () => () => ({
+                                    title: 'COMPARE TALISMAN',
+                                    items: TALISMAN_SLOTS.map((slot) => item(`${slot}: ${this.ext.save.talismans.equipped[slot] ? this.ext.save.talismans.inventory.find((x) => x.id === this.ext.save.talismans.equipped[slot])?.name ?? 'EMPTY' : 'EMPTY'}`.substring(0, 30),
+                                        () => this.talismanComparison(entry.id, slot))),
+                                })),
                                 item('INSPECT STATS', () => info(entry.name, ...describeTalisman(entry))),
                                 item(`TEMPER +${(entry.enhancementLevel ?? 0)}/20`, () => info('TALISMAN TEMPERING', this.ext.upgradeTalisman(entry.id, this.game.party, this.game.hero).message)),
                                 item('ENCHANT · ADD AFFIX', () => info('TALISMAN ENCHANTING', this.ext.enchantTalisman(entry.id, this.game.party, this.game.hero).message)),
