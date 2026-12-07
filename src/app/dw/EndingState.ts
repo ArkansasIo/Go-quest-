@@ -22,7 +22,7 @@ const CREDITS = [
     DEVELOPER,
     '',
     `${ENGINE_NAME} ${ENGINE_VERSION}`,
-    'Built on DragonWarriorJS by bobbylight',
+    'Original DragonWarriorJS foundation by bobbylight',
     'and the gtp game library',
     'Rules content: SRD 5.2.1 (CC BY 4.0)',
     '',
