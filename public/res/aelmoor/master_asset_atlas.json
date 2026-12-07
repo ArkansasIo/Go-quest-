@@ -1,0 +1,592 @@
+{
+  "version": 1,
+  "style": "original 8-bit fantasy pixel art",
+  "canvas": {
+    "width": 512,
+    "height": 512
+  },
+  "grid": {
+    "columns": 8,
+    "rows": 8,
+    "cellWidth": 64,
+    "cellHeight": 64
+  },
+  "assets": [
+    {
+      "id": "goblin",
+      "category": "monster",
+      "x": 0,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "orc",
+      "category": "monster",
+      "x": 64,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "skeleton",
+      "category": "monster",
+      "x": 128,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "zombie",
+      "category": "monster",
+      "x": 192,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "wraith",
+      "category": "monster",
+      "x": 256,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "spider",
+      "category": "monster",
+      "x": 320,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "wolf",
+      "category": "monster",
+      "x": 384,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "troll",
+      "category": "monster",
+      "x": 448,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "slime",
+      "category": "monster",
+      "x": 0,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "treant",
+      "category": "monster",
+      "x": 64,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "harpy",
+      "category": "monster",
+      "x": 128,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "basilisk",
+      "category": "monster",
+      "x": 192,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "fire_elemental",
+      "category": "monster",
+      "x": 256,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "ice_golem",
+      "category": "monster",
+      "x": 320,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "stone_golem",
+      "category": "monster",
+      "x": 384,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "void_stalker",
+      "category": "monster",
+      "x": 448,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "red_dragon",
+      "category": "boss",
+      "x": 0,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "blue_dragon",
+      "category": "boss",
+      "x": 64,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "shadow_dragon",
+      "category": "boss",
+      "x": 128,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "hydra",
+      "category": "boss",
+      "x": 192,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "lich",
+      "category": "boss",
+      "x": 256,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "demon_lord",
+      "category": "boss",
+      "x": 320,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "ancient_treant",
+      "category": "boss",
+      "x": 384,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "malgreth",
+      "category": "boss",
+      "x": 448,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "iron_sword",
+      "category": "weapon",
+      "x": 0,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "greatsword",
+      "category": "weapon",
+      "x": 64,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "dagger",
+      "category": "weapon",
+      "x": 128,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "war_axe",
+      "category": "weapon",
+      "x": 192,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "warhammer",
+      "category": "weapon",
+      "x": 256,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "longbow",
+      "category": "weapon",
+      "x": 320,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "arcane_staff",
+      "category": "weapon",
+      "x": 384,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "holy_mace",
+      "category": "weapon",
+      "x": 448,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "kite_shield",
+      "category": "armor",
+      "x": 0,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "tower_shield",
+      "category": "armor",
+      "x": 64,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "iron_helm",
+      "category": "armor",
+      "x": 128,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "winged_helm",
+      "category": "armor",
+      "x": 192,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "plate_chest",
+      "category": "armor",
+      "x": 256,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "leather_armor",
+      "category": "armor",
+      "x": 320,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "mage_robe",
+      "category": "armor",
+      "x": 384,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "dragon_mail",
+      "category": "armor",
+      "x": 448,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "boots",
+      "category": "armor",
+      "x": 0,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "gauntlets",
+      "category": "armor",
+      "x": 64,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "greaves",
+      "category": "armor",
+      "x": 128,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "cloak",
+      "category": "armor",
+      "x": 192,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "crown",
+      "category": "accessory",
+      "x": 256,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "amulet",
+      "category": "accessory",
+      "x": 320,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "ring",
+      "category": "accessory",
+      "x": 384,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "earring",
+      "category": "accessory",
+      "x": 448,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "health_potion",
+      "category": "consumable",
+      "x": 0,
+      "y": 384,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "mana_potion",
+      "category": "consumable",
+      "x": 64,
+      "y": 384,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "stamina_potion",
+      "category": "consumable",
+      "x": 128,
+      "y": 384,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "antidote",
+      "category": "consumable",
+      "x": 192,
+      "y": 384,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "elixir",
+      "category": "consumable",
+      "x": 256,
+      "y": 384,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "camp_ration",
+      "category": "consumable",
+      "x": 320,
+      "y": 384,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "revive_feather",
+      "category": "consumable",
+      "x": 384,
+      "y": 384,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "teleport_rune",
+      "category": "consumable",
+      "x": 448,
+      "y": 384,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "ruby",
+      "category": "material",
+      "x": 0,
+      "y": 448,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "sapphire",
+      "category": "material",
+      "x": 64,
+      "y": 448,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "emerald",
+      "category": "material",
+      "x": 128,
+      "y": 448,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "amethyst",
+      "category": "material",
+      "x": 192,
+      "y": 448,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "mithril_ore",
+      "category": "material",
+      "x": 256,
+      "y": 448,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "dragon_scale",
+      "category": "material",
+      "x": 320,
+      "y": 448,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "shadow_essence",
+      "category": "material",
+      "x": 384,
+      "y": 448,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    },
+    {
+      "id": "treasure_chest",
+      "category": "material",
+      "x": 448,
+      "y": 448,
+      "width": 64,
+      "height": 64,
+      "origin": "center"
+    }
+  ]
+}
