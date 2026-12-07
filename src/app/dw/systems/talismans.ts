@@ -139,7 +139,10 @@ export const createTalisman = (
     const roll = (key: SubstatKey, factor: number): number => {
         const percent = ['dmg', 'resist', 'crit', 'critdmg', 'dodge', 'block', 'mastery', 'versatility',
             'overpower', 'overpowerDmg', 'cdr', 'haste', 'spellPower', 'mf', 'gf', 'xp', 'leech',
-            'fortify', 'barrier', 'tenacity', 'regen', 'parry'].includes(key);
+            'fortify', 'barrier', 'tenacity', 'regen', 'parry', 'fire', 'cold', 'lightning', 'necrotic', 'radiant',
+            'physical', 'poison', 'armorPen', 'luckyHit', 'drClose', 'drDistant', 'drElite', 'resFire', 'resCold',
+            'resShock', 'resShadow', 'resHoly', 'resPoison', 'overpower', 'overpowerDmg', 'vulnDmg', 'ccDmg',
+            'injuredDmg', 'healthyDmg', 'eliteDmg', 'bossDmg', 'closeDmg', 'distantDmg', 'dotDmg', 'resourceGen', 'saves'].includes(key);
         return round((1 + random() * 2.5) * scale * factor * (percent ? 0.1 : 1));
     };
     const primaryStats: StatMods = {};
