@@ -2,7 +2,7 @@
  * Original narrated dialogue for Lanterns of Aelmoor.
  * Keys are stable content IDs so scenes can trigger voice without hard-coding scripts.
  */
-export type VoiceRole = 'narrator' | 'elder' | 'hero' | 'malgreth' | 'oracle';
+export type VoiceRole = 'narrator' | 'elder' | 'hero' | 'malgreth' | 'oracle' | 'npc';
 
 export interface VoiceLine {
     id: string;
@@ -54,6 +54,21 @@ export const VOICE_LINES: VoiceLine[] = [
         'The light was never mine alone. It belonged to everyone who refused to let it die.'),
     line('credits_narrator', 'narrator',
         'And so the lanterns shine again. Yet beyond the farthest sea, another star has begun to fade.'),
+
+    line('dialogue_thief', 'npc',
+        'Please, sir. I took the bread because my little sister has not eaten. I never meant to hurt anyone.'),
+    line('dialogue_wounded', 'npc',
+        'I am Sir Edric of the Lantern Wardens. You found me at the edge of death. I will remember this kindness.'),
+    line('dialogue_cult', 'npc',
+        'The lanterns are lies. Snuff one flame, and we shall show you the power waiting beneath the dark.'),
+    line('dialogue_dragon_egg', 'npc',
+        'A warm dragon egg, traveller. Stolen from a sleeping wyrm. A fortune for the right buyer.'),
+    line('dialogue_plague', 'npc',
+        'My village is afraid. They would burn the sick rather than seek a cure. Please, there must be another way.'),
+    line('dialogue_rival', 'npc',
+        'You have beaten me. I ask no honour, only mercy. Let me leave this place alive.'),
+    line('dialogue_crown', 'npc',
+        'Our city needs a ruler. The throne stands empty, and the people await your answer.'),
 ];
 
 export const getVoiceLine = (id: string): VoiceLine | undefined =>
