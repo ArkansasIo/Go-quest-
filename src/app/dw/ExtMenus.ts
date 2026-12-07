@@ -477,8 +477,8 @@ export class ExtMenus {
         if (!equipped) return info('TALISMAN COMPARE', `${slot} is empty.`, 'Equip this charm here to gain its full bonuses.');
         const a = talismanMods(candidate);
         const b = talismanMods(equipped);
-        const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
-        const deltas = Object.fromEntries(keys.map((key) => [key, (a[key as keyof typeof a] ?? 0) - (b[key as keyof typeof b] ?? 0)])) as typeof a;
+        const keys = [...new Set([...Object.keys(a), ...Object.keys(b) ]) ].sort();
+        const deltas = Object.fromEntries(keys.map((key) => [key, (a[key as keyof typeof a] ?? 0) - (b[key as keyof typeof b] ?? 0) ])) as typeof a;
         const deltaText = keys.filter((key) => (deltas[key as keyof typeof deltas] ?? 0) !== 0).map((key) => {
             const value = deltas[key as keyof typeof deltas] ?? 0;
             const stat = SUBSTATS[key as keyof typeof SUBSTATS];
@@ -503,13 +503,13 @@ export class ExtMenus {
                     return item(`${slot}: ${talisman ? talisman.name : 'EMPTY'}`.substring(0, 30), () => () => ({
                         title: slot,
                         items: [
-                            ...(talisman ? [item('UNEQUIP CHARM', () => info(undefined, this.ext.unequipTalisman(slot, this.game.hero).message))] : []),
+                            ...(talisman ? [item('UNEQUIP CHARM', () => info(undefined, this.ext.unequipTalisman(slot, this.game.hero).message)) ] : []),
                             ...this.ext.save.talismans.inventory.map((entry) => item(
                                 talismanDisplay(entry).substring(0, 30),
                                 () => info('TALISMAN EQUIPPED', this.ext.equipTalisman(slot, entry.id, this.game.hero).message),
                                 entry.rarity === 'MYTHIC' ? '#d8a6ff' : entry.rarity === 'LEGENDARY' ? '#e6a23c' : entry.rarity === 'RARE' ? '#66aaff' : '#b8c0cc',
                             )),
-                            ...(!this.ext.save.talismans.inventory.length ? [item('NO TALISMANS OWNED', () => info('TALISMAN COLLECTION', 'Find talismans in elite, champion, boss, dungeon, raid, trial and tower reward pools.'))] : []),
+                            ...(!this.ext.save.talismans.inventory.length ? [item('NO TALISMANS OWNED', () => info('TALISMAN COLLECTION', 'Find talismans in elite, champion, boss, dungeon, raid, trial and tower reward pools.')) ] : []),
                         ],
                     }));
                 }),
@@ -552,12 +552,12 @@ export class ExtMenus {
                                 item(`GEM SOCKETS · ${(entry.gemSockets ?? []).filter(Boolean).length}/${entry.itemLevel >= 360 ? 2 : 1}`, () => () => ({
                                     title: 'TALISMAN GEM SOCKETS',
                                     items: [
-                                        ...Object.entries(this.ext.save.gems).filter(([, count]) => count > 0).map(([gemId, count]) =>
+                                        ...Object.entries(this.ext.save.gems).filter(([, count ]) => count > 0).map(([gemId, count ]) =>
                                             item(`${socketableName(gemId)} ×${count}`, () => info('TALISMAN SOCKET', this.ext.socketTalisman(entry.id, gemId).message))),
                                         ...(entry.gemSockets ?? []).map((gemId, index) => item(
                                             `SOCKET ${index + 1}: ${gemId ? socketableName(gemId) : 'EMPTY'}`,
                                             () => info('TALISMAN SOCKET', gemId ? this.ext.unsocketTalisman(entry.id, index).message : 'This socket is empty.'))),
-                                        ...(!Object.values(this.ext.save.gems).some((count) => count > 0) ? [item('NO GEMS IN BAG', () => info('GEM BAG', 'Find gems from monsters, bosses, mining and reward chests.'))] : []),
+                                        ...(!Object.values(this.ext.save.gems).some((count) => count > 0) ? [item('NO GEMS IN BAG', () => info('GEM BAG', 'Find gems from monsters, bosses, mining and reward chests.')) ] : []),
                                     ],
                                 })),
                             ],
