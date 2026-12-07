@@ -149,8 +149,9 @@ export const parseMessage = (raw: unknown): Message | undefined => {
         }
         case 'chat': {
             const text = cleanText(x.text, 80);
-            const ch = oneOf(x.ch, CHANNELS);
-            return text ? { t: 'chat', text, ...ch ? { ch } : {} } : undefined;
+            const ch = x.ch === undefined ? undefined : oneOf(x.ch, CHANNELS);
+            // An unknown explicit channel must not silently become public SAY chat.
+            return text && (x.ch === undefined || ch !== undefined) ? { t: 'chat', text, ...ch ? { ch } : {} } : undefined;
         }
         case 'whisper': {
             const text = cleanText(x.text, 80);
