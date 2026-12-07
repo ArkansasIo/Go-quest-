@@ -24,6 +24,8 @@ export interface PeerProfile {
     defense: number;
     maxHp: number;
     agility: number;
+    /** The hero's guild tag, if any: guild chat only goes to peers with the same one. */
+    guild?: string;
 }
 
 export const EMOTES = [ 'WAVE', 'CHEER', 'BOW', 'LAUGH', 'DANCE', 'SALUTE', 'CRY', 'THUMBS UP' ] as const;
@@ -113,6 +115,7 @@ const parseProfile = (x: unknown): PeerProfile | undefined => {
         defense: num(x.defense, 0, 100_000) ?? 0,
         maxHp: num(x.maxHp, 1, 1_000_000) ?? 1,
         agility: num(x.agility, 0, 100_000) ?? 0,
+        ...cleanText(x.guild, 24) ? { guild: cleanText(x.guild, 24) } : {},
     };
 };
 

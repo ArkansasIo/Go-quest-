@@ -45,7 +45,7 @@ export class SocialTools {
 
     private log(line: string) {
         if (typeof this.game.chatBox === 'object') {
-            this.game.chatBox.push(line);
+            this.game.chatBox.pushSystem(line);
         }
     }
 

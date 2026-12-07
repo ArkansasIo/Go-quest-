@@ -230,3 +230,59 @@ test('serves the season calendar and keeps season claims and rankings per accoun
   assert.equal((await api('GET', '/api/season/rankings?category=renown', { token })).json.you, undefined);
 });
 
+
+// Opens a live stream and collects its events until closed.
+const openStream = async (token, query) => {
+  const ctrl = new AbortController();
+  const res = await fetch(`${base}/api/stream?${query}`, { headers: { Authorization: `Bearer ${token}` }, signal: ctrl.signal });
+  assert.equal(res.status, 200);
+  const events = [];
+  let buffer = '';
+  let peer;
+  const reader = res.body.getReader();
+  const ready = new Promise((resolve) => {
+    (async () => {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += Buffer.from(value).toString();
+          let i;
+          while ((i = buffer.indexOf('\n\n')) >= 0) {
+            const block = buffer.slice(0, i); buffer = buffer.slice(i + 2);
+            const ev = /^event: (.*)$/m.exec(block); const data = /^data: (.*)$/m.exec(block);
+            if (!ev || !data) continue;
+            const parsed = JSON.parse(data[1]);
+            if (ev[1] === 'hello') { peer = parsed.peer; resolve(); }
+            events.push({ event: ev[1], data: parsed });
+          }
+        }
+      } catch (e) { /* aborted */ }
+    })();
+  });
+  await ready;
+  return { peer, events, close: () => ctrl.abort(), chats: () => events.filter((e) => e.event === 'msg' && e.data.topic === 'chat').map((e) => e.data.data) };
+};
+
+const account = async (name) => (await api('POST', '/api/register', { body: { username: name, password: 'correct horse' } })).json.token;
+
+test('keeps live chat inside its realm and world', async () => {
+  const [ a, same, otherWorld, otherRealm ] = await Promise.all([ account('chat_a'), account('chat_same'), account('chat_world'), account('chat_realm') ]);
+  const sa = await openStream(a, 'realm=ardenhold&world=ardenhold-world-01');
+  const ss = await openStream(same, 'realm=ardenhold&world=ardenhold-world-01');
+  const sw = await openStream(otherWorld, 'realm=ardenhold&world=ardenhold-world-02');
+  const sr = await openStream(otherRealm, 'realm=ironreach&world=ironreach-world-01');
+  try {
+    const emit = (channel, extra = {}) => api('POST', '/api/emit', { token: a, body: { peer: sa.peer, topic: 'chat', data: { channel, text: `hello ${channel}`, ...extra } } });
+    assert.equal((await emit('trade')).status, 200);
+    // whispers never cross realms
+    assert.equal((await emit('whisper', { to: sr.peer })).status, 404);
+    assert.equal((await emit('whisper', { to: sw.peer })).status, 200);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(ss.chats().map((c) => c.channel), [ 'trade' ]);
+    assert.deepEqual(sw.chats().map((c) => c.channel), [ 'whisper' ]);
+    assert.deepEqual(sr.chats(), []);
+  } finally {
+    [ sa, ss, sw, sr ].forEach((s) => s.close());
+  }
+});

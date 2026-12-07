@@ -7,7 +7,10 @@
 import { getEmote, ignore, unignore } from './aelmoor/socialTools';
 import type { DwGame } from './DwGame';
 import { CHANNEL_COLOR, ChatChannel } from './aelmoor/social';
-import { CHAT_COMMANDS, ChatLine, completeWord, parseChatInput, parseLogLine } from './aelmoor/chatRules';
+import { CHAT_COMMANDS, ChatLine, ChatLineChannel, completeWord, parseChatInput, parseLogLine, parseSystemLine, resolveWhisperTarget } from './aelmoor/chatRules';
+
+const SYSTEM_COLOR = '#c8c0a8';
+const colorOf = (c: ChatLineChannel): string => c === 'system' ? SYSTEM_COLOR : CHANNEL_COLOR[c];
 
 const CHANNEL_LABEL: Record<ChatChannel | 'whisper', string> = { say: 'Say', party: 'Party', trade: '[2. Trade]', lfg: '[3. LFG]', guild: 'Guild', whisper: 'Tell' };
 const HISTORY = 40;
@@ -73,14 +76,23 @@ export class ChatBox {
         this.wake();
     }
 
-    /** A line from the multiplayer log (or the game). */
+    /** A line as text from older callers: "[W] Bram: hi" and the like are read as chat. */
     push(raw: string) {
-        const line = parseLogLine(raw);
+        this.pushLine(parseLogLine(raw));
+    }
+
+    /** A game notice: never read as a player's line, even with a colon in it. */
+    pushSystem(raw: string) {
+        this.pushLine(parseSystemLine(raw));
+    }
+
+    /** A chat line or notice, already sorted into its channel. */
+    pushLine(line: ChatLine) {
         this.lines.push(line);
         if (this.lines.length > 200) {
             this.lines.shift();
         }
-        if (line.channel === 'whisper' && line.from && line.from !== this.game.hero.name.toUpperCase()) {
+        if (line.channel === 'whisper' && line.from && line.prefix !== 'To' && line.from !== this.game.hero.name.toUpperCase()) {
             this.replyTo = line.from;
             if (this.tab !== 'whisper') {
                 this.unread = true;
@@ -246,7 +258,7 @@ export class ChatBox {
         const shown = this.tab === 'whisper' ? this.lines.filter((l) => l.channel === 'whisper') : this.lines;
         this.logEl.replaceChildren(...shown.slice(-120).map((l) => {
             const div = document.createElement('div');
-            div.style.color = CHANNEL_COLOR[l.channel];
+            div.style.color = colorOf(l.channel);
             if (l.prefix) {
                 div.append(`${l.prefix} `);
             }
@@ -309,9 +321,11 @@ export class ChatBox {
             // live channel switching: "/p " or "/w NAME " changes the label and clears the command
             const tell = /^\/(w|whisper|tell) (\S+)$/i.exec(input.value);
             const sw = parseChatInput(`${input.value} x`, this.channel, this.whisperTo, this.replyTo);
-            if (tell) {
+            // a name that is only the start of a longer one ("SIR" of "SIR BRAM") waits for more
+            const longer = tell && this.names().some((n) => n.startsWith(`${tell[2].toUpperCase()} `));
+            if (tell && !longer) {
                 e.preventDefault();
-                this.setChannel('whisper', tell[2].toUpperCase());
+                this.setChannel('whisper', resolveWhisperTarget([ tell[2] ], this.names())?.to ?? tell[2].toUpperCase());
                 input.value = '';
             } else if (sw.kind === 'message' && sw.switched && sw.channel !== 'whisper' && !input.value.includes(' ')) {
                 e.preventDefault();
@@ -355,10 +369,18 @@ export class ChatBox {
 
     private send(text: string) {
         const mp = this.game.multiplayer;
-        const cmd = parseChatInput(text, this.channel, this.whisperTo, this.replyTo);
+        let cmd = parseChatInput(text, this.channel, this.whisperTo, this.replyTo);
+        // "/w Sir Bram hello": names can have spaces, so match the longest known name
+        const tell = /^\/(w|whisper|tell)\s+(.+)$/i.exec(text.trim());
+        if (tell && cmd.kind === 'message') {
+            const target = resolveWhisperTarget(tell[2].split(/\s+/), this.names());
+            if (target) {
+                cmd = { ...cmd, to: target.to, text: target.text };
+            }
+        }
         const me = this.game.hero.name.toUpperCase();
         const local = (t: string) => {
-            this.push(`* ${t}`);
+            this.pushSystem(`* ${t}`);
         };
         switch (cmd.kind) {
             case 'help':
@@ -375,11 +397,13 @@ export class ChatBox {
             }
             case 'roll': {
                 const n = 1 + Math.floor(Math.random() * cmd.max);
-                const line = `${me} rolls ${n} (1-${cmd.max}).`;
                 if (typeof mp === 'object' && mp.connected) {
-                    mp.say(line, 'say');
+                    const error = mp.say(`rolls ${n} (1-${cmd.max}).`, 'say');
+                    if (error) {
+                        local(error);
+                    }
                 } else {
-                    local(line);
+                    local(`${me} rolls ${n} (1-${cmd.max}).`);
                 }
                 return;
             }
@@ -415,16 +439,28 @@ export class ChatBox {
                     return;
                 }
                 if (cmd.channel === 'whisper') {
-                    const peer = mp.peerList().find((p) => p.profile.name.toUpperCase() === (cmd.to ?? '').toUpperCase());
+                    const target = (cmd.to ?? '').toUpperCase();
+                    if (target === me) {
+                        local('Thou canst not whisper thyself.');
+                        return;
+                    }
+                    const peer = mp.peerList().find((p) => p.profile.name.toUpperCase() === target);
                     if (!peer) {
                         local(`${cmd.to ?? 'That player'} is not online.`);
                         return;
                     }
-                    mp.sendTo(peer.profile.id, { t: 'whisper', text: cmd.text });
-                    mp.logLine(`[W] to ${peer.profile.name}: ${cmd.text}`);
+                    const error = mp.whisper(peer, cmd.text);
+                    if (error) {
+                        local(error);
+                    }
                     return;
                 }
-                mp.say(cmd.text, cmd.channel);
+                {
+                    const error = mp.say(cmd.text, cmd.channel);
+                    if (error) {
+                        local(error);
+                    }
+                }
         }
     }
 }
