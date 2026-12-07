@@ -108,6 +108,19 @@ describe('nine-slot talisman system', () => {
         expect(ext.socketTalisman(talisman.id, 'ruby_t1').ok).toBe(false);
     });
 
+    it('moves a physical talisman between slots instead of duplicating its bonuses', () => {
+        const ext = new Extended(createExtSave(), seededRng(6));
+        const hero = { level: 80, maxHp: 100, hp: 100, maxMp: 30, mp: 30 } as never;
+        const talisman = ext.grantTalisman(80, 'LEGENDARY');
+        const first = TALISMAN_SLOTS[0];
+        const second = TALISMAN_SLOTS[1];
+        expect(ext.equipTalisman(first, talisman.id, hero).ok).toBe(true);
+        expect(ext.equipTalisman(second, talisman.id, hero).ok).toBe(true);
+        expect(ext.save.talismans.equipped[first]).toBeUndefined();
+        expect(ext.save.talismans.equipped[second]).toBe(talisman.id);
+        expect(ext.talismanPower()).toBe(talisman.combatPower);
+    });
+
     it('rejects equipping an item that is not owned', () => {
         const ext = new Extended(createExtSave(), seededRng(5));
         const hero = { level: 1, maxHp: 10, hp: 10, maxMp: 0, mp: 0 } as never;
