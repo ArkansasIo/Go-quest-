@@ -145,7 +145,7 @@ export const migrateExtSave = (raw: Partial<ExtSave> | undefined, now = new Date
     merged.jobs = { ...fresh.jobs, ...raw.jobs ?? {} };
     merged.factionReputation = { ...fresh.factionReputation, ...raw.factionReputation ?? {} };
     merged.talismans = raw.talismans && typeof raw.talismans === 'object'
-        ? { ...createTalismanState(), ...raw.talismans, inventory: Array.isArray(raw.talismans.inventory) ? raw.talismans.inventory : [], equipped: raw.talismans.equipped && typeof raw.talismans.equipped === 'object' ? raw.talismans.equipped : {} }
+        ? { ...createTalismanState(), ...raw.talismans, inventory: Array.isArray(raw.talismans.inventory) ? raw.talismans.inventory : [], equipped: raw.talismans.equipped && typeof raw.talismans.equipped === 'object' ? raw.talismans.equipped : {}, presets: Array.isArray(raw.talismans.presets) ? raw.talismans.presets.filter((preset) => preset && typeof preset.name === 'string' && preset.equipped && typeof preset.equipped === 'object').slice(-8) : [] }
         : createTalismanState();
     if (!merged.jobs[merged.job]) {
         merged.jobs[merged.job] = { level: 1, xp: 0 };
