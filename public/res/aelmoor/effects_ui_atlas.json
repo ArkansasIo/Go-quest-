@@ -1,0 +1,527 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 512,
+    "height": 512
+  },
+  "grid": {
+    "columns": 8,
+    "rows": 8,
+    "cellWidth": 64,
+    "cellHeight": 64
+  },
+  "assets": [
+    {
+      "id": "fire_burst",
+      "category": "combat_effect",
+      "x": 0,
+      "y": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "ice_shard",
+      "category": "combat_effect",
+      "x": 64,
+      "y": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "lightning_bolt",
+      "category": "combat_effect",
+      "x": 128,
+      "y": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "arcane_orb",
+      "category": "combat_effect",
+      "x": 192,
+      "y": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "holy_burst",
+      "category": "combat_effect",
+      "x": 256,
+      "y": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "shadow_bolt",
+      "category": "combat_effect",
+      "x": 320,
+      "y": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "poison_cloud",
+      "category": "combat_effect",
+      "x": 384,
+      "y": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "bleed_splash",
+      "category": "combat_effect",
+      "x": 448,
+      "y": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "void_rift",
+      "category": "combat_effect",
+      "x": 0,
+      "y": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "healing_wave",
+      "category": "combat_effect",
+      "x": 64,
+      "y": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "shield_aura",
+      "category": "combat_effect",
+      "x": 128,
+      "y": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "critical_hit",
+      "category": "combat_effect",
+      "x": 192,
+      "y": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "level_up",
+      "category": "combat_effect",
+      "x": 256,
+      "y": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "quest_marker",
+      "category": "combat_effect",
+      "x": 320,
+      "y": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "quest_complete",
+      "category": "combat_effect",
+      "x": 384,
+      "y": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "boss_skull",
+      "category": "combat_effect",
+      "x": 448,
+      "y": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "elite_crown",
+      "category": "combat_effect",
+      "x": 0,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "rare_star",
+      "category": "combat_effect",
+      "x": 64,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "legendary_flame",
+      "category": "combat_effect",
+      "x": 128,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "mythic_aura",
+      "category": "combat_effect",
+      "x": 192,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "health_icon",
+      "category": "ui_or_system",
+      "x": 256,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "mana_icon",
+      "category": "ui_or_system",
+      "x": 320,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "stamina_icon",
+      "category": "ui_or_system",
+      "x": 384,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "gold_coin",
+      "category": "ui_or_system",
+      "x": 448,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "silver_coin",
+      "category": "ui_or_system",
+      "x": 0,
+      "y": 192,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "abyss_token",
+      "category": "ui_or_system",
+      "x": 64,
+      "y": 192,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "contract_seal",
+      "category": "ui_or_system",
+      "x": 128,
+      "y": 192,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "rune_slot",
+      "category": "ui_or_system",
+      "x": 192,
+      "y": 192,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "gem_socket",
+      "category": "ui_or_system",
+      "x": 256,
+      "y": 192,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "enchant_spark",
+      "category": "ui_or_system",
+      "x": 320,
+      "y": 192,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "temper_hammer",
+      "category": "ui_or_system",
+      "x": 384,
+      "y": 192,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "masterwork_anvil",
+      "category": "ui_or_system",
+      "x": 448,
+      "y": 192,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "crafting_forge",
+      "category": "ui_or_system",
+      "x": 0,
+      "y": 256,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "alchemy_flask",
+      "category": "ui_or_system",
+      "x": 64,
+      "y": 256,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "cooking_pot",
+      "category": "ui_or_system",
+      "x": 128,
+      "y": 256,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "mining_pick",
+      "category": "ui_or_system",
+      "x": 192,
+      "y": 256,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "herbalism_leaf",
+      "category": "ui_or_system",
+      "x": 256,
+      "y": 256,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "fishing_rod",
+      "category": "ui_or_system",
+      "x": 320,
+      "y": 256,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "blacksmith_tongs",
+      "category": "ui_or_system",
+      "x": 384,
+      "y": 256,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "salvage_crystal",
+      "category": "ui_or_system",
+      "x": 448,
+      "y": 256,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "repair_hammer",
+      "category": "ui_or_system",
+      "x": 0,
+      "y": 320,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "auction_gavel",
+      "category": "ui_or_system",
+      "x": 64,
+      "y": 320,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "trade_scale",
+      "category": "ui_or_system",
+      "x": 128,
+      "y": 320,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "guild_banner",
+      "category": "ui_or_system",
+      "x": 192,
+      "y": 320,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "party_frame",
+      "category": "ui_or_system",
+      "x": 256,
+      "y": 320,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "raid_marker",
+      "category": "ui_or_system",
+      "x": 320,
+      "y": 320,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "minimap_pin",
+      "category": "ui_or_system",
+      "x": 384,
+      "y": 320,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "world_map",
+      "category": "ui_or_system",
+      "x": 448,
+      "y": 320,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "inventory_bag",
+      "category": "ui_or_system",
+      "x": 0,
+      "y": 384,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "character_sheet",
+      "category": "ui_or_system",
+      "x": 64,
+      "y": 384,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "skill_tree",
+      "category": "ui_or_system",
+      "x": 128,
+      "y": 384,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "talent_node",
+      "category": "ui_or_system",
+      "x": 192,
+      "y": 384,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "quest_book",
+      "category": "ui_or_system",
+      "x": 256,
+      "y": 384,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "codex_book",
+      "category": "ui_or_system",
+      "x": 320,
+      "y": 384,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "settings_gear",
+      "category": "ui_or_system",
+      "x": 384,
+      "y": 384,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "mail_envelope",
+      "category": "ui_or_system",
+      "x": 448,
+      "y": 384,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "chat_bubble",
+      "category": "ui_or_system",
+      "x": 0,
+      "y": 448,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "social_group",
+      "category": "ui_or_system",
+      "x": 64,
+      "y": 448,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "pvp_swords",
+      "category": "ui_or_system",
+      "x": 128,
+      "y": 448,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "dungeon_portal",
+      "category": "ui_or_system",
+      "x": 192,
+      "y": 448,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "raid_portal",
+      "category": "ui_or_system",
+      "x": 256,
+      "y": 448,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "tower_icon",
+      "category": "ui_or_system",
+      "x": 320,
+      "y": 448,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "rift_icon",
+      "category": "ui_or_system",
+      "x": 384,
+      "y": 448,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "boonstone",
+      "category": "ui_or_system",
+      "x": 448,
+      "y": 448,
+      "width": 64,
+      "height": 64
+    }
+  ]
+}
