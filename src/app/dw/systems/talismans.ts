@@ -133,7 +133,7 @@ export const createTalisman = (
 ): Talisman => {
     const itemLevel = clampLevel(level);
     const scale = Math.max(1, itemLevel / 10) * rarityScale[rarity];
-    const take = <T,>(pool: T[], count: number): T[] => {
+    const take = <T>(pool: T[], count: number): T[] => {
         const copy = [ ...pool ];
         const result: T[] = [];
         while (copy.length && result.length < count) {
@@ -162,7 +162,7 @@ export const createTalisman = (
     const effect = EFFECTS[Math.min(EFFECTS.length - 1, Math.floor(random() * EFFECTS.length))];
     const id = `talisman-${now.toString(36)}-${Math.floor(random() * 0xffffff).toString(36)}`;
     const draft: Talisman = {
-        id, enhancementLevel: 0, name: `${[ 'Ashen', 'Astral', 'Runebound', 'Eclipse', 'Dawnforged', 'Umbral' ][Math.floor(random() * 6)]} ${['Charm', 'Sigil', 'Talisman', 'Seal', 'Idol' ][Math.floor(random() * 5)]}`,
+        id, enhancementLevel: 0, name: `${[ 'Ashen', 'Astral', 'Runebound', 'Eclipse', 'Dawnforged', 'Umbral' ][Math.floor(random() * 6)]} ${[ 'Charm', 'Sigil', 'Talisman', 'Seal', 'Idol' ][Math.floor(random() * 5)]}`,
         rarity, itemLevel, combatPower: 0, primaryStats, subStats, attributes, subAttributes,
         effect: { ...effect, mods: { ...effect.mods } }, createdAt: now,
     };
