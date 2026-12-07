@@ -276,7 +276,7 @@ export class ExtMenus {
                     item('JEWELER (GEMS & RUNES)', () => this.jewelerMenu()),
                     item(`BAG (${this.ext.save.bag.length})`, () => this.bagMenu()),
                     item('ARTIFACT & RELIC', () => this.wondrousMenu()),
-                    item(`TALISMANS (\${this.ext.talismanPower().toLocaleString()} CP)`, () => this.talismansRoot()),
+                    item(`TALISMANS (${this.ext.talismanPower().toLocaleString()} CP)`, () => this.talismansRoot()),
                     item('REPAIR', () => this.repair()),
                     item('REFORGE', () => this.game.reforging.root()),
                     item('ALL BONUSES', () => this.bonusInfo()),
