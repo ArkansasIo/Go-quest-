@@ -47,7 +47,7 @@ import {
     eventKey, monthlyEvent, passTier, passTierReward, refreshSeason, seasonFor, seasonRank, seasonScores, weeklyProgress, weeklyQuests,
 } from './systems/seasons';
 import { openPanel } from './multiplayer/overlay';
-import { SocketKind, addToBag, parseSocketable, socketableName } from './systems/sockets';
+import { SocketKind, addToBag, parseSocketable, socketableName, socketCapacity } from './systems/sockets';
 import { SUBSTATS, describeMods } from './systems/stats';
 import { TALISMAN_SLOTS, describeTalisman, talismanDisplay, talismanMods } from './systems/talismans';
 import {
@@ -549,7 +549,7 @@ export class ExtMenus {
                                 item(`TEMPER +${entry.enhancementLevel ?? 0}/20`, () => info('TALISMAN TEMPERING', this.ext.upgradeTalisman(entry.id, this.game.party, this.game.hero).message)),
                                 item('ENCHANT · ADD AFFIX', () => info('TALISMAN ENCHANTING', this.ext.enchantTalisman(entry.id, this.game.party, this.game.hero).message)),
                                 item('REROLL SECONDARY STAT', () => info('TALISMAN ENCHANTING', this.ext.rerollTalisman(entry.id, this.game.party, this.game.hero).message)),
-                                item(`GEM SOCKETS · ${(entry.gemSockets ?? []).filter(Boolean).length}/${entry.itemLevel >= 360 ? 2 : 1}`, () => () => ({
+                                item(`GEM SOCKETS · ${(entry.gemSockets ?? []).filter(Boolean).length}/${socketCapacity('gem', entry.itemLevel)}`, () => () => ({
                                     title: 'TALISMAN GEM SOCKETS',
                                     items: [
                                         ...Object.entries(this.ext.save.gems).filter(([ , count ]) => count > 0).map(([ gemId, count ]) =>
