@@ -1,4 +1,5 @@
 import { Delay, Image, Keys, Utils } from 'gtp';
+import { isKitSchool, kitSchool, knownKitSpells } from './aelmoor/classKits';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { RoamingState } from './RoamingState';
@@ -1734,6 +1735,11 @@ Thy gold increases by ${result.gold}.`;
             for (const art of this.game.gearProgress.readyArts()) {
                 choices.push({ ability: { name: art.name, level: art.level, effect: art.effect }, label: `${art.name} ART` });
             }
+            for (const kit of this.game.gearProgress.readyKitAbilities()) {
+                if (!choices.some((c) => c.ability.name === kit.name)) {
+                    choices.push({ ability: { name: kit.name, level: kit.level, effect: kit.effect }, label: `${kit.name} CD${kit.cooldown}`.substring(0, 18) });
+                }
+            }
             for (const skill of this.game.gearProgress.readyTreeSkills()) {
                 if (!choices.some((c) => c.ability.name === skill.name)) {
                     choices.push({ ability: { name: skill.name, level: 1, effect: skill.effect }, label: `${skill.name} CD${skill.cooldown}`.substring(0, 18) });
@@ -1755,7 +1761,7 @@ Thy gold increases by ${result.gold}.`;
         }
         const tileSize = this.game.getTileSize();
         this.skillBubble = new ChoiceBubble<AbilityChoice>(this.game, tileSize * 6, this.listTop(), tileSize * 10,
-            (choices.length + 2) * 18 * this.game.scale, choices, (c) => c.label, true, 'SKILL');
+            this.listHeight(choices.length), choices, (c) => c.label, true, 'SKILL');
         this.skillBubble.skin = 'ff';
     }
 
@@ -1773,8 +1779,12 @@ Thy gold increases by ${result.gold}.`;
             getArtByName(ability.name) : undefined;
         // a skill tree active recharges over turns instead of once per battle
         const treeSkill = !art && typeof this.game.gearProgress === 'object' ? this.game.gearProgress.treeSkills().find((t) => t.name === ability.name) : undefined;
+        const kitAbility = !art && !treeSkill && typeof this.game.gearProgress === 'object' ?
+            this.game.gearProgress.kitAbilities().find((k) => k.name === ability.name) : undefined;
         if (treeSkill) {
             this.game.gearProgress.useTreeSkill(treeSkill);
+        } else if (kitAbility) {
+            this.game.gearProgress.useKitAbility(kitAbility);
         } else if (!art && ability.name !== EMBER_BURST.name) {
             this.usedAbilities.add(ability.name);
         }
@@ -1886,6 +1896,13 @@ Thy gold increases by ${result.gold}.`;
     }
 
     /** Skill and spell lists open just below the message strip. */
+    /** A list's height for its rows, no taller than the space above the bottom windows (it scrolls). */
+    private listHeight(rows: number): number {
+        const want = (rows + 2) * 18 * this.game.scale;
+        const room = this.layout.panelY - this.listTop() - this.layout.margin;
+        return Math.max(4 * 18 * this.game.scale, Math.min(want, room));
+    }
+
     private listTop(): number {
         return this.layout.stripH + 2 * this.layout.margin;
     }
@@ -2029,35 +2046,43 @@ Thy gold increases by ${result.gold}.`;
         const hero = this.game.hero;
         const spells = hero.spells.filter((sp) => sp.battle !== false);
         const school = typeof this.game.spellSchools?.castable === 'function' ? this.game.spellSchools.castable() : [];
-        if (!spells.length && !school.length) {
+        const kit = this.kitSpells();
+        if (!spells.length && !school.length && !kit.length) {
             this.textBubble.addToConversation({ text: 'Thou hast not learned any battle spells. Command?' });
             return;
         }
-        const groups = [ ...spells.length ? [ 'CLASSIC' ] : [], ...new Set(school.map((sp) => sp.school)) ];
+        const groups = [ ...kit.length ? [ 'CLASS' ] : [], ...spells.length ? [ 'CLASSIC' ] : [], ...new Set(school.map((sp) => sp.school)) ];
         if (groups.length === 1) {
             this.openSpellGroup(groups[0]);
             return;
         }
         const tileSize = this.game.getTileSize();
         this.spellGroupBubble = new ChoiceBubble<string>(this.game, tileSize * 6, this.listTop(), tileSize * 10,
-            (groups.length + 2) * 18 * this.game.scale, groups, (g) => g === 'CLASSIC' ? 'CLASSIC SPELLS' : getSchool(g)?.name ?? g, true, 'SPELL');
+            (groups.length + 2) * 18 * this.game.scale, groups, (g) => g === 'CLASS' ? 'CLASS SPELLS' : g === 'CLASSIC' ? 'CLASSIC SPELLS' : getSchool(g)?.name ?? g, true, 'SPELL');
         this.spellGroupBubble.skin = 'ff';
     }
 
     /** The spells of one group: the classic spells or one attuned school. */
     private openSpellGroup(group: string) {
-        const list: (Spell | SchoolSpell)[] = group === 'CLASSIC' ? this.game.hero.spells.filter((sp) => sp.battle !== false) :
+        const list: (Spell | SchoolSpell)[] = group === 'CLASS' ? this.kitSpells() : group === 'CLASSIC' ? this.game.hero.spells.filter((sp) => sp.battle !== false) :
             this.game.spellSchools.castable().filter((sp) => sp.school === group);
         const tileSize = this.game.getTileSize();
         this.spellBubble = new ChoiceBubble<Spell | SchoolSpell>(this.game, tileSize * 3, this.listTop(), tileSize * 13,
-            (list.length + 2) * 18 * this.game.scale, list, (sp) => `${sp.name} ${this.mpCost(sp.cost)}MP`, true, group === 'CLASSIC' ? 'SPELL' : getSchool(group)?.name);
+            this.listHeight(list.length), list, (sp) => `${sp.name} ${this.mpCost(sp.cost)}MP`, true,
+            group === 'CLASS' ? 'CLASS SPELLS' : group === 'CLASSIC' ? 'SPELL' : getSchool(group)?.name);
         this.spellBubble.skin = 'ff';
     }
 
-    /** Casts a spell from an attuned school. */
+    /** The hero's class spells (classKits.ts) known at this level. */
+    private kitSpells(): SchoolSpell[] {
+        const ext = this.game.ext as Partial<DwGame['ext']> | undefined;
+        return ext?.save ? knownKitSpells(ext.save.job, this.game.hero.level) : [];
+    }
+
+    /** Casts a spell from an attuned school, or a class spell. */
     private castSchoolSpell(sp: SchoolSpell) {
         const hero = this.game.hero;
-        const school = getSchool(sp.school);
+        const school = getSchool(sp.school) ?? (isKitSchool(sp.school) ? kitSchool(this.game.ext.save.job) : undefined);
         if (!school) {
             return;
         }
@@ -2119,7 +2144,8 @@ Thy gold increases by ${result.gold}.`;
                 lines.push(`The ${this.enemy.name} is ${EFFECTS[e.foe.id]?.name.toLowerCase() ?? 'afflicted'}.`);
             }
         }
-        const up = this.game.spellSchools.afterCast(sp);
+        // class spells don't train a school
+        const up = isKitSchool(sp.school) ? undefined : this.game.spellSchools.afterCast(sp);
         if (up) {
             lines.push(up);
         }

@@ -17,6 +17,8 @@ export class ChoiceBubble<ChoiceBubbleChoice> extends Bubble {
     private readonly cancellable: boolean;
     private readonly columns: number;
     protected yInc: number;
+    /** First row shown when a one-column list is taller than the bubble. */
+    private top = 0;
 
     constructor(game: DwGame, x: number, y: number, w: number, h: number,
         choices: ChoiceBubbleChoice[] = [],
@@ -137,7 +139,12 @@ export class ChoiceBubble<ChoiceBubbleChoice> extends Bubble {
                 this.game.drawStringWithColor(text, spans, textX, textY);
             });
         } else {
-            this.choices.forEach((choice, index) => {
+            // a list taller than the bubble scrolls to keep the selection in view
+            const rows = ChoiceBubble.visibleRows(this.y + this.h - y, this.game.stringHeight(), this.yInc);
+            this.top = ChoiceBubble.scrollTop(this.top, Math.max(0, this.curChoice), rows, this.choices.length);
+            const first = this.top;
+            this.choices.slice(first, first + rows).forEach((choice, i) => {
+                const index = first + i;
                 if (this.curChoice === index) {
                     this.drawArrow(this.x + Bubble.ARROW_MARGIN, y);
                 }
@@ -147,11 +154,35 @@ export class ChoiceBubble<ChoiceBubbleChoice> extends Bubble {
                 this.game.drawStringWithColor(text, spans, x, y);
                 y += this.yInc;
             });
+            const right = this.x + this.w - this.getXMargin();
+            if (first > 0) {
+                this.game.drawString('^', right - this.game.stringWidth('^'), y - rows * this.yInc);
+            }
+            if (first + rows < this.choices.length) {
+                this.game.drawString('v', right - this.game.stringWidth('v'), y - this.yInc);
+            }
         }
     }
 
     reset() {
         this.curChoice = 0;
+        this.top = 0;
+    }
+
+    /** How many rows fit in a height (at least one). */
+    static visibleRows(height: number, lineHeight: number, yInc: number): number {
+        return Math.max(1, Math.floor((height - lineHeight) / yInc) + 1);
+    }
+
+    /** The first row to show so the selected row stays in view. */
+    static scrollTop(top: number, selected: number, rows: number, count: number): number {
+        let t = top;
+        if (selected < t) {
+            t = selected;
+        } else if (selected >= t + rows) {
+            t = selected - rows + 1;
+        }
+        return Math.max(0, Math.min(t, Math.max(0, count - rows)));
     }
 
     /**
