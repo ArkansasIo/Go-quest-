@@ -15,7 +15,7 @@
     "lint": "eslint src/",
     "lint:fix": "eslint --fix src/",
     "test": "vitest --coverage src/",
-    "test:server": "node --test server/*.test.cjs",
+    "test:server": "node --test server/*.test.cjs server/mysql/*.test.cjs",
     "tsc": "tsc --noEmit"
   },
   "devDependencies": {

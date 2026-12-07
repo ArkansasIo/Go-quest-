@@ -184,8 +184,15 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
 
   wss.on('connection', socket => {
     let authenticated = false;
+    let authenticating = false;
     const timeout = setTimeout(() => socket.close(1008, 'Authentication timed out'), 5000);
-    socket.once('message', async raw => {
+    socket.on('message', async raw => {
+      if (authenticated) return;
+      if (authenticating) {
+        socket.close(1008, 'Wait for authentication to finish');
+        return;
+      }
+      authenticating = true;
       try {
         if (raw.length > 4096) throw Object.assign(new Error('Invalid authentication.'), { status: 401 });
         const data = JSON.parse(raw.toString('utf8'));
@@ -194,21 +201,19 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         }
         const session = await repository.resolveSession(data.token);
         if (!session) throw Object.assign(new Error('Log in first.'), { status: 401 });
+        if (socket.readyState !== 1) return;
         const result = roomHub.join(socket, data.room, session.account);
         if (!result.ok) throw Object.assign(new Error(result.error), { status: 400 });
         authenticated = true;
         clearTimeout(timeout);
         socket.send(JSON.stringify({ type: 'ready', room: data.room }));
       } catch (error) {
-        socket.send(JSON.stringify({ type: 'error', error: error.message }));
+        if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'error', error: error.message }));
         socket.close(1008, 'Authentication failed');
       }
     });
     socket.once('close', () => clearTimeout(timeout));
     socket.once('error', () => clearTimeout(timeout));
-    socket.on('message', () => {
-      if (!authenticated) socket.close(1008, 'Authenticate before sending room messages');
-    });
   });
 
   return {

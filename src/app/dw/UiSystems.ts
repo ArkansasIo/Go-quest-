@@ -34,6 +34,7 @@ const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ tit
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
 const pad = (text: string, width: number): string => text.length >= width ? text.substring(0, width) : text + ' '.repeat(width - text.length);
 const DEVICE_KEY = 'aelmoor.device';
+const REALM_BASE_URL = import.meta.env.VITE_REALM_URL ?? '';
 
 export interface UiState {
     tracker: boolean;
@@ -112,8 +113,8 @@ export class UiSystems {
     private tipCooldown = 0;
     private roamMillis = 0;
     private listening?: CoreControl;
-    /** Online accounts and cloud saves on a realm server (server/server.cjs). */
-    readonly realm = new RealmClient();
+    /** Online accounts and cloud saves on the configured realm API. */
+    readonly realm = new RealmClient({ baseUrl: REALM_BASE_URL });
     private cloudSlots?: (CloudSlot | null)[];
 
     constructor(private readonly game: DwGame) {

@@ -91,6 +91,13 @@ Maps are exported from Tiled to `public/res/maps/`. Their object and tile layers
 place; the map's `logicFile` property connects its conversations and events to TypeScript in
 `src/app/dw/mapLogic/`.
 
+## Optional realm server
+
+The MySQL-backed realm server provides online accounts, cloud saves, and authenticated
+multiplayer-room message relay. It does not authoritatively simulate game state. See
+[Server setup](docs/SERVER.md) for local Docker Compose and hosted deployment instructions;
+the browser can connect to an external server when built with `VITE_REALM_URL`.
+
 ## Work on the game
 
 ```bash

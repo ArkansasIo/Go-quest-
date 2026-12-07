@@ -1,7 +1,7 @@
 # Multiplayer
 
-Aelmoor is a static site with no game server, but players can still connect directly to each
-other. Open the ADVENTURER menu (ENTER) and choose **MULTIPLAYER**.
+Aelmoor supports direct peer connections, local browser tabs, and optional relay rooms on the
+MySQL realm server. Open the ADVENTURER menu (ENTER) and choose **MULTIPLAYER**.
 
 ## Connecting
 
@@ -13,10 +13,15 @@ other. Open the ADVENTURER menu (ENTER) and choose **MULTIPLAYER**.
 - **Network limits:** some strict networks (certain office or mobile networks) block direct
   links, and with no relay server those players can't connect. Most home networks work.
 - **LOCAL ROOM (TABS):** every tab of this browser that opens the same room name joins
-  together. Use it for trying multiplayer on one machine. In a local room, messages meant for
-  one player reach every tab in the room.
+  together. Use it for trying multiplayer on one machine.
+- **JOIN REALM ROOM:** sign in under **ONLINE**, then use the same room name as friends. The
+  authenticated server relays room messages; build the game with `VITE_REALM_URL` when the
+  realm is hosted on a different origin. The server is a message relay, not an authority for
+  character movement, combat, raids, or saves.
 - **Group size:** up to 7 direct peers per browser, allowing a host and seven guests (8 players total). Each guest must connect to the host with their own invite/reply exchange. The current peer-to-peer topology does not automatically relay guest-to-guest movement or chat; each browser only sees peers to which it has a direct link.
-- **Eight-player parties:** the open-world party supports the hero plus seven members. Directly connected players can be added to the party and fight as real-stat companions; the existing world and save remain local to each player.
+- **Eight-player parties:** the open-world party supports the hero plus seven members.
+  Connected players can be added as simulated companions using their shared profile stats;
+  the existing world and save remain local to each player.
 - **Your own world:** each player keeps their own world and save. Only the messages below
   travel between you, and everything received is checked and cleaned first.
 
@@ -47,7 +52,7 @@ other. Open the ADVENTURER menu (ENTER) and choose **MULTIPLAYER**.
   incoming messages, and invite codes (compressed with deflate and base64url, prefixed
   `AEL1.`)
 - **Links** (`src/app/dw/multiplayer/transport.ts`): `RtcLink` (WebRTC with codes swapped by
-  hand) and `LocalRoom` (BroadcastChannel)
+  hand), `LocalRoom` (BroadcastChannel), and `RealmRoomLink` (authenticated WebSocket relay)
 - **Overlay** (`src/app/dw/multiplayer/overlay.ts`): the HTML panel for codes and chat; keys
   typed into it never reach the game
 - **Controller** (`src/app/dw/Multiplayer.ts`): players, position sync (about every 150 ms),

@@ -36,6 +36,7 @@ services:
       DB_NAME: aelmoor
       DB_USER: aelmoor
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: ${DB_ALLOW_PUBLIC_KEY_RETRIEVAL:-1}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8787,http://127.0.0.1:8787,http://localhost:5173,http://127.0.0.1:5173}
     ports:
       - "127.0.0.1:8787:8787"

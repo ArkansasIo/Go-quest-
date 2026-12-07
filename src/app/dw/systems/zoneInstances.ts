@@ -94,7 +94,7 @@ const GLASSWAKE_ENCOUNTERS: ZoneEncounterDef[] = [
 ];
 
 const GLASSWAKE_PATROLS: ZonePatrolDef[] = [
-    { name: 'Glassfang Scout', enemy: 'Glassfang', role: 'ARCHER', unlockAt: 0 },
+    { name: 'Glassfang Scout', enemy: 'Glassfang', role: 'ARCHER', unlockAt: 1 },
     { name: 'Refraction Hexer', enemy: 'StormWisp', role: 'HEXER', unlockAt: 1 },
     { name: 'Mirrorbound Sentinel', enemy: 'MirrorKnight', role: 'GUARDIAN', unlockAt: 2 },
     { name: 'Prism Mender', enemy: 'CrystalOoze', role: 'MENDER', unlockAt: 2 },

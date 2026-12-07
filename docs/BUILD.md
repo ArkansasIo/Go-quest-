@@ -24,13 +24,17 @@ npm run serve
 The production output is written to `dist/`. `npm run build:itch` also packages the build
 for itch.io using `scripts/package-itch.mjs`.
 
+For a separately hosted realm server, set `VITE_REALM_URL` at build time (for example,
+`VITE_REALM_URL=https://realm.example.com npm run build`). Leave it unset when the game and
+realm API are served from the same origin.
+
 ## Checks
 
 ```bash
 npm run tsc          # TypeScript type check
 npm run lint         # ESLint for src/
 npm test             # Vitest frontend tests with coverage
-npm run test:server  # Node tests for server/*.test.cjs
+npm run test:server  # Node tests for the legacy and MySQL-backed server APIs
 ```
 
 Run the check most relevant to a change, and run both frontend and server test suites when a

@@ -11,6 +11,8 @@ Start with the player-facing overview and the current project guides:
 | [Controls](CONTROLS.md) | Keyboard, controller, map, and real-time combat controls |
 | [Accessibility](ACCESSIBILITY.md) | In-game accessibility and input options |
 | [Build and tests](BUILD.md) | Development setup, build commands, and validation |
+| [Server setup](SERVER.md) | Optional MySQL account, cloud-save, and multiplayer relay backend |
+| [itch.io release](ITCH_IO.md) | Build and manually upload the browser game |
 | [Contributing](CONTRIBUTING.md) | Guidelines for code, maps, assets, and documentation |
 
 ## System references

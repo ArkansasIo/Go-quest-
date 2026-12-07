@@ -15,7 +15,9 @@ async function start() {
     connectionLimit: Number(process.env.DB_POOL_SIZE || 10),
     waitForConnections: true,
     queueLimit: 0,
-    ...(process.env.DB_SSL === '1' ? { ssl: { rejectUnauthorized: true } } : {}),
+    ...(process.env.DB_SSL === '1' ? { ssl: { rejectUnauthorized: true } } : {
+      allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === '1',
+    }),
   });
   const repository = createRepository(pool);
   await repository.migrate();

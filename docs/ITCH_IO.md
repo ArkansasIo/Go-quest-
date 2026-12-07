@@ -1,48 +1,36 @@
 # Publishing on itch.io
 
-itch.io plays HTML games from a zip that has `index.html` at the top. The game must be the
-**built** files, not the source: the repository's own `index.html` loads `src/app/dw.ts`,
-which only runs under the vite dev server, so uploading the source (or GitHub's "Download
-ZIP") shows the page with no game.
+itch.io plays HTML games from a ZIP with `index.html` at its root. Upload the built game, not
+the repository source or GitHub's source archive.
 
-## Make the zip
+## Build and package
 
-```bash
+```sh
 npm ci
 npm run build:itch
 ```
 
-This writes `itch/lanterns-of-aelmoor-web.zip` (about 30 MB, 365 files) and checks it
-against itch.io's limits (1,000 files, 200 MB a file, 500 MB in all). Every push to `main`
-also builds it: open the **Package for itch.io** run under the Actions tab and download
-the `lanterns-of-aelmoor-web` artifact. GitHub wraps artifacts in a zip of their own, so
-unzip that once and upload the `lanterns-of-aelmoor-web.zip` inside it.
+This creates `itch/lanterns-of-aelmoor-web.zip` and validates its contents and size. The
+**Validate and package itch.io build** GitHub Actions workflow runs for pushes to `main` and
+pull requests, then uploads a `lanterns-of-aelmoor-html5` artifact. To use it, download and
+extract GitHub's outer artifact ZIP; upload the inner
+`lanterns-of-aelmoor-web.zip` to itch.io.
 
-## Project settings on itch.io
+## Upload manually
 
-1. **Kind of project:** HTML.
-2. Upload `lanterns-of-aelmoor-web.zip` and tick **This file will be played in the browser**.
-3. **Embed options:** Embed in page, with a viewport of at least **640 × 565**
-   (the game's own size is 544 × 480; larger sizes scale it up).
-4. Tick **Mobile friendly** if you want phones to get the touch controls, and
-   **Fullscreen button**.
-5. Leave **SharedArrayBuffer support** off; the game doesn't need it.
+The workflow builds and packages only; it does not publish to itch.io. In the itch.io project
+settings, set the project kind to **HTML**, upload the package, and tick **This file will be
+played in the browser**. The game is 544 × 480; use an embedded viewport of at least 640 × 565.
+Enable **Mobile friendly** for touch controls and the **Fullscreen button** if desired.
 
-Inside itch.io's frame the page shows only the game, scaled to fit the frame. The full
-site around it (story, controls list) appears only when the page is opened on its own.
-Add `?embed` to any URL to preview the framed layout, e.g. `npm run serve` then
-`http://localhost:4173/?embed`.
+For a game hosted separately from its realm server, include the server's HTTPS origin in the
+build:
 
-## Upload automatically (optional)
+```sh
+VITE_REALM_URL=https://realm.example.com npm run build:itch
+```
 
-The workflow `.github/workflows/itch-io.yml` uploads each build with
-[butler](https://itch.io/docs/butler/) when the repository has:
-
-- a secret `BUTLER_API_KEY`, from <https://itch.io/user/settings/api-keys>
-- a variable `ITCH_TARGET`, your `user/game` on itch.io, e.g. `arkansasio/lanterns-of-aelmoor`
-
-It pushes to the `html5` channel. After the first upload, open the upload's settings on
-itch.io once and tick **This file will be played in the browser**.
-
-Saves live in the browser's local storage for the itch.io page, separate from saves made
-on GitHub Pages.
+Leave `VITE_REALM_URL` unset when the game and API share an origin. Static builds can use
+accounts, cloud saves, and multiplayer room relay only when a compatible realm server is
+deployed; they do not carry the MySQL server with them. Browser saves stored on itch.io and
+GitHub Pages are separate local-storage origins.
