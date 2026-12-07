@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { Extended } from './Extended';
+import { createExtSave, migrateExtSave } from './ExtSave';
+import { TALISMAN_SLOTS, createTalisman, createTalismanState, equippedTalismanMods, totalTalismanPower } from './talismans';
+import { seededRng } from './rng';
+
+describe('nine-slot talisman system', () => {
+    it('defines exactly nine independent charm slots', () => {
+        expect(TALISMAN_SLOTS).toHaveLength(9);
+        expect(new Set(TALISMAN_SLOTS).size).toBe(9);
+    });
+
+    it('rolls level-scaled talismans with full item metadata and a special power', () => {
+        const low = createTalisman(1, 'MAGIC', seededRng(10), 100);
+        const high = createTalisman(720, 'MYTHIC', seededRng(10), 200);
+        expect(low.itemLevel).toBe(1);
+        expect(high.itemLevel).toBe(720);
+        expect(high.combatPower).toBeGreaterThan(low.combatPower);
+        expect(Object.keys(high.primaryStats).length).toBeGreaterThan(0);
+        expect(Object.keys(high.subStats).length).toBeGreaterThan(0);
+        expect(Object.values(high.attributes).some((value) => value > 0)).toBe(true);
+        expect(high.effect.name.length).toBeGreaterThan(0);
+    });
+
+    it('migrates old saves without losing their existing data', () => {
+        const old = migrateExtSave({ job: 'hero', difficulty: 3 });
+        expect(old.talismans.inventory).toEqual([]);
+        expect(old.talismans.equipped).toEqual({});
+        expect(old.difficulty).toBe(3);
+    });
+
+    it('applies stats from equipped charms and removes them on unequip', () => {
+        const ext = new Extended(createExtSave(), seededRng(42));
+        const hero = { level: 80, maxHp: 100, hp: 100, maxMp: 30, mp: 30 } as never;
+        const talisman = ext.grantTalisman(80, 'LEGENDARY');
+        const slot = TALISMAN_SLOTS[0];
+        expect(ext.equipTalisman(slot, talisman.id, hero).ok).toBe(true);
+        expect(ext.talismanPower()).toBe(talisman.combatPower);
+        expect(Object.keys(equippedTalismanMods(ext.save.talismans)).length).toBeGreaterThan(0);
+        expect(ext.unequipTalisman(slot, hero).ok).toBe(true);
+        expect(ext.talismanPower()).toBe(0);
+        expect(totalTalismanPower(createTalismanState())).toBe(0);
+    });
+
+    it('rejects equipping an item that is not owned', () => {
+        const ext = new Extended(createExtSave(), seededRng(5));
+        const hero = { level: 1, maxHp: 10, hp: 10, maxMp: 0, mp: 0 } as never;
+        expect(ext.equipTalisman(TALISMAN_SLOTS[0], 'missing', hero).ok).toBe(false);
+    });
+});
