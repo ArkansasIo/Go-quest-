@@ -1,17 +1,10 @@
-import { Image } from 'gtp';
 import { BaseState } from './BaseState';
-import { gearIcon, iconAsset, stackIcon } from './aelmoor/itemIcons';
 import { drawClassicFrame } from './Bubble';
 import type { DwGame } from './DwGame';
 import { Store, gearItemId } from './GridInventory';
-import { RARITY_TINT, clampRarity, rarityColor, rarityName } from './aelmoor/rarity';
-import { OwnedGear, SLOT_LABEL, describeMods, gearTable } from './aelmoor/gearSystem';
+import { OwnedGear } from './aelmoor/gearSystem';
+import { gridItemLines, gridItemName, moveItemPreview, paintGridItem, wrapText } from './bagView';
 import { BACKPACK_SLOTS, BAG_SLOTS, GridLayout, Placement, containers, itemAt, moveItem, totalSquares, usedSquares } from './aelmoor/gridInventory';
-
-/** One-letter glyph drawn on an item by its slot (B is boots, L belt, M amulet). */
-const SLOT_GLYPH: Record<string, string> = {
-    weapon: 'W', armor: 'A', shield: 'S', helm: 'H', gauntlets: 'G', greaves: 'B', cloak: 'C', belt: 'L', amulet: 'M', ring: 'R',
-};
 
 const KEY_Q = 81;
 const KEY_E = 69;
@@ -46,44 +39,6 @@ export class BagsState extends BaseState {
     /** The armory piece behind a placement (pack only). */
     private ownedFor(p: Placement): OwnedGear | undefined {
         return this.game.armory.find((g) => gearItemId(g.slot, g.key, this.game.rarityOf(g)) === p.id);
-    }
-
-    /** slot, key and rarity from a gear id ("gear:helm:cap:4"); stacks have no slot. */
-    private parse(p: Placement): { kind: string; slot?: string; key: string; rarity: number } {
-        const parts = p.id.split(':');
-        return parts[0] === 'gear' ? { kind: 'gear', slot: parts[1], key: parts[2], rarity: Number(parts[3]) || 2 } : { kind: parts[0], key: parts.slice(1).join(':'), rarity: 2 };
-    }
-
-    private itemName(p: Placement): string {
-        const it = this.parse(p);
-        if (it.kind !== 'gear') {
-            return typeof this.game.trading === 'object' ? this.game.trading.itemName({ kind: it.kind as never, ref: it.key, count: 1 }) : it.key;
-        }
-        try {
-            return gearTable(this.game.getEquipment(), it.slot as never)[it.key]?.displayName ?? it.key;
-        } catch {
-            return it.key;
-        }
-    }
-
-    /** The item's picture, if it loaded. */
-    private icon(p: Placement): Image | undefined {
-        const it = this.parse(p);
-        let id = stackIcon(it.kind);
-        if (it.kind === 'gear') {
-            let data: { class?: string; armorClass?: string } | undefined;
-            try {
-                data = gearTable(this.game.getEquipment(), it.slot as never)[it.key];
-            } catch {
-                data = undefined;
-            }
-            id = gearIcon(it.slot ?? '', data);
-        }
-        try {
-            return this.game.assets.get(iconAsset(id));
-        } catch {
-            return undefined;
-        }
     }
 
     override update(delta: number) {
@@ -129,7 +84,7 @@ export class BagsState extends BaseState {
             if (owned) {
                 game.equipGear(owned);
                 this.held = undefined;
-                this.message = `Wearing ${this.itemName(layout.placed[i])}.`;
+                this.message = `Wearing ${gridItemName(game, layout.placed[i])}.`;
             }
         } else if (game.actionKeyPressed() || im.enter(true)) {
             if (this.held === undefined) {
@@ -256,7 +211,7 @@ export class BagsState extends BaseState {
 
         layout.placed.forEach((p, i) => {
             if (p.container === this.container && i !== this.held) {
-                this.paintItem(ctx, p, gx + p.x * cell, gy + p.y * cell, cell, 1);
+                paintGridItem(game, ctx, p, gx + p.x * cell, gy + p.y * cell, cell, 1);
             }
         });
 
@@ -265,7 +220,7 @@ export class BagsState extends BaseState {
         ctx.lineWidth = 2 * sc;
         if (held) {
             const ok = moveItemPreview(layout, this.held!, this.container, this.cx, this.cy);
-            this.paintItem(ctx, held, gx + this.cx * cell, gy + this.cy * cell, cell, 0.9);
+            paintGridItem(game, ctx, held, gx + this.cx * cell, gy + this.cy * cell, cell, 0.9);
             ctx.strokeStyle = ok ? '#fff' : '#ff6060';
             ctx.strokeRect(gx + this.cx * cell + sc, gy + this.cy * cell + sc, held.w * cell - 2 * sc, held.h * cell - 2 * sc);
         } else {
@@ -307,37 +262,6 @@ export class BagsState extends BaseState {
         body(4, 5, 2, 1); // buckle
     }
 
-    private paintItem(ctx: CanvasRenderingContext2D, p: Placement, x: number, y: number, cell: number, alpha: number) {
-        const game = this.game;
-        const sc = game.scale;
-        const it = this.parse(p);
-        const [ r, g, b ] = RARITY_TINT[clampRarity(it.rarity) - 1];
-        const w = p.w * cell;
-        const h = p.h * cell;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = '#000';
-        ctx.fillRect(x + 2 * sc, y + 2 * sc, w - 4 * sc, h - 4 * sc);
-        ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
-        ctx.lineWidth = sc;
-        ctx.strokeRect(x + 2.5 * sc, y + 2.5 * sc, w - 5 * sc, h - 5 * sc);
-        const icon = this.icon(p);
-        if (icon) {
-            // the picture is 16 pixels a square: scale it to fill the item's squares, inside the border
-            ctx.imageSmoothingEnabled = false;
-            const inset = 4 * sc;
-            const s = Math.min((w - 2 * inset) / icon.width, (h - 2 * inset) / icon.height);
-            const iw = icon.width * s;
-            const ih = icon.height * s;
-            icon.drawScaled(ctx, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
-        }
-        ctx.restore();
-        if (!icon) {
-            const glyph = it.kind === 'gear' ? SLOT_GLYPH[it.slot ?? ''] ?? '?' : it.kind.charAt(0).toUpperCase();
-            game.drawString(glyph, x + (w - game.stringWidth(glyph)) / 2, y + (h - game.stringHeight()) / 2, rarityColor(it.rarity));
-        }
-    }
-
     /** Name, grade, stats and size of the item under the cursor (or held), in the pixel font. */
     private paintDetails(box: { x: number; y: number; w: number; h: number }) {
         const game = this.game;
@@ -348,73 +272,14 @@ export class BagsState extends BaseState {
         const cols = Math.max(4, Math.floor((box.w - 16 * sc) / game.stringWidth('M')));
         const lh = game.stringHeight() + 4 * sc;
         let y = box.y + 7 * sc;
-        const put = (text: string, color?: string) => {
-            for (const part of wrap(text.toUpperCase(), cols)) {
+        for (const line of p ? gridItemLines(game, p) : [ { text: 'EMPTY' } ]) {
+            for (const part of wrapText(line.text.toUpperCase(), cols)) {
                 if (y + lh > box.y + box.h - 4 * sc) {
                     return;
                 }
-                game.drawString(part, box.x + 8 * sc, y, color);
+                game.drawString(part, box.x + 8 * sc, y, line.color);
                 y += lh;
             }
-        };
-        if (!p) {
-            put('EMPTY');
-            return;
         }
-        const it = this.parse(p);
-        put(this.itemName(p), rarityColor(it.rarity));
-        if (it.kind === 'gear') {
-            put(rarityName(it.rarity), rarityColor(it.rarity));
-            const slotLabel: string = (SLOT_LABEL as Record<string, string | undefined>)[it.slot ?? ''] ?? it.slot ?? '';
-            put(slotLabel);
-            try {
-                const data = gearTable(game.getEquipment(), it.slot as never)[it.key];
-                if (data.power) {
-                    put(`PWR ${data.power}`);
-                }
-                if (data.defense) {
-                    put(`DEF ${data.defense}`);
-                }
-                const mods = describeMods(data.mods);
-                if (mods) {
-                    put(mods, 'blue');
-                }
-            } catch {
-                // no data for this piece; the name and grade are enough
-            }
-        } else {
-            put(it.kind);
-        }
-        put(`SIZE ${p.w}X${p.h}`);
     }
 }
-
-/** Splits text into lines of at most `cols` characters, at spaces where it can. */
-const wrap = (text: string, cols: number): string[] => {
-    const out: string[] = [];
-    let line = '';
-    for (const word of text.split(' ')) {
-        if (!line) {
-            line = word;
-        } else if (line.length + 1 + word.length <= cols) {
-            line += ' ' + word;
-        } else {
-            out.push(line);
-            line = word;
-        }
-        while (line.length > cols) {
-            out.push(line.substring(0, cols));
-            line = line.substring(cols);
-        }
-    }
-    if (line) {
-        out.push(line);
-    }
-    return out;
-};
-
-/** Whether the held item would fit at a spot, without moving it. */
-const moveItemPreview = (layout: GridLayout, index: number, container: number, x: number, y: number): boolean => {
-    const copy: GridLayout = { ...layout, placed: [ ...layout.placed ] };
-    return moveItem(copy, index, container, x, y);
-};

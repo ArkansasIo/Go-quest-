@@ -81,6 +81,7 @@ import { VoiceOverDirector } from './VoiceOverDirector';
 import { fieldTrack } from './aelmoor/soundtrack';
 import { SkillTreeState } from './SkillTreeState';
 import { DungeonFinderState } from './DungeonFinderState';
+import { InventoryState } from './InventoryState';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
 import { HiddenItem, HiddenItemType } from '@/app/dw/HiddenItem';
 import { Kol } from '@/app/dw/mapLogic/kol';
@@ -591,6 +592,11 @@ export class DwGame extends Game {
             default:
                 return this.gear[slot];
         }
+    }
+
+    /** Opens the inventory: the paper doll beside the bag grid. */
+    openInventory() {
+        this.setState(new InventoryState(this, this.state as never));
     }
 
     /** Opens the Dungeon Finder: every dungeon, raid, trial, tower and capstone in one screen. */
