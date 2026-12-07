@@ -3,6 +3,7 @@
  * enhancement in the game. See aelmoor/combatArts.ts, aelmoor/specializations.ts and
  * aelmoor/gearTiers.ts.
  */
+import { KitAbility, knownKitAbilities } from './aelmoor/classKits';
 import { TreeAbility, treeAbilities } from './aelmoor/skillTree';
 import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
@@ -109,6 +110,24 @@ export class GearProgress {
             return [];
         }
         return this.state.arts.map(getArt).filter((a): a is CombatArt => !!a && (this.cooldowns.get(a.id) ?? 0) <= 0);
+    }
+
+    /** The class's abilities (classKits.ts) known at the hero's level, ready or not. */
+    kitAbilities(): KitAbility[] {
+        if (!this.hasStory()) {
+            return [];
+        }
+        return knownKitAbilities(this.game.ext.save.job, this.game.hero.level);
+    }
+
+    /** Known class abilities that are recharged, as SKILL choices. */
+    readyKitAbilities(): KitAbility[] {
+        return this.kitAbilities().filter((k) => (this.cooldowns.get(k.id) ?? 0) <= 0);
+    }
+
+    /** Using a class ability starts its recharge. */
+    useKitAbility(ability: KitAbility) {
+        this.cooldowns.set(ability.id, ability.cooldown);
     }
 
     /** Learned skill tree actives (skillTree.ts) of the current class, every one, ready or not. */

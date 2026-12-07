@@ -193,7 +193,7 @@ export const RANKS = [ 'NOVICE', 'ADEPT', 'MASTER' ] as const;
 /** School level needed for each rank. */
 export const RANK_LEVELS = [ 1, 10, 20 ];
 
-const NOUNS: Record<SpellSubtype, [string, string, string]> = {
+export const NOUNS: Record<SpellSubtype, [string, string, string]> = {
     BOLT: [ 'BOLT', 'LANCE', 'SPEAR' ], BLAST: [ 'BURST', 'NOVA', 'CATACLYSM' ], BURN: [ 'BRAND', 'SCOURGE', 'BLIGHT' ], DRAIN: [ 'SIPHON', 'LEECH', 'FEAST' ],
     MEND: [ 'MEND', 'RESTORE', 'MIRACLE' ], RENEW: [ 'RENEW', 'REBIRTH', 'EVERBLOOM' ], SHIELD: [ 'WARD', 'BULWARK', 'AEGIS' ], CLEANSE: [ 'CLEANSE', 'PURGE', 'ABSOLVE' ],
     EMPOWER: [ 'MIGHT', 'POWER', 'ASCENDANCE' ], QUICKEN: [ 'HASTE', 'SURGE', 'TIMESTEP' ], BLESS: [ 'BLESSING', 'BOON', 'GLORY' ], FORTIFY: [ 'SKIN', 'BASTION', 'CITADEL' ],
