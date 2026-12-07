@@ -2,19 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { SEASONS, seasonKey } from '../systems/seasons';
 import {
     BLESSINGS, ETERNAL_REALM, blessingFor, blessingMods, blessingRank, inCurrentSeason, isSeasonalRealm, mergeStash, seasonDaysLeft, seasonEnded, seasonEnds,
-    seasonNumber, seasonRealmTitle,
+    seasonLabel, seasonNumber, seasonRealmTitle, seasonTag,
 } from './seasonRealms';
 import { VaultEntry } from './bank';
 
 const at = (iso: string) => new Date(iso);
 
 describe('seasonRealms', () => {
-    it('numbers seasons from January 2026, one a quarter', () => {
-        expect(seasonNumber(at('2026-01-15T00:00:00Z'))).toEqual(1);
-        expect(seasonNumber(at('2026-12-07T00:00:00Z'))).toEqual(4);
-        expect(seasonNumber(at('2027-04-01T00:00:00Z'))).toEqual(6);
-        expect(seasonNumber(at('2020-01-01T00:00:00Z'))).toEqual(1);
-        expect(seasonRealmTitle(at('2026-12-07T00:00:00Z'))).toEqual('S4 SUNCROWN');
+    it('numbers seasons from January 2027, one a quarter, with a preseason before', () => {
+        expect(seasonNumber(at('2026-12-07T00:00:00Z'))).toEqual(0);
+        expect(seasonNumber(at('2027-01-01T00:00:00Z'))).toEqual(1);
+        expect(seasonNumber(at('2027-04-01T00:00:00Z'))).toEqual(2);
+        expect(seasonNumber(at('2028-01-15T00:00:00Z'))).toEqual(5);
+        expect(seasonLabel(at('2026-12-07T00:00:00Z'))).toEqual('PRESEASON');
+        expect(seasonLabel(at('2027-02-01T00:00:00Z'))).toEqual('SEASON 1');
+        expect(seasonTag(at('2026-12-07T00:00:00Z'))).toEqual('PRE');
+        expect(seasonRealmTitle(at('2026-12-07T00:00:00Z'))).toEqual('PRE SUNCROWN');
+        expect(seasonRealmTitle(at('2027-02-01T00:00:00Z'))).toEqual('S1 EMBERFALL');
     });
 
     it('ends a season at the start of the next quarter', () => {
