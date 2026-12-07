@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS season_claims (
     account_id CHAR(36) NOT NULL,
     claim_key VARCHAR(96) NOT NULL,
     claimed_at BIGINT UNSIGNED NOT NULL,
+    season_key VARCHAR(32) NULL,
+    reward JSON NULL,
     PRIMARY KEY (account_id, claim_key),
     CONSTRAINT season_claims_account_fk FOREIGN KEY (account_id)
         REFERENCES accounts (id) ON DELETE CASCADE
@@ -55,5 +57,28 @@ CREATE TABLE IF NOT EXISTS season_scores (
 CREATE TABLE IF NOT EXISTS season_hidden (
     account_id CHAR(36) NOT NULL PRIMARY KEY,
     CONSTRAINT season_hidden_account_fk FOREIGN KEY (account_id)
+        REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- The server's own copy of an account's season progress (server/season.cjs recordProgress).
+CREATE TABLE IF NOT EXISTS season_progress (
+    season_key VARCHAR(32) NOT NULL,
+    account_id CHAR(36) NOT NULL,
+    data JSON NOT NULL,
+    updated_at BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (season_key, account_id),
+    CONSTRAINT season_progress_account_fk FOREIGN KEY (account_id)
+        REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- The last accepted cloud save of each hero, for the level-gain limit (server/authority.cjs).
+CREATE TABLE IF NOT EXISTS hero_progress (
+    account_id CHAR(36) NOT NULL,
+    hero_id VARCHAR(64) NOT NULL,
+    hero_level SMALLINT UNSIGNED NOT NULL,
+    hero_exp DOUBLE NOT NULL,
+    updated_at BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (account_id, hero_id),
+    CONSTRAINT hero_progress_account_fk FOREIGN KEY (account_id)
         REFERENCES accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

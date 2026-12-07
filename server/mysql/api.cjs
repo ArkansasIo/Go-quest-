@@ -7,6 +7,8 @@ const { URL } = require('node:url');
 const { WebSocketServer } = require('ws');
 const { RoomHub, roomIdIsValid } = require('./rooms.cjs');
 const season = require('../season.cjs');
+const authority = require('../authority.cjs');
+const { createScheduler } = require('../cron.cjs');
 const { listWorlds } = require('../worlds.cjs');
 const { REGIONS, listRegions } = require('../regions.cjs');
 
@@ -120,7 +122,13 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
   const sweeper = setInterval(() => throttle.sweep(), THROTTLE_MS);
   sweeper.unref?.();
   const clientIp = req => (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '';
-  const hasSeasons = typeof repository.claimSeason === 'function';
+  const hasSeasons = typeof repository.seasonTransaction === 'function';
+  // scheduled jobs (server/cron.cjs); expired sessions would otherwise stay in the database forever
+  const jobs = createScheduler({ log: { debug() {}, warn: (m) => console.warn(m), error: (m, d) => console.error(m, d?.err ?? '') } });
+  if (typeof repository.purgeExpiredSessions === 'function') {
+    jobs.add('sessions', '0 * * * *', async () => ({ sessions: await repository.purgeExpiredSessions() }), 'Delete expired sessions');
+  }
+  jobs.start();
   const origins = new Set([
     'http://localhost:5173',
     'http://127.0.0.1:5173',
@@ -136,7 +144,7 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
     if (origin && !origins.has(origin)) return json(res, 403, { error: 'This origin is not allowed.' });
     if (origin) {
       res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
       res.setHeader('Vary', 'Origin');
     }
@@ -234,26 +242,59 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         if (!hasSeasons) return json(res, 501, { error: 'Seasons are not available on this realm.' });
         const uid = session.account.id;
         const when = now();
+        const key = season.seasonOf(when).key;
+        // the game's progress report goes into the server's own copy (server/season.cjs recordProgress)
+        const takeProgress = (view, progress) => {
+          if (progress === undefined) return null;
+          const r = season.recordProgress(view, uid, progress, when);
+          if (r.error) throw Object.assign(new Error(r.error), { status: 400 });
+          return r;
+        };
+        // puts the server's scores for this account on the board (scores the client sends are ignored)
+        const refreshBoard = async view => {
+          view.seasonScores = { [key]: await repository.listSeasonScores(key) };
+          const r = season.refreshScores(view, uid, session.account.name, when);
+          await repository.putSeasonScore(key, uid, view.seasonScores[key][uid]);
+          return r;
+        };
         if (url.pathname === '/api/season/claim' && req.method === 'POST') {
-          const { kind, id } = await readJson(req);
-          const r = season.rewardFor(String(kind || ''), String(id ?? ''), when);
+          const { kind, id, progress } = await readJson(req);
+          let view;
+          const r = await repository.seasonTransaction(uid, key, async v => {
+            view = v;
+            takeProgress(v, progress);
+            return season.claim(v, uid, String(kind || ''), id, when);
+          });
           if (r.error) return json(res, 400, { error: r.error });
-          const claimed = await repository.claimSeason(uid, `${kind}:${r.cycle}:${id}`, when.getTime());
-          return json(res, 200, { ok: true, duplicate: claimed.duplicate, reward: r.reward, claimedAt: claimed.claimedAt });
+          if (r.unverified) return json(res, 409, { error: r.unverified, needs: r.needs });
+          if (!r.duplicate) await refreshBoard(view);
+          return json(res, 200, r);
         }
         if (url.pathname === '/api/season/scores' && req.method === 'PUT') {
           if (when.getTime() - (scoreSentAt.get(uid) || 0) < 5000) {
             return json(res, 429, { error: 'Scores were just sent; try again in a few seconds.' });
           }
           scoreSentAt.set(uid, when.getTime());
-          const { scores } = await readJson(req);
-          const key = season.seasonOf(when).key;
-          const board = await repository.listSeasonScores(key);
-          const view = { seasonScores: { [key]: board } };
-          const r = season.submitScores(view, uid, session.account.name, scores, when);
-          if (r.error) return json(res, 400, { error: r.error });
-          await repository.putSeasonScore(key, uid, view.seasonScores[key][uid]);
-          return json(res, 200, r);
+          const { progress } = await readJson(req);
+          let view, clamped = [];
+          await repository.seasonTransaction(uid, key, async v => {
+            view = v;
+            const r = takeProgress(v, progress);
+            if (r) clamped = r.clamped;
+          });
+          const r = await refreshBoard(view);
+          return json(res, 200, { ...r, clamped });
+        }
+        if (url.pathname === '/api/season/progress' && req.method === 'GET') {
+          const view = await repository.seasonTransaction(uid, key, async v => v);
+          const mine = season.progressOf(view, uid, when);
+          return json(res, 200, { season: key, progress: mine.progress, week: mine.week, weekKey: mine.weekKey,
+            eventKey: mine.eventKey, eventBoss: mine.eventBoss, scores: season.scoresFor(view, uid, when) });
+        }
+        if (url.pathname === '/api/season/history' && req.method === 'GET') {
+          const limit = Math.max(1, Math.min(500, parseInt(url.searchParams.get('limit'), 10) || 200));
+          const view = { seasonClaims: { [uid]: await repository.listSeasonClaims(uid) } };
+          return json(res, 200, { claims: season.history(view, uid, limit) });
         }
         if (url.pathname === '/api/season/rankings' && req.method === 'GET') {
           const key = String(url.searchParams.get('season') || season.seasonOf(when).key);
@@ -277,8 +318,12 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         }
         if (req.method === 'PUT') {
           const { state } = await readJson(req);
-          if (!state || typeof state !== 'object' || Array.isArray(state)) return json(res, 400, { error: 'Save state must be an object.' });
-          return json(res, 200, { saved: await repository.putSave(session.account.id, slot, state) });
+          // the save must follow the game's rules (server/authority.cjs); the slot list is read from the save itself
+          const heroId = state && state.log && typeof state.log.id === 'string' ? state.log.id : '';
+          const previous = heroId && /^[\w-]{1,64}$/.test(heroId) ? await repository.getHeroProgress(session.account.id, heroId) : undefined;
+          const check = authority.validateSave(state, previous);
+          if (!check.ok) return json(res, check.reason === 'shape' ? 400 : 422, { error: check.error, reason: check.reason });
+          return json(res, 200, { saved: await repository.putSave(session.account.id, slot, state, check.meta, check.hero) });
         }
         if (req.method === 'DELETE') {
           await repository.deleteSave(session.account.id, slot);
@@ -340,6 +385,7 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
   return {
     server,
     roomHub,
+    jobs,
     listen(port = 8787, host = '127.0.0.1') {
       return new Promise((resolve, reject) => {
         server.once('error', reject);
@@ -351,6 +397,7 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
     },
     async close() {
       clearInterval(sweeper);
+      jobs.stop();
       roomHub.closeAll();
       await new Promise(resolve => server.close(() => resolve()));
       await new Promise(resolve => wss.close(() => resolve()));

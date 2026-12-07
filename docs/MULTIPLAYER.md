@@ -14,6 +14,9 @@ MySQL realm server. Open the ADVENTURER menu (ENTER) and choose **MULTIPLAYER**.
   links, and with no relay server those players can't connect. Most home networks work.
 - **LOCAL ROOM (TABS):** every tab of this browser that opens the same room name joins
   together. Use it for trying multiplayer on one machine.
+- **JOIN A WORLD:** sign in under **ONLINE**, then enter a live world on a world server. The
+  realm picks the emptiest online world and the world server shows thee the 7 nearest players
+  on thy map, swapping them as thou walkest. See [World server](WORLD_SERVER.md).
 - **JOIN REALM ROOM:** sign in under **ONLINE**, then use the same room name as friends. The
   authenticated server relays room messages; build the game with `VITE_REALM_URL` when the
   realm is hosted on a different origin. The server is a message relay, not an authority for

@@ -7,11 +7,13 @@
  * - LocalRoom: a BroadcastChannel joining every tab of this browser that opens the same room,
  *   for trying multiplayer on one machine.
  * - RealmRoomLink: an authenticated relay through the optional realm server.
+ * - WorldLink: a live world on a world server (docs/WORLD_SERVER.md), entered with a one-use
+ *   ticket from the realm. The world server shows each player the nearest others.
  */
 import { packCode, unpackCode } from './protocol';
 
 export interface Link {
-    readonly kind: 'rtc' | 'local' | 'realm';
+    readonly kind: 'rtc' | 'local' | 'realm' | 'world';
     send(data: string, to?: string): void;
     close(): void;
     onMessage?: (data: string, from?: string) => void;
@@ -156,9 +158,24 @@ export class LocalRoom implements Link {
     }
 }
 
-/** Authenticated relay link to a room on the MySQL realm server. */
-export class RealmRoomLink implements Link {
-    readonly kind = 'realm';
+interface RelayEnvelope {
+    type?: string;
+    room?: string;
+    world?: string;
+    worldName?: string;
+    players?: number;
+    maxPlayers?: number;
+    data?: string;
+    from?: string;
+    error?: string;
+}
+
+/**
+ * A WebSocket relay: the first frame authenticates, a `ready` frame opens the link, then
+ * `broadcast` / `direct` frames go out and `message` frames come in.
+ */
+abstract class RelayLink implements Link {
+    abstract readonly kind: 'realm' | 'world';
     onMessage?: (data: string, from?: string) => void;
     onOpen?: () => void;
     onClose?: () => void;
@@ -167,26 +184,27 @@ export class RealmRoomLink implements Link {
     private ready = false;
     private closed = false;
 
-    constructor(url: string, token: string, room: string) {
+    protected constructor(url: string, authFrame: object, private readonly place: string) {
         this.socket = new WebSocket(url);
         this.socket.onopen = () => {
-            this.socket.send(JSON.stringify({ type: 'authenticate', token, room }));
+            this.socket.send(JSON.stringify(authFrame));
         };
         this.socket.onmessage = (event: MessageEvent) => {
             if (typeof event.data !== 'string') {
-                this.fail('The realm sent an invalid message.');
+                this.fail(`The ${this.place} sent an invalid message.`);
                 return;
             }
-            let envelope: { type?: string; room?: string; data?: string; from?: string; error?: string };
+            let envelope: RelayEnvelope;
             try {
-                envelope = JSON.parse(event.data) as typeof envelope;
+                envelope = JSON.parse(event.data) as RelayEnvelope;
             } catch {
-                this.fail('The realm sent an invalid message.');
+                this.fail(`The ${this.place} sent an invalid message.`);
                 return;
             }
             if (envelope.type === 'ready') {
-                if (envelope.room !== room) {
-                    this.fail('The realm joined a different room than requested.');
+                const mismatch = this.checkReady(envelope);
+                if (mismatch) {
+                    this.fail(mismatch);
                 } else if (!this.ready) {
                     this.ready = true;
                     this.onOpen?.();
@@ -194,18 +212,21 @@ export class RealmRoomLink implements Link {
             } else if (envelope.type === 'message' && typeof envelope.data === 'string') {
                 this.onMessage?.(envelope.data, envelope.from);
             } else if (envelope.type === 'error') {
-                this.fail(envelope.error ?? 'The realm rejected the connection.');
+                this.fail(envelope.error ?? `The ${this.place} rejected the connection.`);
             } else {
-                this.fail('The realm sent an invalid message.');
+                this.fail(`The ${this.place} sent an invalid message.`);
             }
         };
         this.socket.onerror = () => {
-            this.fail('Could not connect to the realm server.');
+            this.fail(`Could not connect to the ${this.place} server.`);
         };
         this.socket.onclose = () => {
             this.finish();
         };
     }
+
+    /** An error message when the ready frame is not for what was asked, else undefined. */
+    protected abstract checkReady(envelope: RelayEnvelope): string | undefined;
 
     send(data: string, to?: string) {
         if (!this.ready || this.socket.readyState !== WebSocket.OPEN) return;
@@ -230,5 +251,41 @@ export class RealmRoomLink implements Link {
             this.closed = true;
             this.onClose?.();
         }
+    }
+}
+
+/** Authenticated relay link to a room on the MySQL realm server. */
+export class RealmRoomLink extends RelayLink {
+    readonly kind = 'realm';
+
+    constructor(url: string, token: string, private readonly room: string) {
+        super(url, { type: 'authenticate', token, room }, 'realm');
+    }
+
+    protected checkReady(envelope: RelayEnvelope): string | undefined {
+        return envelope.room === this.room ? undefined : 'The realm joined a different room than requested.';
+    }
+}
+
+/** A live world on a world server, entered with a one-use join ticket from the realm. */
+export class WorldLink extends RelayLink {
+    readonly kind = 'world';
+    /** Filled in when the world server lets us in. */
+    worldName?: string;
+    players?: number;
+    maxPlayers?: number;
+
+    constructor(url: string, ticket: string, private readonly worldId: string) {
+        super(url, { type: 'join', ticket }, 'world');
+    }
+
+    protected checkReady(envelope: RelayEnvelope): string | undefined {
+        if (envelope.world !== this.worldId) {
+            return 'The world server put thee in a different world than requested.';
+        }
+        this.worldName = envelope.worldName;
+        this.players = envelope.players;
+        this.maxPlayers = envelope.maxPlayers;
+        return undefined;
     }
 }

@@ -52,6 +52,8 @@ The TypeScript `RealmClient` exposes `regions()`, `worlds()`, `regionalWorlds()`
 
 ## Production deployment boundary
 
+Worlds can now run on separate world server processes ([World server](WORLD_SERVER.md)): the realm keeps a heartbeat registry, issues join tickets and shows unhosted worlds as offline. The rest of this section still applies to admission across several realm replicas.
+
 The current live connection registry is process-local, matching the existing JSON-file realm server. Capacity admission is enforced only among connections handled by that process; it is **not** a distributed reservation service across replicas. Region metadata and overflow logical realm records do not provision physical regional servers. Production deployment still needs separate regional hosts, shared atomic reservations (PostgreSQL/Redis), cross-region account/session routing, distributed presence/event fan-out, failover, measured latency selection, a durable waiting queue and 100-player-per-world load tests.
 
 The browser's separate peer-to-peer multiplayer rooms also retain their existing mesh limits. The server-side realm directory does not turn those WebRTC rooms into 100-player meshes.

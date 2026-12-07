@@ -14,7 +14,7 @@ import { Hero } from './Hero';
 import { getJob } from './systems/jobs';
 import { companionMember, GroupMember, memberMaxHp, OPEN_WORLD_MAX } from './aelmoor/groups';
 import { Channel, EMOTES, Emote, Facing, Message, PROTOCOL_VERSION, PeerProfile, parseMessage, randomId } from './multiplayer/protocol';
-import { Link, LocalRoom, RealmRoomLink, RtcLink } from './multiplayer/transport';
+import { Link, LocalRoom, RealmRoomLink, RtcLink, WorldLink } from './multiplayer/transport';
 import { closePanel, openPanel } from './multiplayer/overlay';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
@@ -193,7 +193,7 @@ export class Multiplayer {
         }
     }
 
-    private addLink(link: Link) {
+    private addLink(link: Link, worldName?: string) {
         this.links.add(link);
         link.onOpen = () => {
             this.send({ t: 'hello', v: PROTOCOL_VERSION, profile: this.profile() });
@@ -201,6 +201,13 @@ export class Multiplayer {
             if (link.kind === 'realm') {
                 openPanel({ title: 'ROOM JOINED', lines: [ 'Thou art connected to the realm room.' ] });
                 setTimeout(closePanel, 2000);
+            }
+            if (link instanceof WorldLink) {
+                const note = `Entered ${link.worldName ?? worldName ?? 'the world'} (${link.players ?? '?'}/${link.maxPlayers ?? '?'}).`;
+                this.log(note);
+                this.game.setStatusMessage(note.substring(0, 33));
+                openPanel({ title: 'WORLD', lines: [ note, 'Players near thee on thy map appear as thou walkest.' ] });
+                setTimeout(closePanel, 3000);
             }
         };
         link.onMessage = (data, from) => {
@@ -215,7 +222,7 @@ export class Multiplayer {
             }
         };
         link.onError = (error) => {
-            openPanel({ title: 'REALM CONNECTION FAILED', lines: [ error ] });
+            openPanel({ title: link.kind === 'world' ? 'WORLD CONNECTION FAILED' : 'REALM CONNECTION FAILED', lines: [ error ] });
         };
     }
 
@@ -386,7 +393,8 @@ export class Multiplayer {
                 playSfx(this.game, 'talk');
                 break;
             case 'bye':
-                this.dropPeer(peer.profile.id, `${name} has left.`);
+                // in a world, bye also means they walked out of sight (the server picks who thou seest)
+                this.dropPeer(peer.profile.id, peer.link.kind === 'world' ? `${name} is out of sight.` : `${name} has left.`);
                 break;
             default:
                 if (typeof this.game.social === 'object') {
@@ -623,6 +631,30 @@ export class Multiplayer {
         openPanel({ title: 'CONNECTING', lines: [ `Joining realm room ${clean}...` ] });
     }
 
+    /**
+     * Enters a live world on a world server: the realm hands out a one-use ticket, then the world
+     * server shows thee the nearest players there (docs/WORLD_SERVER.md).
+     */
+    joinWorld(worldId?: string) {
+        const realm = this.game.ui.realm;
+        if (!realm.signedIn) {
+            openPanel({ title: 'SIGN IN FIRST', lines: [ 'Sign in under ONLINE before entering a world.' ] });
+            return;
+        }
+        if ([ ...this.links ].some((l) => l.kind === 'world')) {
+            openPanel({ title: 'ALREADY IN A WORLD', lines: [ 'Disconnect first to change worlds.' ] });
+            return;
+        }
+        openPanel({ title: 'CONNECTING', lines: [ 'Asking the realm for a place in a world...' ] });
+        void realm.joinWorld(undefined, worldId).then((r) => {
+            if (!r.ok) {
+                openPanel({ title: 'NO WORLD', lines: [ r.status === 501 ? 'This realm has no world servers yet. Try a realm room instead.' : r.error ] });
+                return;
+            }
+            this.addLink(new WorldLink(r.value.endpoint, r.value.ticket, r.value.world.id), r.value.world.name);
+        });
+    }
+
     disconnect() {
         this.send({ t: 'bye' });
         for (const link of [ ...this.links ]) {
@@ -645,6 +677,10 @@ export class Multiplayer {
                 }),
                 item('JOIN WITH A CODE', () => {
                     this.join();
+                    return 'close';
+                }),
+                item('JOIN A WORLD', () => {
+                    this.joinWorld();
                     return 'close';
                 }),
                 item('JOIN REALM ROOM', () => {

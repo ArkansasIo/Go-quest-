@@ -1,10 +1,11 @@
 /**
  * Combat settings and systems on top of the classic battle:
  *
- * - **Battle mode:** TURN-BASED (the classic: thou actest, then the foe) or REAL-TIME (active
- *   time battle). In real time, both sides fill a time gauge at their own speed, set by
+ * - **Battle mode:** TURN-BASED (the classic: thou actest, then the foe), REAL-TIME (active
+ *   time battle) or ACTION. In real time, both sides fill a time gauge at their own speed, set by
  *   agility, haste and slows. Each side acts when its gauge is full, and the foe does not wait
- *   for thee. Gauges pause while text is on screen.
+ *   for thee. Gauges pause while text is on screen. ACTION is an ARPG-style arena fight: move,
+ *   attack, dodge and use combat arts on cooldowns against a pack (systems/actionCombat.ts).
  * - **Speed:** slow, normal or fast gauges.
  * - **Auto-battle:** in real time, the hero attacks whenever the gauge fills.
  * - **Stances:** Balanced; Aggressive (+15% damage, 15% less resist); Defensive (-15% damage,
@@ -18,7 +19,20 @@
 import { StatMods } from './stats';
 import { JobAbility } from './jobs';
 
-export type BattleMode = 'turn' | 'realtime';
+export type BattleMode = 'turn' | 'realtime' | 'action';
+
+export const BATTLE_MODES: BattleMode[] = [ 'turn', 'realtime', 'action' ];
+
+export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'TURN-BASED', realtime: 'REAL-TIME', action: 'ACTION' };
+
+export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
+    turn: 'TURN-BASED: thou actest, then the foe.',
+    realtime: 'REAL-TIME: both sides fill a time gauge; the foe acts when its gauge fills, without waiting for thee.',
+    action: 'ACTION: fight in real time in an arena. Move with the arrows or WASD, Z attacks, X dodges, 1-4 use thy combat arts, H drinks a potion. Leave the red circles!',
+};
+
+/** The next battle mode in the settings menu. */
+export const nextBattleMode = (mode: BattleMode): BattleMode => BATTLE_MODES[(BATTLE_MODES.indexOf(mode) + 1) % BATTLE_MODES.length];
 export type Stance = 'balanced' | 'aggressive' | 'defensive';
 
 export interface CombatSettings {

@@ -9,6 +9,7 @@
  */
 import type { AdventureLog } from '../AdventureLog';
 import { KeyStore, memoryStore } from '../aelmoor/accounts';
+import type { SeasonProgressReport } from '../systems/seasons';
 
 export const REALM_GAME = 'LANTERNS OF AELMOOR';
 export const REALM_TOKEN_KEY = 'aelmoor.realm.token';
@@ -117,7 +118,55 @@ export interface RealmRankings {
     hidden: boolean;
 }
 
+export type SeasonClaimKind = 'weekly' | 'event' | 'pass' | 'chapter';
+
+export interface SeasonClaimResult {
+    duplicate: boolean;
+    reward?: Record<string, number>;
+}
+
+export interface SeasonScoresResult {
+    season: string;
+    scores: Record<string, number>;
+    /** Counters the realm capped because they rose faster than the game allows. */
+    clamped: string[];
+}
+
+export interface SeasonClaimRecord {
+    kind: string;
+    cycle: string;
+    id: string;
+    at: number;
+    reward: Record<string, number> | null;
+}
+
+/** A one-use ticket into a live world on a world server (docs/WORLD_SERVER.md). */
+export interface WorldTicket {
+    ticket: string;
+    expiresAt: number;
+    /** The world server's WebSocket address. */
+    endpoint: string;
+    world: { id: string; name: string; players: number; maxPlayers: number; regionId?: string };
+}
+
 export type RealmResult<T> = { ok: true; value: T } | { ok: false; error: string; status?: number };
+
+/**
+ * True when the realm server answered and said no (a 4xx answer). Network failures and server
+ * errors are not refusals: the game may then fall back to playing on this device.
+ */
+export const realmRefused = (r: RealmResult<unknown>): boolean => !r.ok && r.status !== undefined && r.status < 500;
+
+const IDEMPOTENCY_HEADER = 'Idempotency-Key';
+
+/** A fresh Idempotency-Key, so a retried claim or purchase is not counted twice. */
+export const newIdempotencyKey = (): string => {
+    const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+    if (c?.randomUUID) {
+        return c.randomUUID();
+    }
+    return `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+};
 
 export type RealmStatus = 'unknown' | 'checking' | 'online' | 'offline';
 
@@ -315,13 +364,32 @@ export class RealmClient {
         return this.request<RealmSeason>('GET', '/api/season');
     }
 
-    /** Claims a seasonal reward once per account; `duplicate` means it was already claimed. */
-    async claimSeason(kind: 'weekly' | 'event' | 'pass', id: string): Promise<RealmResult<{ duplicate: boolean }>> {
-        return this.request<{ duplicate: boolean }>('POST', '/api/season/claim', { kind, id });
+    /**
+     * Claims a seasonal reward once per account; `duplicate` means it was already claimed. The
+     * progress report lets the realm check the claim; a 409 answer means it is not earned yet.
+     */
+    async claimSeason(kind: SeasonClaimKind, id: string, progress?: SeasonProgressReport): Promise<RealmResult<SeasonClaimResult>> {
+        return this.request<SeasonClaimResult>('POST', '/api/season/claim', { kind, id, ...progress ? { progress } : {} },
+            { [IDEMPOTENCY_HEADER]: newIdempotencyKey() });
     }
 
-    async sendSeasonScores(scores: Record<string, number>): Promise<RealmResult<unknown>> {
-        return this.request('PUT', '/api/season/scores', { scores });
+    /** Sends the season counters; the realm works out the ranking scores itself and returns them. */
+    async sendSeasonScores(progress: SeasonProgressReport): Promise<RealmResult<SeasonScoresResult>> {
+        return this.request<SeasonScoresResult>('PUT', '/api/season/scores', { progress });
+    }
+
+    /**
+     * Asks the realm for a ticket into a live world: the named one, or the emptiest online world
+     * of the realm. Fails (501) when the realm has no world servers.
+     */
+    async joinWorld(realmId?: string, worldId?: string): Promise<RealmResult<WorldTicket>> {
+        return this.request<WorldTicket>('POST', '/api/worlds/join', { ...realmId ? { realm: realmId } : {}, ...worldId ? { world: worldId } : {} });
+    }
+
+    /** Every season claim this account made, newest first. */
+    async seasonHistory(): Promise<RealmResult<SeasonClaimRecord[]>> {
+        const r = await this.request<{ claims: SeasonClaimRecord[] }>('GET', '/api/season/history');
+        return r.ok ? { ok: true, value: r.value.claims } : r;
     }
 
     async seasonRankings(category: string): Promise<RealmResult<RealmRankings>> {
@@ -347,11 +415,11 @@ export class RealmClient {
         this.store.removeItem(REALM_ACCOUNT_KEY);
     }
 
-    private async request<T = unknown>(method: string, path: string, body?: unknown): Promise<RealmResult<T>> {
+    private async request<T = unknown>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<RealmResult<T>> {
         if (!this.fetchFn) {
             return { ok: false, error: 'No network in this browser.' };
         }
-        const headers: Record<string, string> = {};
+        const headers: Record<string, string> = { ...extraHeaders };
         if (body !== undefined) {
             headers['Content-Type'] = 'application/json';
         }
