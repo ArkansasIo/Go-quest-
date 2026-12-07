@@ -9,6 +9,7 @@ import { guidePageMenu } from './GuideMenus';
 import { InfoBubble } from './InfoBubble';
 import { controllers } from './engine/systems/input/Controllers';
 import { padFamily } from './engine/systems/input/controllerMaps';
+import { drawMenuBackdrop, drawMenuPanel } from './NesWowMenuTheme';
 
 /** Text shown after a menu action, optionally titled. */
 export interface MenuInfo {
@@ -216,11 +217,10 @@ export class ExtMenu {
         const active = this.stack[this.stack.length - 1] as StackEntry | undefined;
         const page = menuPageLayout(game.getWidth(), game.getHeight(), sc, game.stringHeight(), active?.listW);
         L.details = page.details;
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, game.getWidth(), game.getHeight());
+        drawMenuBackdrop(ctx, game.getWidth(), game.getHeight());
 
         // title bar: where thou art, e.g. ADVENTURER HUB > CHARACTER & GEAR > GEAR
-        drawClassicFrame(ctx, L.title.x, L.title.y, L.title.w, L.title.h, sc);
+        drawMenuPanel(ctx, { x: L.title.x, y: L.title.y, width: L.title.w, height: L.title.h }, 'main');
         const cols = Math.floor((L.title.w - 20 * sc) / game.stringWidth('M'));
         let path = this.stack.map((e) => e.title ?? '').filter(Boolean).join(' > ');
         if (path.length > cols) {
@@ -231,11 +231,11 @@ export class ExtMenu {
 
         // the list, then what the highlighted entry is
         active?.bubble?.paint(ctx);
-        drawClassicFrame(ctx, L.details.x, L.details.y, L.details.w, L.details.h, sc);
+        drawMenuPanel(ctx, { x: L.details.x, y: L.details.y, width: L.details.w, height: L.details.h }, 'submenu');
         this.paintDetails(L.details, active);
 
         // controls bar, with the right button names for the pad in use
-        drawClassicFrame(ctx, L.hints.x, L.hints.y, L.hints.w, L.hints.h, sc);
+        drawMenuPanel(ctx, { x: L.hints.x, y: L.hints.y, width: L.hints.w, height: L.hints.h }, 'dialog');
         const pad = controllers.connectedPad;
         const family = pad ? padFamily(pad.id) : 'playstation';
         const hint = family === 'xbox' ? 'A SELECT  B BACK  D-PAD MOVE' : pad ? 'CROSS SELECT  CIRCLE BACK' : 'Z SELECT  X BACK  ARROWS MOVE';
