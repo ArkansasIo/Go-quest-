@@ -479,7 +479,11 @@ export class ExtMenus {
         const b = talismanMods(equipped);
         const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
         const deltas = Object.fromEntries(keys.map((key) => [key, (a[key as keyof typeof a] ?? 0) - (b[key as keyof typeof b] ?? 0)])) as typeof a;
-        const deltaText = describeMods(deltas);
+        const deltaText = keys.filter((key) => (deltas[key as keyof typeof deltas] ?? 0) !== 0).map((key) => {
+            const value = deltas[key as keyof typeof deltas] ?? 0;
+            const stat = SUBSTATS[key as keyof typeof SUBSTATS];
+            return `${value > 0 ? '+' : ''}${Math.round(value * 10) / 10}${stat.unit === '%' ? '%' : ''} ${stat.name}`;
+        }).join(', ');
         const cpDelta = candidate.combatPower - equipped.combatPower;
         return info('TALISMAN COMPARISON',
             `CANDIDATE: ${candidate.name} · ${candidate.rarity} · IL${candidate.itemLevel} · ${candidate.combatPower} CP`,
