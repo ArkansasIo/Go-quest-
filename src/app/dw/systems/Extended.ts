@@ -43,7 +43,7 @@ import {
     tierForItemLevel, unsocketToBag, emptySockets, socketCapacity,
 } from './sockets';
 import { StatMods, addMods, capMods } from './stats';
-import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower } from './talismans';
+import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem } from './talismans';
 import {
     AttributeScores, SUBCLASS_LEVEL, SkillCoreDef, attributeMods, computeAttributes, coreSlotsFor, getClass, getCore,
     getSubclass, rollCore, rollGearBase,
@@ -216,6 +216,51 @@ export class Extended {
 
     talismanPower(): number {
         return totalTalismanPower(this.save.talismans);
+    }
+
+    /** Temper a talisman with gold. Upgrades are capped at rank 20. */
+    upgradeTalisman(id: string, party: PartyLike, hero: HeroLike): { ok: boolean; message: string } {
+        const index = this.save.talismans.inventory.findIndex((entry) => entry.id === id);
+        const current = this.save.talismans.inventory[index];
+        if (!current) return { ok: false, message: 'That talisman is not in thy collection.' };
+        const rank = current.enhancementLevel ?? 0;
+        if (rank >= 20) return { ok: false, message: 'This talisman has reached temper rank +20.' };
+        const cost = Math.max(100, current.itemLevel * 200 * (rank + 1));
+        if (party.gold < cost) return { ok: false, message: `Tempering costs ${cost.toLocaleString()} gold.` };
+        party.gold -= cost;
+        this.save.talismans.inventory[index] = upgradeTalismanItem(current);
+        this.applyDerived(hero);
+        return { ok: true, message: `${current.name} tempered to +${rank + 1} for ${cost.toLocaleString()} gold.` };
+    }
+
+    /** Add a secondary affix at the enchanter. */
+    enchantTalisman(id: string, party: PartyLike, hero: HeroLike): { ok: boolean; message: string } {
+        const index = this.save.talismans.inventory.findIndex((entry) => entry.id === id);
+        const current = this.save.talismans.inventory[index];
+        if (!current) return { ok: false, message: 'That talisman is not in thy collection.' };
+        const cost = Math.max(250, current.itemLevel * 350);
+        if (party.gold < cost) return { ok: false, message: `Enchanting costs ${cost.toLocaleString()} gold.` };
+        const enchanted = enchantTalismanItem(current, this.rng);
+        if (!enchanted) return { ok: false, message: 'This talisman has no remaining enchantment capacity.' };
+        party.gold -= cost;
+        this.save.talismans.inventory[index] = enchanted;
+        this.applyDerived(hero);
+        return { ok: true, message: `${current.name} gained a secondary affix for ${cost.toLocaleString()} gold.` };
+    }
+
+    /** Reroll the magnitude of one secondary affix while preserving its stat identity. */
+    rerollTalisman(id: string, party: PartyLike, hero: HeroLike): { ok: boolean; message: string } {
+        const index = this.save.talismans.inventory.findIndex((entry) => entry.id === id);
+        const current = this.save.talismans.inventory[index];
+        if (!current) return { ok: false, message: 'That talisman is not in thy collection.' };
+        const cost = Math.max(200, current.itemLevel * 250);
+        if (party.gold < cost) return { ok: false, message: `A stat reroll costs ${cost.toLocaleString()} gold.` };
+        const rerolled = rerollTalismanItem(current, this.rng);
+        if (!rerolled) return { ok: false, message: 'This talisman has no secondary stat to reroll.' };
+        party.gold -= cost;
+        this.save.talismans.inventory[index] = rerolled;
+        this.applyDerived(hero);
+        return { ok: true, message: `${current.name}: one secondary stat rerolled for ${cost.toLocaleString()} gold.` };
     }
 
     // -----------------------------------------------------------------------
