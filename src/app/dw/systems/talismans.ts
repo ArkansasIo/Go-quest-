@@ -34,6 +34,8 @@ export interface Talisman {
     rarity: TalismanRarity;
     itemLevel: number;
     combatPower: number;
+    /** Blacksmith upgrade rank; legacy saves default to zero. */
+    enhancementLevel?: number;
     primaryStats: StatMods;
     subStats: StatMods;
     attributes: TalismanAttributeScores;
@@ -155,12 +157,55 @@ export const createTalisman = (
     const effect = EFFECTS[Math.min(EFFECTS.length - 1, Math.floor(random() * EFFECTS.length))];
     const id = `talisman-${now.toString(36)}-${Math.floor(random() * 0xffffff).toString(36)}`;
     const draft: Talisman = {
-        id, name: `${['Ashen', 'Astral', 'Runebound', 'Eclipse', 'Dawnforged', 'Umbral'][Math.floor(random() * 6)]} ${['Charm', 'Sigil', 'Talisman', 'Seal', 'Idol'][Math.floor(random() * 5)]}`,
+        id, enhancementLevel: 0, name: `${['Ashen', 'Astral', 'Runebound', 'Eclipse', 'Dawnforged', 'Umbral'][Math.floor(random() * 6)]} ${['Charm', 'Sigil', 'Talisman', 'Seal', 'Idol'][Math.floor(random() * 5)]}`,
         rarity, itemLevel, combatPower: 0, primaryStats, subStats, attributes, subAttributes,
         effect: { ...effect, mods: { ...effect.mods } }, createdAt: now,
     };
     draft.combatPower = powerOf(talismanMods(draft));
     return draft;
+};
+
+
+/** Recalculate displayed power after a stat mutation. */
+const refreshPower = (t: Talisman): Talisman => ({ ...t, combatPower: powerOf(talismanMods(t)) });
+
+/** Temper a charm. Each rank strengthens its rolled stats by 5%; item level is unchanged. */
+export const upgradeTalismanItem = (t: Talisman): Talisman => {
+    const nextRank = (t.enhancementLevel ?? 0) + 1;
+    const factor = 1.05;
+    const scaleMods = (mods: StatMods): StatMods => Object.fromEntries(
+        Object.entries(mods).map(([key, value]) => [key, round((value ?? 0) * factor)]),
+    ) as StatMods;
+    const attributes = { ...t.attributes };
+    for (const key of ATTRIBUTE_KEYS) if (attributes[key] > 0) attributes[key] += Math.max(1, Math.round(attributes[key] * 0.05));
+    return refreshPower({
+        ...t, enhancementLevel: nextRank, attributes,
+        primaryStats: scaleMods(t.primaryStats), subStats: scaleMods(t.subStats),
+        subAttributes: scaleMods(t.subAttributes),
+        effect: { ...t.effect, mods: scaleMods(t.effect.mods) },
+    });
+};
+
+/** Add one new secondary affix, up to three bonus enchantments beyond the rarity baseline. */
+export const enchantTalismanItem = (t: Talisman, random: () => number = Math.random): Talisman | undefined => {
+    const current = Object.keys(t.subStats) as SubstatKey[];
+    if (current.length >= rarityAffixes[t.rarity] + 3) return undefined;
+    const available = SUBSTAT_POOL.filter((key) => !current.includes(key));
+    if (!available.length) return undefined;
+    const key = available[Math.min(available.length - 1, Math.floor(random() * available.length))];
+    const percent = ['dmg','resist','crit','critdmg','dodge','block','mastery','versatility','overpower','overpowerDmg','cdr','haste','spellPower','mf','gf','xp','leech','fortify','barrier','tenacity','regen','parry','fire','cold','lightning','necrotic','radiant','physical','poison','armorPen','luckyHit','drClose','drDistant','drElite','resFire','resCold','resShock','resShadow','resHoly','resPoison','vulnDmg','ccDmg','eliteDmg','bossDmg','resourceGen','saves'].includes(key);
+    const value = round((1 + random() * 2) * Math.max(1, t.itemLevel / 10) * rarityScale[t.rarity] * (percent ? 0.1 : 0.65));
+    return refreshPower({ ...t, subStats: { ...t.subStats, [key]: value } });
+};
+
+/** Reroll one existing secondary affix without changing its identity. */
+export const rerollTalismanItem = (t: Talisman, random: () => number = Math.random): Talisman | undefined => {
+    const keys = Object.keys(t.subStats) as SubstatKey[];
+    if (!keys.length) return undefined;
+    const key = keys[Math.min(keys.length - 1, Math.floor(random() * keys.length))];
+    const old = t.subStats[key] ?? 0;
+    const next = round(Math.max(0.1, old * (0.7 + random() * 0.7)));
+    return refreshPower({ ...t, subStats: { ...t.subStats, [key]: next } });
 };
 
 export const addTalisman = (state: TalismanState, talisman: Talisman): TalismanState => ({
