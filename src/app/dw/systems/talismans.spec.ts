@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Extended } from './Extended';
 import { createExtSave, migrateExtSave } from './ExtSave';
-import { TALISMAN_SLOTS, createTalisman, createTalismanState, equippedTalismanMods, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods } from './talismans';
+import { TALISMAN_SLOTS, createTalisman, createTalismanState, equippedTalismanMods, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods, TalismanState } from './talismans';
 import { seededRng } from './rng';
 
 describe('nine-slot talisman system', () => {
@@ -72,12 +72,12 @@ describe('nine-slot talisman system', () => {
     it('activates matching-power set bonuses and unique-power collection milestones', () => {
         const first = createTalisman(100, 'RARE', seededRng(101), 401);
         const second = { ...createTalisman(100, 'RARE', seededRng(102), 402), effect: first.effect };
-        const state = {
+        const state: TalismanState = {
             inventory: [first, second],
             equipped: { [TALISMAN_SLOTS[0]]: first.id, [TALISMAN_SLOTS[1]]: second.id },
         };
         expect(Object.keys(talismanSetMods(state)).length).toBeGreaterThan(0);
-        const collection = { inventory: [first, second, ...Array.from({ length: 5 }, (_, i) => ({
+        const collection: TalismanState = { inventory: [first, second, ...Array.from({ length: 5 }, (_, i) => ({
             ...createTalisman(100, 'RARE', seededRng(110 + i), 410 + i),
             effect: { ...createTalisman(100, 'RARE', seededRng(120 + i), 420 + i).effect, id: `collection-${i}` },
         }))], equipped: {} };
