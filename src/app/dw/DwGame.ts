@@ -1308,6 +1308,8 @@ export class DwGame extends Game {
 
     /** The font without a black background behind each glyph (set when assets load). */
     clearFont?: BitmapFont;
+    /** The smaller see-through font of the windowed menus (set when assets load). */
+    uiFont?: BitmapFont;
     private clearTextDepth = 0;
 
     /** Runs a drawing callback with see-through text (the battle windows). */

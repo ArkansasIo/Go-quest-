@@ -1,4 +1,5 @@
 import { BitmapFont, Delay } from 'gtp';
+import { drawPanel } from './ui/wowTheme';
 import { DwGame } from './DwGame';
 
 export interface BreakApartDelay {
@@ -30,7 +31,7 @@ export class Bubble {
     y: number;
     w: number;
     h: number;
-    /** 'classic' black boxes, or 'ff' rounded gradient windows (the battle screen). */
+    /** 'classic' black boxes, 'ff' rounded gradient windows (the battle screen), or 'wow' gold-framed navy windows. */
     skin: BubbleSkin = 'classic';
 
     /**
@@ -317,6 +318,8 @@ export class Bubble {
 
         if (this.skin === 'ff') {
             drawFfWindow(ctx, this.x, this.y, this.w, this.h, this.game.scale);
+        } else if (this.skin === 'wow') {
+            drawPanel(ctx, { x: this.x, y: this.y, w: this.w, h: this.h }, this.game.scale);
         } else {
             ctx.fillStyle = 'rgb(0,0,0)';
             ctx.fillRect(this.x, this.y, this.w, this.h);
@@ -331,7 +334,7 @@ export class Bubble {
                 this.paintContent(ctx, this.x + this.getXMargin(), this.y + this.getYMargin());
             }
         };
-        if (this.skin === 'ff' && typeof this.game.withClearText === 'function') {
+        if (this.skin !== 'classic' && typeof this.game.withClearText === 'function') {
             this.game.withClearText(paintText);
         } else {
             paintText();
@@ -405,6 +408,12 @@ export class Bubble {
             this.game.drawString(this.title!, x + 2 * scale, this.y - fontHeight / 2 + scale);
             return;
         }
+        if (this.skin === 'wow') {
+            // a gold-framed tab on the top edge
+            drawPanel(ctx, { x: x - 4 * scale, y: this.y - fontHeight / 2 - 3 * scale, w: stringW + 8 * scale, h: fontHeight + 8 * scale }, scale, { rivets: false });
+            this.game.drawString(this.title!, x + 2 * scale, this.y - fontHeight / 2 + scale, 'r8');
+            return;
+        }
         ctx.fillStyle = 'rgb(0,0,0)';
         ctx.fillRect(x, this.y, stringW, fontHeight);
 
@@ -466,7 +475,7 @@ export class Bubble {
     }
 }
 
-export type BubbleSkin = 'classic' | 'ff';
+export type BubbleSkin = 'classic' | 'ff' | 'wow';
 
 /**
  * A Final Fantasy style window: a black vertical gradient with rounded corners and a bright

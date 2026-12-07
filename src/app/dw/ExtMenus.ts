@@ -129,7 +129,29 @@ export class ExtMenus {
     hubRoot(): MenuNodeFactory {
         return () => ({
             title: 'ADVENTURER HUB',
+            icon: 'person',
+            pageSize: 40,
             items: [
+                // the classic MMO main menu first, then every system by area
+                item('CHARACTER', () => this.characterMenu()),
+                item('INVENTORY', () => this.inventoryMenus.inventoryRoot()),
+                item('GEAR & EQUIPMENT', () => this.gearRoot()),
+                item('TALENTS', () => this.game.heroSystems.talentsRoot()),
+                item('QUESTS', () => this.journalMenu()),
+                item('MAP', () => this.atlasMenu()),
+                item('DUNGEON FINDER', () => this.groupMenus.dungeonFinderMenu()),
+                item('GUILD', () => this.communityMenus.guildRoot()),
+                item('ACHIEVEMENTS', () => this.achievementsInfo()),
+                item('COLLECTIONS', () => () => ({
+                    title: 'COLLECTIONS',
+                    icon: 'chest',
+                    items: [
+                        item('MOUNTS', () => this.mountsMenu()),
+                        item('PETS', () => this.game.heroSystems.petsRoot()),
+                        item('WARDROBE', () => this.game.heroSystems.wardrobeRoot()),
+                        item('TALISMANS', () => this.talismansRoot()),
+                    ],
+                })),
                 item('CHARACTER & GEAR', () => () => ({
                     title: 'CHARACTER & GEAR',
                     items: [
