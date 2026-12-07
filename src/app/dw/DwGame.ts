@@ -77,6 +77,7 @@ import { getSession, makeHeroTag } from './aelmoor/accounts';
 import { HeroSystems } from './HeroSystems';
 import { Multiplayer } from './Multiplayer';
 import { AudioDirector, playSfx } from './AudioDirector';
+import { VoiceOverDirector } from './VoiceOverDirector';
 import { fieldTrack } from './aelmoor/soundtrack';
 import { SkillTreeState } from './SkillTreeState';
 import { HERB, Item, getItemByName } from '@/app/dw/Item';
@@ -165,6 +166,8 @@ export class DwGame extends Game {
     readonly groups: Groups;
     /** Volumes, streamed music and the Music Room. */
     readonly director: AudioDirector;
+    /** Narration and character dialogue, using installed browser voices when available. */
+    readonly voiceOver: VoiceOverDirector;
     /** World events and the WANTED board. */
     readonly worldEvents: WorldEvents;
     /** Guild, housing, mailbox and faction services. */
@@ -231,6 +234,7 @@ export class DwGame extends Game {
         this.trading = new Trading(this);
         this.groups = new Groups(this);
         this.director = new AudioDirector(this.audio);
+        this.voiceOver = new VoiceOverDirector();
         this.worldEvents = new WorldEvents(this);
         this.community = new Community(this);
         this.skyreach = new Skyreach(this);
