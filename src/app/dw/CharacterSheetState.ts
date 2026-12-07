@@ -1,26 +1,31 @@
-import { SpriteSheet } from 'gtp';
+import { Image, SpriteSheet } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { EquipmentState } from './EquipmentState';
 import { paintGear } from './heroGear';
-import { GearSlot, SCREEN_SLOTS, ScreenSlot, SLOT_LABEL, gearTable } from './aelmoor/gearSystem';
-import { rarityColor } from './aelmoor/rarity';
+import { GearSlot, ScreenSlot, SLOT_LABEL, gearTable } from './aelmoor/gearSystem';
+import { RARITY_TINT, clampRarity, rarityColor } from './aelmoor/rarity';
+import { gearIcon, iconAsset } from './aelmoor/itemIcons';
+import { drawClassicFrame } from './Bubble';
+import { InfoBubble } from './InfoBubble';
 import { gearDisplayName, rarityGrade } from './systems/gear';
 import { computeAttributes } from './systems/characters';
 import { getJob, getRace } from './systems/jobs';
 import { levelProgress, MAX_LEVEL, xpToNextLevel } from './systems/progression';
 
 const LEFT_SLOTS: ScreenSlot[] = [ 'helm', 'armor', 'gauntlets', 'greaves', 'cloak', 'belt' ];
+/** What an empty box says. */
+const SLOT_SHORT: Record<ScreenSlot, string> = {
+    helm: 'HED', armor: 'BDY', gauntlets: 'HND', greaves: 'FT', cloak: 'BCK', belt: 'BLT',
+    weapon: 'WPN', shield: 'OFF', amulet: 'NCK', ring: 'RNG', relic: 'REL', artifact: 'ART',
+};
 const RIGHT_SLOTS: ScreenSlot[] = [ 'weapon', 'shield', 'amulet', 'ring', 'relic', 'artifact' ];
-const GOLD = '#d8b048';
-const BRIGHT = '#f4d99a';
-const PANEL = 'rgba(10, 15, 22, 0.94)';
 const MUTED = '#929da5';
 
 /**
- * World-of-Warcraft-inspired character paper doll, built with Aelmoor's existing
- * dark slate, antique-gold and rarity palette. All equipment changes still use
- * the game's existing EquipmentState and inventory logic.
+ * The character screen, laid out like an ARPG paper doll: the hero in the middle with six gear
+ * boxes on each side, and the stats panel on the right. Drawn in the game's black-and-white
+ * frames with the item pictures. Choosing a box opens the EquipmentState to change it.
  */
 export class CharacterSheetState extends BaseState {
 
@@ -64,14 +69,15 @@ export class CharacterSheetState extends BaseState {
         this.handleDefaultKeys();
         this.time += delta;
         const im = this.game.inputManager;
+        // two columns of six: up/down within a column, left/right across to the same row
+        const col = Math.floor(this.selection / 6);
+        const row = this.selection % 6;
         if (im.up(true)) {
-            this.selection = (this.selection - 1 + SCREEN_SLOTS.length) % SCREEN_SLOTS.length;
+            this.selection = col * 6 + (row + 5) % 6;
         } else if (im.down(true)) {
-            this.selection = (this.selection + 1) % SCREEN_SLOTS.length;
-        } else if (im.left(true)) {
-            this.selection = (this.selection + 6) % SCREEN_SLOTS.length;
-        } else if (im.right(true)) {
-            this.selection = (this.selection + 6) % SCREEN_SLOTS.length;
+            this.selection = col * 6 + (row + 1) % 6;
+        } else if (im.left(true) || im.right(true)) {
+            this.selection = (1 - col) * 6 + row;
         } else if (this.game.actionKeyPressed() || im.enter(true)) {
             this.openEquipment();
         } else if (this.game.cancelKeyPressed()) {
@@ -82,29 +88,59 @@ export class CharacterSheetState extends BaseState {
 
     /** Characters of the game font that fit in a width. */
     private fit(text: string, width: number): string {
-        const chars = Math.max(1, Math.floor(width / this.game.stringWidth('M')));
-        return text.length > chars ? text.substring(0, chars) : text;
+        const max = Math.max(1, Math.floor(width / this.game.stringWidth('M')));
+        return text.length > max ? text.substring(0, max) : text;
     }
 
-    private panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-        ctx.fillStyle = PANEL;
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = 'rgba(216, 176, 72, 0.62)';
-        ctx.lineWidth = Math.max(1, this.game.scale);
-        ctx.strokeRect(x, y, w, h);
+    /** The slot shown at a place on the screen (left column, then right). */
+    private slotAt(index: number): ScreenSlot {
+        return index < 6 ? LEFT_SLOTS[index] : RIGHT_SLOTS[index - 6];
     }
 
-    private drawSlot(ctx: CanvasRenderingContext2D, slot: ScreenSlot, x: number, y: number, w: number, h: number, selected: boolean) {
-        const sc = this.game.scale;
-        const lh = this.game.stringHeight();
-        ctx.fillStyle = selected ? 'rgba(216, 176, 72, 0.23)' : 'rgba(30, 39, 48, 0.82)';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = selected ? BRIGHT : 'rgba(216, 176, 72, 0.22)';
+    /** The picture of what is worn in a slot, if any. */
+    private slotIcon(slot: ScreenSlot): Image | undefined {
+        const game = this.game;
+        let id: string | undefined;
+        if (this.isGearSlot(slot)) {
+            const key = game.getWorn(slot);
+            if (!key) {
+                return undefined;
+            }
+            id = gearIcon(slot, gearTable(game.getEquipment(), slot)[key]);
+        } else if (game.ext.save[slot]) {
+            id = slot === 'relic' ? 'boonstone' : 'gem';
+        }
+        try {
+            return id ? game.assets.get(iconAsset(id)) : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /** One square gear box: picture (or the slot's name when empty), rarity border, white when selected. */
+    private drawSlotBox(ctx: CanvasRenderingContext2D, slot: ScreenSlot, x: number, y: number, size: number, selected: boolean) {
+        const game = this.game;
+        const sc = game.scale;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x, y, size, size);
+        const worn = this.isGearSlot(slot) ? !!game.getWorn(slot) : !!game.ext.save[slot];
+        const grade = this.isGearSlot(slot) ? game.wornRarityOf(slot) : rarityGrade(game.ext.save[slot]?.quality ?? 'Common');
+        const [ r, g, b ] = RARITY_TINT[clampRarity(grade) - 1];
+        ctx.strokeStyle = selected ? '#fff' : worn ? `rgb(${r}, ${g}, ${b})` : '#555';
         ctx.lineWidth = selected ? 2 * sc : sc;
-        ctx.strokeRect(x, y, w, h);
-        const pad = 3 * sc;
-        this.game.drawString(this.fit(SLOT_LABEL[slot], w - 2 * pad), x + pad, y + 2 * sc, selected ? 'blue' : undefined);
-        this.game.drawString(this.fit(this.itemName(slot), w - 2 * pad), x + pad, y + 3 * sc + lh, this.itemColor(slot));
+        ctx.strokeRect(x + sc / 2, y + sc / 2, size - sc, size - sc);
+        const icon = this.slotIcon(slot);
+        if (icon) {
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            const pad = 6 * sc;
+            const s = Math.min((size - 2 * pad) / icon.width, (size - 2 * pad) / icon.height);
+            icon.drawScaled(ctx, x + (size - icon.width * s) / 2, y + (size - icon.height * s) / 2, icon.width * s, icon.height * s);
+            ctx.restore();
+        } else {
+            const label = this.fit(SLOT_SHORT[slot], size - 4 * sc);
+            game.drawString(label, x + (size - game.stringWidth(label)) / 2, y + (size - game.stringHeight()) / 2, worn ? undefined : 'r1');
+        }
     }
 
     private drawAvatar(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
@@ -153,58 +189,82 @@ export class CharacterSheetState extends BaseState {
         const race = getRace(save.race);
         const job = getJob(save.job);
         const attributes = computeAttributes(save.race, save.job);
+        const m = 4 * sc;
+        const barH = lh + 10 * sc;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, h);
 
-        game.clearScreen('#080c12');
-        ctx.strokeStyle = GOLD;
-        ctx.lineWidth = sc;
-        ctx.strokeRect(2 * sc, 2 * sc, w - 4 * sc, h - 4 * sc);
+        // title bar: who, and how strong
+        drawClassicFrame(ctx, m, m, w - 2 * m, barH, sc);
+        const ty = m + (barH - lh) / 2;
+        game.drawString(this.fit(`${hero.name.toUpperCase()}  LV ${hero.level} ${job.name.toUpperCase()}`, w * 0.6), m + 10 * sc, ty, 'blue');
+        const power = `ILV ${game.workshop.heroItemLevel()}  PWR ${game.workshop.power().total}`;
+        game.drawString(power, w - m - 10 * sc - game.stringWidth(power), ty);
 
-        const m = 6 * sc;
-        game.drawString(this.fit(`${hero.name.toUpperCase()}  LV ${hero.level}  ${job.name.toUpperCase()}`, w - 2 * m), m, m, 'blue');
-        game.drawString(this.fit(`${race.name.toUpperCase()}  ${save.title ?? 'ADVENTURER'}`, w - 2 * m), m, m + lh + sc);
+        // paper doll: the hero framed by six gear boxes on each side
+        const top = m + barH + m;
+        const bottom = h - m - barH - m;
+        const dollW = Math.round((w - 3 * m) * 0.58);
+        drawClassicFrame(ctx, m, top, dollW, bottom - top, sc);
+        const pad = 8 * sc;
+        const gap = 3 * sc;
+        const box = Math.floor(Math.min((bottom - top - 2 * pad - 5 * gap) / 6, dollW * 0.17));
+        for (let i = 0; i < 12; i++) {
+            const right = i >= 6;
+            const bx = right ? m + dollW - pad - box : m + pad;
+            const by = top + pad + i % 6 * (box + gap);
+            this.drawSlotBox(ctx, this.slotAt(i), bx, by, box, i === this.selection);
+        }
+        const innerX = m + pad + box + pad;
+        const innerW = dollW - 2 * (pad + box + pad);
+        const size = Math.min(innerW, (bottom - top) * 0.62);
+        const ay = top + (bottom - top - size) / 2 - lh;
+        this.drawAvatar(ctx, innerX + (innerW - size) / 2, ay, size);
+        const role = this.fit(`${race.name} ${job.role}`.toUpperCase(), innerW);
+        game.drawString(role, innerX + (innerW - game.stringWidth(role)) / 2, ay + size + 4 * sc, 'blue');
 
-        // two slot columns with the hero between them
-        const top = m + 2 * lh + 5 * sc;
-        const stats = 6 * (lh + 2 * sc);
-        const colW = Math.floor(w * 0.36);
-        const midX = m + colW + 3 * sc;
-        const midW = w - 2 * (m + colW + 3 * sc);
-        const areaH = h - top - stats - 3 * m;
-        const gap = 2 * sc;
-        const slotH = Math.floor((areaH - gap * (LEFT_SLOTS.length - 1)) / LEFT_SLOTS.length);
-        LEFT_SLOTS.forEach((slot, i) => {
-            this.drawSlot(ctx, slot, m, top + i * (slotH + gap), colW, slotH, SCREEN_SLOTS[this.selection] === slot);
-        });
-        RIGHT_SLOTS.forEach((slot, i) => {
-            this.drawSlot(ctx, slot, w - m - colW, top + i * (slotH + gap), colW, slotH, SCREEN_SLOTS[this.selection] === slot);
-        });
-
-        this.panel(ctx, midX, top, midW, areaH - gap);
-        const size = Math.min(midW - 8 * sc, game.getTileSize() * 3);
-        this.drawAvatar(ctx, midX + (midW - size) / 2, top + (areaH - gap - size) / 2 - lh, size);
-        const role = this.fit(job.role.toUpperCase(), midW - 4 * sc);
-        game.drawString(role, midX + (midW - game.stringWidth(role)) / 2, top + (areaH - gap + size) / 2, 'blue');
-
-        // stats along the bottom
-        const xp = levelProgress(hero.level, hero.exp);
-        let y = top + areaH + m;
-        const barW = w - 2 * m;
-        ctx.fillStyle = '#151d27';
-        ctx.fillRect(m, y - 3 * sc, barW, 2 * sc);
-        ctx.fillStyle = '#9d78d0';
-        ctx.fillRect(m, y - 3 * sc, barW * Math.max(0, Math.min(1, xp)), 2 * sc);
-        const line = (text: string, color?: string) => {
-            game.drawString(this.fit(text, barW), m, y, color);
-            y += lh + 2 * sc;
+        // stats panel
+        const sx = 2 * m + dollW;
+        const sw = w - 3 * m - dollW;
+        drawClassicFrame(ctx, sx, top, sw, bottom - top, sc);
+        const cols = Math.floor((sw - 16 * sc) / game.stringWidth('M'));
+        let y = top + 7 * sc;
+        const put = (text: string, color?: string) => {
+            if (y + lh > bottom - 4 * sc) {
+                return;
+            }
+            game.drawString(text.substring(0, cols), sx + 8 * sc, y, color);
+            y += lh + 4 * sc;
         };
-        line(`HP ${hero.hp}/${hero.maxHp} MP ${hero.mp}/${hero.maxMp} ATK ${hero.getStrength()} DEF ${hero.getDefense()}`, 'statIncrease');
-        line(`ILV ${game.workshop.heroItemLevel()} POWER ${game.workshop.power().total} ${hero.level >= MAX_LEVEL ? 'MAX LEVEL' : `NEXT ${xpToNextLevel(hero.level, hero.exp)}XP`}`, 'blue');
-        // D20 ability scores
+        const selected = this.slotAt(this.selection);
+        put(SLOT_LABEL[selected]);
+        for (const part of InfoBubble.wrap(this.itemName(selected).toUpperCase(), cols).slice(0, 2)) {
+            put(part, this.itemColor(selected));
+        }
+        y += 4 * sc;
+        put('CORE STATS', 'blue');
+        put(`HP  ${hero.hp}/${hero.maxHp}`, 'statIncrease');
+        put(`MP  ${hero.mp}/${hero.maxMp}`, 'blue');
+        put(`ATK ${hero.getStrength()}   DEF ${hero.getDefense()}`);
+        y += 4 * sc;
+        put('ATTRIBUTES', 'blue');
         const attrs = [ 'STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA', 'LCK', 'WIL', 'SPD' ] as const;
-        line(attrs.slice(0, 5).map((k) => `${k}${attributes[k]}`).join(' '));
-        line(attrs.slice(5).map((k) => `${k}${attributes[k]}`).join(' '));
-        const selected = SCREEN_SLOTS[this.selection];
-        line(`${SLOT_LABEL[selected]}: ${this.itemName(selected)}`, this.itemColor(selected));
-        line('ARROWS SELECT  Z EQUIP  X BACK');
+        for (let i = 0; i < attrs.length; i += 3) {
+            put(attrs.slice(i, i + 3).map((k) => `${k}${String(attributes[k]).padStart(2, ' ')}`).join(' '));
+        }
+        y += 4 * sc;
+        put(hero.level >= MAX_LEVEL ? 'MAX LEVEL' : `NEXT LV ${xpToNextLevel(hero.level, hero.exp)} XP`);
+        // XP bar
+        if (y + 6 * sc < bottom - 4 * sc) {
+            const xp = levelProgress(hero.level, hero.exp);
+            ctx.fillStyle = '#333';
+            ctx.fillRect(sx + 8 * sc, y, sw - 16 * sc, 4 * sc);
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(sx + 8 * sc, y, (sw - 16 * sc) * Math.max(0, Math.min(1, xp)), 4 * sc);
+        }
+
+        // controls bar
+        drawClassicFrame(ctx, m, h - m - barH, w - 2 * m, barH, sc);
+        game.drawString('ARROWS SELECT  Z CHANGE  X BACK', m + 10 * sc, h - m - barH + (barH - lh) / 2);
     }
 }
