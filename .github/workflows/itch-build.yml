@@ -32,6 +32,18 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Set up Python audio renderer
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install audio renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --disable-pip-version-check numpy
+      - name: Generate all missing game audio assets
+        run: python3 tools/audio/gen_audio.py --missing
+
       - name: Type-check
         run: npm run tsc
 
