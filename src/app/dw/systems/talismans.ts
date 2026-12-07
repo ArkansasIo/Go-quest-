@@ -49,12 +49,19 @@ export interface Talisman {
 
 export type TalismanLoadout = Partial<Record<TalismanSlot, string>>;
 
-export interface TalismanState {
-    inventory: Talisman[];
+export interface TalismanPreset {
+    name: string;
     equipped: TalismanLoadout;
 }
 
-export const createTalismanState = (): TalismanState => ({ inventory: [], equipped: {} });
+export interface TalismanState {
+    inventory: Talisman[];
+    equipped: TalismanLoadout;
+    /** Optional named snapshots; absent in older saves. */
+    presets?: TalismanPreset[];
+}
+
+export const createTalismanState = (): TalismanState => ({ inventory: [], equipped: {}, presets: [] });
 
 const clampLevel = (level: number): number => Math.max(1, Math.min(720, Math.floor(level || 1)));
 const round = (n: number): number => Math.round(n * 10) / 10;
@@ -233,6 +240,36 @@ export const unequipTalisman = (state: TalismanState, slot: TalismanSlot): Talis
     const { [slot]: _removed, ...equipped } = state.equipped;
     return { ...state, equipped };
 };
+
+/** Save a named snapshot of the current nine-slot setup, replacing a same-name preset. */
+export const saveTalismanPreset = (state: TalismanState, name: string): TalismanState => {
+    const normalized = name.trim().slice(0, 24);
+    if (!normalized) return state;
+    const presets = (state.presets ?? []).filter((preset) => preset.name.toLowerCase() !== normalized.toLowerCase());
+    return { ...state, presets: [ ...presets, { name: normalized, equipped: { ...state.equipped } } ].slice(-8) };
+};
+
+/** Restore only charms still owned, and never place one physical charm in two slots. */
+export const applyTalismanPreset = (state: TalismanState, name: string): TalismanState => {
+    const preset = (state.presets ?? []).find((entry) => entry.name === name);
+    if (!preset) return state;
+    const owned = new Set(state.inventory.map((item) => item.id));
+    const equipped: TalismanLoadout = {};
+    const used = new Set<string>();
+    for (const slot of TALISMAN_SLOTS) {
+        const id = preset.equipped[slot];
+        if (id && owned.has(id) && !used.has(id)) {
+            equipped[slot] = id;
+            used.add(id);
+        }
+    }
+    return { ...state, equipped };
+};
+
+export const deleteTalismanPreset = (state: TalismanState, name: string): TalismanState => ({
+    ...state,
+    presets: (state.presets ?? []).filter((preset) => preset.name !== name),
+});
 
 
 /** Matching talisman powers form a set: two, four and six equipped copies unlock bonuses. */
