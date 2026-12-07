@@ -503,13 +503,13 @@ export class ExtMenus {
                     return item(`${slot}: ${talisman ? talisman.name : 'EMPTY'}`.substring(0, 30), () => () => ({
                         title: slot,
                         items: [
-                            ...(talisman ? [ item('UNEQUIP CHARM', () => info(undefined, this.ext.unequipTalisman(slot, this.game.hero).message)) ] : []),
+                            ...talisman ? [ item('UNEQUIP CHARM', () => info(undefined, this.ext.unequipTalisman(slot, this.game.hero).message)) ] : [],
                             ...this.ext.save.talismans.inventory.map((entry) => item(
                                 talismanDisplay(entry).substring(0, 30),
                                 () => info('TALISMAN EQUIPPED', this.ext.equipTalisman(slot, entry.id, this.game.hero).message),
                                 entry.rarity === 'MYTHIC' ? '#d8a6ff' : entry.rarity === 'LEGENDARY' ? '#e6a23c' : entry.rarity === 'RARE' ? '#66aaff' : '#b8c0cc',
                             )),
-                            ...(!this.ext.save.talismans.inventory.length ? [ item('NO TALISMANS OWNED', () => info('TALISMAN COLLECTION', 'Find talismans in elite, champion, boss, dungeon, raid, trial and tower reward pools.')) ] : []),
+                            ...!this.ext.save.talismans.inventory.length ? [ item('NO TALISMANS OWNED', () => info('TALISMAN COLLECTION', 'Find talismans in elite, champion, boss, dungeon, raid, trial and tower reward pools.')) ] : [],
                         ],
                     }));
                 }),
@@ -546,18 +546,18 @@ export class ExtMenus {
                                         () => this.talismanComparison(entry.id, slot))),
                                 })),
                                 item('INSPECT STATS', () => info(entry.name, ...describeTalisman(entry))),
-                                item(`TEMPER +${(entry.enhancementLevel ?? 0)}/20`, () => info('TALISMAN TEMPERING', this.ext.upgradeTalisman(entry.id, this.game.party, this.game.hero).message)),
+                                item(`TEMPER +${entry.enhancementLevel ?? 0}/20`, () => info('TALISMAN TEMPERING', this.ext.upgradeTalisman(entry.id, this.game.party, this.game.hero).message)),
                                 item('ENCHANT · ADD AFFIX', () => info('TALISMAN ENCHANTING', this.ext.enchantTalisman(entry.id, this.game.party, this.game.hero).message)),
                                 item('REROLL SECONDARY STAT', () => info('TALISMAN ENCHANTING', this.ext.rerollTalisman(entry.id, this.game.party, this.game.hero).message)),
                                 item(`GEM SOCKETS · ${(entry.gemSockets ?? []).filter(Boolean).length}/${entry.itemLevel >= 360 ? 2 : 1}`, () => () => ({
                                     title: 'TALISMAN GEM SOCKETS',
                                     items: [
-                                        ...Object.entries(this.ext.save.gems).filter(([ , count ]) => count > 0).map(([gemId, count ]) =>
+                                        ...Object.entries(this.ext.save.gems).filter(([ , count ]) => count > 0).map(([ gemId, count ]) =>
                                             item(`${socketableName(gemId)} ×${count}`, () => info('TALISMAN SOCKET', this.ext.socketTalisman(entry.id, gemId).message))),
                                         ...(entry.gemSockets ?? []).map((gemId, index) => item(
                                             `SOCKET ${index + 1}: ${gemId ? socketableName(gemId) : 'EMPTY'}`,
                                             () => info('TALISMAN SOCKET', gemId ? this.ext.unsocketTalisman(entry.id, index).message : 'This socket is empty.'))),
-                                        ...(!Object.values(this.ext.save.gems).some((count) => count > 0) ? [ item('NO GEMS IN BAG', () => info('GEM BAG', 'Find gems from monsters, bosses, mining and reward chests.')) ] : []),
+                                        ...!Object.values(this.ext.save.gems).some((count) => count > 0) ? [ item('NO GEMS IN BAG', () => info('GEM BAG', 'Find gems from monsters, bosses, mining and reward chests.')) ] : [],
                                     ],
                                 })),
                             ],
