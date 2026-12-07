@@ -31,6 +31,10 @@ export class GroupMenus {
                 item(`MY PARTY (${this.g.party.length + 1}/${OPEN_WORLD_MAX})`, () => this.partyMenu()),
                 item('DUNGEON FINDER', () => this.dungeonFinderMenu()),
                 item('GROUP FINDER', () => this.finderMenu()),
+                item('DUNGEON FINDER', () => {
+                    this.game.openDungeonFinder();
+                    return 'close';
+                }, 'yellow'),
                 item('QUICK PARTY', () => info('QUICK PARTY', ...this.g.quickParty().split('\n'))),
                 item(`FRIENDS (${this.g.friends.length})`, () => this.friendsMenu()),
                 item(`LOOT ROLLS${this.game.groupLoot.state.pending.length ? ` (${this.game.groupLoot.state.pending.length})` : ''}`, () => this.game.groupLoot.root(),

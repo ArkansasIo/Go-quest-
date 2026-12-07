@@ -544,6 +544,21 @@ export const GUIDE_PAGES: GuidePage[] = [
         ],
     },
     {
+        id: 'dungeon_finder', title: 'DUNGEON FINDER', category: 'ADVENTURE', menus: [ 'DUNGEON FINDER' ],
+        summary: 'One screen for every dungeon, raid, trial, tower and capstone: what is open, what is done, and a way in.',
+        sections: [
+            s('FINDING A PLACE',
+                'Tabs for each kind show how many thou hast cleared. Q and E change tab; F filters ALL, OPEN, NEW or THIS REGION.',
+                'R jumps to the RECOMMENDED place: the weakest open one not yet cleared on thy difficulty.',
+                'LEFT and RIGHT change the difficulty; the boxes show which of the five thou hast cleared.'),
+            s('GOING IN',
+                'Z on a place: WALK IN to its map, QUICK RUN through menu fights, or go with a Group Finder group of 4, 6 or 12.',
+                'A place that is too strong, locked for the week, or not open on this difficulty says why.'),
+            s('WHERE',
+                'Open it from ADVENTURE or PARTY & GROUPS.'),
+        ],
+    },
+    {
         id: 'difficulty', title: 'INSTANCE DIFFICULTY', category: 'ADVENTURE', menus: [ 'INSTANCE DIFFICULTY' ],
         summary: 'Dungeons, raids, trials and towers can be run on five difficulties, from STORY to LEGENDARY.',
         sections: [

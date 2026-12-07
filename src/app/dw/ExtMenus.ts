@@ -861,6 +861,10 @@ export class ExtMenus {
                 items.push(item(`CONTINUE: ${enc?.label ?? ''}`.substring(0, 30), () => this.startRunFight()));
                 items.push(item('ABANDON RUN', () => info(undefined, this.ext.abandonRun())));
             }
+            items.push(item('DUNGEON FINDER', () => {
+                this.game.openDungeonFinder();
+                return 'close';
+            }, 'yellow'));
             items.push(item(`CAPSTONE DUNGEONS ${this.ext.save.capstones.length}/${CAPSTONES.length}`, () => this.capstoneMenu()));
             items.push(item(`DIFFICULTY: ${getDifficulty(this.ext.difficulty).name}`, () => this.difficultyMenu()));
             items.push(item('RIFTS', () => this.workshopMenus.riftRoot()));
