@@ -43,7 +43,7 @@ import {
     tierForItemLevel, unsocketToBag, emptySockets, socketCapacity,
 } from './sockets';
 import { StatMods, addMods, capMods } from './stats';
-import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods, talismanCollectionCount, refreshTalismanPower } from './talismans';
+import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods, talismanCollectionCount, refreshTalismanPower, saveTalismanPreset, applyTalismanPreset, deleteTalismanPreset } from './talismans';
 import {
     AttributeScores, SUBCLASS_LEVEL, SkillCoreDef, attributeMods, computeAttributes, coreSlotsFor, getClass, getCore,
     getSubclass, rollCore, rollGearBase,
@@ -222,6 +222,31 @@ export class Extended {
 
     talismanCollectionProgress(): number {
         return talismanCollectionCount(this.save.talismans);
+    }
+
+    saveTalismanLoadout(name: string): { ok: boolean; message: string } {
+        const normalized = name.trim().slice(0, 24);
+        if (!normalized) return { ok: false, message: 'Give this talisman loadout a name.' };
+        const exists = (this.save.talismans.presets ?? []).some((preset) => preset.name.toLowerCase() === normalized.toLowerCase());
+        this.save.talismans = saveTalismanPreset(this.save.talismans, normalized);
+        return { ok: true, message: `${normalized} loadout ${exists ? 'updated' : 'saved'}.` };
+    }
+
+    applyTalismanLoadout(name: string, hero: HeroLike): { ok: boolean; message: string } {
+        if (!(this.save.talismans.presets ?? []).some((preset) => preset.name === name)) {
+            return { ok: false, message: 'That saved talisman loadout no longer exists.' };
+        }
+        this.save.talismans = applyTalismanPreset(this.save.talismans, name);
+        this.applyDerived(hero);
+        return { ok: true, message: `${name} talisman loadout equipped.` };
+    }
+
+    deleteTalismanLoadout(name: string): { ok: boolean; message: string } {
+        if (!(this.save.talismans.presets ?? []).some((preset) => preset.name === name)) {
+            return { ok: false, message: 'That saved talisman loadout no longer exists.' };
+        }
+        this.save.talismans = deleteTalismanPreset(this.save.talismans, name);
+        return { ok: true, message: `${name} loadout deleted.` };
     }
 
     /** Socket a gem into an owned talisman; capacity follows the shared 1-4 socket item-level bands. */
