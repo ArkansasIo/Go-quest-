@@ -83,6 +83,7 @@ export const TOWN_THEMES: Record<string, TownTheme> = {
 const TOWN_THEME_BY_BIOME: Record<string, string> = {
     grassland: 'meadow', forest: 'meadow', hills: 'meadow', mountain: 'mountain', desert: 'desert', badlands: 'desert', swamp: 'swamp',
     coast: 'coast', volcanic: 'volcanic', tundra: 'tundra', jungle: 'jungle', blight: 'blight', crystal: 'crystal', dusk: 'dusk',
+    lanternwood: 'meadow', siltsong: 'swamp', mirrorglass: 'crystal',
 };
 
 export const townThemeForBiome = (biome: string): TownTheme => TOWN_THEMES[TOWN_THEME_BY_BIOME[biome] ?? 'meadow'];

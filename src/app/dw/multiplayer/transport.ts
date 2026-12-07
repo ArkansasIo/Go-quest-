@@ -1,21 +1,23 @@
 /**
- * Links between players (docs/MULTIPLAYER.md), with no game server:
+ * Links between players (docs/MULTIPLAYER.md):
  *
  * - RtcLink: a WebRTC data channel between two browsers anywhere. Players connect by swapping
  *   two codes by hand (chat, text, email): the host's INVITE code and the guest's REPLY code.
  *   A public STUN server helps browsers find each other; no game data passes through it.
  * - LocalRoom: a BroadcastChannel joining every tab of this browser that opens the same room,
  *   for trying multiplayer on one machine.
+ * - RealmRoomLink: an authenticated relay through the optional realm server.
  */
 import { packCode, unpackCode } from './protocol';
 
 export interface Link {
-    readonly kind: 'rtc' | 'local';
-    send(data: string): void;
+    readonly kind: 'rtc' | 'local' | 'realm';
+    send(data: string, to?: string): void;
     close(): void;
     onMessage?: (data: string, from?: string) => void;
     onOpen?: () => void;
     onClose?: () => void;
+    onError?: (error: string) => void;
 }
 
 const ICE: RTCConfiguration = { iceServers: [ { urls: 'stun:stun.l.google.com:19302' } ] };
@@ -135,21 +137,98 @@ export class LocalRoom implements Link {
 
     constructor(room: string, private readonly selfId: string) {
         this.channel = new BroadcastChannel(`aelmoor-room-${room}`);
-        this.channel.onmessage = (e: MessageEvent<{ from?: string; data?: string }>) => {
-            const { from, data } = e.data;
-            if (typeof from === 'string' && typeof data === 'string' && from !== this.selfId) {
+        this.channel.onmessage = (e: MessageEvent<{ from?: string; to?: string; data?: string }>) => {
+            const { from, to, data } = e.data;
+            if (typeof from === 'string' && typeof data === 'string' && from !== this.selfId && (!to || to === this.selfId)) {
                 this.onMessage?.(data, from);
             }
         };
         setTimeout(() => this.onOpen?.(), 0);
     }
 
-    send(data: string) {
-        this.channel.postMessage({ from: this.selfId, data });
+    send(data: string, to?: string) {
+        this.channel.postMessage({ from: this.selfId, to, data });
     }
 
     close() {
         this.channel.close();
         this.onClose?.();
+    }
+}
+
+/** Authenticated relay link to a room on the MySQL realm server. */
+export class RealmRoomLink implements Link {
+    readonly kind = 'realm';
+    onMessage?: (data: string, from?: string) => void;
+    onOpen?: () => void;
+    onClose?: () => void;
+    onError?: (error: string) => void;
+    private readonly socket: WebSocket;
+    private ready = false;
+    private closed = false;
+
+    constructor(url: string, token: string, room: string) {
+        this.socket = new WebSocket(url);
+        this.socket.onopen = () => {
+            this.socket.send(JSON.stringify({ type: 'authenticate', token, room }));
+        };
+        this.socket.onmessage = (event: MessageEvent) => {
+            if (typeof event.data !== 'string') {
+                this.fail('The realm sent an invalid message.');
+                return;
+            }
+            let envelope: { type?: string; room?: string; data?: string; from?: string; error?: string };
+            try {
+                envelope = JSON.parse(event.data) as typeof envelope;
+            } catch {
+                this.fail('The realm sent an invalid message.');
+                return;
+            }
+            if (envelope.type === 'ready') {
+                if (envelope.room !== room) {
+                    this.fail('The realm joined a different room than requested.');
+                } else if (!this.ready) {
+                    this.ready = true;
+                    this.onOpen?.();
+                }
+            } else if (envelope.type === 'message' && typeof envelope.data === 'string') {
+                this.onMessage?.(envelope.data, envelope.from);
+            } else if (envelope.type === 'error') {
+                this.fail(envelope.error ?? 'The realm rejected the connection.');
+            } else {
+                this.fail('The realm sent an invalid message.');
+            }
+        };
+        this.socket.onerror = () => {
+            this.fail('Could not connect to the realm server.');
+        };
+        this.socket.onclose = () => {
+            this.finish();
+        };
+    }
+
+    send(data: string, to?: string) {
+        if (!this.ready || this.socket.readyState !== WebSocket.OPEN) return;
+        const frame = to ? { type: 'direct', to, data } : { type: 'broadcast', data };
+        this.socket.send(JSON.stringify(frame));
+    }
+
+    close() {
+        if (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING) {
+            this.socket.close();
+        }
+        this.finish();
+    }
+
+    private fail(error: string) {
+        this.onError?.(error);
+        this.close();
+    }
+
+    private finish() {
+        if (!this.closed) {
+            this.closed = true;
+            this.onClose?.();
+        }
     }
 }

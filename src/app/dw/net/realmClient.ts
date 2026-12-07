@@ -1,10 +1,8 @@
 /**
- * Talks to the realm server in server/server.cjs: online accounts and cloud saves.
+ * Talks to the configured realm API for online accounts and cloud saves.
  *
- * The realm server serves the game itself, so when the game is opened from it the API is on
- * the same origin. When the game is opened anywhere else (the Vite dev server, GitHub Pages,
- * a plain file) the health check fails and the game stays fully offline; local accounts in
- * aelmoor/accounts.ts are not affected either way.
+ * By default the API shares the game's origin. VITE_REALM_URL configures a separate host for
+ * static deployments such as GitHub Pages or itch.io.
  *
  * Online accounts are separate from local accounts: the server hashes passwords itself, and
  * the browser keeps only the session token.
@@ -16,6 +14,61 @@ export const REALM_GAME = 'LANTERNS OF AELMOOR';
 export const REALM_TOKEN_KEY = 'aelmoor.realm.token';
 export const REALM_ACCOUNT_KEY = 'aelmoor.realm.account';
 export const CLOUD_SLOTS = 3;
+
+export interface RealmWorld {
+    id: string;
+    realmId: string;
+    index: number;
+    name: string;
+    regionId: string;
+    regionName: string;
+    dataCenterId: string;
+    dataCenterName: string;
+    endpoint?: string | null;
+    players: number;
+    maxPlayers: number;
+    status: 'online' | 'full';
+}
+
+export interface RealmWorldDirectory {
+    realmId: string;
+    regionId: string | null;
+    worlds: RealmWorld[];
+    worldCount: number;
+    totalWorldsPerRealm: number;
+    maxPlayersPerWorld: number;
+}
+
+export interface RealmRegion {
+    id: string;
+    code: string;
+    name: string;
+    dataCenters: { id: string; name: string; worldCount: number }[];
+    worldCount: number;
+    onlinePlayers: number;
+    maxPlayers: number;
+    status: 'online' | 'configured' | 'unconfigured';
+    endpoint: string | null;
+}
+
+export interface RealmRegionDirectory {
+    realmId: string;
+    activeRegionId: string;
+    regions: RealmRegion[];
+    totalWorlds: number;
+    dataCenterCount: number;
+}
+export interface RealmMatchmakingResult {
+    status: 'available' | 'overflow-created' | 'full';
+    selected?: RealmWorld;
+    createdRealm?: { id: string; name: string; type: string };
+    reason?: string;
+    alternativesChecked?: number;
+    queueRecommended?: boolean;
+    retryAfterSeconds?: number;
+    maxRealms?: number;
+}
+
 
 export interface RealmHealth {
     ok: boolean;
@@ -140,6 +193,17 @@ export class RealmClient {
         return this.status === 'online';
     }
 
+    /** WebSocket endpoint for multiplayer rooms on this realm. */
+    get websocketUrl(): string {
+        const pageUrl = typeof location === 'undefined' ? 'http://localhost/' : location.href;
+        const url = new URL(this.baseUrl || pageUrl, pageUrl);
+        url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+        url.pathname = '/ws';
+        url.search = '';
+        url.hash = '';
+        return url.toString();
+    }
+
     get signedIn(): boolean {
         return !!this.token && !!this.account;
     }
@@ -157,6 +221,35 @@ export class RealmClient {
         this.health = undefined;
         this.status = 'offline';
         return false;
+    }
+
+    /** Lists the available world instances and their current process-local population. */
+    async worlds(realmId: string): Promise<RealmResult<RealmWorldDirectory>> {
+        return this.request<RealmWorldDirectory>('GET', `/api/worlds?realm=${encodeURIComponent(realmId)}`);
+    }
+
+    /** Creates an additional realm; the caller must hold realm settings administration permission. */
+    async createRealm(name: string, type: 'PvE' | 'PvP' | 'Roleplay' | 'Seasonal' = 'PvE', id?: string): Promise<RealmResult<{ realm: { id: string; name: string; type: string }; worldCount: number; worldPlayerCapacity: number }>> {
+        return this.request('POST', '/api/admin/realms', { name, type, ...id ? { id } : {} });
+    }
+
+    /** Selects the least-populated available world, falling back across realms and creating an overflow realm when needed. */
+    async matchmaking(realmId?: string, regionId?: string): Promise<RealmResult<RealmMatchmakingResult>> {
+        const params = new URLSearchParams();
+        if (realmId) params.set('realm', realmId);
+        if (regionId) params.set('region', regionId);
+        const query = params.toString();
+        return this.request<RealmMatchmakingResult>('GET', `/api/matchmaking${query ? `?${query}` : ''}`);
+    }
+
+    /** Lists regional server locations and their realm-specific world placement. */
+    async regions(realmId: string): Promise<RealmResult<RealmRegionDirectory>> {
+        return this.request<RealmRegionDirectory>('GET', `/api/regions?realm=${encodeURIComponent(realmId)}`);
+    }
+
+    /** Lists only the worlds assigned to a selected physical region. */
+    async regionalWorlds(realmId: string, regionId: string): Promise<RealmResult<RealmWorldDirectory>> {
+        return this.request<RealmWorldDirectory>('GET', `/api/worlds?realm=${encodeURIComponent(realmId)}&region=${encodeURIComponent(regionId)}`);
     }
 
     async register(username: string, password: string): Promise<RealmResult<RealmAccount>> {

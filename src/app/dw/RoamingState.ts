@@ -13,7 +13,7 @@ import { ItemBubble } from './ItemBubble';
 import { Item } from './Item';
 import { Npc } from './Npc';
 import { Hero } from './Hero';
-import { MapLogic } from './mapLogic/MapLogic';
+import { MapLogic } from './engine/systems/scripting/MapLogic';
 import { CheatOption, Cheats, GoldOption, WarpLocation } from './Cheats';
 import { EnemyData } from './Enemy';
 import { Armor } from './Armor';
@@ -34,7 +34,7 @@ import { EASTER_EGGS, InputKey, SequenceRecognizer, discover, discoverEgg, getDi
 import type { EasterEgg } from '@/app/dw/systems/discoveries';
 import { pickRareBoss } from '@/app/dw/systems/bosses';
 import { seededRng, hashString } from '@/app/dw/systems/rng';
-import { describeLocation, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
+import { describeLocation, getBiome, getRegion, kingdomForRegion, landmarkForMap, regionForMap, LocationInfo } from '@/app/dw/systems/world';
 import { WorldMapState } from '@/app/dw/WorldMapState';
 import { EquipmentState } from '@/app/dw/EquipmentState';
 import { CharacterSheetState } from '@/app/dw/CharacterSheetState';
@@ -804,6 +804,12 @@ export class RoamingState extends BaseState {
         }
         const w = game.getWidth();
         const h = game.getHeight();
+        const biome = game.currentOverworldBiome();
+        const tint = biome ? getBiome(biome)?.overworldTint : undefined;
+        if (tint) {
+            ctx.fillStyle = tint;
+            ctx.fillRect(0, 0, w, h);
+        }
         const dark = darkness(game.story.clock);
         if (dark > 0) {
             ctx.fillStyle = `rgba(10, 12, 40, ${dark})`;
@@ -816,9 +822,7 @@ export class RoamingState extends BaseState {
             ctx.fillStyle = g;
             ctx.fillRect(w / 2 - ts * 3, h / 2 - ts * 3, ts * 6, ts * 6);
         }
-        const tile = map.getLayer('tileLayer').getData(game.hero.mapRow, game.hero.mapCol) - 1;
-        const loc = describeLocation('overworld', 0, tile);
-        const weather: Weather = weatherFor(loc.biome?.id, game.story.clock);
+        const weather: Weather = weatherFor(biome, game.story.clock);
         const t = this.weatherMillis;
         const sc = game.scale;
         const particles = (n: number, color: string, dx: number, dy: number, len: number, size: number) => {
@@ -1509,7 +1513,8 @@ export class RoamingState extends BaseState {
     }
 
     showWarpBubble() {
-        this.setSubstate('WARP_SELECTION');
+        this.extMenu = new ExtMenu(this.game, Cheats.warpMenu(this.game));
+        this.setSubstate('EXT_MENU');
     }
 
     startRoaming() {

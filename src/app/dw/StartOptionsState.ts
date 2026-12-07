@@ -2,9 +2,9 @@ import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
 import { InitialMenuState } from './InitialMenuState';
-import { controllers } from './input/Controllers';
+import { controllers } from './engine/systems/input/Controllers';
 import { COLOR_MODES, DISPLAY_SIZES } from './aelmoor/accessibility';
-import { PAD_LAYOUT, buttonName } from './input/controllerMaps';
+import { PAD_LAYOUT, buttonName } from './engine/systems/input/controllerMaps';
 
 /** Settings available before a character is loaded. Choices are persisted by their owning systems. */
 export class StartOptionsState extends BaseState {

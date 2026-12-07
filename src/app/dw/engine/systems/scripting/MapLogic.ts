@@ -1,6 +1,6 @@
-import { Npc } from '../Npc';
-import { DwGame } from '../DwGame';
-import { ConversationSegmentArgs, ConversationTemplate } from '../ConversationSegment';
+import { Npc } from '../../../Npc';
+import { DwGame } from '../../../DwGame';
+import { ConversationSegmentArgs, ConversationTemplate } from '../../../ConversationSegment';
 
 /**
  * Logic for an RPG map.  Handles things such as what an NPC should say.

@@ -36,6 +36,14 @@ describe('campaign', () => {
         expect(Math.max(...levels)).toBe(720);
     });
 
+    it('preserves existing quest definitions when frontier zones and sites are added', () => {
+        const data = worldJson as unknown as WorldData;
+        setWorldData({ ...data, zones: data.zones?.slice(0, 90), sites: data.sites?.slice(0, 178) });
+        const original = [ ...campaign().quests.values() ];
+        setWorldData(data);
+        expect([ ...campaign().quests.values() ]).toEqual(original);
+    });
+
     it('opens acts in order and starts with the first main quest', () => {
         const acts = campaign().acts;
         expect(actUnlocked(acts[0], [])).toBe(true);

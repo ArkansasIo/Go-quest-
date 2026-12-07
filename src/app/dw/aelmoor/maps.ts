@@ -9,8 +9,8 @@
 import { TiledMapData } from 'gtp';
 import type { DwGame } from '../DwGame';
 import { Conversation } from '../Conversation';
-import { NpcText } from '../mapLogic/MapLogic';
-import { NpcTextGenerator } from '../mapLogic/AbstractMapLogic';
+import { NpcText } from '../engine/systems/scripting/MapLogic';
+import { NpcTextGenerator } from '../engine/systems/scripting/AbstractMapLogic';
 import { REGIONS, SITES, SiteDef, ZONES, getBiome, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
 import { INSTANCES, InstanceDef, instanceBoss } from '../systems/instances';
@@ -297,6 +297,7 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
     // wing bosses get their own rooms; the final boss waits at the end of the throne chamber
     const plan = planInstanceLayout(`zone-activity:${activity.id}`, theme, {
         kind: activity.kind, bosses: activity.encounters.length - 1, vaults: activity.kind === 'raid' ? 2 : 1,
+        styles: activity.patrols?.length ? [ 'hub' ] : undefined,
     });
     const encounterSpot = (index: number) => index === activity.encounters.length - 1 ? plan.down : plan.bossSpots[index] ?? plan.down;
     const b = plan.builder;
@@ -318,6 +319,7 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
         ], encounter.enemy, {
             name: encounter.name,
             bossName: encounter.role === 'lieutenant' ? undefined : encounter.name,
+            mechanics: encounter.combatMechanics,
             zoneEncounterId: encounter.id,
             groupContent: g.zoneInstancePartySize > 1,
             groupContentFinal: g.zoneInstancePartySize > 1 && encounter.role === 'finalBoss',
@@ -330,21 +332,27 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
     // Optional patrol packs hold the trash halls along the route and can be cleared once per run.
     const mobPool = territoryPool(game, def.region, 0);
     const patrolHalls = plan.halls.slice(1);
-    const mobCount = Math.min(activity.kind === 'raid' ? 4 : 2, patrolHalls.length, mobPool.length);
+    const mobCount = Math.min(activity.patrols?.length ?? (activity.kind === 'raid' ? 4 : 2), patrolHalls.length,
+        activity.patrols?.length ?? mobPool.length);
     for (let i = 0; i < mobCount; i++) {
         const room = patrolHalls[i];
         const spot = freeNeighbour(b, { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) });
         if (!spot) continue;
-        const enemy = mobPool[i];
+        const patrol = activity.patrols?.[i];
+        const enemy = patrol?.enemy ?? mobPool[i];
         const npcName = `zone_patrol_${i}`;
         b.npcs.push({ name: npcName, type: def.bossType, row: spot.row, col: spot.col, wanders: false });
-        talks[npcName] = (g) => guardianTalk(g, [ `A patrol of ${enemy} blocks the passage.`, 'The patrol attacks!' ], enemy, {
-            name: `${activity.zoneId} Patrol`,
+        talks[npcName] = (g) => guardianTalk(g, [
+            patrol ? `${patrol.name}, a ${patrol.role.toLowerCase()}, blocks the passage.` : `A patrol of ${enemy} blocks the passage.`,
+            patrol ? `Defeat the ${patrol.role.toLowerCase()} before the next wing opens.` : 'The patrol attacks!',
+        ], enemy, {
+            name: patrol?.name ?? `${activity.zoneId} Patrol`,
+            monsterJob: patrol?.role,
             groupContent: g.zoneInstancePartySize > 1,
             raid: activity.kind === 'raid',
             flag: `zoneTrash:${activity.id}:${g.zoneInstanceStartedAt}:${i}`,
         });
-        const unlockAt = Math.min(activity.encounters.length - 1, i + 1);
+        const unlockAt = Math.min(activity.encounters.length - 1, patrol?.unlockAt ?? i + 1);
         npcConditions[npcName] = (g) => {
             const activeId = g.currentZoneEncounter()?.id;
             const activeIndex = activity.encounters.findIndex((encounter) => encounter.id === activeId);
@@ -1079,8 +1087,8 @@ const buildBuildingSite = (game: DwGame, site: SiteDef): GeneratedMap => {
             decor(TILE.stairsUp, [ [ 2, 2 ] ]);
             decor(TILE.barrels, [ [ 2, W - 3 ] ]);
             npc('scout', site.kind === 'lighthouse' ? 'sailor' : 'soldier_gray', 5, 9, () => say(
-                site.kind === 'lighthouse' ? 'I keep the light burning so the ships find home. Not many ships, lately.' :
-                    'From up top I can see half the region.', ...rumours.slice(0, 2)));
+                site.lore ?? (site.kind === 'lighthouse' ? 'I keep the light burning so the ships find home. Not many ships, lately.' :
+                    'From up top I can see half the region.'), ...rumours.slice(0, 2)));
             chest(0, 3, 12, 0.3);
             break;
         case 'farm':

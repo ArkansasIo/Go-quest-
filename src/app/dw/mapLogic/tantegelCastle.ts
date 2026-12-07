@@ -2,8 +2,8 @@ import { FadeOutInState } from 'gtp';
 import { DwGame } from '../DwGame';
 import { Conversation } from '../Conversation';
 import { TitleScreenState } from '../TitleScreenState';
-import { AbstractMapLogic, NpcTextGeneratorMap } from './AbstractMapLogic';
-import { NpcText } from './MapLogic';
+import { AbstractMapLogic, NpcTextGeneratorMap } from '../engine/systems/scripting/AbstractMapLogic';
+import { NpcText } from '../engine/systems/scripting/MapLogic';
 import { itemShop } from './shops';
 
 const talks: NpcTextGeneratorMap = {

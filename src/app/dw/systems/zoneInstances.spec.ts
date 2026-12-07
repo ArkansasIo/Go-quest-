@@ -27,6 +27,18 @@ describe('zone-owned dungeon and raid activities', () => {
         }
     });
 
+    it('authors the Glasswake Archive with distinct raid mobs and live boss mechanics', () => {
+        const raid = getZoneInstances('silverhaven')!.raid;
+        expect(raid.name).toBe('THE GLASSWAKE ARCHIVE');
+        expect(raid.patrols?.map((patrol) => patrol.role)).toEqual([ 'ARCHER', 'HEXER', 'GUARDIAN', 'MENDER' ]);
+        expect(raid.encounters.map((encounter) => encounter.name)).toEqual([
+            'Lenskeeper Orra', 'The Shard Cantor', 'The Glass Marshal', 'Serrin, Unshadowed',
+        ]);
+        expect(raid.encounters[0].combatMechanics).toEqual([ 'phases', 'telegraph' ]);
+        expect(raid.encounters[3].combatMechanics).toEqual([ 'phases', 'telegraph', 'barrier', 'enrage' ]);
+        expect(raid.encounters[3].enemy).toBe('Serrin');
+    });
+
     it('enforces group size and validates activity start time', () => {
         const zone = ZONE_INSTANCES[0];
         expect(() => startZoneActivity(zone.raid.id, 5, 100)).toThrow(/requires 10-20 players/);

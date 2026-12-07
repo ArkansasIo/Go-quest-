@@ -35,6 +35,8 @@ export class TextBubble extends Bubble {
 
     static readonly CHAR_RENDER_MILLIS: number = 0;
     static readonly MAX_LINE_COUNT: number = 6;
+    /** Lines shown before the text scrolls (the battle strip shows fewer). */
+    maxLines: number = TextBubble.MAX_LINE_COUNT;
 
     constructor(game: DwGame) {
 
@@ -171,8 +173,8 @@ export class TextBubble extends Bubble {
         if (this.game.anyKeyDown() && !this.hasPendingOrRunningAutoAdvanceDelay()) {
             if (!this.textDone) {
                 this.textDone = true;
-                if (this.lines.length > TextBubble.MAX_LINE_COUNT) {
-                    const removeCount = this.lines.length - TextBubble.MAX_LINE_COUNT;
+                if (this.lines.length > this.maxLines) {
+                    const removeCount = this.lines.length - this.maxLines;
                     this.lines.splice(0, removeCount);
                     this.lineColorSpans.splice(0, removeCount);
                 }
@@ -275,7 +277,7 @@ export class TextBubble extends Bubble {
 
         // Ensure the blinking "down" arrow is always on a line
         if (this.textDone &&
-                this.curOffs === -1 && this.curLine === TextBubble.MAX_LINE_COUNT - 1 &&
+                this.curOffs === -1 && this.curLine === this.maxLines - 1 &&
                 this.conversation.hasNext()) {
             this.shiftLine();
         }
@@ -284,7 +286,7 @@ export class TextBubble extends Bubble {
             this.curCharMillis += delta;
             if (this.curCharMillis > TextBubble.CHAR_RENDER_MILLIS) {
                 this.curCharMillis -= TextBubble.CHAR_RENDER_MILLIS;
-                if (this.curOffs === -1 && this.curLine === TextBubble.MAX_LINE_COUNT) {
+                if (this.curOffs === -1 && this.curLine === this.maxLines) {
                     this.shiftLine();
                 }
                 // TODO: This could be more performant...

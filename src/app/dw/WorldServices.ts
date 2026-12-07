@@ -6,7 +6,7 @@
  */
 import type { DwGame } from './DwGame';
 import type { MenuNodeFactory } from './ExtMenu';
-import type { NpcTextGenerator } from './mapLogic/AbstractMapLogic';
+import type { NpcTextGenerator } from './engine/systems/scripting/AbstractMapLogic';
 import { getWorldData } from './systems/world';
 import { STRONGHOLDS, STRONGHOLD_STAGES, activeHolidays, dayOf } from './aelmoor/endgame';
 import { Conversation } from './Conversation';

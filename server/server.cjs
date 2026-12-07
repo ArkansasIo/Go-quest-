@@ -17,6 +17,8 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { createDebugLog, createAuditLog } = require('./logs.cjs');
 const { createLootRoller } = require('./loot.cjs');
 const season = require('./season.cjs');
+const { DEFAULT_WORLD_CAPACITY, DEFAULT_WORLD_COUNT, MAX_PLAYERS_PER_WORLD, MAX_WORLDS_PER_REALM, listWorlds, resolveWorld } = require('./worlds.cjs');
+const { REGIONS, listRegions } = require('./regions.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const GAME_NAME = 'LANTERNS OF AELMOOR';
@@ -35,6 +37,10 @@ const ROOT_ACCOUNT_ID = String(process.env.GBQ_ROOT_ID || '').toLowerCase();
 const ADMIN_ACCOUNT_ID = String(process.env.GBQ_ADMIN_ID || '').toLowerCase();
 // Privileged realm administration is opt-in; public/default deployments keep it disabled.
 const ADMIN_ENABLED = process.env.GBQ_ENABLE_ADMIN === '1';
+const REGION_IDS = new Set(REGIONS.map(region => region.id));
+const SERVER_REGION_ID = REGION_IDS.has(process.env.GBQ_REGION_ID) ? process.env.GBQ_REGION_ID : 'north-america';
+const REGION_ENDPOINTS = Object.fromEntries(REGIONS.map(region => [region.id, process.env['GBQ_REGION_ENDPOINT_' + region.id.replace(/-/g, '_').toUpperCase()] || null]));
+const MAX_REALMS = 100;
 const TOKEN_DAYS = 30, MAX_BODY = 64 * 1024, MAX_SAVE = 1024 * 1024, SLOTS = 3, MAX_PRESENCE = 2048;
 const TOPICS = new Set(['srv_join', 'srv_char', 'srv_battle', 'srv_turn', 'srv_act', 'srv_end', 'chat', 'trade']);
 
@@ -44,6 +50,7 @@ let db = { accounts: {}, sessions: {}, saves: {}, heroes: {}, market: {}, procee
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); }
 catch (e) { if (e.code === 'ENOENT') log.info('no realm data yet; starting a new realm', { file: DB_FILE }); else log.error('realm data unreadable; starting empty (the old file is left in place)', { file: DB_FILE, err: e }); }
 db.friendships ||= {}; db.friendRequests ||= {}; db.inviteCodes ||= {};
+db.customRealms ||= [];
 db.bans ||= {}; db.adminAudit ||= [];
 db.staffRoles ||= {};
 db.realmSettings = Object.assign({
@@ -52,6 +59,7 @@ db.realmSettings = Object.assign({
   socialEnabled: true, cloudSavesEnabled: true, leaderboardEnabled: true, livePlayEnabled: true,
   maxListingsPerPlayer: 20, maxInviteCodesPerPlayer: 5, inviteTtlMinutes: 15,
   chatMessagesPer10Seconds: 5, maxSaveBytes: MAX_SAVE,
+  worldCount: DEFAULT_WORLD_COUNT, worldPlayerCapacity: DEFAULT_WORLD_CAPACITY,
 }, db.realmSettings || {});
 // older realms kept admin actions only inside realm.json; carry them into the audit file once
 if (!audit.seq && db.adminAudit.length) {
@@ -134,6 +142,10 @@ const REALMS = [
   { id: 'starhaven', name: 'Starhaven', type: 'Seasonal', status: 'online' },
   { id: 'shadowfen', name: 'Shadowfen', type: 'Roleplay', status: 'online' },
 ];
+function realmDirectory() {
+  const base = REALMS.map((realm, index) => index === 0 ? { ...realm, name: db.realmSettings.realmName } : realm);
+  return [...base, ...db.customRealms.filter(realm => realm && /^[a-z0-9-]{3,40}$/.test(realm.id) && typeof realm.name === 'string')];
+}
 function friendIds(uid) { return db.friendships[uid] || (db.friendships[uid] = []); }
 function accountById(id) { return Object.values(db.accounts).find(a => a.id === id); }
 function publicFriend(uid) {
@@ -156,11 +168,20 @@ const lootWindows = new Map(); // account id -> recent roll times
 // ---------------------------------------------------------------- live realm (SSE)
 const clients = new Map(); // peer -> { res, uid, name, presence }
 const chatWindows = new Map();
-const peerList = () => [...clients.entries()].map(([peer, c]) => ({ peer, presence: c.presence || {}, kind: 'viewer', name: c.name }));
+const peerList = (realmId, worldId) => [...clients.entries()]
+  .filter(([, c]) => c.realmId === realmId && c.worldId === worldId)
+  .map(([peer, c]) => ({ peer, presence: c.presence || {}, kind: 'viewer', name: c.name, realmId: c.realmId, worldId: c.worldId }));
 function send(res, event, data) { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
 function broadcastPeers(left = []) {
-  const list = peerList();
-  for (const [peer, c] of clients) send(c.res, 'peers', { peers: list.map(p => ({ ...p, sameTab: p.peer === peer })), left: left.map(p => ({ peer: p })) });
+  for (const [peer, c] of clients) {
+    const list = peerList(c.realmId, c.worldId);
+    send(c.res, 'peers', { peers: list.map(p => ({ ...p, sameTab: p.peer === peer })), left: left.map(p => ({ peer: p })) });
+  }
+}
+function worldCounts() {
+  const counts = {};
+  for (const c of clients.values()) counts[c.worldId] = (counts[c.worldId] || 0) + 1;
+  return counts;
 }
 setInterval(() => { for (const c of clients.values()) c.res.write(': ping\n\n'); }, 25000).unref();
 
@@ -241,14 +262,70 @@ const server = http.createServer(async (req, res) => {
       return serveClient(res, p);
     }
 
-    if (p === '/api/health') return json(res, 200, { ok: true, game: GAME_NAME, realm: db.realmSettings.realmName, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: REALMS });
+    if (p === '/api/health') return json(res, 200, { ok: true, game: GAME_NAME, realm: db.realmSettings.realmName, regionId: SERVER_REGION_ID, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: realmDirectory(), realmCount: realmDirectory().length, maxRealms: MAX_REALMS, regions: REGIONS.map(({ id, code, name }) => ({ id, code, name })) });
     if (p === '/api/loot/tables' && req.method === 'GET') {
       if (!loot) return json(res, 503, { error: 'Loot tables are not available on this realm.' });
       return json(res, 200, { sources: loot.publicTables() });
     }
     // season calendar from the server's clock: season, ISO week and its objectives, monthly event
     if (p === '/api/season' && req.method === 'GET') return json(res, 200, season.schedule());
-    if (p === '/api/realms' && req.method === 'GET') return json(res, 200, { realms: REALMS.map((realm, index) => index === 0 ? { ...realm, name: db.realmSettings.realmName } : realm) });
+    if (p === '/api/realms' && req.method === 'GET') {
+      const counts = worldCounts();
+      const realms = realmDirectory().map(realm => {
+        const worlds = listWorlds([realm], db.realmSettings, counts);
+        const onlinePlayers = worlds.reduce((sum, world) => sum + world.players, 0);
+        const capacity = worlds.reduce((sum, world) => sum + world.maxPlayers, 0);
+        return { ...realm, worldCount: worlds.length, worldPlayerCapacity: db.realmSettings.worldPlayerCapacity, onlinePlayers, totalCapacity: capacity, status: onlinePlayers >= capacity ? 'full' : 'online' };
+      });
+      return json(res, 200, { realms, maxRealms: MAX_REALMS, availableRealmSlots: Math.max(0, MAX_REALMS - realms.length) });
+    }
+    if (p === '/api/regions' && req.method === 'GET') {
+      const realmId = String(url.searchParams.get('realm') || '');
+      if (!realmDirectory().some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+      const regions = listRegions(realmId, db.realmSettings, worldCounts(), SERVER_REGION_ID, REGION_ENDPOINTS);
+      return json(res, 200, { realmId, activeRegionId: SERVER_REGION_ID, regions, totalWorlds: regions.reduce((sum, region) => sum + region.worldCount, 0), dataCenterCount: REGIONS.reduce((sum, region) => sum + region.dataCenters.length, 0) });
+    }
+    if (p === '/api/worlds' && req.method === 'GET') {
+      const realmId = String(url.searchParams.get('realm') || '');
+      if (!realmDirectory().some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+      const realmList = realmDirectory();
+      const regionId = url.searchParams.get('region');
+      if (regionId && !REGION_IDS.has(regionId)) return json(res, 400, { error: 'Choose a valid region.' });
+      const worlds = listWorlds(realmList, db.realmSettings, worldCounts()).filter(world => world.realmId === realmId && (!regionId || world.regionId === regionId));
+      return json(res, 200, { realmId, regionId: regionId || null, worlds, worldCount: worlds.length, totalWorldsPerRealm: db.realmSettings.worldCount, maxPlayersPerWorld: db.realmSettings.worldPlayerCapacity });
+    }
+
+    if (p === '/api/matchmaking' && req.method === 'GET') {
+      const preferredRealmId = url.searchParams.get('realm');
+      const preferredRegionId = url.searchParams.get('region');
+      if (preferredRegionId && !REGION_IDS.has(preferredRegionId)) return json(res, 400, { error: 'Choose a valid region.' });
+      const realms = realmDirectory();
+      if (preferredRealmId && !realms.some(realm => realm.id === preferredRealmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+      const counts = worldCounts();
+      const candidates = listWorlds(realms, db.realmSettings, counts)
+        .filter(world => world.players < world.maxPlayers)
+        .filter(world => world.regionId === SERVER_REGION_ID || REGION_ENDPOINTS[world.regionId])
+        .sort((a, b) => {
+          const aPreferred = Number(a.realmId === preferredRealmId) * 2 + Number(a.regionId === preferredRegionId);
+          const bPreferred = Number(b.realmId === preferredRealmId) * 2 + Number(b.regionId === preferredRegionId);
+          return bPreferred - aPreferred || a.players / a.maxPlayers - b.players / b.maxPlayers || a.index - b.index;
+        });
+      if (candidates.length) {
+        const world = candidates[0];
+        return json(res, 200, { status: 'available', selected: { ...world, endpoint: REGION_ENDPOINTS[world.regionId] || null }, reason: world.realmId === preferredRealmId ? 'preferred-realm-available' : 'overflow-realm-or-world', alternativesChecked: realms.length * db.realmSettings.worldCount });
+      }
+      if (realms.length < MAX_REALMS) {
+        const nextNumber = db.customRealms.length + 1;
+        let id = 'overflow-' + String(nextNumber).padStart(3, '0');
+        while (realms.some(realm => realm.id === id)) id = 'overflow-' + String(Number(id.slice(-3)) + 1).padStart(3, '0');
+        const realm = { id, name: 'Frontier Realm ' + String(nextNumber).padStart(3, '0'), type: 'PvE', status: 'online', createdAt: Date.now(), generated: true, overflow: true };
+        db.customRealms.push(realm);
+        save();
+        const world = listWorlds([realm], db.realmSettings, counts).find(item => item.regionId === SERVER_REGION_ID);
+        if (world) return json(res, 201, { status: 'overflow-created', selected: world, createdRealm: realm, reason: 'all-existing-worlds-full' });
+      }
+      return json(res, 503, { status: 'full', error: 'All hosted worlds and realms are full. Please wait for a place or try again shortly.', queueRecommended: true, retryAfterSeconds: 15, maxRealms: MAX_REALMS });
+    }
 
     if (p === '/api/register' && req.method === 'POST') {
       if (!db.realmSettings.registrationOpen || db.realmSettings.maintenance) return json(res, 503, { error: 'New account registration is currently unavailable.' });
@@ -323,6 +400,20 @@ const server = http.createServer(async (req, res) => {
         if (!hasPermission(sess.acct, 'players.view')) return deny();
         return json(res, 200, { players: Object.values(db.accounts).map(a => ({ id: a.id, name: a.name, created: a.created, lastLogin: a.lastLogin || null, online: [...clients.values()].some(c => c.uid === a.id), banned: !!db.bans[a.id], role: adminRoleFor(a) })).sort((a, b) => b.created - a.created).slice(0, 200) });
       }
+      if (p === '/api/admin/realms' && req.method === 'POST') {
+        if (!hasPermission(sess.acct, 'settings.manage')) return deny();
+        const input = await body(req);
+        const name = String(input.name || '').trim().replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 40);
+        const id = String(input.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')).slice(0, 40);
+        if (!name || !/^[a-z0-9-]{3,40}$/.test(id)) return json(res, 400, { error: 'Provide a realm name and a 3–40 character lowercase realm id.' });
+        const realms = realmDirectory();
+        if (realms.length >= MAX_REALMS) return json(res, 409, { error: 'Realm capacity reached. Increase the deployment shard limit before adding another realm.', maxRealms: MAX_REALMS });
+        if (realms.some(realm => realm.id === id || realm.name.toLowerCase() === name.toLowerCase())) return json(res, 409, { error: 'A realm with that id or name already exists.' });
+        const realm = { id, name, type: ['PvE', 'PvP', 'Roleplay', 'Seasonal'].includes(input.type) ? input.type : 'PvE', status: 'online', createdAt: Date.now(), generated: true };
+        db.customRealms.push(realm);
+        addAdminAudit(actx, 'realm.create', id, { name, type: realm.type }); save();
+        return json(res, 201, { realm, worldCount: db.realmSettings.worldCount, worldPlayerCapacity: db.realmSettings.worldPlayerCapacity });
+      }
       if (p === '/api/admin/settings' && req.method === 'GET') {
         if (!hasPermission(sess.acct, 'settings.manage')) return deny();
         return json(res, 200, { settings: db.realmSettings });
@@ -332,7 +423,7 @@ const server = http.createServer(async (req, res) => {
         const input = await body(req);
         const current = db.realmSettings;
         const booleanKeys = ['maintenance', 'registrationOpen', 'chatEnabled', 'marketplaceEnabled', 'invitesEnabled', 'socialEnabled', 'cloudSavesEnabled', 'leaderboardEnabled', 'livePlayEnabled'];
-        const numberRanges = { maxListingsPerPlayer: [1, 20], maxInviteCodesPerPlayer: [1, 20], inviteTtlMinutes: [1, 60], chatMessagesPer10Seconds: [1, 20], maxSaveBytes: [65536, MAX_SAVE] };
+        const numberRanges = { maxListingsPerPlayer: [1, 20], maxInviteCodesPerPlayer: [1, 20], inviteTtlMinutes: [1, 60], chatMessagesPer10Seconds: [1, 20], maxSaveBytes: [65536, MAX_SAVE], worldCount: [1, MAX_WORLDS_PER_REALM], worldPlayerCapacity: [1, MAX_PLAYERS_PER_WORLD] };
         const allowed = new Set(['realmName', ...booleanKeys, ...Object.keys(numberRanges)]);
         if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !allowed.has(key))) return json(res, 400, { error: 'Unknown or invalid settings.' });
         const next = { ...current };
@@ -648,11 +739,21 @@ const server = http.createServer(async (req, res) => {
     // live realm: one event stream per tab, plus presence and topic posts
     if (p === '/api/stream' && req.method === 'GET') {
       if (!db.realmSettings.livePlayEnabled) return json(res, 503, { error: 'Live realm features are disabled.' });
+      const realmId = String(url.searchParams.get('realm') || REALMS[0].id);
+      const requestedWorldId = url.searchParams.get('world') || undefined;
+      const realmList = realmDirectory();
+      const world = resolveWorld(realmList, db.realmSettings, realmId, requestedWorldId);
+      if (!world) return json(res, 400, { error: 'Invalid realm or world selection.' });
+      const requestedRegionId = url.searchParams.get('region') || world.regionId;
+      if (!REGION_IDS.has(requestedRegionId) || requestedRegionId !== world.regionId) return json(res, 400, { error: 'The selected world does not belong to that region.', worldRegionId: world.regionId });
+      if (requestedRegionId !== SERVER_REGION_ID) return json(res, 503, { error: 'This region is not hosted by the connected server.', regionId: requestedRegionId, endpoint: REGION_ENDPOINTS[requestedRegionId] || null, activeRegionId: SERVER_REGION_ID });
+      const players = [...clients.values()].filter(client => client.realmId === realmId && client.worldId === world.id).length;
+      if (players >= world.maxPlayers) return json(res, 409, { error: 'That world is full. Choose another world.', worldId: world.id, players, maxPlayers: world.maxPlayers });
       const peer = crypto.randomBytes(6).toString('hex');
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no', ...SEC });
       res.write('retry: 3000\n\n');
-      clients.set(peer, { res, uid, name: sess.acct.name, presence: {} });
-      send(res, 'hello', { peer, account: publicAcct(sess.acct) });
+      clients.set(peer, { res, uid, name: sess.acct.name, presence: {}, realmId, worldId: world.id, regionId: world.regionId, dataCenterId: world.dataCenterId });
+      send(res, 'hello', { peer, account: publicAcct(sess.acct), realmId, worldId: world.id, worldName: world.name, regionId: world.regionId, regionName: world.regionName, dataCenterId: world.dataCenterId, dataCenterName: world.dataCenterName, players: players + 1, maxPlayers: world.maxPlayers });
       broadcastPeers();
       log.debug('live stream opened', { reqId, peer, account: sess.acct.name, ip, online: clients.size });
       req.on('close', () => { clients.delete(peer); broadcastPeers([peer]); log.debug('live stream closed', { peer, account: sess.acct.name, online: clients.size }); });
@@ -703,7 +804,7 @@ const server = http.createServer(async (req, res) => {
         }
         return json(res, 200, { ok: true });
       }
-      for (const [pid, o] of clients) if (pid !== peer) send(o.res, 'msg', { topic, peer, data });
+      for (const [pid, o] of clients) if (pid !== peer && o.realmId === c.realmId && o.worldId === c.worldId) send(o.res, 'msg', { topic, peer, data });
       return json(res, 200, { ok: true });
     }
     return json(res, 404, { error: 'No such endpoint.' });

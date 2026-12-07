@@ -3,7 +3,7 @@
  */
 import { DwGame } from './dw/DwGame';
 import { LoadingState } from './dw/LoadingState';
-import { controllers } from './dw/input/Controllers';
+import { controllers } from './dw/engine/systems/input/Controllers';
 import { installEmbedFocus, installErrorReporter } from './dw/embedHelpers';
 import { BUILD_DATE, DEVELOPER, ENGINE_NAME, ENGINE_VERSION, GAME_TITLE, versionLabel } from './dw/version';
 

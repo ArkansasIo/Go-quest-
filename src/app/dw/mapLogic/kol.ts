@@ -1,7 +1,7 @@
-import { AbstractMapLogic, NpcTextGeneratorMap } from './AbstractMapLogic';
+import { AbstractMapLogic, NpcTextGeneratorMap } from '../engine/systems/scripting/AbstractMapLogic';
 import { itemShop } from './shops';
 import { DwGame } from '@/app/dw/DwGame';
-import { NpcText } from '@/app/dw/mapLogic/MapLogic';
+import { NpcText } from '@/app/dw/engine/systems/scripting/MapLogic';
 import { Conversation } from '@/app/dw/Conversation';
 
 const talks: NpcTextGeneratorMap = {

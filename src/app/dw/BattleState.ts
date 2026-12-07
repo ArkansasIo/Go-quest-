@@ -7,12 +7,16 @@ import { StatBubble } from './StatBubble';
 import { Enemy } from './Enemy';
 import { BattleCommandBubble } from './BattleCommandBubble';
 import { TextBubble } from './TextBubble';
+import {
+    BattleLayout, FieldFighter, GaugeSpec, PartyRow, STRIP_LINES, battleLayout, paintFoe, paintFoeWindow, paintField, paintParty, paintPartyWindow,
+} from './FfBattleView';
+import { followerLook } from './PartyTrail';
 import { Conversation } from './Conversation';
 import { EnemyAiResult } from './EnemyAI';
 import { ChoiceBubble } from './ChoiceBubble';
 import { BossDef, FIXED_BOSS_BY_ENEMY, getBoss , toBossScale } from './systems/bosses';
 import { EffectSet, EFFECTS } from './systems/effects';
-import { JobAbility, MonsterJob, RACE_ABILITIES, availableAbilities, getJob, rollMonsterJob, supportLevel } from './systems/jobs';
+import { JobAbility, MONSTER_JOBS, MonsterJob, MonsterJobId, RACE_ABILITIES, availableAbilities, getJob, rollMonsterJob, supportLevel } from './systems/jobs';
 import { HitContext, conditionalMultiplier, elementFromName, heroHit, incomingHit } from './systems/battleMath';
 import type { FiredPower } from './GearMastery';
 import type { PowerTrigger } from './systems/gearPowers';
@@ -20,7 +24,7 @@ import { Rng, defaultRng } from './systems/rng';
 import { StatMods, addMods, capMods } from './systems/stats';
 import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
 import { battleTrack, cueFor, isTownMusic } from './aelmoor/soundtrack';
-import { BossKind, CRUSH_GUARDED, EncounterState, absorbWithBarrier, createEncounter, drainHeal, encounterStatus, encounterTurn, interruptCharge } from './aelmoor/encounters';
+import { BossKind, CRUSH_GUARDED, EncounterState, MechanicId, absorbWithBarrier, createEncounter, drainHeal, encounterStatus, encounterTurn, interruptCharge } from './aelmoor/encounters';
 import { ELEMENT_SUBSTAT, SchoolSpell, getSchool , castableSpells } from './aelmoor/spellSchools';
 import { companionAssist, getCompanion } from './systems/companions';
 import { wearGear } from './systems/gear';
@@ -41,7 +45,7 @@ import {
     abilityMod, attackRoll, combineModes, critRangeFor, deathSave, describeCheck, heroArmorClass, monsterArmorClass, monsterAttackBonus,
     proficiencyBonus, saveDc, savingThrow,
 } from './systems/d20';
-import { biomeForTile, getBiome } from './systems/world';
+import { getBiome } from './systems/world';
 import { EndingState } from './EndingState';
 import { NIGHT_SCALE, masteryLevel } from './aelmoor/features';
 import { fusionResult, getCore, rollCore } from './systems/characters';
@@ -89,6 +93,10 @@ export interface BattleOptions {
     arena?: string;
     /** A spatial raid-wing encounter; enables raid boss mechanics and group scaling. */
     raid?: boolean;
+    /** Fixed elite role for an authored raid mob instead of the random elite roll. */
+    monsterJob?: MonsterJobId;
+    /** Authored boss mechanics; omitted encounters keep their seeded mechanic selection. */
+    mechanics?: MechanicId[];
     /** True only for the final raid boss, so the group receives a clear rather than a wing reset. */
     raidFinal?: boolean;
     /** Zone activity encounter currently resolved by this battle. */
@@ -195,6 +203,7 @@ export class BattleState extends BaseState {
         this.textBubble = new TextBubble(game);
         this.statBubble = new StatBubble(game);
         this.commandBubble = new BattleCommandBubble(game);
+        this.applyFfLayout();
 
         const bossId = options.bossId ?? FIXED_BOSS_BY_ENEMY[enemyName];
         this.boss = bossId ? getBoss(bossId) : undefined;
@@ -209,7 +218,11 @@ export class BattleState extends BaseState {
             this.enemy.name = options.name;
         }
 
-        this.monsterJob = rollMonsterJob(this.rng, !!this.boss);
+        const forcedJob = options.monsterJob ? MONSTER_JOBS.find((job) => job.id === options.monsterJob) : undefined;
+        if (options.monsterJob && !forcedJob) {
+            throw new Error(`Unknown monster role: ${options.monsterJob}`);
+        }
+        this.monsterJob = forcedJob ?? rollMonsterJob(this.rng, !!this.boss);
         if (this.monsterJob) {
             const e = this.enemy;
             e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * this.monsterJob.hpMult));
@@ -288,7 +301,7 @@ export class BattleState extends BaseState {
             const o = options;
             const kind: BossKind = o.finalBoss || o.finalForm ? 'final' : o.archBoss ? 'arch' :
                 o.raid || o.instance && o.bossId && game.ext.save.activeRun?.instanceId.startsWith('raid') ? 'raid' : o.zoneBoss ? 'zone' : 'boss';
-            this.encounter = createEncounter(this.enemy.name, kind);
+            this.encounter = createEncounter(this.enemy.name, kind, o.mechanics);
         }
 
         // Supplies used before battle, and racial starts
@@ -354,7 +367,8 @@ export class BattleState extends BaseState {
     }
 
     private isBossFight(): boolean {
-        return !!this.boss || !!this.options.bossName || !!this.options.flag;
+        const bossFlag = this.options.flag && !this.options.flag.startsWith('zoneTrash:');
+        return !!this.boss || !!this.options.bossName || !!bossFlag;
     }
 
     /** Mana cost after COOLDOWN RED (cdr), never below 1 for a spell that costs mana. */
@@ -826,7 +840,6 @@ export class BattleState extends BaseState {
 
     private paintFloaters(ctx: CanvasRenderingContext2D, enemyBottom: number) {
         const sc = this.game.scale;
-        const w = this.game.getWidth();
         ctx.save();
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
@@ -836,8 +849,9 @@ export class BattleState extends BaseState {
             ctx.globalAlpha = Math.max(0, 1 - f.age / 1100);
             ctx.font = `bold ${(f.foe ? 9 : 7) * sc}px sans-serif`;
             ctx.fillStyle = f.color;
-            const x = f.foe ? w / 2 + f.dx * sc : 40 * sc;
-            const y = f.foe ? enemyBottom - 30 * sc - rise : 60 * sc - rise;
+            const l = this.layout;
+            const x = f.foe ? l.foeX + f.dx * sc : l.heroX + this.game.getTileSize();
+            const y = f.foe ? Math.max(l.stripH + 12 * sc, enemyBottom + 4 * sc) - rise : l.groundY - this.game.getTileSize() * 2 - rise;
             ctx.strokeText(f.text, x, y);
             ctx.fillText(f.text, x, y);
         }
@@ -849,7 +863,7 @@ export class BattleState extends BaseState {
             ctx.textAlign = 'left';
             const label = `${m.name} ${'*'.repeat(this.charges)}${'.'.repeat(Math.max(0, m.max - this.charges))}`;
             // sit above the skill bar when it is shown
-            const base = this.game.getHeight() - (this.barSlotStates().some((sl) => sl.state !== 'empty') ? 16 : 6) * sc;
+            const base = this.layout.panelY - (this.barSlotStates().some((sl) => sl.state !== 'empty') ? 14 : 3) * sc;
             ctx.fillStyle = '#ffe080';
             ctx.strokeText(label, 8 * sc, base);
             ctx.fillText(label, 8 * sc, base);
@@ -1731,8 +1745,9 @@ Thy gold increases by ${result.gold}.`;
             return;
         }
         const tileSize = this.game.getTileSize();
-        this.skillBubble = new ChoiceBubble<AbilityChoice>(this.game, tileSize * 6, tileSize, tileSize * 10,
+        this.skillBubble = new ChoiceBubble<AbilityChoice>(this.game, tileSize * 6, this.listTop(), tileSize * 10,
             (choices.length + 2) * 18 * this.game.scale, choices, (c) => c.label, true, 'SKILL');
+        this.skillBubble.skin = 'ff';
     }
 
     private useAbility(ability: JobAbility) {
@@ -1796,118 +1811,143 @@ Thy gold increases by ${result.gold}.`;
         this.afterHeroAction();
     }
 
+    /** Final Fantasy style windows and where they sit (FfBattleView). */
+    private layout!: BattleLayout;
+    private time = 0;
+
+    private applyFfLayout() {
+        const game = this.game;
+        this.layout = battleLayout(game.getWidth(), game.getHeight(), game.scale);
+        const l = this.layout;
+        this.textBubble.skin = 'ff';
+        this.textBubble.x = l.margin;
+        this.textBubble.y = l.margin;
+        this.textBubble.w = game.getWidth() - 2 * l.margin;
+        this.textBubble.h = l.stripH;
+        this.textBubble.maxLines = STRIP_LINES;
+        this.commandBubble.skin = 'ff';
+        this.commandBubble.title = undefined; // FF menus have no title tab
+        this.commandBubble.x = l.margin;
+        this.commandBubble.y = l.panelY;
+        this.commandBubble.w = l.leftW;
+        this.commandBubble.h = l.panelH;
+        this.statBubble.skin = 'ff';
+    }
+
     override render(ctx: CanvasRenderingContext2D) {
 
         const game: DwGame = this.game;
+        const l = this.layout;
+        const width: number = game.getWidth();
 
         const still = typeof game.ui === 'object' && game.ui.reduceMotion;
-        if (this.shake && !still) {
-            game.setCameraOffset(this.shakeXOffs, 0);
-        }
-        game.drawMap(ctx);
-        if (this.shake && !still) {
-            game.setCameraOffset(0, 0);
-        }
+        const shakeX = this.shake && !still ? this.shakeXOffs : 0;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, width, game.getHeight());
+        paintField(ctx, this.getBackdrop(), width, l, shakeX);
 
-        const width: number = game.getWidth();
-        const height: number = game.getHeight();
-        const tileSize: number = game.getTileSize();
-
-        const battleBG: Image = this.getBackdrop();
-        let x: number = (width - battleBG.width) / 2;
-        let y: number = (height - battleBG.height) / 2 - tileSize;
-        battleBG.draw(ctx, x, y);
-
+        let foeTop = l.groundY;
         if (this.enemy && !this.enemiesDead) {
-
             const flash: boolean = !still && Math.round(this.flashMillis) % 40 > 20;
-            const enemyImg: Image = this.enemy.getImage(flash);
-            x = (width - enemyImg.width) / 2;
-            y += battleBG.height - tileSize / 2 - enemyImg.height;
-            enemyImg.draw(ctx, x, y);
+            foeTop = paintFoe(ctx, this.enemy.getImage(flash), width, l, shakeX).top;
+        }
+        paintParty(ctx, game, this.fieldFighters(), l, still ? 0 : this.time, this.commandExecuting && !this.enemiesDead);
 
-            if (!this.commandExecuting) {
-                if (this.textBubble?.isDone()) {
-                    this.commandBubble.paint(ctx);
-                }
-            }
-            if (this.statBubble) {
-                this.statBubble.paint(ctx);
-            }
-            if (this.textBubble) {
-                this.textBubble.paint(ctx);
-            }
+        // bottom panel: foes (or the command menu over them) and the party
+        const choosing = !this.enemiesDead && !this.commandExecuting && this.textBubble.isDone();
+        if (choosing) {
+            this.commandBubble.paint(ctx);
+        } else {
+            paintFoeWindow(ctx, game, this.foeLines(), l);
+        }
+        paintPartyWindow(ctx, game, this.partyRows(), l, Math.max(0, this.groupMembers.length - 3));
+
+        this.textBubble?.paint(ctx);
+        if (this.enemy && !this.enemiesDead) {
             this.skillBubble?.paint(ctx);
             this.spellBubble?.paint(ctx);
             this.spellGroupBubble?.paint(ctx);
-            this.paintCombatHud(ctx, y);
-            this.paintFloaters(ctx, y);
-
-        } else if (this.enemiesDead) {
-            if (this.statBubble) {
-                this.statBubble.paint(ctx);
-            }
-            if (this.textBubble) {
-                this.textBubble.paint(ctx);
-            }
+            this.paintCombatHud(ctx, foeTop);
+            this.paintFloaters(ctx, foeTop);
         }
-
     }
 
-    /** Real-time gauges, Fury, and both sides' active effects. */
-    private paintCombatHud(ctx: CanvasRenderingContext2D, enemyBottom: number) {
-        const game = this.game;
-        const sc = game.scale;
-        const w = game.getWidth();
-        const bar = (x: number, y: number, width: number, value: number, color: string) => {
-            ctx.fillStyle = 'rgba(0,0,0,0.75)';
-            ctx.fillRect(x - 1, y - 1, width + 2, 4 * sc + 2);
-            ctx.fillStyle = color;
-            ctx.fillRect(x, y, width * Math.max(0, Math.min(100, value)) / 100, 4 * sc);
-        };
-        const left = w - 64 * sc;
-        const top = 64 * sc;
-        if (this.realTime()) {
-            bar(left, top, 56 * sc, this.heroGauge, this.heroGauge >= 100 ? '#7dff7d' : '#4aa8ff');
-            bar((w - 80 * sc) / 2, enemyBottom - 8 * sc, 80 * sc, this.enemyGauge, '#ff6a4a');
-        }
-        bar(left, top + 7 * sc, 56 * sc, this.fury, this.fury >= FURY_MAX ? '#ffd040' : '#c06020');
-        ctx.save();
-        ctx.font = `bold ${5 * sc}px sans-serif`;
-        ctx.fillStyle = '#fff';
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 3;
-        const label = (text: string, x: number, y: number, color = '#fff') => {
-            ctx.fillStyle = color;
-            ctx.strokeText(text, x, y);
-            ctx.fillText(text, x, y);
-        };
-        label(this.realTime() ? 'TIME  FURY' : 'FURY', left, top - 2 * sc);
-        const heroFx = this.heroEffects.list().filter((e) => !!EFFECTS[e.id]);
-        heroFx.slice(0, 6).forEach((e, i) => {
-            const d = EFFECTS[e.id];
-            label(`${d.name} ${e.turns}`, left, top + 18 * sc + i * 6 * sc, d.kind === 'buff' ? '#9dff9d' : '#ff9d9d');
-        });
-        if (this.groupMembers.length) {
-            const x0 = w - 78 * sc;
-            const y0 = top + 20 * sc + Math.min(6, heroFx.length) * 6 * sc;
-            label(groupHealthLine(this.groupMembers), x0, y0, '#9dd0ff');
-            this.groupMembers.slice(0, 12).forEach((m, i) => {
-                const y = y0 + 2 * sc + i * 5 * sc;
-                label(`${m.role === 'tank' ? 'T' : m.role === 'healer' ? 'H' : 'D'} ${m.name.substring(0, 9)}`, x0, y + 3 * sc, m.hp > 0 ? '#fff' : '#777');
-                bar(x0 + 44 * sc, y, 26 * sc, m.hp / m.maxHp * 100, m.hp > 0 ? '#5fd35f' : '#444');
+    /** Skill and spell lists open just below the message strip. */
+    private listTop(): number {
+        return this.layout.stripH + 2 * this.layout.margin;
+    }
+
+    /** The hero and up to three group members, as they stand on the battlefield. */
+    private fieldFighters(): FieldFighter[] {
+        const hero = this.game.hero;
+        return [
+            { row: Math.max(0, Math.min(7, this.game.heroLook ?? 0)), look: hero.wornLook(), down: hero.hp <= 0 },
+            ...this.groupMembers.slice(0, 3).map((m) => ({ row: m.look, look: followerLook(m), down: m.hp <= 0 })),
+        ];
+    }
+
+    /** One row per party member for the party window. */
+    private partyRows(): PartyRow[] {
+        const hero = this.game.hero;
+        const fx = this.heroEffects.list().filter((e) => !!EFFECTS[e.id]);
+        const gauge: GaugeSpec = this.realTime() ?
+            { value: this.heroGauge, color: this.heroGauge >= 100 ? '#7dff7d' : '#4aa8ff', label: 'ATB' } :
+            { value: this.fury, color: this.fury >= FURY_MAX ? '#ffd040' : '#e0702a', label: 'LIMIT' };
+        const rows: PartyRow[] = [ {
+            name: hero.name,
+            hp: hero.hp,
+            maxHp: hero.maxHp,
+            active: !this.commandExecuting && !this.enemiesDead,
+            gauge,
+            detail: [
+                { text: `LV${hero.level}`, color: '#b8b8c4' },
+                { text: `MP ${hero.mp}/${hero.maxMp}`, color: '#9fe0ff' },
+                ...fx.slice(0, 3).map((e) => ({ text: `${EFFECTS[e.id].name.substring(0, 6)}${e.turns}`, color: EFFECTS[e.id].kind === 'buff' ? '#9dff9d' : '#ff9d9d' })),
+            ],
+        } ];
+        for (const m of this.groupMembers.slice(0, 3)) {
+            rows.push({
+                name: m.name,
+                hp: m.hp,
+                maxHp: m.maxHp,
+                gauge: { value: m.hp / Math.max(1, m.maxHp) * 100, color: m.hp > 0 ? '#5fd35f' : '#555', label: '' },
+                detail: [ { text: `${m.role.toUpperCase()} LV${m.level}`, color: m.role === 'tank' ? '#9fd0ff' : m.role === 'healer' ? '#9dff9d' : '#ffb38a' } ],
             });
         }
+        return rows;
+    }
+
+    /** The foe's name and state for the bottom-left window. */
+    private foeLines(): { text: string; color?: string }[] {
+        if (!this.enemy || this.enemiesDead) {
+            return [ { text: 'VICTORY' } ];
+        }
+        const lines: { text: string; color?: string }[] = [ { text: this.options.bossName ?? this.enemy.name } ];
         if (this.encounter) {
-            ctx.save();
-            ctx.textAlign = 'center';
-            label(encounterStatus(this.encounter), w / 2, enemyBottom - 17 * sc, this.encounter.charging || this.encounter.enraged ? '#ff6060' : '#ffd080');
-            ctx.restore();
+            lines.push({ text: encounterStatus(this.encounter), color: this.encounter.charging || this.encounter.enraged ? '#ff8080' : '#ffd080' });
         }
         const foeFx = this.enemyEffects.list().filter((e) => !!EFFECTS[e.id]);
-        ctx.textAlign = 'center';
-        label(foeFx.map((e) => `${EFFECTS[e.id].name} ${e.turns}`).join(' ').substring(0, 44), w / 2, enemyBottom - 11 * sc, '#ffb070');
-        ctx.restore();
+        foeFx.slice(0, 4).forEach((e) => {
+            lines.push({ text: `${EFFECTS[e.id].name} ${e.turns}`, color: '#ffb070' });
+        });
+        if (this.groupMembers.length) {
+            lines.push({ text: groupHealthLine(this.groupMembers), color: '#9dd0ff' });
+        }
+        return lines;
+    }
+
+    /** The foe's time gauge (real-time battles) and the skill bar; the rest is in the windows. */
+    private paintCombatHud(ctx: CanvasRenderingContext2D, foeTop: number) {
+        const sc = this.game.scale;
+        if (this.realTime()) {
+            const w = 60 * sc;
+            const x = this.layout.foeX - w / 2;
+            const y = Math.max(this.layout.stripH + 4 * sc, foeTop - 8 * sc);
+            ctx.fillStyle = 'rgba(0,0,0,0.75)';
+            ctx.fillRect(x - 1, y - 1, w + 2, 4 * sc + 2);
+            ctx.fillStyle = '#ff6a4a';
+            ctx.fillRect(x, y, w * Math.max(0, Math.min(100, this.enemyGauge)) / 100, 4 * sc);
+        }
         this.paintSkillBar(ctx);
     }
 
@@ -1922,7 +1962,7 @@ Thy gold increases by ${result.gold}.`;
         const w = game.getWidth();
         const h = game.getHeight();
         const cell = Math.floor((w - 8 * sc) / slots.length);
-        const y = h - 10 * sc;
+        const y = (this.layout?.panelY ?? h) - 11 * sc;
         ctx.save();
         ctx.font = `bold ${4.5 * sc}px sans-serif`;
         ctx.textAlign = 'center';
@@ -1953,8 +1993,7 @@ Thy gold increases by ${result.gold}.`;
             const map = game.getMap();
             let id: string = map.getProperty('battleBg', '');
             if (!id && map.name === 'overworld') {
-                const tile = map.getLayer('tileLayer').getData(game.hero.mapRow, game.hero.mapCol) - 1;
-                id = getBiome(biomeForTile(tile) ?? 'grassland')?.backdrop ?? 'grassland';
+                id = getBiome(game.currentOverworldBiome() ?? 'grassland')?.backdrop ?? 'grassland';
             } else if (!id) {
                 id = map.getProperty('requiresTorch', false) ? 'cave' : 'dungeon';
                 if (isTownMusic(map.getProperty<string>('music', ''))) {
@@ -1987,8 +2026,9 @@ Thy gold increases by ${result.gold}.`;
             return;
         }
         const tileSize = this.game.getTileSize();
-        this.spellGroupBubble = new ChoiceBubble<string>(this.game, tileSize * 6, tileSize, tileSize * 10,
+        this.spellGroupBubble = new ChoiceBubble<string>(this.game, tileSize * 6, this.listTop(), tileSize * 10,
             (groups.length + 2) * 18 * this.game.scale, groups, (g) => g === 'CLASSIC' ? 'CLASSIC SPELLS' : getSchool(g)?.name ?? g, true, 'SPELL');
+        this.spellGroupBubble.skin = 'ff';
     }
 
     /** The spells of one group: the classic spells or one attuned school. */
@@ -1996,8 +2036,9 @@ Thy gold increases by ${result.gold}.`;
         const list: (Spell | SchoolSpell)[] = group === 'CLASSIC' ? this.game.hero.spells.filter((sp) => sp.battle !== false) :
             this.game.spellSchools.castable().filter((sp) => sp.school === group);
         const tileSize = this.game.getTileSize();
-        this.spellBubble = new ChoiceBubble<Spell | SchoolSpell>(this.game, tileSize * 3, tileSize, tileSize * 13,
+        this.spellBubble = new ChoiceBubble<Spell | SchoolSpell>(this.game, tileSize * 3, this.listTop(), tileSize * 13,
             (list.length + 2) * 18 * this.game.scale, list, (sp) => `${sp.name} ${this.mpCost(sp.cost)}MP`, true, group === 'CLASSIC' ? 'SPELL' : getSchool(group)?.name);
+        this.spellBubble.skin = 'ff';
     }
 
     /** Casts a spell from an attuned school. */
@@ -2201,6 +2242,7 @@ Thy gold increases by ${result.gold}.`;
     override update(delta: number) {
 
         const game: DwGame = this.game;
+        this.time += delta;
 
         if (typeof game.ui === 'object') {
             game.ui.pollGamepad();

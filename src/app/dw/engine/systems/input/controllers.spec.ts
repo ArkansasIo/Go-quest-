@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defaultBindings } from '../aelmoor/keybinds';
+import { defaultBindings } from '../../../aelmoor/keybinds';
 import {
     KEYBOARD_ALIASES, MINIMAP_KEYCODE, PAD_LAYOUT, RIGHT_STICK, buttonName, diffKeys, dpadDirection, isDualSense, keyCodeFor, keyNameForCode, padFamily,
     padKeyCodes, pointerDirection, stickToDirection, wheelDirection,

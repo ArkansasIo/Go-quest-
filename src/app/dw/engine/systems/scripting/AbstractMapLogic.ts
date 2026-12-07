@@ -1,5 +1,5 @@
-import { DwGame } from '../DwGame';
-import { Npc } from '../Npc';
+import { DwGame } from '../../../DwGame';
+import { Npc } from '../../../Npc';
 import { MapLogic, NpcText } from './MapLogic';
 
 export type NpcTextGenerator = (game: DwGame) => NpcText;

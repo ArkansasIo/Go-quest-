@@ -6,6 +6,7 @@ import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { Workshop } from './Workshop';
 import { contentLevel } from './systems/professions';
+import { FRONTIER_BIOMES, getBiome } from './systems/world';
 import { OwnedGear, SLOT_LABEL, gearTable } from './aelmoor/gearSystem';
 import {
     CraftProfession, GATHERING_PROFESSIONS, MAX_PRIMARY, PRIMARY_PROFESSIONS, craftRecipesFor, gatheringYield, hasCraftMaterials,
@@ -358,10 +359,11 @@ export class WorkshopMenus {
                 items.push(item('SEAL THE RIFT', () => info(undefined, this.ws.closeRift()), 'statDecrease'));
             } else if (atKeeper) {
                 items.push(item(`OPEN RIFT LV${this.game.hero.level}`, () => {
-                    this.ws.openRift('normal');
-                    return 'close';
+                    const msg = this.ws.openRift('normal');
+                    return this.ws.state.rift ? 'close' : info(undefined, msg);
                 }));
                 items.push(item(`GREATER (KEYS ${s.keystones})`, () => this.greaterRiftMenu(), s.keystones ? 'blue' : 'statDecrease'));
+                items.push(item('FRONTIER RIFTS', () => this.frontierRiftMenu()));
             } else {
                 items.push(item('Speak to the Riftkeeper in the Gatehall.', () => undefined));
             }
@@ -369,6 +371,7 @@ export class WorkshopMenus {
                 `Greater rift tiers open: 1-${Math.max(1, s.greaterTier)}`, `Best greater rift: ${s.greaterBest || '-'}`)));
             items.push(item('HOW IT WORKS', () => info('RIFTS',
                 'Each monster fills the rift. At 100% its guardian comes: the biome\'s arch-boss or its echo.',
+                'Choose FRONTIER RIFTS to explore Lanternwood, Siltsong Fen or Mirrorglass.',
                 'Guardians pay rift shards, gear, keystones, and sometimes boonstones and arch embers.',
                 `Greater rifts cost a keystone and give thee ${GREATER_RIFT_STEPS} steps. Finish fast to open higher tiers (+1 to +3).`,
                 `Tier 1 is level 15; each tier adds 5, reaching 720 at tier 142. Highest tier: ${MAX_GREATER_TIER}.`)));
@@ -376,7 +379,24 @@ export class WorkshopMenus {
         };
     }
 
-    private greaterRiftMenu(): MenuNodeFactory {
+    private frontierRiftMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'FRONTIER RIFTS',
+            items: FRONTIER_BIOMES.map((biome) => item(biome.name, () => () => ({
+                title: biome.name,
+                items: [
+                    item(`NORMAL RIFT LV${this.game.hero.level}`, () => {
+                        const msg = this.ws.openRift('normal', 1, biome.id);
+                        return this.ws.state.rift ? 'close' : info(undefined, msg);
+                    }),
+                    item(`GREATER (KEYS ${this.ws.state.keystones})`, () => this.greaterRiftMenu(biome.id),
+                        this.ws.state.keystones ? 'blue' : 'statDecrease'),
+                ],
+            }))),
+        });
+    }
+
+    private greaterRiftMenu(biome?: string): MenuNodeFactory {
         return () => {
             const s = this.ws.state;
             const top = Math.max(1, s.greaterTier);
@@ -384,7 +404,7 @@ export class WorkshopMenus {
             return {
                 title: `GREATER RIFT 1-${top}`,
                 items: tiers.map((t) => item(`TIER ${String(t).padStart(3)}  LV ${greaterRiftLevel(t)}`, () => {
-                    const msg = this.ws.openRift('greater', t);
+                    const msg = this.ws.openRift('greater', t, biome);
                     return this.ws.state.rift ? 'close' : info(undefined, msg);
                 }, ratingColor(this.ws.rating(greaterRiftLevel(t))))),
             };
@@ -402,7 +422,7 @@ export class WorkshopMenus {
                     item(`ZONE BOSSES ${p.zone}/${p.zoneTotal}`, () => this.zoneBossList()),
                     item(`ARCH-BOSSES ${p.arch}/${p.archTotal}`, () => this.archBossList()),
                     item('ABOUT', () => info('WORLD BOSSES', 'Every zone has a boss. It returns each day and, once beaten, grows with thee.',
-                        'Beat every zone boss of a biome to wake its arch-boss in the biome\'s highest zone.',
+                        'Beat the original zone bosses of a biome to wake its arch-boss; frontier bosses wake their own.',
                         'Badlands, coast and crystal arch-bosses guard the rifts of their biome.',
                         'Arch-bosses drop arch embers and boonstones.')),
                 ],
@@ -436,7 +456,8 @@ export class WorkshopMenus {
                     const awake = zone ? archBossAwake(flags, a.biome) : true;
                     return item(`${done ? '*' : awake ? '!' : ' '}${a.name}`.substring(0, 26), () => info(a.name, a.title,
                         zone ? `Lair: ${zone.name}, level ${archBossLevel(a.biome)}` : `Guards ${a.biome} rifts`,
-                        zone ? awake ? 'Awake.' : 'Sleeps until every zone boss of its biome falls.' : 'Found in rifts.',
+                        zone ? awake ? 'Awake.' : getBiome(a.biome)?.areaDefined
+                            ? 'Sleeps until its frontier zone boss falls.' : 'Sleeps until every original zone boss of its biome falls.' : 'Found in rifts.',
                         done ? 'Slain.' : ''), done ? 'statIncrease' : awake ? 'blue' : undefined);
                 }),
             };

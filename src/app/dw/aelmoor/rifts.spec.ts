@@ -1,8 +1,31 @@
 import { describe, expect, it } from 'vitest';
+import { hashString, pick, seededRng } from '../systems/rng';
+import { RIFT_BIOMES } from '../systems/world';
 import {
     addRiftProgress, createRift, greaterRiftLevel, greaterRiftOvertier,
     keystoneUpgrade, MAX_GREATER_TIER, normalizeGreaterRiftTier,
 } from './rifts';
+
+describe('frontier rift selection', () => {
+    it('keeps random legacy rift selection and seeds unchanged', () => {
+        for (const source of [ 0, 7, 1234, -99 ]) {
+            const rng = seededRng(hashString(`rift:${source}`));
+            const biome = pick(rng, RIFT_BIOMES).id;
+            const seed = Math.floor(rng() * 1e9);
+            expect(createRift('normal', 40, 0, source)).toMatchObject({ biome, seed });
+            expect(createRift('normal', 40, 0, source, 'lanternwood')).toMatchObject({ biome: 'lanternwood', seed });
+        }
+    });
+
+    it('allows each frontier biome and rejects invalid selections', () => {
+        for (const biome of [ 'lanternwood', 'siltsong', 'mirrorglass' ]) {
+            expect(createRift('greater', 50, 3, 10, biome)).toMatchObject({
+                biome, kind: 'greater', tier: 3, level: greaterRiftLevel(3), stepsLeft: 700,
+            });
+        }
+        expect(() => createRift('normal', 1, 0, 10, 'unknown')).toThrow('Unknown frontier rift biome');
+    });
+});
 
 describe('greater rift tier normalization', () => {
     it('uses the same capped tier for the run record and content level', () => {

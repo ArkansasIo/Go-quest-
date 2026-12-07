@@ -11,9 +11,9 @@ import { Rng, chance, defaultRng, rollInt } from './systems/rng';
 import { MaterialBag, SUPPLIES, contentLevel } from './systems/professions';
 import { GEM_FAMILIES, RUNE_FAMILIES, addToBag, socketableId, socketableName } from './systems/sockets';
 import { TOWN_MAPS } from './systems/jobs';
-import { SETTLEMENTS } from './systems/world';
+import { FRONTIER_BIOMES, LEGACY_ZONE_COUNT, SETTLEMENTS, getBiome } from './systems/world';
 import { paragonGrowth } from './systems/progression';
-import { NpcTextGenerator } from './mapLogic/AbstractMapLogic';
+import { NpcTextGenerator } from './engine/systems/scripting/AbstractMapLogic';
 import { WorkshopState, workshopOf } from './aelmoor/story';
 import { gatePortals } from './aelmoor/atlas';
 import { gateMapName, gateUnlockLevel } from './aelmoor/gates';
@@ -448,8 +448,14 @@ export class Workshop {
         return parseRiftMap(this.game.getMap().name) !== undefined;
     }
 
-    openRift(kind: 'normal' | 'greater', tier = 1): string {
+    openRift(kind: 'normal' | 'greater', tier = 1, biome?: string): string {
         const s = this.state;
+        if (s.rift) {
+            return 'A rift is already open. Seal it before opening another.';
+        }
+        if (biome !== undefined && !FRONTIER_BIOMES.some((candidate) => candidate.id === biome)) {
+            return 'That frontier rift does not exist.';
+        }
         if (kind === 'greater') {
             if (s.keystones <= 0) {
                 return 'A greater rift needs a keystone. Clear a normal rift to earn one.';
@@ -457,10 +463,13 @@ export class Workshop {
             if (tier > Math.max(1, s.greaterTier)) {
                 return `Thou canst open tiers up to ${Math.max(1, s.greaterTier)}.`;
             }
+        }
+        const run = createRift(kind, this.game.hero.level, tier, Date.now() ^ this.game.story.clock, biome);
+        if (kind === 'greater') {
             s.keystones--;
         }
         playSfx(this.game, 'riftOpen');
-        s.rift = createRift(kind, this.game.hero.level, tier, Date.now() ^ this.game.story.clock);
+        s.rift = run;
         this.riftStepCounter = 0;
         this.game.forgetGeneratedMaps((name) => parseRiftMap(name) !== undefined);
         this.game.loadMapAtEntry('rift1');
@@ -640,9 +649,10 @@ export class Workshop {
             lines.push(`Spoils: ${[ this.give(materialId('ORE', slot), rollInt(this.rng, 2, 4)), this.give(materialId('HIDE', slot), 2),
                 this.give('riftshard', rollInt(this.rng, 1, 2)) ].join(', ')}.`);
             lines.push(...this.maybeBoonstone(0.12, 0.1));
-            if (boss && first && archBossAwake(this.game.story.flags, boss.zone.biome)) {
+            const frontier = boss && getBiome(boss.zone.biome)?.areaDefined;
+            if (boss && (boss.zone.index < LEGACY_ZONE_COUNT || frontier) && first && archBossAwake(this.game.story.flags, boss.zone.biome)) {
                 const arch = getArchBoss(boss.zone.biome);
-                lines.push(`Every master of the ${boss.zone.biome} has fallen. ${arch?.name ?? 'Its arch-boss'} awakens in ${archBossZone(boss.zone.biome)?.name ?? 'the wilds'}!`);
+                lines.push(`${frontier ? 'The frontier master' : 'Every original master'} of the ${boss.zone.biome} has fallen. ${arch?.name ?? 'Its arch-boss'} awakens in ${archBossZone(boss.zone.biome)?.name ?? 'the wilds'}!`);
             }
         } else if (o.archBoss) {
             this.flag(archBossDayFlag(o.archBoss, this.day()));

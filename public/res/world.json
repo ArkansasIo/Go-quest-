@@ -125,41 +125,41 @@
  ],
  "biomeByTile": {
   "26": "grassland",
-  "27": "forest",
-  "28": "hills",
-  "29": "mountain",
-  "32": "desert",
-  "33": "swamp",
   "38": "grassland",
+  "107": "grassland",
+  "27": "forest",
   "39": "forest",
+  "89": "forest",
+  "28": "hills",
   "40": "hills",
+  "82": "volcanic",
+  "29": "mountain",
   "41": "mountain",
+  "32": "desert",
   "44": "desert",
+  "91": "desert",
+  "90": "badlands",
+  "33": "swamp",
+  "109": "swamp",
+  "110": "swamp",
   "72": "tundra",
   "73": "tundra",
   "74": "tundra",
   "75": "tundra",
   "76": "tundra",
+  "106": "tundra",
   "77": "jungle",
   "78": "jungle",
   "79": "volcanic",
   "80": "volcanic",
   "81": "volcanic",
-  "82": "volcanic",
   "83": "blight",
   "84": "blight",
   "85": "blight",
   "86": "crystal",
   "87": "coast",
-  "89": "forest",
-  "90": "badlands",
-  "91": "desert",
   "92": "dusk",
-  "93": "dusk",
-  "106": "tundra",
-  "107": "grassland",
-  "109": "swamp",
-  "110": "swamp"
+  "93": "dusk"
  },
  "landmarks": [
   {
@@ -558,12 +558,12 @@
    "map": "zoneactivity_greypeak_dungeon"
   },
   {
+   "name": "THE STORM GIANT'S HALL",
    "kind": "raid",
    "region": "greypeak",
    "row": 20,
    "col": 79,
-   "map": "zoneactivity_greypeak_raid",
-   "name": "THE STORM GIANT'S HALL"
+   "map": "zoneactivity_greypeak_raid"
   },
   {
    "name": "BONE CRYPT INSTANCE",
@@ -590,12 +590,12 @@
    "map": "zoneactivity_saltreach_dungeon"
   },
   {
+   "name": "THE KRAKEN'S MAW",
    "kind": "raid",
    "region": "saltreach",
    "row": 90,
    "col": 136,
-   "map": "zoneactivity_saltreach_raid",
-   "name": "THE KRAKEN'S MAW"
+   "map": "zoneactivity_saltreach_raid"
   },
   {
    "name": "MOLTEN FORGE INSTANCE",
@@ -1100,7 +1100,7 @@
    ],
    "row": 18,
    "col": 31,
-   "tiles": 112,
+   "tiles": 64,
    "subZones": [
     {
      "id": "z9s0",
@@ -1322,7 +1322,7 @@
    ],
    "row": 105,
    "col": 30,
-   "tiles": 224,
+   "tiles": 176,
    "subZones": [
     {
      "id": "z15s0",
@@ -1507,7 +1507,7 @@
    ],
    "row": 15,
    "col": 6,
-   "tiles": 87,
+   "tiles": 39,
    "subZones": [
     {
      "id": "z20s0",
@@ -1692,7 +1692,7 @@
    ],
    "row": 44,
    "col": 65,
-   "tiles": 195,
+   "tiles": 147,
    "subZones": [
     {
      "id": "z25s0",
@@ -1988,7 +1988,7 @@
    ],
    "row": 34,
    "col": 112,
-   "tiles": 188,
+   "tiles": 140,
    "subZones": [
     {
      "id": "z33s0",
@@ -2173,7 +2173,7 @@
    ],
    "row": 87,
    "col": 119,
-   "tiles": 177,
+   "tiles": 129,
    "subZones": [
     {
      "id": "z38s0",
@@ -2506,7 +2506,7 @@
    ],
    "row": 65,
    "col": 174,
-   "tiles": 186,
+   "tiles": 145,
    "subZones": [
     {
      "id": "z47s0",
@@ -2876,7 +2876,7 @@
    ],
    "row": 15,
    "col": 160,
-   "tiles": 188,
+   "tiles": 140,
    "subZones": [
     {
      "id": "z57s0",
@@ -3209,7 +3209,7 @@
    ],
    "row": 122,
    "col": 92,
-   "tiles": 164,
+   "tiles": 116,
    "subZones": [
     {
      "id": "z66s0",
@@ -3468,7 +3468,7 @@
    ],
    "row": 123,
    "col": 31,
-   "tiles": 165,
+   "tiles": 117,
    "subZones": [
     {
      "id": "z73s0",
@@ -3838,7 +3838,7 @@
    ],
    "row": 122,
    "col": 151,
-   "tiles": 146,
+   "tiles": 98,
    "subZones": [
     {
      "id": "z83s0",
@@ -4060,7 +4060,7 @@
    ],
    "row": 126,
    "col": 187,
-   "tiles": 166,
+   "tiles": 118,
    "subZones": [
     {
      "id": "z89s0",
@@ -4082,6 +4082,450 @@
      "name": "EASTERN DUSKSHADE",
      "row": 127,
      "col": 192
+    }
+   ]
+  },
+  {
+   "id": "z90",
+   "index": 90,
+   "name": "LANTERNROOT GLADE",
+   "region": "elderwood",
+   "biome": "lanternwood",
+   "levels": [
+    4,
+    7
+   ],
+   "row": 12,
+   "col": 28,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z90s0",
+     "index": 270,
+     "name": "OATH TREE",
+     "row": 15,
+     "col": 31
+    },
+    {
+     "id": "z90s1",
+     "index": 271,
+     "name": "FIREFLY CLEARING",
+     "row": 17,
+     "col": 28
+    },
+    {
+     "id": "z90s2",
+     "index": 272,
+     "name": "OLD PACT PATH",
+     "row": 12,
+     "col": 29
+    }
+   ]
+  },
+  {
+   "id": "z91",
+   "index": 91,
+   "name": "SILTSONG FEN",
+   "region": "hollowmere",
+   "biome": "siltsong",
+   "levels": [
+    4,
+    7
+   ],
+   "row": 100,
+   "col": 28,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z91s0",
+     "index": 273,
+     "name": "REED CHOIR",
+     "row": 104,
+     "col": 28
+    },
+    {
+     "id": "z91s1",
+     "index": 274,
+     "name": "SUNKEN BOARDWALK",
+     "row": 100,
+     "col": 31
+    },
+    {
+     "id": "z91s2",
+     "index": 275,
+     "name": "STILLWATER POOL",
+     "row": 101,
+     "col": 27
+    }
+   ]
+  },
+  {
+   "id": "z92",
+   "index": 92,
+   "name": "THORNBOUND GARDENS",
+   "region": "thornwood",
+   "biome": "forest",
+   "levels": [
+    7,
+    10
+   ],
+   "row": 11,
+   "col": 6,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z92s0",
+     "index": 276,
+     "name": "BRIAR GATE",
+     "row": 13,
+     "col": 3
+    },
+    {
+     "id": "z92s1",
+     "index": 277,
+     "name": "WILD ROSE WALK",
+     "row": 11,
+     "col": 7
+    },
+    {
+     "id": "z92s2",
+     "index": 278,
+     "name": "CROWNED COPSE",
+     "row": 15,
+     "col": 7
+    }
+   ]
+  },
+  {
+   "id": "z93",
+   "index": 93,
+   "name": "OATHBREAKER HEIGHTS",
+   "region": "greypeak",
+   "biome": "mountain",
+   "levels": [
+    9,
+    12
+   ],
+   "row": 36,
+   "col": 60,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z93s0",
+     "index": 279,
+     "name": "CAIRN ROAD",
+     "row": 38,
+     "col": 60
+    },
+    {
+     "id": "z93s1",
+     "index": 280,
+     "name": "SPLINTERED RIDGE",
+     "row": 41,
+     "col": 60
+    },
+    {
+     "id": "z93s2",
+     "index": 281,
+     "name": "STONE OATH",
+     "row": 38,
+     "col": 64
+    }
+   ]
+  },
+  {
+   "id": "z94",
+   "index": 94,
+   "name": "BURIED SUN REACH",
+   "region": "sandspire",
+   "biome": "desert",
+   "levels": [
+    12,
+    15
+   ],
+   "row": 29,
+   "col": 113,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z94s0",
+     "index": 282,
+     "name": "DRIFTING TOMBS",
+     "row": 32,
+     "col": 115
+    },
+    {
+     "id": "z94s1",
+     "index": 283,
+     "name": "MIRAGE TRACK",
+     "row": 31,
+     "col": 111
+    },
+    {
+     "id": "z94s2",
+     "index": 284,
+     "name": "BONE DUNES",
+     "row": 29,
+     "col": 115
+    }
+   ]
+  },
+  {
+   "id": "z95",
+   "index": 95,
+   "name": "FALSELIGHT SHORE",
+   "region": "saltreach",
+   "biome": "grassland",
+   "levels": [
+    13,
+    16
+   ],
+   "row": 82,
+   "col": 125,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z95s0",
+     "index": 285,
+     "name": "WRECKER WATCH",
+     "row": 84,
+     "col": 125
+    },
+    {
+     "id": "z95s1",
+     "index": 286,
+     "name": "FOAM CUT",
+     "row": 84,
+     "col": 120
+    },
+    {
+     "id": "z95s2",
+     "index": 287,
+     "name": "BROKEN BEACON",
+     "row": 87,
+     "col": 124
+    }
+   ]
+  },
+  {
+   "id": "z96",
+   "index": 96,
+   "name": "CINDER OATHFIELDS",
+   "region": "emberwaste",
+   "biome": "volcanic",
+   "levels": [
+    16,
+    19
+   ],
+   "row": 59,
+   "col": 168,
+   "tiles": 41,
+   "subZones": [
+    {
+     "id": "z96s0",
+     "index": 288,
+     "name": "ASHEN ROAD",
+     "row": 61,
+     "col": 171
+    },
+    {
+     "id": "z96s1",
+     "index": 289,
+     "name": "COOLING VEINS",
+     "row": 65,
+     "col": 169
+    },
+    {
+     "id": "z96s2",
+     "index": 290,
+     "name": "FORGE WATCH",
+     "row": 61,
+     "col": 167
+    }
+   ]
+  },
+  {
+   "id": "z97",
+   "index": 97,
+   "name": "RIMEBOUND MARCH",
+   "region": "frostmarch",
+   "biome": "tundra",
+   "levels": [
+    18,
+    21
+   ],
+   "row": 9,
+   "col": 157,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z97s0",
+     "index": 291,
+     "name": "FROZEN TRACK",
+     "row": 10,
+     "col": 161
+    },
+    {
+     "id": "z97s1",
+     "index": 292,
+     "name": "PALE SHELTER",
+     "row": 11,
+     "col": 155
+    },
+    {
+     "id": "z97s2",
+     "index": 293,
+     "name": "WINTER WATCH",
+     "row": 13,
+     "col": 158
+    }
+   ]
+  },
+  {
+   "id": "z98",
+   "index": 98,
+   "name": "ROOTWHISPER WILDS",
+   "region": "verdantdeep",
+   "biome": "jungle",
+   "levels": [
+    20,
+    23
+   ],
+   "row": 116,
+   "col": 90,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z98s0",
+     "index": 294,
+     "name": "VINE CROSSING",
+     "row": 117,
+     "col": 90
+    },
+    {
+     "id": "z98s1",
+     "index": 295,
+     "name": "IDOL SHADE",
+     "row": 121,
+     "col": 90
+    },
+    {
+     "id": "z98s2",
+     "index": 296,
+     "name": "CANOPY FALL",
+     "row": 119,
+     "col": 93
+    }
+   ]
+  },
+  {
+   "id": "z99",
+   "index": 99,
+   "name": "MOURNER OATHLANDS",
+   "region": "ashenbarrows",
+   "biome": "blight",
+   "levels": [
+    21,
+    24
+   ],
+   "row": 117,
+   "col": 30,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z99s0",
+     "index": 297,
+     "name": "CROW PATH",
+     "row": 121,
+     "col": 30
+    },
+    {
+     "id": "z99s1",
+     "index": 298,
+     "name": "FORGOTTEN CAIRN",
+     "row": 119,
+     "col": 28
+    },
+    {
+     "id": "z99s2",
+     "index": 299,
+     "name": "GREY VIGIL",
+     "row": 118,
+     "col": 32
+    }
+   ]
+  },
+  {
+   "id": "z100",
+   "index": 100,
+   "name": "MIRRORFALL REACH",
+   "region": "silverhaven",
+   "biome": "mirrorglass",
+   "levels": [
+    24,
+    27
+   ],
+   "row": 116,
+   "col": 150,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z100s0",
+     "index": 300,
+     "name": "SHARD GARDEN",
+     "row": 119,
+     "col": 152
+    },
+    {
+     "id": "z100s1",
+     "index": 301,
+     "name": "PALE REFLECTION",
+     "row": 118,
+     "col": 149
+    },
+    {
+     "id": "z100s2",
+     "index": 302,
+     "name": "GLASS PATH",
+     "row": 122,
+     "col": 150
+    }
+   ]
+  },
+  {
+   "id": "z101",
+   "index": 101,
+   "name": "LASTLIGHT APPROACH",
+   "region": "duskmoor",
+   "biome": "dusk",
+   "levels": [
+    28,
+    31
+   ],
+   "row": 120,
+   "col": 186,
+   "tiles": 48,
+   "subZones": [
+    {
+     "id": "z101s0",
+     "index": 303,
+     "name": "NIGHT ROAD",
+     "row": 122,
+     "col": 185
+    },
+    {
+     "id": "z101s1",
+     "index": 304,
+     "name": "DIM VIGIL",
+     "row": 121,
+     "col": 189
+    },
+    {
+     "id": "z101s2",
+     "index": 305,
+     "name": "CITADEL SHADOW",
+     "row": 125,
+     "col": 187
     }
    ]
   }
@@ -6400,6 +6844,174 @@
    "floors": 3,
    "biome": "dusk",
    "map": "site177_f1"
+  },
+  {
+   "id": 178,
+   "kind": "watchtower",
+   "name": "LANTERNROOT GLADE WATCH",
+   "zone": 90,
+   "region": "elderwood",
+   "row": 12,
+   "col": 28,
+   "level": 5,
+   "floors": 0,
+   "biome": "lanternwood",
+   "map": "site178",
+   "lore": "The first lantern keepers met beneath the oath tree. Gruk sends scouts to steal their old lamps."
+  },
+  {
+   "id": 179,
+   "kind": "watchtower",
+   "name": "SILTSONG FEN WATCH",
+   "zone": 91,
+   "region": "hollowmere",
+   "row": 100,
+   "col": 28,
+   "level": 5,
+   "floors": 0,
+   "biome": "siltsong",
+   "map": "site179",
+   "lore": "Silt sings beneath the flooded shrine. We mark the safe boards for families seeking their missing children."
+  },
+  {
+   "id": 180,
+   "kind": "watchtower",
+   "name": "THORNBOUND GARDENS WATCH",
+   "zone": 92,
+   "region": "thornwood",
+   "row": 11,
+   "col": 6,
+   "level": 8,
+   "floors": 0,
+   "biome": "forest",
+   "map": "site180",
+   "lore": "The Briarqueen claims every rose as her subject. Her thorns have swallowed the old road."
+  },
+  {
+   "id": 181,
+   "kind": "watchtower",
+   "name": "OATHBREAKER HEIGHTS WATCH",
+   "zone": 93,
+   "region": "greypeak",
+   "row": 36,
+   "col": 60,
+   "level": 10,
+   "floors": 0,
+   "biome": "mountain",
+   "map": "site181",
+   "lore": "Khalvorn shattered the mountain oath. Our cairns remember the miners who held the pass."
+  },
+  {
+   "id": 182,
+   "kind": "watchtower",
+   "name": "BURIED SUN REACH WATCH",
+   "zone": 94,
+   "region": "sandspire",
+   "row": 29,
+   "col": 113,
+   "level": 13,
+   "floors": 0,
+   "biome": "desert",
+   "map": "site182",
+   "lore": "The crypt trembles at night. The Dune Devourer follows the light buried beneath the sand."
+  },
+  {
+   "id": 183,
+   "kind": "watchtower",
+   "name": "FALSELIGHT SHORE WATCH",
+   "zone": 95,
+   "region": "saltreach",
+   "row": 82,
+   "col": 125,
+   "level": 14,
+   "floors": 0,
+   "biome": "grassland",
+   "map": "site183",
+   "lore": "Verra lights false beacons along this coast. We relight the true ones whenever the wreckers leave."
+  },
+  {
+   "id": 184,
+   "kind": "watchtower",
+   "name": "CINDER OATHFIELDS WATCH",
+   "zone": 96,
+   "region": "emberwaste",
+   "row": 59,
+   "col": 168,
+   "level": 17,
+   "floors": 0,
+   "biome": "volcanic",
+   "map": "site184",
+   "lore": "The Molten Forge once armed the Lantern Pact. Pyrrhax turned its hearth against its makers."
+  },
+  {
+   "id": 185,
+   "kind": "watchtower",
+   "name": "RIMEBOUND MARCH WATCH",
+   "zone": 97,
+   "region": "frostmarch",
+   "row": 9,
+   "col": 157,
+   "level": 19,
+   "floors": 0,
+   "biome": "tundra",
+   "map": "site185",
+   "lore": "Isvara sends silent soldiers across the snow. We guide survivors toward Rimehollow."
+  },
+  {
+   "id": 186,
+   "kind": "watchtower",
+   "name": "ROOTWHISPER WILDS WATCH",
+   "zone": 98,
+   "region": "verdantdeep",
+   "row": 116,
+   "col": 90,
+   "level": 21,
+   "floors": 0,
+   "biome": "jungle",
+   "map": "site186",
+   "lore": "The Old Idol wakes in the temple. The roots carry its whisper far beyond the ruins."
+  },
+  {
+   "id": 187,
+   "kind": "watchtower",
+   "name": "MOURNER OATHLANDS WATCH",
+   "zone": 99,
+   "region": "ashenbarrows",
+   "row": 117,
+   "col": 30,
+   "level": 22,
+   "floors": 0,
+   "biome": "blight",
+   "map": "site187",
+   "lore": "Vael Morrow sought a life without end. The barrow dead now walk where their families mourn."
+  },
+  {
+   "id": 188,
+   "kind": "watchtower",
+   "name": "MIRRORFALL REACH WATCH",
+   "zone": 100,
+   "region": "silverhaven",
+   "row": 116,
+   "col": 150,
+   "level": 25,
+   "floors": 0,
+   "biome": "mirrorglass",
+   "map": "site188",
+   "lore": "Serrin promises safety in her mirrors. Some reflections show the darkness gathering beyond them."
+  },
+  {
+   "id": 189,
+   "kind": "watchtower",
+   "name": "LASTLIGHT APPROACH WATCH",
+   "zone": 101,
+   "region": "duskmoor",
+   "row": 120,
+   "col": 186,
+   "level": 29,
+   "floors": 0,
+   "biome": "dusk",
+   "map": "site189",
+   "lore": "Eleven pages brought us this far. Beyond the dark road, the Dusk King holds the final light."
   }
  ]
 }

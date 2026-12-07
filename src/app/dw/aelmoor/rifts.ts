@@ -1,12 +1,13 @@
 /**
  * Rifts, opened by the Riftkeeper in the Gatehall.
  *
- * - A normal rift matches the hero's level. Its three floors take one of the 14 biomes.
+ * - A normal rift matches the hero's level. Its three floors use a random original biome
+ *   or an explicitly selected frontier biome.
  *   Each monster beaten fills the rift's progress. At 100% the rift guardian comes for the
  *   hero: the biome's arch-boss, or an echo of it. Beating the guardian pays rift shards,
  *   gear and a keystone, and sometimes a boonstone or an arch ember.
  * - A greater rift spends a keystone and runs at a chosen tier (1-150). The tier sets the
- *   content level: level 15 at tier 1, rising 5 a tier, up to level 720 at tier 141. Tiers
+ *   content level: level 15 at tier 1, rising 5 a tier, up to level 720 at tier 142. Tiers
  *   past that make monsters stronger still.
  *   Greater rifts are timed in steps. The time left when the guardian falls raises the
  *   highest tier the hero can open: +3 with over half the time left, +2 with over a
@@ -14,7 +15,7 @@
  */
 import { MAX_LEVEL, paragonGrowth } from '../systems/progression';
 import { Rng, hashString, pick, rollInt, seededRng } from '../systems/rng';
-import { BIOMES } from '../systems/world';
+import { FRONTIER_BIOMES, RIFT_BIOMES } from '../systems/world';
 
 export type RiftKind = 'normal' | 'greater';
 
@@ -68,19 +69,24 @@ export const riftParagon = (run: RiftRun): number => paragonGrowth(run.level) * 
 export const RIFT_THEMES: Record<string, string> = {
     grassland: 'ruin', forest: 'briar', hills: 'stone', mountain: 'cave', desert: 'sand', badlands: 'sand', swamp: 'swamp',
     coast: 'ship', volcanic: 'forge', tundra: 'ice', jungle: 'temple', blight: 'crypt', crystal: 'crystal', dusk: 'dusk',
+    lanternwood: 'briar', siltsong: 'swamp', mirrorglass: 'crystal',
 };
 
-export const createRift = (kind: RiftKind, heroLevel: number, tier: number, seedSource: number): RiftRun => {
+export const createRift = (kind: RiftKind, heroLevel: number, tier: number, seedSource: number, biome?: string): RiftRun => {
+    if (biome !== undefined && !FRONTIER_BIOMES.some((candidate) => candidate.id === biome)) {
+        throw new Error(`Unknown frontier rift biome: ${biome}`);
+    }
     const rng = seededRng(hashString(`rift:${seedSource}`));
     const normalizedTier = kind === 'greater' ? normalizeGreaterRiftTier(tier) : 0;
     const level = kind === 'greater'
         ? greaterRiftLevel(normalizedTier)
         : Math.max(1, Math.min(MAX_LEVEL, Number.isFinite(heroLevel) ? Math.floor(heroLevel) : 1));
+    const randomBiome = pick(rng, RIFT_BIOMES).id;
     return {
         kind,
         tier: normalizedTier,
         level,
-        biome: pick(rng, BIOMES).id,
+        biome: biome ?? randomBiome,
         seed: Math.floor(rng() * 1e9),
         progress: 0,
         guardianDefeated: false,
