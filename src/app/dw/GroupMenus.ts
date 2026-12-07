@@ -148,7 +148,7 @@ export class GroupMenus {
                 title: 'DUNGEON FINDER',
                 items: [
                     item('QUICK MATCH - RANDOM DUNGEON', () => random
-                        ? this.dungeonDifficultyMenu(random)
+                        ? this.dungeonQueueMenu(random)
                         : info('NO DUNGEONS AVAILABLE', 'No dungeon is currently eligible at this level and difficulty. Try a lower difficulty or gain more levels.')),
                     item(`BROWSE DUNGEONS (${dungeons.length})`, () => this.dungeonListMenu(dungeons)),
                     item(`DIFFICULTY: ${getDifficulty(this.game.ext.difficulty).name}`, () => this.finderDifficultyMenu()),
@@ -223,29 +223,6 @@ export class GroupMenus {
                     return result.ok ? this.startRunFight() : info(inst.name, result.message);
                 }, 'yellow'),
                 item('FIND GROUP (4 OR 6)', () => this.sizeMenu(inst)),
-                item('FIND PARTY OF 6', () => {
-                    const f = GROUP_FORMATS[6];
-                    if (this.game.ext.save.activeRun) {
-                        return info(undefined, 'Finish or abandon thy current run first.');
-                    }
-                    const result = this.g.startGroupRun(inst.id, 6);
-                    if (!result.ok) {
-                        return info(inst.name, result.message);
-                    }
-                    const group = this.g.state.runGroup ?? [];
-                    return () => ({
-                        title: `${f.name} READY`,
-                        items: [
-                            ...MAPPED_KINDS.includes(inst.kind) ? [ item('WALK IN', () => {
-                                this.game.loadMapAtEntry(instanceMapName(inst.id));
-                                return 'close';
-                            }, 'yellow') ] : [],
-                            item('BEGIN', () => this.startRunFight()),
-                            item('READY CHECK', () => info(f.name, ...result.message.split('\\n'))),
-                            ...group.map((member) => item(memberLabel(member), () => this.memberMenu(member, false))),
-                        ],
-                    });
-                }),
                 item('BACK TO DUNGEONS', () => this.dungeonListMenu(availableInstances('dungeon', this.game.hero.level))),
             ],
         });
