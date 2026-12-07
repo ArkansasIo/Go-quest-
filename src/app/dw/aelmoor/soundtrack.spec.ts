@@ -5,11 +5,17 @@ import {
 } from './soundtrack';
 
 describe('soundtrack', () => {
-    it('has 42 music tracks with unique ids and files, 11 of them core', () => {
-        expect(TRACKS.length).toEqual(42);
-        expect(new Set(TRACKS.map((t) => t.id)).size).toEqual(42);
-        expect(new Set(TRACKS.map((t) => t.file)).size).toEqual(42);
+    it('has 76 music tracks with unique ids and files, 11 of them core', () => {
+        expect(TRACKS.length).toEqual(76);
+        expect(new Set(TRACKS.map((t) => t.id)).size).toEqual(76);
+        expect(new Set(TRACKS.map((t) => t.file)).size).toEqual(76);
         expect(TRACKS.filter((t) => t.core).length).toEqual(11);
+    });
+
+    it('includes the story and vocal collections', () => {
+        expect(TRACKS.filter((t) => t.category === 'story')).toHaveLength(10);
+        expect(TRACKS.filter((t) => t.category === 'vocal')).toHaveLength(3);
+        expect(getTrack('MUSIC_BOSS_MALGRETH')?.fallback).toBe('MUSIC_FINAL_BOSS');
     });
 
     it('gives every streamed track a core fallback', () => {
