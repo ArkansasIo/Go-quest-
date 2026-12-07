@@ -87,7 +87,7 @@ export const payInterest = (b: BankState, day: number): number => {
 };
 
 /** Adds to the vault, stacking non-gear items. Returns false when the vault is full. */
-export const vaultAdd = (b: VaultState, item: VaultEntry): boolean => {
+export const vaultAdd = (b: VaultState, item: VaultEntry, fits?: (item: VaultEntry) => boolean): boolean => {
     if (item.kind !== 'gear') {
         const stack = b.vault.find((v) => v.kind === item.kind && v.ref === item.ref);
         if (stack) {
@@ -95,7 +95,8 @@ export const vaultAdd = (b: VaultState, item: VaultEntry): boolean => {
             return true;
         }
     }
-    if (vaultUsed(b) >= vaultCapacity(b)) {
+    // the personal vault passes its grid check; the shared stash counts slots
+    if (fits ? !fits(item) : vaultUsed(b) >= vaultCapacity(b)) {
         return false;
     }
     b.vault.push({ ...item });

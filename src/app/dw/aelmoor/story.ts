@@ -88,6 +88,10 @@ export interface StoryState {
     wornRarity?: Partial<Record<string, number>>;
     /** Gold in the bank, the shared vault, and pack upgrades. */
     bank?: BankState;
+    /** Grid layout of the carried bags and backpacks (aelmoor/gridInventory.ts). */
+    inventory?: import('./gridInventory').GridLayout;
+    /** Grid layout of the personal vault's bags and backpacks. */
+    vaultGrid?: import('./gridInventory').GridLayout;
     /** Battle mode (turn-based / real-time), speed, auto-battle and stance. */
     combat?: CombatSettings;
     /** The open-world party, friends and the group for the active instance run. */

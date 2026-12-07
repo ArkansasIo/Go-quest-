@@ -86,7 +86,8 @@ describe('shared stash menus', () => {
 
     it('filters the pack by equipment slot', () => {
         game.armory = [ { slot: 'weapon', key: 'club', rarity: 5 }, { slot: 'shield', key: 'smallShield', rarity: 3 } ];
-        const pack = submenu(menus.inventoryRoot(), 'PACK 2/40');
+        // a club (1x3) and a small shield (2x2) fill 7 of the starting bag and backpack's 120 squares
+        const pack = submenu(menus.inventoryRoot(), 'PACK 7/120 SQ');
         expect(pack().items.some((entry) => entry.label.startsWith('OFF-'))).toBe(true);
         pack().items.find((entry) => entry.label === 'SLOT: ALL')?.run();
         expect(pack().items.some((entry) => entry.label.startsWith('WEAP'))).toBe(true);

@@ -99,7 +99,9 @@ import { parseRiftMap } from '@/app/dw/aelmoor/rifts';
 import { Workshop } from '@/app/dw/Workshop';
 import { TOWN_MAPS } from '@/app/dw/systems/jobs';
 import { defaultRarity, rarityFloor, rarityName } from '@/app/dw/aelmoor/rarity';
-import { createBank, packCapacity, vaultAdd } from '@/app/dw/aelmoor/bank';
+import { createBank, vaultAdd } from '@/app/dw/aelmoor/bank';
+import { GridInventory, Store } from '@/app/dw/GridInventory';
+import { BagsState } from '@/app/dw/BagsState';
 import { treeMods } from '@/app/dw/aelmoor/mastery';
 import { QuestTracker } from '@/app/dw/QuestTracker';
 import { Trading } from '@/app/dw/Trading';
@@ -182,6 +184,8 @@ export class DwGame extends Game {
     readonly ui: UiSystems;
     readonly realms: Realms;
     readonly worldItems: WorldItems;
+    /** Bags, backpacks and the vault as Diablo-style grids. */
+    readonly bags: GridInventory;
     readonly gearProgress: GearProgress;
     readonly angling: Angling;
     readonly appearance: Appearance;
@@ -240,6 +244,7 @@ export class DwGame extends Game {
         this.ui = new UiSystems(this);
         this.realms = new Realms(this);
         this.worldItems = new WorldItems(this);
+        this.bags = new GridInventory(this);
         this.gearProgress = new GearProgress(this);
         this.angling = new Angling(this);
         this.appearance = new Appearance(this);
@@ -582,6 +587,11 @@ export class DwGame extends Game {
         }
     }
 
+    /** Opens the Diablo-style grid of the hero's bags, or of the vault. */
+    openBagsScreen(store: Store = 'pack') {
+        this.setState(new BagsState(this, this.state as never, store));
+    }
+
     /** Puts a piece into the armory (gear found or replaced). */
     addToArmory(owned: OwnedGear) {
         this.armory.push(owned);
@@ -626,9 +636,9 @@ export class DwGame extends Game {
         const grade = Math.max(rarityFloor(piece), rarity ?? defaultRarity(piece));
         const item: OwnedGear = { ...owned, rarity: grade };
         const name = piece?.displayName ?? key;
-        if (this.armory.length >= packCapacity(this.story.bank)) {
+        if (!this.bags.packHasRoomFor(item)) {
             this.story.bank ??= createBank();
-            if (vaultAdd(this.story.bank, { kind: 'gear', ref: key, count: 1, rarity: grade })) {
+            if (vaultAdd(this.story.bank, { kind: 'gear', ref: key, count: 1, rarity: grade }, (e) => this.bags.vaultHasRoomFor(e))) {
                 this.setStatusMessage(`Thy pack is full: ${name} was sent to the vault.`);
                 return `${rarityName(grade)} ${name}`;
             }
