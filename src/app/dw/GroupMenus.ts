@@ -222,7 +222,7 @@ export class GroupMenus {
                     const result = this.game.ext.startRun(inst.id, this.game.hero, this.game.ext.difficulty);
                     return result.ok ? this.startRunFight() : info(inst.name, result.message);
                 }, 'yellow'),
-                item('FIND PARTY OF 4', () => this.sizeMenu(inst)),
+                item('FIND GROUP (4 OR 6)', () => this.sizeMenu(inst)),
                 item('FIND PARTY OF 6', () => {
                     const f = GROUP_FORMATS[6];
                     if (this.game.ext.save.activeRun) {
