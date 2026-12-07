@@ -49,7 +49,7 @@ import {
 import { openPanel } from './multiplayer/overlay';
 import { SocketKind, addToBag, parseSocketable, socketableName } from './systems/sockets';
 import { SUBSTATS, describeMods } from './systems/stats';
-import { TALISMAN_SLOTS, TalismanSlot, describeTalisman, talismanDisplay } from './systems/talismans';
+import { TALISMAN_SLOTS, describeTalisman, talismanDisplay } from './systems/talismans';
 import {
     ARMOR_CLASSES, ATTRIBUTES, ATTRIBUTE_INFO, CLASSES, CORE_RACES, GEAR_TIERS, ITEM_CATEGORIES, SKILL_CORES, WEAPON_TYPES,
     attributeModifier, coreSlotsFor, getClass, getCore,
