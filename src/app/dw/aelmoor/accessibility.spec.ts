@@ -70,8 +70,8 @@ describe('accessibility', () => {
 
     it('sizes the canvas without ever overflowing its container', () => {
         expect(displayWidthCss('normal')).toBe('');
-        expect(displayWidthCss('large')).toBe('min(100%, 816px)');
-        expect(displayWidthCss('huge')).toBe('min(100%, 1088px)');
+        expect(displayWidthCss('large')).toBe('min(100%, 1800px)');
+        expect(displayWidthCss('huge')).toBe('min(100%, 2400px)');
         expect(displayWidthCss('fit')).toMatch(/^min\(100%, calc\(/);
     });
 

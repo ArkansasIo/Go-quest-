@@ -84,7 +84,7 @@ body {
 .nav-footnote { margin: auto 12px 0; line-height: 1.8; color: #7d8587; }
 
 .game-main {
-   width: min(100%, 1000px);
+   width: min(100%, 1360px);
    margin: 0 auto;
    padding: 36px clamp(20px, 5vw, 64px) 24px;
 }
@@ -108,7 +108,7 @@ h1 { margin: 0; color: #f0dfbd; font-size: clamp(27px, 4vw, 39px); letter-spacin
 }
 canvas {
    display: block;
-   width: min(100%, 544px);
+   width: min(100%, 1200px);
    height: auto;
    image-rendering: pixelated;
    image-rendering: crisp-edges;
@@ -269,9 +269,9 @@ html.embedded .realm-nav, html.embedded .game-main > :not(.game-frame), html.emb
 html.embedded .game-main { max-width: none; height: 100%; margin: 0; padding: 0; }
 html.embedded .game-frame { display: flex; flex-direction: column; height: 100%; padding: 0; border: 0; box-shadow: none; background: #05080d; }
 html.embedded #parent { flex: 1 1 auto; align-items: center; min-height: 0; }
-html.embedded canvas { width: auto; height: auto; max-width: 100%; max-height: 100%; aspect-ratio: 544 / 480; }
-html.embedded body:not(.touch-controls-on) canvas { width: min(100vw, calc(100vh * 544 / 480)); }
-html.embedded body.touch-controls-on canvas { width: min(100vw, calc((100vh - 190px) * 544 / 480)); }
+html.embedded canvas { width: auto; height: auto; max-width: 100%; max-height: 100%; aspect-ratio: 1200 / 800; }
+html.embedded body:not(.touch-controls-on) canvas { width: min(100vw, calc(100vh * 1200 / 800)); }
+html.embedded body.touch-controls-on canvas { width: min(100vw, calc((100vh - 190px) * 1200 / 800)); }
 html.embedded #parent { position: relative; }
 .focus-tip {
    position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; z-index: 20;
