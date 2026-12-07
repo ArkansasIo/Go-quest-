@@ -198,7 +198,7 @@ export const enchantTalismanItem = (t: Talisman, random: () => number = Math.ran
     const key = available[Math.min(available.length - 1, Math.floor(random() * available.length))];
     const percent = ['dmg','resist','crit','critdmg','dodge','block','mastery','versatility','overpower','overpowerDmg','cdr','haste','spellPower','mf','gf','xp','leech','fortify','barrier','tenacity','regen','parry','fire','cold','lightning','necrotic','radiant','physical','poison','armorPen','luckyHit','drClose','drDistant','drElite','resFire','resCold','resShock','resShadow','resHoly','resPoison','vulnDmg','ccDmg','eliteDmg','bossDmg','resourceGen','saves'].includes(key);
     const value = round((1 + random() * 2) * Math.max(1, t.itemLevel / 10) * rarityScale[t.rarity] * (percent ? 0.1 : 0.65));
-    return refreshPower({ ...t, subStats: { ...t.subStats, [key]: value } });
+    return refreshTalismanPower({ ...t, subStats: { ...t.subStats, [key]: value } });
 };
 
 /** Reroll one existing secondary affix without changing its identity. */
@@ -208,7 +208,7 @@ export const rerollTalismanItem = (t: Talisman, random: () => number = Math.rand
     const key = keys[Math.min(keys.length - 1, Math.floor(random() * keys.length))];
     const old = t.subStats[key] ?? 0;
     const next = round(Math.max(0.1, old * (0.7 + random() * 0.7)));
-    return refreshPower({ ...t, subStats: { ...t.subStats, [key]: next } });
+    return refreshTalismanPower({ ...t, subStats: { ...t.subStats, [key]: next } });
 };
 
 export const addTalisman = (state: TalismanState, talisman: Talisman): TalismanState => ({
