@@ -2,15 +2,17 @@
  * Class skill trees, in the style of an ARPG. Every class has its own tree (classTrees.ts):
  *
  * - **Three main categories**, each a way to play the class, and a **SUBCLASS** category.
- * - Each main category has three **sub-categories**: BASIC (open), CORE (4 points spent in that
- *   category) and MASTERY (10). The SUBCLASS category has a row for each of the class's two
- *   subclasses; only the chosen one can be learned.
+ * - Each main category has seven **sub-categories** spread over levels 1-720, each opened by a
+ *   level and by points spent in that category: BASIC (level 1), CORE (10, 4 points), MASTERY
+ *   (30, 10), EXALTED (100, 16), MYTHIC (250, 26), ASCENDED (450, 36) and ETERNAL (720, 46).
+ *   The SUBCLASS category has a row for each of the class's two subclasses; only the chosen one
+ *   can be learned.
  * - **Active skills** take up to 5 ranks. One with a rank can take its **enhancement**, and an
  *   enhanced skill can take **one of two upgrades**. **Passives** take up to 3 ranks.
  * - Each MASTERY holds an **ultimate**; only one ultimate can be learned.
  *
- * Points are the talent points (talents.ts: one a level to 30, then one per 12), and every class
- * has its own: node ids start with the class id, so changing class keeps each tree as it was.
+ * Points (skillPoints): one a level to 30, then one every 5 levels, 168 at 720. Every class has
+ * its own: node ids start with the class id, so changing class keeps each tree as it was.
  * All learned nodes live in one Record<string, number> (so talent loadouts keep working):
  * `node` = rank, `node:e` = enhancement, `node:a` / `node:b` = the chosen upgrade.
  */
@@ -18,7 +20,6 @@ import { StatMods, SUBSTATS, SubstatKey } from '../systems/stats';
 import { getClass } from '../systems/characters';
 import { getJob } from '../systems/jobs';
 import type { AbilityEffect } from '../systems/jobs';
-import { talentPoints } from './talents';
 import { CLASS_TREES, SUBCLASS_TREES, Style } from './classTrees';
 
 export type NodeKind = 'skill' | 'passive' | 'ultimate';
@@ -50,6 +51,8 @@ export interface RowDef {
     name: string;
     /** Points spent in this row's category needed to open it. */
     unlock: number;
+    /** Hero level needed to open it. */
+    level?: number;
     /** A subclass row: only learnable with this subclass chosen. */
     subclass?: string;
 }
@@ -70,7 +73,38 @@ export interface ClassTree {
 }
 
 export const STYLE_NAMES: Record<Style, string> = { o: 'OFFENSE', d: 'DEFENSE', s: 'SUPPORT', u: 'UTILITY' };
-export const SUB_ROWS = [ { id: 'basic', name: 'BASIC', unlock: 0 }, { id: 'core', name: 'CORE', unlock: 4 }, { id: 'mastery', name: 'MASTERY', unlock: 10 } ];
+export const SUB_ROWS: { id: string; name: string; unlock: number; level: number }[] = [
+    { id: 'basic', name: 'BASIC', unlock: 0, level: 1 },
+    { id: 'core', name: 'CORE', unlock: 4, level: 10 },
+    { id: 'mastery', name: 'MASTERY', unlock: 10, level: 30 },
+    { id: 'exalted', name: 'EXALTED', unlock: 16, level: 100 },
+    { id: 'mythic', name: 'MYTHIC', unlock: 26, level: 250 },
+    { id: 'ascended', name: 'ASCENDED', unlock: 36, level: 450 },
+    { id: 'eternal', name: 'ETERNAL', unlock: 46, level: 720 },
+];
+
+/** Skill points: one a level to 30, then one every 5 levels (168 at level 720). */
+export const skillPoints = (level: number): number => Math.min(level, 30) + Math.floor(Math.max(0, Math.min(level, 720) - 30) / 5);
+
+/** The high tiers' passives: two per tier, named by tier and style, growing with each tier. */
+const HIGH_TIERS: { row: string; word: string; mult: number }[] = [
+    { row: 'exalted', word: 'EXALTED', mult: 1 },
+    { row: 'mythic', word: 'MYTHIC', mult: 2 },
+    { row: 'ascended', word: 'ASCENDED', mult: 3 },
+];
+const HIGH_NOUNS: Record<Style, [ string, string ]> = {
+    o: [ 'FURY', 'EDGE' ], d: [ 'BULWARK', 'FORTITUDE' ], s: [ 'GRACE', 'RENEWAL' ], u: [ 'CUNNING', 'SWIFTNESS' ],
+};
+const highMods = (style: Style, el: SubstatKey, which: 0 | 1, m: number): StatMods => ({
+    o: [ { dmg: 2 * m, [el]: 3 * m }, { crit: m, critdmg: 5 * m } ],
+    d: [ { hp: 12 * m, resist: m }, { fortify: 3 * m, drElite: 2 * m } ],
+    s: [ { heal: 3 * m, mp: 5 * m }, { regen: m, barrier: 3 * m } ],
+    u: [ { cdr: m, haste: m }, { luckyHit: 2 * m, resourceGen: 3 * m } ],
+} as Record<Style, [ StatMods, StatMods ]>)[style][which];
+/** The one-rank legendary passive at the top of each category. */
+const eternalMods = (style: Style, el: SubstatKey): StatMods => ({
+    o: { dmg: 25, [el]: 40, critdmg: 30 }, d: { hp: 300, fortify: 25, drElite: 15 }, s: { heal: 40, barrier: 25, mp: 60 }, u: { cdr: 15, haste: 12, luckyHit: 20 },
+} as Record<Style, StatMods>)[style];
 
 interface StyleStats {
     active: StatMods;
@@ -140,6 +174,13 @@ export const classTree = (jobId: string): ClassTree => {
             passive(id(3), tab, `${tab}.core`, names[3], st.passives[1], style),
             active(id(4), tab, `${tab}.mastery`, names[4], st.ultimate, st, style, true),
         );
+        HIGH_TIERS.forEach((t, i) => {
+            for (const which of [ 0, 1 ] as const) {
+                const node = passive(id(5 + i * 2 + which), tab, `${tab}.${t.row}`, `${t.word} ${HIGH_NOUNS[style][which]}`, highMods(style, def.element, which, t.mult), style);
+                nodes.push({ ...node, maxRank: 5 });
+            }
+        });
+        nodes.push({ ...passive(id(11), tab, `${tab}.eternal`, `ETERNAL ${name}`, eternalMods(style, def.element), style), maxRank: 1 });
     });
     const cls = getClass(job);
     if (cls) {
@@ -184,7 +225,7 @@ export const spentPoints = (tree: ClassTree, ranks: SkillRanks): number => spent
 
 export const spentInTab = (tree: ClassTree, ranks: SkillRanks, tab: string): number => spentOn(ranks, tree.nodes.filter((n) => n.tab === tab));
 
-export const freePoints = (ctx: TreeContext): number => talentPoints(ctx.level) - spentPoints(ctx.tree, ctx.ranks);
+export const freePoints = (ctx: TreeContext): number => skillPoints(ctx.level) - spentPoints(ctx.tree, ctx.ranks);
 
 export const findRow = (tree: ClassTree, rowId: string): { tab: TabDef; row: RowDef } | undefined => {
     for (const tab of tree.tabs) {
@@ -205,6 +246,9 @@ export const rowBlock = (ctx: TreeContext, rowId: string): string | undefined =>
     const { tab, row } = found;
     if (row.subclass) {
         return ctx.subclass === row.subclass ? undefined : `Choose the ${row.name} subclass first.`;
+    }
+    if (row.level && ctx.level < row.level) {
+        return `Reach level ${row.level} to open ${row.name}.`;
     }
     const spent = spentInTab(ctx.tree, ctx.ranks, tab.id);
     return spent >= row.unlock ? undefined : `Spend ${row.unlock} points in ${tab.name} to open ${row.name} (${spent} now).`;

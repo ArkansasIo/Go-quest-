@@ -3,7 +3,7 @@ import { CLASSES } from '../systems/characters';
 import { JOBS } from '../systems/jobs';
 import { CLASS_TREES, SUBCLASS_TREES } from './classTrees';
 import {
-    SkillRanks, TreeContext, abilityText, classTree, freePoints, learnBlock, learnNode, resetTree, rowBlock, rowParts, skillTreeMods, spentInTab, spentPoints, treeAbilities, treeAbility,
+    SUB_ROWS, SkillRanks, TreeContext, abilityText, classTree, freePoints, learnBlock, learnNode, resetTree, rowBlock, rowParts, skillPoints, skillTreeMods, spentInTab, spentPoints, treeAbilities, treeAbility,
 } from './skillTree';
 
 const ctx = (job: string, level = 60, ranks: SkillRanks = {}, subclass?: string): TreeContext => ({ tree: classTree(job), ranks, level, subclass });
@@ -27,9 +27,10 @@ describe('skillTree', () => {
         for (const tab of tree.tabs.filter((t) => t.id !== 'sub')) {
             const nodes = tree.nodes.filter((n) => n.tab === tab.id);
             expect(nodes.filter((n) => n.kind === 'skill')).toHaveLength(2);
-            expect(nodes.filter((n) => n.kind === 'passive')).toHaveLength(2);
+            // 2 passives in BASIC and CORE, 2 each in EXALTED, MYTHIC and ASCENDED, and ETERNAL's one
+            expect(nodes.filter((n) => n.kind === 'passive')).toHaveLength(9);
             expect(nodes.filter((n) => n.kind === 'ultimate')).toHaveLength(1);
-            expect(tab.rows.map((r) => r.name)).toEqual([ 'BASIC', 'CORE', 'MASTERY' ]);
+            expect(tab.rows.map((r) => r.name)).toEqual([ 'BASIC', 'CORE', 'MASTERY', 'EXALTED', 'MYTHIC', 'ASCENDED', 'ETERNAL' ]);
         }
     });
 
@@ -160,5 +161,33 @@ describe('skillTree', () => {
         const ranks: SkillRanks = Object.fromEntries([ [ 'warden.champion.0', 2 ] ]);
         expect(treeAbilities(tree, ranks, 'champion')).toHaveLength(1);
         expect(treeAbilities(tree, ranks, 'tactician')).toHaveLength(0);
+    });
+
+    it('spreads its rows over levels 1 to 720', () => {
+        expect(SUB_ROWS[0].level).toEqual(1);
+        expect(SUB_ROWS.at(-1)!.level).toEqual(720);
+        expect(SUB_ROWS.every((r, i) => i === 0 || r.level > SUB_ROWS[i - 1].level && r.unlock > SUB_ROWS[i - 1].unlock)).toBe(true);
+    });
+
+    it('gives a point a level to 30, then one every 5 levels to 720', () => {
+        expect(skillPoints(1)).toEqual(1);
+        expect(skillPoints(30)).toEqual(30);
+        expect(skillPoints(35)).toEqual(31);
+        expect(skillPoints(720)).toEqual(168);
+        expect(skillPoints(900)).toEqual(168);
+    });
+
+    it('needs the level as well as the points for the high rows', () => {
+        const ranks: SkillRanks = Object.fromEntries([ [ 'warden.c0.0', 5 ], [ 'warden.c0.1', 3 ], [ 'warden.c0.2', 5 ], [ 'warden.c0.3', 3 ] ]);
+        expect(rowBlock(ctx('warden', 99, ranks), 'c0.exalted')).toContain('level 100');
+        expect(rowBlock(ctx('warden', 100, ranks), 'c0.exalted')).toBeUndefined();
+        expect(rowBlock(ctx('warden', 719, ranks), 'c0.eternal')).toContain('level 720');
+    });
+
+    it('lets a level 720 hero fill nearly the whole tree', () => {
+        const tree = classTree('warden');
+        const total = tree.nodes.filter((n) => n.tab !== 'sub').reduce((sum, n) => sum + n.maxRank + (n.enhancement ? 2 : 0), 0);
+        // only one ultimate can be learned: the other two (with their upgrades) don't count
+        expect(total - 6).toBeLessThanOrEqual(skillPoints(720));
     });
 });

@@ -15,8 +15,8 @@ import { GEAR_SLOTS, GearSlot, gearTable } from './aelmoor/gearSystem';
 import { materialId, materialName, materialSlotForLevel } from './aelmoor/crafting';
 import { highestSkyFloor } from './aelmoor/skyreach';
 import { worldTowerFlag, worldTowers } from './aelmoor/worldTowers';
-import { TalentRanks, respecCost, talentPoints } from './aelmoor/talents';
-import { ClassTree, SUB_ROWS, classTree, resetTree, skillTreeMods, spentPoints } from './aelmoor/skillTree';
+import { TalentRanks, respecCost } from './aelmoor/talents';
+import { ClassTree, SUB_ROWS, classTree, resetTree, skillPoints, skillTreeMods, spentPoints } from './aelmoor/skillTree';
 import {
     EGG_PRICE, MAX_PET_LEVEL, PETS, PET_RARITY_NAMES, PetState, addPet, createPetState, feedPetXp, getPet, hatchEgg, petBonus, petMods, petXpFor,
     rollPetDrop,
@@ -91,7 +91,7 @@ export class HeroSystems {
             const tree = this.tree();
             const spent = spentPoints(tree, this.state.talents);
             return {
-                title: `TALENTS (${talentPoints(level) - spent} FREE)`,
+                title: `TALENTS (${skillPoints(level) - spent} FREE)`,
                 items: [
                     item(`${tree.name} SKILL TREE`, () => {
                         this.game.openSkillTree();
@@ -110,9 +110,9 @@ export class HeroSystems {
                         resetTree(tree, this.state.talents);
                         return info(undefined, `Thy ${tree.name} tree is reset. All points are free again.`);
                     }),
-                    item('ABOUT', () => info('SKILL TREE', `One point per level to 30, then one per 12 levels (${talentPoints(720)} at 720). Every class has its own tree and its own points.`,
-                        `Three main categories, each with ${SUB_ROWS.map((r) => `${r.name} (${r.unlock})`).join(', ')}: a sub-category opens after that many points in its category.`,
-                        'Actives have 5 ranks, an enhancement and a choice of 2 upgrades. Passives have 3 ranks. One ultimate only.',
+                    item('ABOUT', () => info('SKILL TREE', `One point per level to 30, then one every 5 levels (${skillPoints(720)} at 720). Every class has its own tree and its own points.`,
+                        `Three main categories, each with ${SUB_ROWS.map((r) => `${r.name} (LV ${r.level}, ${r.unlock} PTS)`).join(', ')}: a row opens at that level with that many points in its category.`,
+                        'Actives have 5 ranks, an enhancement and a choice of 2 upgrades. Passives have 3 ranks (5 from EXALTED up). One ultimate only; ETERNAL is a single legendary passive.',
                         'The SUBCLASS category opens the skills of thy chosen subclass. Respec in any town for gold.')),
                 ],
             };

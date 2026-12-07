@@ -5,9 +5,8 @@ import { InfoBubble } from './InfoBubble';
 import { playSfx } from './AudioDirector';
 import {
     PartRef, RowDef, SkillNode, TabDef, TreeContext, abilityText, classTree, freePoints, getNode, learnBlock, learnNode, modsText, partLearned, rowBlock,
-    rowParts, spentInTab, spentPoints, treeAbility,
+    rowParts, skillPoints, spentInTab, spentPoints, treeAbility,
 } from './aelmoor/skillTree';
-import { talentPoints } from './aelmoor/talents';
 
 const MUTED = '#929da5';
 const LOCKED = '#444';
@@ -16,6 +15,7 @@ const GOLD = '#f8d878';
 const TEXT_GOLD = 'r8';
 const TEXT_GREY = 'r1';
 const KEY_Q = 81;
+const TRIANGLE = '#f8d878';
 const KEY_E = 69;
 
 type Shape = 'square' | 'circle' | 'diamond' | 'big';
@@ -41,6 +41,7 @@ export class SkillTreeState extends BaseState {
 
     private tab = 0;
     private row = 0;
+    private scroll = 0;
     private col = 0;
     private message = '';
     private messageTime = 0;
@@ -147,6 +148,17 @@ export class SkillTreeState extends BaseState {
             x += 3 * gap;
         }
         return spots;
+    }
+
+    /** A small arrow pointing up (-1) or down (1), its tip at x, y. */
+    private triangle(ctx: CanvasRenderingContext2D, x: number, y: number, dir: 1 | -1) {
+        const sc = this.game.scale;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 4 * sc, y - dir * 4 * sc);
+        ctx.lineTo(x + 4 * sc, y - dir * 4 * sc);
+        ctx.closePath();
+        ctx.fill();
     }
 
     private line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, lit: boolean) {
@@ -264,8 +276,18 @@ export class SkillTreeState extends BaseState {
         const heading = tab.id === 'sub' ? 'SUBCLASS SKILLS' : `${tab.name} (${tab.style})`;
         game.drawString(heading, x + (w - game.stringWidth(heading)) / 2, y + pad + tabH + 6 * sc, TEXT_GOLD);
         const top = y + pad + tabH + lh + 14 * sc;
-        const rows = this.tabDef.rows;
-        const rowH = (y + h - pad - top) / rows.length;
+        // only as many rows as fit are shown, scrolled to keep the selected one in view
+        const allRows = this.tabDef.rows;
+        const visible = Math.max(1, Math.min(allRows.length, Math.floor((y + h - pad - top) / (lh + 32 * sc))));
+        if (this.row < this.scroll) {
+            this.scroll = this.row;
+        } else if (this.row >= this.scroll + visible) {
+            this.scroll = this.row - visible + 1;
+        }
+        this.scroll = Math.max(0, Math.min(this.scroll, allRows.length - visible));
+        const first = this.scroll;
+        const rows = allRows.slice(first, first + visible);
+        const rowH = (y + h - pad - top) / visible;
         const hubX = x + pad + 6 * sc;
         const hub = 10 * sc;
         const startX = hubX + hub + 16 * sc;
@@ -278,13 +300,23 @@ export class SkillTreeState extends BaseState {
             this.line(ctx, hubX + hub / 2, centre(i), hubX + hub / 2, centre(i + 1), !subTab && open(rows[i + 1]));
         }
         const sel = this.selected;
+        // arrows when there are rows above or below
+        ctx.fillStyle = TRIANGLE;
+        if (first > 0) {
+            this.triangle(ctx, x + w - pad - 4 * sc, top - 2 * sc, -1);
+        }
+        if (first + visible < allRows.length) {
+            this.triangle(ctx, x + w - pad - 4 * sc, y + h - pad, 1);
+        }
         rows.forEach((row, i) => {
+            const index = first + i;
             const cy = centre(i);
             const isOpen = open(row);
             const rowTop = top + i * rowH;
+            const levelGate = row.level && tc.level < row.level ? `  LV ${row.level}` : '';
             const label = row.subclass ? `${row.name}${isOpen ? '  (CHOSEN)' : ''}`
-                : isOpen ? row.name : `${row.name}  ${spentInTab(tc.tree, tc.ranks, this.tabDef.id)}/${row.unlock} PTS`;
-            game.drawString(label, startX, rowTop, i === this.row ? TEXT_GOLD : isOpen ? 'blue' : TEXT_GREY);
+                : isOpen ? row.name : levelGate ? `${row.name}${levelGate}` : `${row.name}  ${spentInTab(tc.tree, tc.ranks, this.tabDef.id)}/${row.unlock} PTS`;
+            game.drawString(label, startX, rowTop, index === this.row ? TEXT_GOLD : isOpen ? 'blue' : TEXT_GREY);
             const spots = this.layoutRow(row.id, startX, cy);
             const rank = spots.filter((s) => s.ref.part === 'rank');
             const last = rank[rank.length - 1];
@@ -303,7 +335,7 @@ export class SkillTreeState extends BaseState {
             ctx.lineWidth = sc;
             ctx.stroke();
             for (const s of spots) {
-                this.drawSpot(ctx, s, isOpen, i === this.row && s.ref.id === sel.id && s.ref.part === sel.part);
+                this.drawSpot(ctx, s, isOpen, index === this.row && s.ref.id === sel.id && s.ref.part === sel.part);
             }
         });
     }
@@ -388,7 +420,7 @@ export class SkillTreeState extends BaseState {
         const ty = m + (barH - lh) / 2;
         game.drawString(`${tc.tree.name} SKILL TREE`, m + 10 * sc, ty, 'blue');
         const free = freePoints(tc);
-        const points = `${free} FREE  ${spentPoints(tc.tree, tc.ranks)}/${talentPoints(tc.level)} SPENT`;
+        const points = `${free} FREE  ${spentPoints(tc.tree, tc.ranks)}/${skillPoints(tc.level)} SPENT`;
         game.drawString(points, w - m - 10 * sc - game.stringWidth(points), ty, free > 0 ? 'statIncrease' : undefined);
 
         const top = m + barH + m;
