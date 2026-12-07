@@ -11,6 +11,7 @@ const item = (label: string, run: () => MenuResult, color?: string): MenuItem =>
 
 const CATEGORY_NAMES: Record<TrackCategory, string> = {
     menu: 'TITLE', field: 'FIELDS', town: 'TOWNS', dungeon: 'DUNGEONS', instance: 'INSTANCES', battle: 'BATTLES',
+    story: 'STORY', vocal: 'VOCAL SONGS',
 };
 
 export class AudioMenus {
