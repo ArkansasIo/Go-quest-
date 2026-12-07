@@ -224,12 +224,12 @@ export class Extended {
         return talismanCollectionCount(this.save.talismans);
     }
 
-    /** Socket a gem into an owned talisman; two sockets unlock at item level 360. */
+    /** Socket a gem into an owned talisman; capacity follows the shared 1-4 socket item-level bands. */
     socketTalisman(id: string, gemId: string): { ok: boolean; message: string } {
         const item = this.save.talismans.inventory.find((entry) => entry.id === id);
         if (!item) return { ok: false, message: 'That talisman is not in thy collection.' };
-        const capacity = item.itemLevel >= 360 ? 2 : 1;
-        const sockets = item.gemSockets ?? new Array<string | null>(capacity).fill(null);
+        const capacity = socketCapacity('gem', item.itemLevel);
+        const sockets = item.gemSockets ?? emptySockets('gem', item.itemLevel);
         while (sockets.length < capacity) sockets.push(null);
         const index = sockets.indexOf(null);
         if (index < 0) return { ok: false, message: 'Every talisman gem socket is full.' };
