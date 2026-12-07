@@ -492,7 +492,16 @@ export class ExtMenus {
                     title: 'TALISMAN COLLECTION',
                     items: this.ext.save.talismans.inventory.map((entry) => item(
                         talismanDisplay(entry).substring(0, 30),
-                        () => info(entry.name, ...describeTalisman(entry)),
+                        () => () => ({
+                            title: entry.name,
+                            items: [
+                                item('INSPECT STATS', () => info(entry.name, ...describeTalisman(entry))),
+                                item(`TEMPER +${(entry.enhancementLevel ?? 0)}/20`, () => info('TALISMAN TEMPERING', this.ext.upgradeTalisman(entry.id, this.game.party, this.game.hero).message)),
+                                item('ENCHANT · ADD AFFIX', () => info('TALISMAN ENCHANTING', this.ext.enchantTalisman(entry.id, this.game.party, this.game.hero).message)),
+                                item('REROLL SECONDARY STAT', () => info('TALISMAN ENCHANTING', this.ext.rerollTalisman(entry.id, this.game.party, this.game.hero).message)),
+                            ],
+                        }),
+                        entry.rarity === 'MYTHIC' ? '#e6a23c' : entry.rarity === 'LEGENDARY' ? '#d58b35' : undefined,
                     )),
                 })),
             ],
