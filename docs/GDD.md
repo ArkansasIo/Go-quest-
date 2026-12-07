@@ -2,7 +2,7 @@
 
 - **Genre:** fantasy role-playing adventure
 - **Platform:** web browser
-- **Engine:** Arklight Engine, built on DragonWarriorJS
+- **Engine:** Arklight Engine
 **Status:** evolving game design; implementation details belong to the code and the current
 [world guide](AELMOOR_WORLD.md)
 
