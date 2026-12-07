@@ -58,3 +58,37 @@ export const VOICE_LINES: VoiceLine[] = [
 
 export const getVoiceLine = (id: string): VoiceLine | undefined =>
     VOICE_LINES.find((entry) => entry.id === id);
+
+
+const CUTSCENE_VOICE_LINES: Record<string, string[]> = {
+    intro: [ 'opening_narrator', 'opening_narrator_2', 'hero_oath' ],
+    level10: [ 'elder_first_meeting', 'oracle_warning' ],
+    skyreach: [ 'oracle_warning', 'elder_codex' ],
+    level30: [ 'hero_oath', 'eleven_pages_recovered' ],
+    raid: [ 'oracle_warning', 'elder_codex' ],
+    'elderwood-call': [ 'elder_first_meeting', 'elder_codex', 'hero_oath' ],
+    'hollowmere-lament': [ 'hollowmere_intro', 'oracle_warning' ],
+    'thornwood-crown': [ 'oracle_warning', 'elder_codex' ],
+    'greypeak-oath': [ 'elder_codex', 'hero_oath' ],
+    'sandspire-buried': [ 'emberwaste_intro', 'oracle_warning' ],
+    'saltreach-storm': [ 'oracle_warning', 'elder_codex' ],
+    'emberwaste-forge': [ 'emberwaste_intro', 'hero_oath' ],
+    'frostmarch-whiteout': [ 'frostmarch_intro', 'oracle_warning' ],
+    'verdantdeep-awakening': [ 'hollowmere_intro', 'oracle_warning' ],
+    'ashenbarrows-procession': [ 'ashenbarrows_intro', 'oracle_warning' ],
+    'silverhaven-mirror': [ 'oracle_warning', 'elder_codex' ],
+    'duskmoor-approach': [ 'eleven_pages_recovered', 'duskmoor_intro', 'malgreth_phase_one' ],
+    'dawn-after-dusk': [ 'ending_narrator', 'ending_hero', 'ending_narrator' ],
+};
+
+/** Stable voice line for a cutscene shot; unknown scenes remain subtitle-only. */
+export const cutsceneVoiceLine = (id: string, shot: number): string | undefined => {
+    const lines = CUTSCENE_VOICE_LINES[id];
+    if (lines) return lines[Math.min(Math.max(0, shot), lines.length - 1)];
+    if (id.includes('hollowmere')) return 'hollowmere_intro';
+    if (id.includes('frostmarch')) return 'frostmarch_intro';
+    if (id.includes('ashenbarrows')) return 'ashenbarrows_intro';
+    if (id.includes('emberwaste')) return 'emberwaste_intro';
+    if (id.includes('duskmoor')) return 'duskmoor_intro';
+    return undefined;
+};
