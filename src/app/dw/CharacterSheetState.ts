@@ -32,6 +32,8 @@ export class CharacterSheetState extends BaseState {
 
     private selection = 0;
     private talismanPage = false;
+    private talismanChoosing = false;
+    private talismanChoice = 0;
     private info?: InfoBubble;
     private time = 0;
     private readonly returnTo: BaseState;
@@ -85,6 +87,30 @@ export class CharacterSheetState extends BaseState {
             return;
         }
         if (this.talismanPage) {
+            if (this.talismanChoosing) {
+                const slot = TALISMAN_SLOTS[this.selection];
+                const equippedId = this.game.ext.save.talismans.equipped[slot];
+                const choices = this.game.ext.save.talismans.inventory.length + (equippedId ? 1 : 0);
+                if (im.up(true)) this.talismanChoice = (this.talismanChoice + Math.max(1, choices) - 1) % Math.max(1, choices);
+                else if (im.down(true)) this.talismanChoice = (this.talismanChoice + 1) % Math.max(1, choices);
+                else if (this.game.actionKeyPressed() || im.enter(true)) {
+                    const offset = equippedId ? 1 : 0;
+                    if (equippedId && this.talismanChoice === 0) {
+                        const result = this.game.ext.unequipTalisman(slot, this.game.hero);
+                        this.info = new InfoBubble(this.game, 'TALISMAN SLOT', [result.message]);
+                    } else {
+                        const candidate = this.game.ext.save.talismans.inventory[this.talismanChoice - offset];
+                        if (candidate) {
+                            const result = this.game.ext.equipTalisman(slot, candidate.id, this.game.hero);
+                            this.info = new InfoBubble(this.game, 'TALISMAN SLOT', [result.message]);
+                        }
+                    }
+                    this.talismanChoosing = false;
+                } else if (this.game.cancelKeyPressed()) {
+                    this.talismanChoosing = false;
+                }
+                return;
+            }
             const col = this.selection % 3;
             const row = Math.floor(this.selection / 3);
             if (im.up(true)) this.selection = ((row + 2) % 3) * 3 + col;
@@ -92,10 +118,8 @@ export class CharacterSheetState extends BaseState {
             else if (im.left(true)) this.selection = row * 3 + (col + 2) % 3;
             else if (im.right(true)) this.selection = row * 3 + (col + 1) % 3;
             else if (this.game.actionKeyPressed() || im.enter(true)) {
-                const slot = TALISMAN_SLOTS[this.selection];
-                const id = this.game.ext.save.talismans.equipped[slot];
-                const charm = this.game.ext.save.talismans.inventory.find((entry) => entry.id === id);
-                this.info = new InfoBubble(this.game, charm?.name ?? slot, charm ? describeTalisman(charm) : [ 'EMPTY SLOT', 'Open MORE > CHARACTER > TALISMAN ALTAR to equip a charm.' ]);
+                this.talismanChoosing = true;
+                this.talismanChoice = 0;
             } else if (this.game.cancelKeyPressed()) {
                 this.talismanPage = false;
                 this.selection = 0;
@@ -358,7 +382,20 @@ export class CharacterSheetState extends BaseState {
         put('EQUIPPED POWER ' + power.toLocaleString() + ' CP', 'blue');
         put(save.inventory.length + ' TALISMANS OWNED');
         put('SELECTED: ' + selectedSlot, 'blue');
-        if (selected) {
+        if (this.talismanChoosing) {
+            put('CHOOSE A CHARM', 'blue');
+            const equippedId = save.equipped[selectedSlot];
+            if (equippedId) {
+                put((this.talismanChoice === 0 ? '> ' : '  ') + 'UNEQUIP CURRENT', this.talismanChoice === 0 ? '#ffffff' : MUTED);
+            }
+            save.inventory.forEach((entry, index) => {
+                const indexInChoices = index + (equippedId ? 1 : 0);
+                const color = entry.rarity === 'MYTHIC' ? '#d8a6ff' : entry.rarity === 'LEGENDARY' ? '#e6a23c' : entry.rarity === 'RARE' ? '#66aaff' : '#b8c0cc';
+                put((this.talismanChoice === indexInChoices ? '> ' : '  ') + entry.name, this.talismanChoice === indexInChoices ? '#ffffff' : color);
+                if (y > bottom - 5 * sc) return;
+            });
+            if (!save.inventory.length && !equippedId) put('COLLECTION IS EMPTY', 'r1');
+        } else if (selected) {
             const color = selected.rarity === 'MYTHIC' ? '#d8a6ff' : selected.rarity === 'LEGENDARY' ? '#e6a23c' : selected.rarity === 'RARE' ? '#66aaff' : '#b8c0cc';
             put(selected.name, color);
             put('ITEM LEVEL ' + selected.itemLevel);
@@ -366,10 +403,10 @@ export class CharacterSheetState extends BaseState {
             for (const line of describeTalisman(selected).slice(0, 5)) put(line);
         } else {
             put('NO CHARM EQUIPPED');
-            put('Use the TALISMAN ALTAR', 'r1');
-            put('to fill this slot.');
+            put('Press CROSS / Z to equip', 'r1');
+            put('a charm from your collection.');
         }
         drawClassicFrame(ctx, m, h - m - barH, w - 2 * m, barH, sc);
-        game.drawString('D-PAD / STICK SELECT  CROSS / Z INSPECT  T / CIRCLE BACK', m + 10 * sc, h - m - barH + (barH - lh) / 2);
+        game.drawString(this.talismanChoosing ? 'UP / DOWN CHOOSE  CROSS / Z EQUIP  CIRCLE CANCEL' : 'D-PAD / STICK SELECT  CROSS / Z EQUIP / INSPECT  T / CIRCLE BACK', m + 10 * sc, h - m - barH + (barH - lh) / 2);
     }
 }
