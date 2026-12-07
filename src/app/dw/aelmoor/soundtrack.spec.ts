@@ -15,7 +15,7 @@ describe('soundtrack', () => {
     it('includes the story and vocal collections', () => {
         expect(TRACKS.filter((t) => t.category === 'story')).toHaveLength(10);
         expect(TRACKS.filter((t) => t.category === 'vocal')).toHaveLength(3);
-        expect(getTrack('MUSIC_BOSS_MALGRETH')?.fallback).toBe('MUSIC_FINAL_BOSS');
+        expect(getTrack('MUSIC_BOSS_MALGRETH')?.fallback).toBe('MUSIC_BOSS');
     });
 
     it('gives every streamed track a core fallback', () => {
