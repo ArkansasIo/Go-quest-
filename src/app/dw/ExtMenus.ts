@@ -533,7 +533,7 @@ export class ExtMenus {
                 item(`SPELL SCHOOLS ${this.game.spellSchools.book.attuned.length}/3`, () => this.game.spellSchools.root()),
                 item('COMBAT & PROGRESS', () => this.game.combatPlus.root()),
                 item('STATS & GEAR POWER', () => this.game.gearMastery.root()),
-                item('TALENTS', () => this.game.heroSystems.talentsRoot()),
+                item('TALENTS & SKILL TREE', () => this.game.heroSystems.talentsRoot()),
                 item('PETS', () => this.game.heroSystems.petsRoot()),
                 item('WARDROBE & DYES', () => {
                     if (this.openWardrobe) {
