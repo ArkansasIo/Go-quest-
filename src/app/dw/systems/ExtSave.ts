@@ -2,6 +2,7 @@
  * Saved state of every extended system. Stored on the adventure log as <code>ext</code>,
  * so older saves without it load fine (see {@link migrateExtSave}).
  */
+import type { CasketItem } from '../aelmoor/casket';
 import { grandfatheredCapstones } from './capstones';
 import { DEFAULT_DIFFICULTY, clampDifficulty } from './difficulty';
 import { Counters } from './achievements';
@@ -53,6 +54,10 @@ export interface ExtSave {
     extraTitles: string[];
     professions: Record<string, ProfessionState>;
     materials: MaterialBag;
+    /** What sits in the Aether Casket. */
+    casket?: CasketItem[];
+    /** Whether the Transmuter has given the Aether Casket. */
+    casketOwned?: boolean;
     supplies: Partial<Record<SupplyId, number>>;
     /** Buffs from supplies applied at the start of the next battle. */
     pendingBuffs: string[];

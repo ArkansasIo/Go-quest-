@@ -10,6 +10,7 @@ import type { NpcTextGenerator } from './engine/systems/scripting/AbstractMapLog
 import { getWorldData } from './systems/world';
 import { STRONGHOLDS, STRONGHOLD_STAGES, activeHolidays, dayOf } from './aelmoor/endgame';
 import { Conversation } from './Conversation';
+import { WorkshopMenus } from './WorkshopMenus';
 
 export interface ServiceDef {
     name: string;
@@ -45,6 +46,12 @@ export const SERVICES: ServiceDef[] = [
         menu: (g) => g.social.missionMenu() },
     { name: 'artisan', type: 'smith', line: 'Crafting orders, and masters who teach a specialization.',
         menu: (g) => g.social.professionMenu() },
+    { name: 'blacksmith', type: 'smith', line: 'Temper, masterwork, salvage. Bring me steel and I will make it sing.',
+        menu: (g) => new WorkshopMenus(g).forgeRoot() },
+    { name: 'occultist', type: 'nomad', line: 'An affix displeases thee? I can unweave it... for a price that grows.',
+        menu: (g) => g.occultist.root() },
+    { name: 'transmuter', type: 'fenfolk', line: 'Three become one, and the one is finer. Such is the casket\'s law.',
+        menu: (g) => g.casket.transmuterMenu() },
     { name: 'lorekeeper', type: 'elder', line: 'Every tale of Aelmoor is written here. And some still wait to be lived.', village: true,
         menu: (g) => combined('LOREKEEPER', [ [ 'LORE CODEX', g.ui.loreMenu() ], [ 'STORIES & CHOICES', g.ui.dialogueMenu() ], [ 'WORLD QUESTS', g.endgame.worldQuestMenu() ] ]) },
     { name: 'barber', type: 'woman_blue', line: 'A new look? A new name? An aura, perhaps?',

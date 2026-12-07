@@ -316,6 +316,35 @@ export const GUIDE_PAGES: GuidePage[] = [
         ],
     },
     {
+        id: 'casket', title: 'THE AETHER CASKET', category: 'GEAR', menus: [ 'AETHER CASKET', 'TRANSMUTER', 'RECIPE BOOK' ],
+        summary: 'A casket of twelve slots: put things in, TRANSMUTE, and a recipe turns them into something finer.',
+        sections: [
+            s('GETTING IT',
+                'The TRANSMUTER in every town gives the casket. After that it opens from GEAR & INVENTORY too.',
+                'Things put in leave thy bags, and come back when taken out. Worn gear cannot go in.'),
+            s('RECIPES',
+                'GEM / RUNE UPGRADE: 3 identical stones make 1 a tier higher.',
+                'GEM PRISM: 3 different gems of one tier make 1 random gem a tier higher.',
+                'MATERIAL REFINING: 6 of one material make 1 of the next grade.',
+                'GEAR ASCENSION: 3 pieces of one rarity make 1 random piece a rarity higher.',
+                'GEAR REFORGING: 1 piece and 3 gems of tier 3+ make a new piece for that slot.'),
+        ],
+    },
+    {
+        id: 'occultist', title: 'THE OCCULTIST', category: 'GEAR', menus: [ 'OCCULTIST', 'ENCHANT', 'GEM CRAFTING', 'RUNE CRAFTING' ],
+        summary: 'Reroll one affix of a piece, and craft gems and runes, for gold.',
+        sections: [
+            s('ENCHANTING',
+                'Pick a tempered piece and one affix. Pay, and two new affixes of the same tier appear.',
+                'Keep the old one or take a new one. Afterwards only that affix can be enchanted again.',
+                'Each enchant on a piece costs more than the last.'),
+            s('CRAFTING STONES',
+                'Three identical gems or runes become one a tier higher, for a fee that grows with tier.'),
+            s('CRAFTING NPCS',
+                'Every town has a BLACKSMITH (temper, masterwork, salvage), an OCCULTIST and a TRANSMUTER.'),
+        ],
+    },
+    {
         id: 'reforge', title: 'REFORGING', category: 'GEAR', menus: [ 'REFORGE' ],
         summary: 'Move part of one secondary stat on a worn piece into another.',
         sections: [

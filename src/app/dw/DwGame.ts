@@ -103,6 +103,8 @@ import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@
 import { ascensionCheck, parseGateMap, parseTowerMap, towerLevel } from '@/app/dw/aelmoor/gates';
 import { parseRiftMap } from '@/app/dw/aelmoor/rifts';
 import { Workshop } from '@/app/dw/Workshop';
+import { Casket } from '@/app/dw/Casket';
+import { Occultist } from '@/app/dw/Occultist';
 import { TOWN_MAPS } from '@/app/dw/systems/jobs';
 import { defaultRarity, rarityFloor, rarityName } from '@/app/dw/aelmoor/rarity';
 import { createBank, vaultAdd } from '@/app/dw/aelmoor/bank';
@@ -163,6 +165,10 @@ export class DwGame extends Game {
     armory: OwnedGear[] = [];
     /** Professions, forge, boonstones, rifts and world bosses. */
     readonly workshop: Workshop;
+    /** The Aether Casket: transmutation recipes. */
+    readonly casket: Casket;
+    /** The Occultist: enchanting, gem and rune crafting. */
+    readonly occultist: Occultist;
     /** The campaign: acts, main quests and side quests. */
     readonly quests: QuestTracker;
     /** Valor, Honor, the market, trade codes and the arena. */
@@ -234,6 +240,8 @@ export class DwGame extends Game {
         this.party.addMember(this.hero);
         this.ext = new Extended(createExtSave());
         this.workshop = new Workshop(this);
+        this.casket = new Casket(this);
+        this.occultist = new Occultist(this);
         this.quests = new QuestTracker(this);
         this.trading = new Trading(this);
         this.groups = new Groups(this);
