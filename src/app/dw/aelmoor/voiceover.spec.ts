@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getVoiceLine, VOICE_LINES } from './voiceover';
+import { cutsceneVoiceLine, getVoiceLine, VOICE_LINES } from './voiceover';
 
 describe('Aelmoor voice-over catalogue', () => {
     it('contains unique stable dialogue IDs', () => {
@@ -15,6 +15,13 @@ describe('Aelmoor voice-over catalogue', () => {
             expect(entry.pitch).toBeGreaterThanOrEqual(0.6);
             expect(entry.pitch).toBeLessThanOrEqual(1.4);
         }
+    });
+
+    it('maps campaign cutscenes to the correct spoken lines', () => {
+        expect(cutsceneVoiceLine('intro', 0)).toBe('opening_narrator');
+        expect(cutsceneVoiceLine('intro', 2)).toBe('hero_oath');
+        expect(cutsceneVoiceLine('hollowmere-lament', 0)).toBe('hollowmere_intro');
+        expect(cutsceneVoiceLine('unknown-scene', 0)).toBeUndefined();
     });
 
     it('looks up known lines and safely rejects unknown IDs', () => {
