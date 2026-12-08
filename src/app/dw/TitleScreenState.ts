@@ -92,7 +92,7 @@ export class TitleScreenState extends BaseState {
     }
 
     private activateAt(x: number, y: number) {
-        const { x: left, y: top, width, height } = this.menuBounds();
+        const { x: left, y: top, width, height, gap } = this.menuBounds();
         if (this.panel) {
             if (x >= left && x <= left + width && y >= top + height * 4 + 28 && y <= top + height * 4 + 62) {
                 this.panel = undefined;
@@ -100,7 +100,7 @@ export class TitleScreenState extends BaseState {
             return;
         }
         MENU_ITEMS.forEach((_, index) => {
-            const buttonY = top + index * (height + 8);
+            const buttonY = top + index * (height + gap);
             if (x >= left && x <= left + width && y >= buttonY && y <= buttonY + height) {
                 this.selectedIndex = index;
                 this.activateSelection();
@@ -111,9 +111,10 @@ export class TitleScreenState extends BaseState {
     private menuBounds() {
         const w = this.game.getWidth();
         const h = this.game.getHeight();
-        const width = Math.min(224, Math.max(156, w * 0.30));
-        const height = Math.max(28, Math.min(40, h * 0.085));
-        return { x: w * 0.64, y: h * 0.59, width, height };
+        const width = w * 0.202;
+        const height = h * 0.052;
+        const gap = h * 0.010;
+        return { x: w * 0.625, y: h * 0.631, width, height, gap };
     }
 
     override render(ctx: CanvasRenderingContext2D) {
@@ -121,46 +122,16 @@ export class TitleScreenState extends BaseState {
         const width = game.getWidth();
         const height = game.getHeight();
         const background: Image = game.assets.get('aelmoorTitleBg');
-        const hero: Image = game.assets.get('aelmoorHero');
-        const codex: Image = game.assets.get('aelmoorCodex');
-        const duskKing: Image = game.assets.get('aelmoorDuskKing');
-
         background.drawScaled(ctx, 0, 0, width, height);
-        const shade = ctx.createLinearGradient(0, 0, 0, height);
-        shade.addColorStop(0, 'rgba(3, 7, 15, 0.12)');
-        shade.addColorStop(1, 'rgba(3, 7, 15, 0.38)');
-        ctx.fillStyle = shade;
-        ctx.fillRect(0, 0, width, height);
-
-        // The existing layered Aelmoor assets remain supported beneath the title UI.
-        hero.drawScaled(ctx, width * 0.025, height * 0.43, width * 0.30, height * 0.55);
-        duskKing.drawScaled(ctx, width * 0.80, height * 0.20, width * 0.16, height * 0.42);
-        codex.drawScaled(ctx, width - 72, height - 82, 54, 54);
-
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'bold 25px Georgia, "Times New Roman", serif';
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = 'rgba(5, 8, 13, 0.86)';
-        ctx.fillStyle = '#f4d99a';
-        ctx.shadowColor = 'rgba(238, 163, 61, 0.55)';
-        ctx.shadowBlur = 12;
-        ctx.strokeText('LANTERNS OF AELMOOR', width * 0.67, height * 0.31);
-        ctx.fillText('LANTERNS OF AELMOOR', width * 0.67, height * 0.31);
-        ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
-        ctx.fillStyle = '#e5b75f';
-        ctx.fillText('GO-QUEST  •  THE EMBER CODEX', width * 0.67, height * 0.39);
-        ctx.restore();
 
         const bounds = this.menuBounds();
         if (this.panel) {
             this.drawPanel(ctx, bounds.x, bounds.y, bounds.width, bounds.height);
         } else {
-            MENU_ITEMS.forEach((item, index) => {
-                this.drawButton(ctx, item, bounds.x, bounds.y + index * (bounds.height + 8),
-                    bounds.width, bounds.height, index === this.selectedIndex);
-            });
+            // The replacement title artwork contains the menu lettering and ornate frames.
+            // Draw only the active focus glow so text is not duplicated over the baked-in art.
+            const y = bounds.y + this.selectedIndex * (bounds.height + bounds.gap);
+            this.drawSelection(ctx, bounds.x, y, bounds.width, bounds.height);
         }
 
         ctx.save();
@@ -170,6 +141,20 @@ export class TitleScreenState extends BaseState {
         ctx.fillText(versionLabel(), 6, height - 6);
         ctx.textAlign = 'right';
         ctx.fillText(`(c) ${DEVELOPER} - ${ENGINE_NAME}`, width - 6, height - 6);
+        ctx.restore();
+    }
+
+    private drawSelection(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 190, 82, 0.10)';
+        ctx.strokeStyle = '#ffe09a';
+        ctx.lineWidth = 2;
+        ctx.shadowColor = 'rgba(255, 184, 75, 0.95)';
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 6);
+        ctx.fill();
+        ctx.stroke();
         ctx.restore();
     }
 
