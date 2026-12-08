@@ -43,6 +43,45 @@ export const AEL_TEXT = { gold: 'aelGold', dim: 'aelDim' } as const;
 
 const snap = (v: number) => Math.round(v);
 
+/** Draws a framed picture stretched to a box, keeping its corners square (corner = the corners' size in the box). */
+export const drawNineSlice = (ctx: CanvasRenderingContext2D, img: Image, x: number, y: number, w: number, h: number, corner: number,
+    sourceCorner = 0.24) => {
+    const sw = img.width;
+    const sh = img.height;
+    const c = Math.round(sw * sourceCorner);
+    const d = Math.min(corner, w / 2, h / 2);
+    const xs = [ 0, c, sw - c, sw ];
+    const ys = [ 0, c, sh - c, sh ];
+    const dx = [ x, x + d, x + w - d, x + w ];
+    const dy = [ y, y + d, y + h - d, y + h ];
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    for (let j = 0; j < 3; j++) {
+        for (let i = 0; i < 3; i++) {
+            img.drawScaled2(ctx, xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j]);
+        }
+    }
+    ctx.restore();
+};
+
+/** The painted window frame and crest (public/res/aelmoor/ui/, from tools/art/apply_dark_assets.py), once loaded. */
+let paintedFrame: (() => { frame?: Image; crest?: Image }) | undefined;
+
+export const AEL_FRAME_ASSET = 'aelWindowFrame';
+export const AEL_CREST_ASSET = 'aelWindowCrest';
+
+/** Lets every window use the painted frame from this game's assets. */
+export const usePaintedFrame = (game: DwGame) => {
+    const get = (id: string): Image | undefined => {
+        try {
+            return game.assets.get(id);
+        } catch {
+            return undefined;
+        }
+    };
+    paintedFrame = () => ({ frame: get(AEL_FRAME_ASSET), crest: get(AEL_CREST_ASSET) });
+};
+
 /** A small gold diamond (corner studs, ornaments). */
 const diamond = (ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, fill: string, edge?: string) => {
     ctx.beginPath();
@@ -64,8 +103,31 @@ const diamond = (ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numbe
  * A window: soft drop shadow, translucent smoky body, a dark outline, a gilded frame with a fine
  * inner rule and a diamond stud on each corner.
  */
-export const drawAelPanel = (ctx: CanvasRenderingContext2D, b: AelBox, px: number, opts: { studs?: boolean; glow?: boolean } = {}) => {
+export const drawAelPanel = (ctx: CanvasRenderingContext2D, b: AelBox, px: number, opts: { studs?: boolean; glow?: boolean; crest?: boolean } = {}) => {
     const x = snap(b.x), y = snap(b.y), w = snap(b.w), h = snap(b.h);
+    const painted = paintedFrame?.();
+    if (painted?.frame?.width) {
+        // the ornate painted frame: shadow, then the frame stretched by its edges
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillRect(x + 2 * px, y + 3 * px, w, h);
+        if (opts.glow) {
+            ctx.shadowColor = 'rgba(255, 190, 90, 0.5)';
+            ctx.shadowBlur = 10 * px;
+        }
+        drawNineSlice(ctx, painted.frame, x, y, w, h, Math.min(15 * px, h / 2.4), 48 / 136);
+        ctx.restore();
+        const crest = painted.crest;
+        if (opts.crest && crest?.width && w > 120 * px) {
+            const ch = 13 * px;
+            const cw = crest.width * ch / crest.height;
+            ctx.save();
+            ctx.imageSmoothingEnabled = true;
+            crest.drawScaled(ctx, x + (w - cw) / 2, y - ch * 0.45, cw, ch);
+            ctx.restore();
+        }
+        return;
+    }
     ctx.save();
     // shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';

@@ -1,3 +1,5 @@
+import { Image, SpriteSheet } from 'gtp';
+import { isHdFoe } from './hdFoes';
 /**
  * The battle screen in a classic Final Fantasy style:
  *
@@ -8,7 +10,6 @@
  *
  * Layout and drawing only. BattleState decides what to show.
  */
-import { Image, SpriteSheet } from 'gtp';
 import { drawFfWindow } from './Bubble';
 import type { DwGame } from './DwGame';
 import { WornLook, paintGear } from './heroGear';
@@ -86,7 +87,9 @@ export const paintFoe = (ctx: CanvasRenderingContext2D, img: Image, width: numbe
     const h = img.height * s;
     const bottom = layout.groundY + 4;
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    // painted foes are smoothed when enlarged; pixel-art foes keep their hard pixels
+    ctx.imageSmoothingEnabled = isHdFoe(img);
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
     ctx.ellipse(layout.foeX + shakeX, bottom, w * 0.4, Math.max(3, h * 0.06), 0, 0, Math.PI * 2);

@@ -80,7 +80,8 @@ export const drawSlotBox = (game: DwGame, ctx: CanvasRenderingContext2D, slot: S
     const icon = slotIcon(game, slot);
     if (icon) {
         ctx.save();
-        ctx.imageSmoothingEnabled = false;
+        // painted pictures are smoothed; pixel art keeps its hard pixels
+        ctx.imageSmoothingEnabled = icon.width > 32 * sc;
         const pad = 6 * sc;
         const s = Math.min((size - 2 * pad) / icon.width, (size - 2 * pad) / icon.height);
         icon.drawScaled(ctx, x + (size - icon.width * s) / 2, y + (size - icon.height * s) / 2, icon.width * s, icon.height * s);

@@ -3,6 +3,7 @@
  * by the bag screen (BagsState) and the inventory screen (InventoryState).
  */
 import { Image } from 'gtp';
+import { drawNineSlice } from './ui/aelmoorTheme';
 import type { DwGame } from './DwGame';
 import { gearIcon, iconAsset, stackIcon } from './aelmoor/itemIcons';
 import { RARITY_TINT, clampRarity, rarityColor, rarityName } from './aelmoor/rarity';
@@ -62,7 +63,24 @@ export const gridItemIcon = (game: DwGame, p: Placement): Image | undefined => {
     }
 };
 
-/** An item on the grid: black, a rarity border, and its picture scaled to its squares. */
+/** Which painted frame each rarity wears (POOR .. DIVINE). */
+const RARITY_FRAME = [ 'common', 'common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'mythic', 'legendary' ];
+
+/** Asset key of a painted rarity frame (public/res/aelmoor/ui/rarity_<tier>.png). */
+export const rarityFrameAsset = (tier: string): string => `rarityFrame_${tier}`;
+
+/** Every painted frame, for the loader. */
+export const RARITY_FRAME_TIERS = [ ...new Set(RARITY_FRAME) ];
+
+const rarityFrame = (game: DwGame, rarity: number): Image | undefined => {
+    try {
+        return game.assets.get(rarityFrameAsset(RARITY_FRAME[rarity - 1]));
+    } catch {
+        return undefined;
+    }
+};
+
+/** An item on the grid: its painted rarity frame, and its picture scaled to its squares. */
 export const paintGridItem = (game: DwGame, ctx: CanvasRenderingContext2D, p: Placement, x: number, y: number, cell: number, alpha: number) => {
     const sc = game.scale;
     const it = parseGridItem(p);
@@ -71,15 +89,22 @@ export const paintGridItem = (game: DwGame, ctx: CanvasRenderingContext2D, p: Pl
     const h = p.h * cell;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x + 2 * sc, y + 2 * sc, w - 4 * sc, h - 4 * sc);
-    ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
-    ctx.lineWidth = sc;
-    ctx.strokeRect(x + 2.5 * sc, y + 2.5 * sc, w - 5 * sc, h - 5 * sc);
+    const frame = rarityFrame(game, clampRarity(it.rarity));
+    if (frame) {
+        // the painted rarity border (art_source/dark/items.jpg), stretched by its edges to the item's squares
+        drawNineSlice(ctx, frame, x + sc, y + sc, w - 2 * sc, h - 2 * sc, Math.min(w, h) * 0.24);
+    } else {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x + 2 * sc, y + 2 * sc, w - 4 * sc, h - 4 * sc);
+        ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+        ctx.lineWidth = sc;
+        ctx.strokeRect(x + 2.5 * sc, y + 2.5 * sc, w - 5 * sc, h - 5 * sc);
+    }
     const icon = gridItemIcon(game, p);
     if (icon) {
-        // the picture is 16 pixels a square: scale it to fill the item's squares, inside the border
-        ctx.imageSmoothingEnabled = false;
+        // the picture is 16 pixels a square: scale it to fill the item's squares, inside the border;
+        // painted pictures (wider than 16 px a square) are smoothed, pixel art keeps its hard pixels
+        ctx.imageSmoothingEnabled = icon.width > p.w * 16 * game.scale;
         const inset = 4 * sc;
         const s = Math.min((w - 2 * inset) / icon.width, (h - 2 * inset) / icon.height);
         const iw = icon.width * s;

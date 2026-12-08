@@ -99,7 +99,7 @@ export class CharacterCreationState extends BaseState {
         drawAelBackdrop(ctx, game);
         const panel = { x: 300, y: 128, w: w - 300 - 36, h: h - 128 - 50 };
         drawAelHeading(ctx, 'Create Thy Hero', panel.x + panel.w / 2, 58, 40, `Save slot ${this.slot}`);
-        drawAelPanel(ctx, panel, sc);
+        drawAelPanel(ctx, panel, sc, { crest: true });
         this.paintClassCard(ctx, { x: 30, y: panel.y, w: panel.x - 30 - 14, h: panel.h });
 
         // preview: the hero turning and walking, drawn large in a lantern-lit alcove

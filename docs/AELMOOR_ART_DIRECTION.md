@@ -25,6 +25,24 @@ Rebuild both runtime images from the source with `python3 scripts/make-title-scr
 buttons, embers and lantern glow drawn over them live in `src/app/dw/ui/aelmoorTheme.ts`; bubbles use them with
 `skin = 'aelmoor'`, and HTML panels with `openPanel({ theme: 'aelmoor', ... })`.
 
+## Dark-fantasy redesign
+
+Six painted reference sheets in `art_source/dark/` (UI, items, monsters and bosses, weapons and armour,
+the master style sheet, the six classes) set the look: deep void black, antique gold, blood crimson,
+arcane purple, frost steel and emerald glow, with rim light and magical glow. `python3 tools/art/apply_dark_assets.py`
+turns them into:
+
+| Output | What changes |
+|---|---|
+| `public/res/foes_hd.webp` + `foes_hd.json` | Every enemy and boss as painted art: 23 creatures (wolves, skeletons, goblins, orcs, spiders, imps, ghosts, knights, demons, the elites and the six named bosses) recoloured into families. Dark creatures keep the sheet's shadow as a smoky aura. Loaded at full size by `src/app/dw/hdFoes.ts` (outside the engine's pixel scaling), smoothed in battle, hit flashes made in the browser; the pixel-art foes remain as the fallback. The Dusk King is Seraphon, his unbound form Voralthax. |
+| `public/res/items/` | Painted bag pictures for 21 weapon classes, potions, gems, ore, crystal, runes, rings, amulets and belts. |
+| `public/res/aelmoor/ui/rarity_*.png` | The painted rarity borders, stretched around every bag item. |
+| `public/res/aelmoor/ui/window_frame.png`, `window_crest.png` | The ornate gold frame of every start-screen window (built from its bottom-left corner so no corner shows a close button), and its crest on hero creation. |
+| `public/res/aelmoor/scenes/*.jpg` | 16:9 illustrations for the new prologue before the title screen (`PrologueState`) and every in-game cutscene (by shot type: hills, castle, tower, fire, sea, stars), drawn with a slow camera drift. |
+| `public/res/aelmoor/loading_bg.jpg` | The loading screen: the six heroes behind a gold progress bar, instead of the blue screen. |
+
+The open world's terrain (`tools/art/gen_world_tiles.py`) uses the same palette.
+
 ## Art pack (enemies, items, weapons, buildings, heroes, classes)
 
 The 16-bit art pack in `art_source/artpack/` holds 193 named sprites cut from five source sheets
