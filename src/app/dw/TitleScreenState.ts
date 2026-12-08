@@ -119,7 +119,6 @@ export class TitleScreenState extends BaseState {
 
     override render(ctx: CanvasRenderingContext2D) {
         const game: DwGame = this.game;
-        const width = game.getWidth();
         const height = game.getHeight();
         const background: Image = game.assets.get('aelmoorTitleBg');
         background.drawScaled(ctx, 0, 0, width, height);
