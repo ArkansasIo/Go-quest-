@@ -5,15 +5,22 @@ import {
 } from './soundtrack';
 
 describe('soundtrack', () => {
-    it('has 76 music tracks with unique ids and files, 11 of them core', () => {
-        expect(TRACKS.length).toEqual(76);
-        expect(new Set(TRACKS.map((t) => t.id)).size).toEqual(76);
-        expect(new Set(TRACKS.map((t) => t.file)).size).toEqual(76);
-        expect(TRACKS.filter((t) => t.core).length).toEqual(11);
+    it('has 77 music tracks with unique ids and files, 12 of them core', () => {
+        expect(TRACKS.length).toEqual(77);
+        expect(new Set(TRACKS.map((t) => t.id)).size).toEqual(77);
+        expect(new Set(TRACKS.map((t) => t.file)).size).toEqual(77);
+        expect(TRACKS.filter((t) => t.core).length).toEqual(12);
+    });
+
+    it('plays the orchestral score for the prologue and the core in-game tracks', () => {
+        expect(getTrack('MUSIC_PROLOGUE')?.file).toBe('prologue');
+        for (const id of [ 'MUSIC_TANTEGEL', 'MUSIC_TOWN', 'MUSIC_OVERWORLD', 'MUSIC_DUNGEON_FLOOR_1', 'MUSIC_BATTLE', 'MUSIC_BOSS' ]) {
+            expect(getTrack(id)?.file).toMatch(/^orch_/);
+        }
     });
 
     it('includes the story and vocal collections', () => {
-        expect(TRACKS.filter((t) => t.category === 'story')).toHaveLength(10);
+        expect(TRACKS.filter((t) => t.category === 'story')).toHaveLength(11);
         expect(TRACKS.filter((t) => t.category === 'vocal')).toHaveLength(3);
         expect(getTrack('MUSIC_BOSS_MALGRETH')?.fallback).toBe('MUSIC_BOSS');
     });

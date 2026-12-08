@@ -47,7 +47,7 @@ export class PrologueState extends BaseState {
         this.shot = 0;
         this.done = false;
         this.game.canvas.addEventListener('pointerdown', this.click);
-        this.game.audio.playMusic('MUSIC_TITLE_SCREEN');
+        this.game.audio.playMusic('MUSIC_PROLOGUE');
     }
 
     override leaving() {

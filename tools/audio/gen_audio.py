@@ -467,10 +467,12 @@ SFX = {
 
 # asset id -> (kind, name)
 MANIFEST = {
-    'MUSIC_TITLE_SCREEN': 'title_theme', 'MUSIC_TANTEGEL': 'castle', 'MUSIC_TANTEGEL_LOWER': 'castle_lower', 'MUSIC_TOWN': 'town',
-    'MUSIC_OVERWORLD': 'overworld', 'MUSIC_OVERWORLD_SOUTH': 'overworld_south', 'MUSIC_OVERWORLD_EAST': 'overworld_east',
-    'MUSIC_OVERWORLD_DUSK': 'overworld_dusk', 'MUSIC_BATTLE': 'battle', 'MUSIC_BOSS': 'boss',
-    'MUSIC_DUNGEON_FLOOR_1': 'dungeon', 'dead': 'dead', 'overnight': 'overnight', 'victory': 'victory', 'special': 'special_item',
+    # the title theme, the prologue and six core tracks are orchestral (gen_title_theme.py, gen_orchestral.py)
+    'MUSIC_TITLE_SCREEN': 'title_theme', 'MUSIC_PROLOGUE': 'prologue', 'MUSIC_TANTEGEL': 'orch_castle',
+    'MUSIC_TANTEGEL_LOWER': 'castle_lower', 'MUSIC_TOWN': 'orch_town',
+    'MUSIC_OVERWORLD': 'orch_overworld', 'MUSIC_OVERWORLD_SOUTH': 'overworld_south', 'MUSIC_OVERWORLD_EAST': 'overworld_east',
+    'MUSIC_OVERWORLD_DUSK': 'overworld_dusk', 'MUSIC_BATTLE': 'orch_battle', 'MUSIC_BOSS': 'orch_boss',
+    'MUSIC_DUNGEON_FLOOR_1': 'orch_dungeon', 'dead': 'dead', 'overnight': 'overnight', 'victory': 'victory', 'special': 'special_item',
     'levelUp': 'jingle_levelUp', 'questComplete': 'jingle_questComplete', 'achievement': 'jingle_achievement',
     **{k: f'sfx_{k}' for k in SFX},
 }
