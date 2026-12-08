@@ -14,7 +14,7 @@ export class TitleScreenState extends BaseState {
     private delay?: Delay;
     private blink = true;
     private selectedIndex = 0;
-    private panel: TitlePanel;
+    private panel: TitlePanel = undefined;
     private pointerListener?: (event: PointerEvent) => void;
     private keyListener?: (event: KeyboardEvent) => void;
 
@@ -97,7 +97,7 @@ export class TitleScreenState extends BaseState {
     private activateAt(x: number, y: number) {
         const { x: left, y: top, width, height } = this.menuBounds();
         if (this.panel) {
-            if (x >= left && x <= left + width && y >= top + height + 12 && y <= top + height + 54) {
+            if (x >= left && x <= left + width && y >= top + height * 4 + 28 && y <= top + height * 4 + 62) {
                 this.panel = undefined;
             }
             return;
