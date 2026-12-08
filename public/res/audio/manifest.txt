@@ -1,4 +1,4 @@
-MUSIC_TITLE_SCREEN title.ogg
+MUSIC_TITLE_SCREEN title_theme.ogg
 MUSIC_TANTEGEL castle.ogg
 MUSIC_TANTEGEL_LOWER castle_lower.ogg
 MUSIC_TOWN town.ogg

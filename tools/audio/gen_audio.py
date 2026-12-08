@@ -6,6 +6,9 @@ encoded to OGG (and an AAC .m4a copy for Safari) with ffmpeg into public/res/aud
 Every track is composed from seeded motifs over a chord progression (A A' B A form), so
 re-running the script gives the same music.
 
+The title screen plays the orchestral theme from gen_title_theme.py (title_theme.ogg); the chiptune
+'title' track below is kept as an alternative.
+
 Run:  python3 tools/audio/gen_audio.py            (everything)
       python3 tools/audio/gen_audio.py --missing  (only files that do not exist yet)
 """
@@ -464,7 +467,7 @@ SFX = {
 
 # asset id -> (kind, name)
 MANIFEST = {
-    'MUSIC_TITLE_SCREEN': 'title', 'MUSIC_TANTEGEL': 'castle', 'MUSIC_TANTEGEL_LOWER': 'castle_lower', 'MUSIC_TOWN': 'town',
+    'MUSIC_TITLE_SCREEN': 'title_theme', 'MUSIC_TANTEGEL': 'castle', 'MUSIC_TANTEGEL_LOWER': 'castle_lower', 'MUSIC_TOWN': 'town',
     'MUSIC_OVERWORLD': 'overworld', 'MUSIC_OVERWORLD_SOUTH': 'overworld_south', 'MUSIC_OVERWORLD_EAST': 'overworld_east',
     'MUSIC_OVERWORLD_DUSK': 'overworld_dusk', 'MUSIC_BATTLE': 'battle', 'MUSIC_BOSS': 'boss',
     'MUSIC_DUNGEON_FLOOR_1': 'dungeon', 'dead': 'dead', 'overnight': 'overnight', 'victory': 'victory', 'special': 'special_item',
