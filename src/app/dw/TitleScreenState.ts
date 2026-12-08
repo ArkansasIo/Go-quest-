@@ -2,6 +2,7 @@ import { Image } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { AccountState } from './AccountState';
+import { RealmSelectState } from './RealmSelectState';
 import { StartOptionsState } from './StartOptionsState';
 import { CreditsState } from './CreditsState';
 import { DEVELOPER, ENGINE_NAME, versionLabel } from './version';
@@ -12,13 +13,13 @@ import {
     AelBox, LANTERN, aelNow, boxAt, drawAelAtmosphere, drawAelCaption, drawAelCursor, drawAelLanternGlow, drawAelPlate, titlePlateBoxes,
 } from './ui/aelmoorTheme';
 
-/** The title menu, in the order of the buttons painted on the key art. */
-export const TITLE_MENU = [ 'New Game', 'Continue', 'Options', 'Credits' ] as const;
+/** The title menu, shown once START is pressed. The first buttons sit over the ones painted on the key art. */
+export const TITLE_MENU = [ 'New Game', 'Continue', 'Load Game', 'Options', 'Credits' ] as const;
 export type TitleChoice = typeof TITLE_MENU[number];
 
 /**
- * Where the buttons go, in canvas pixels of the 1200 x 800 screen. They sit exactly over the
- * buttons painted into the key art (softened in title_screen.png by scripts/make-title-screen.py).
+ * Where the menu buttons go, in canvas pixels of the 1200 x 800 screen. They start exactly over
+ * the buttons painted into the key art (softened in title_screen.png by scripts/make-title-screen.py).
  */
 export const titleButtonBoxes = (width: number, height: number): AelBox[] => {
     const sx = width / 1200;
@@ -26,16 +27,28 @@ export const titleButtonBoxes = (width: number, height: number): AelBox[] => {
     return titlePlateBoxes(TITLE_MENU.length, 905 * sx, 503 * sy, 262 * sx, 42 * sy, 48 * sy);
 };
 
+/** The lone START button shown before the menu, in the middle of the painted buttons. */
+export const titleStartBox = (width: number, height: number): AelBox => {
+    const sx = width / 1200;
+    const sy = height / 800;
+    return titlePlateBoxes(1, 905 * sx, 572 * sy, 262 * sx, 46 * sy, 0)[0];
+};
+
 /**
- * The title screen: the key art, with live NEW GAME / CONTINUE / OPTIONS / CREDITS buttons laid
- * over the painted ones, the knight's lantern flickering and embers rising through the fog.
- * Arrows, mouse, touch or a gamepad choose; NEW GAME and CONTINUE go on through the account and
- * realm screens to the start menu.
+ * The title screen: the key art, the knight's lantern flickering and embers rising through the
+ * fog. At first only a START button shows; pressing it goes to the account screen, which comes
+ * back here with the NEW GAME / CONTINUE / LOAD GAME / OPTIONS / CREDITS menu showing (X goes
+ * back to the account screen). Arrows, mouse, touch or a gamepad choose; NEW GAME, CONTINUE and
+ * LOAD GAME go on through the realm screen to the start menu.
  */
 export class TitleScreenState extends BaseState {
 
     private selected = 0;
+    private readonly menuOpen: boolean;
     private readonly pointerMove = (e: PointerEvent) => {
+        if (!this.menuOpen) {
+            return;
+        }
         const i = boxAt(titleButtonBoxes(this.game.getWidth(), this.game.getHeight()), ...this.canvasPoint(e));
         if (i > -1 && i !== this.selected) {
             this.selected = i;
@@ -46,12 +59,46 @@ export class TitleScreenState extends BaseState {
         if (e.button !== 0) {
             return;
         }
-        const i = boxAt(titleButtonBoxes(this.game.getWidth(), this.game.getHeight()), ...this.canvasPoint(e));
+        const width = this.game.getWidth();
+        const height = this.game.getHeight();
+        if (!this.menuOpen) {
+            if (boxAt([ titleStartBox(width, height) ], ...this.canvasPoint(e)) > -1) {
+                this.pressStart();
+            }
+            return;
+        }
+        const i = boxAt(titleButtonBoxes(width, height), ...this.canvasPoint(e));
         if (i > -1) {
             this.selected = i;
             this.choose();
         }
     };
+
+    /**
+     * @param menuOpen Whether to skip the START button and show the menu straight away (used once
+     *        signed in: coming from the account screen, or back from options, credits or realms).
+     */
+    constructor(game: DwGame, menuOpen = false) {
+        super(game);
+        this.menuOpen = menuOpen;
+    }
+
+    /** Whether the menu is showing (rather than the lone START button). */
+    isMenuOpen(): boolean {
+        return this.menuOpen;
+    }
+
+    /** Presses START: on to the account screen, which comes back with the menu showing. */
+    pressStart() {
+        this.game.audio.playSound('confirmation');
+        this.game.setState(new AccountState(this.game));
+    }
+
+    /** Goes back from the menu to the account screen. */
+    backToAccount() {
+        this.game.audio.playSound('menu');
+        this.game.setState(new AccountState(this.game));
+    }
 
     override enter() {
         super.enter();
@@ -88,7 +135,15 @@ export class TitleScreenState extends BaseState {
         this.handleDefaultKeys();
         const game = this.game;
         const im = game.inputManager;
-        if (im.up(true)) {
+        if (!this.menuOpen) {
+            if (game.actionKeyPressed() || im.enter(true)) {
+                this.pressStart();
+            }
+            return;
+        }
+        if (game.cancelKeyPressed()) {
+            this.backToAccount();
+        } else if (im.up(true)) {
             this.selected = (this.selected - 1 + TITLE_MENU.length) % TITLE_MENU.length;
             game.audio.playSound('menu');
         } else if (im.down(true)) {
@@ -106,20 +161,25 @@ export class TitleScreenState extends BaseState {
             case 'New Game':
                 game.audio.playSound('confirmation');
                 setTitleIntent('new');
-                game.setState(new AccountState(game));
+                game.setState(new RealmSelectState(game));
                 break;
             case 'Continue':
                 game.audio.playSound('confirmation');
                 setTitleIntent('continue');
-                game.setState(new AccountState(game));
+                game.setState(new RealmSelectState(game));
+                break;
+            case 'Load Game':
+                game.audio.playSound('confirmation');
+                setTitleIntent('load');
+                game.setState(new RealmSelectState(game));
                 break;
             case 'Options':
                 game.audio.playSound('menu');
-                game.setState(new StartOptionsState(game, () => new TitleScreenState(game)));
+                game.setState(new StartOptionsState(game, () => new TitleScreenState(game, true)));
                 break;
             case 'Credits':
                 game.audio.playSound('menu');
-                game.setState(new CreditsState(game, () => new TitleScreenState(game)));
+                game.setState(new CreditsState(game, () => new TitleScreenState(game, true)));
                 break;
         }
     }
@@ -137,7 +197,8 @@ export class TitleScreenState extends BaseState {
         drawAelAtmosphere(ctx, width, height, t, game.scale);
 
         // a soft shade behind the buttons keeps them readable over the fog
-        const boxes = titleButtonBoxes(width, height);
+        const glow = Math.max(0, Math.min(1, (flicker - 0.6) / 0.4));
+        const boxes = this.menuOpen ? titleButtonBoxes(width, height) : [ titleStartBox(width, height) ];
         const first = boxes[0];
         const last = boxes[boxes.length - 1];
         ctx.save();
@@ -150,11 +211,11 @@ export class TitleScreenState extends BaseState {
         ctx.fillRect(cx - first.w, first.y - 60, first.w * 2, last.y + last.h - first.y + 120);
         ctx.restore();
 
-        const glow = Math.max(0, Math.min(1, (flicker - 0.6) / 0.4));
+        const labels: readonly string[] = this.menuOpen ? TITLE_MENU : [ 'Start' ];
         boxes.forEach((b, i) => {
-            const selected = i === this.selected;
+            const selected = !this.menuOpen || i === this.selected;
             const box = selected ? { x: b.x - 6, y: b.y - 2, w: b.w + 12, h: b.h + 4 } : b;
-            drawAelPlate(ctx, box, TITLE_MENU[i], selected, glow);
+            drawAelPlate(ctx, box, labels[i], selected, glow);
             if (selected) {
                 const bob = Math.sin(t / 260) * 3;
                 drawAelCursor(ctx, box.x - 6 + bob, box.y + box.h / 2, glow);
@@ -164,7 +225,8 @@ export class TitleScreenState extends BaseState {
         // version, developer and engine along the bottom edge; how to play in the middle
         drawAelCaption(ctx, versionLabel(), 10, height - 14, 13, 'left');
         drawAelCaption(ctx, `(c) ${DEVELOPER} - ${ENGINE_NAME}`, width - 10, height - 14, 13, 'right');
-        drawAelCaption(ctx, '↑ ↓  choose      Enter / Z  select', last.x + last.w / 2, last.y + last.h + 26, 15);
+        const help = this.menuOpen ? '↑ ↓  choose      Enter / Z  select      X  back' : 'Press Enter / Z or click START';
+        drawAelCaption(ctx, help, last.x + last.w / 2, last.y + last.h + 26, 15);
         if (!game.audio.isInitialized()) {
             drawAelCaption(ctx, 'Sound is unavailable in this browser', width / 2, height - 14, 13);
         }
