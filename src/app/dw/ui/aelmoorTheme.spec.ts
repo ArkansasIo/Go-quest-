@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boxAt, titlePlateBoxes } from '@/app/dw/ui/aelmoorTheme';
-import { TITLE_MENU, titleButtonBoxes } from '@/app/dw/TitleScreenState';
+import { TITLE_MENU, titleButtonBoxes, titleStartBox } from '@/app/dw/TitleScreenState';
 import { setTitleIntent, takeTitleIntent } from '@/app/dw/titleIntent';
 
 describe('aelmoorTheme', () => {
@@ -33,6 +33,19 @@ describe('title screen layout', () => {
             expect(b.x).toBeGreaterThan(0);
             expect(b.y + b.h).toBeLessThan(800);
         });
+    });
+
+    it('offers new game, continue, load game, options and credits once START is pressed', () => {
+        expect([ ...TITLE_MENU ]).toEqual([ 'New Game', 'Continue', 'Load Game', 'Options', 'Credits' ]);
+        expect(titleButtonBoxes(1200, 800)[0].y).toBeCloseTo(503);
+    });
+
+    it('puts the START button among the painted buttons', () => {
+        const start = titleStartBox(1200, 800);
+        const boxes = titleButtonBoxes(1200, 800);
+        expect(start.x + start.w / 2).toBeCloseTo(905);
+        expect(start.y).toBeGreaterThan(boxes[0].y);
+        expect(start.y + start.h).toBeLessThan(boxes[boxes.length - 1].y + boxes[boxes.length - 1].h);
     });
 
     it('scales with the screen', () => {

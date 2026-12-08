@@ -3,6 +3,7 @@ import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
 import { InitialMenuState } from './InitialMenuState';
 import { AccountState, accountStore } from './AccountState';
+import { TitleScreenState } from './TitleScreenState';
 import { RealmWatcher } from './Realms';
 import { charactersByRealm, claimSaves, deleteAccountSaves, migrateEndedSeasons, unclaimedSaves } from './AdventureLog';
 import { isSeasonalRealm, seasonDaysLeft, seasonRealmTitle, seasonTag } from './aelmoor/seasonRealms';
@@ -203,7 +204,7 @@ export class RealmSelectState extends BaseState {
         }
         const e = this.entries[this.bubble.getSelectedIndex()] as Entry | undefined;
         if (!e) {
-            this.game.setState(new AccountState(this.game));
+            this.game.setState(new TitleScreenState(this.game, true));
             return;
         }
         if (e.kind === 'realm') {

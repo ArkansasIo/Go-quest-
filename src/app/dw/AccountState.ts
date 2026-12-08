@@ -1,7 +1,6 @@
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
-import { RealmSelectState } from './RealmSelectState';
 import { TitleScreenState } from './TitleScreenState';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { GUEST, KeyStore, canHashPasswords, createAccount, getSession, loadAccounts, login, memoryStore, setSession } from './aelmoor/accounts';
@@ -80,9 +79,10 @@ export class AccountState extends BaseState {
         });
     }
 
-    private toRealms() {
+    /** Signed in: on to the title menu (NEW GAME / CONTINUE / LOAD GAME / OPTIONS / CREDITS). */
+    private toTitleMenu() {
         this.game.audio.playSound('confirmation');
-        this.game.setState(new RealmSelectState(this.game));
+        this.game.setState(new TitleScreenState(this.game, true));
     }
 
     private askLogin(create: boolean) {
@@ -102,7 +102,7 @@ export class AccountState extends BaseState {
                             this.busy = false;
                             if (r.ok) {
                                 closePanel();
-                                this.toRealms();
+                                this.toTitleMenu();
                             } else {
                                 this.message = r.error;
                                 this.game.audio.playSound('bump');
@@ -134,14 +134,14 @@ export class AccountState extends BaseState {
             return;
         }
         if (choice.startsWith('ENTER AS')) {
-            this.toRealms();
+            this.toTitleMenu();
         } else if (choice === 'LOG IN') {
             this.askLogin(false);
         } else if (choice === 'CREATE ACCOUNT') {
             this.askLogin(true);
         } else {
             setSession(accountStore(), { account: GUEST, realm: getSession(accountStore())?.account === GUEST ? getSession(accountStore())?.realm : undefined });
-            this.toRealms();
+            this.toTitleMenu();
         }
     }
 

@@ -117,6 +117,9 @@ export class InitialMenuState extends BaseState {
         const intent = takeTitleIntent();
         if (intent === 'new') {
             this.openSlots('new');
+        } else if (intent === 'load') {
+            this.menuBubble.setSelectedIndex(MENU.indexOf('LOAD GAME'));
+            this.openSlots('load');
         } else if (intent === 'continue') {
             this.menuBubble.setSelectedIndex(MENU.indexOf('CONTINUE'));
             this.continueLatest();
