@@ -9,7 +9,8 @@ Reads   art_source/artpack/<group>/<name>.png   (one sprite per file, transparen
 Writes  public/res/monsters.png + public/res/enemyAtlas.json   every enemy and boss, each with a
                                                                 hit-flash frame (<id>_damaged)
         public/res/items/<icon>.png                             bag pictures for weapons and trinkets
-        public/res/tiles.png                                    towns, castles, dark keeps, chests
+        public/res/tiles.png                                    the open world's terrain (gen_world_tiles.py),
+                                                                towns, castles, dark keeps, chests
         public/res/aelmoor/portraits/look_<n>.png               the eight hero looks
         public/res/aelmoor/classes/<job>.jpg                    a painted figure for each starting class,
                                                                 from art_source/classes/ (six figures,
@@ -20,6 +21,7 @@ this script again. Needs Pillow and numpy. Deterministic.
 """
 import json
 import os
+import sys
 
 import numpy as np
 from PIL import Image
@@ -332,6 +334,10 @@ def small(img, size):
 def build_tiles():
     path = os.path.join(RES, 'tiles.png')
     tiles = Image.open(path).convert('RGBA')
+    # the open world's terrain, repainted in the pack's style (tools/art/gen_world_tiles.py)
+    sys.path.insert(0, os.path.dirname(__file__))
+    import gen_world_tiles
+    terrain = gen_world_tiles.paint(tiles)
 
     def ground(t):
         x, y = tile_box(t)
@@ -357,7 +363,7 @@ def build_tiles():
     put(4, chest, ground(3))
     put(16, chest, ground(0))
     tiles.save(path, optimize=True)
-    return [24, 25, 35, 36, 37, 47, 4, 16]
+    return [24, 25, 35, 36, 37, 47, 4, 16] + terrain
 
 
 # ------------------------------------------------------------------ hero looks
