@@ -11,6 +11,7 @@ import {
     GUEST, MAX_CHARACTERS_PER_REALM, REALMS, REALM_TYPE_LABEL, RealmDef, changePassword, customRealm, deleteAccount, getRealm, getSession, loadAccounts,
     logout, populationLabel, setSession, updateAccount,
 } from './aelmoor/accounts';
+import { AEL_TEXT, clearText, drawAelBackdrop, drawAelCaption, drawAelHeading, drawAelPanel } from './ui/aelmoorTheme';
 
 /** A choice list with tighter rows, so the whole realm list fits above the realm details. */
 class CompactChoiceBubble<T> extends ChoiceBubble<T> {
@@ -85,8 +86,12 @@ export class RealmSelectState extends BaseState {
         ];
         const g = this.game;
         const ts = g.getTileSize();
-        this.bubble = new CompactChoiceBubble<Entry>(g, ts / 4, 38 * g.scale, g.getWidth() - ts / 2, (this.entries.length + 2) * 14 * g.scale, this.entries,
-            (e) => this.label(e), true, 'REALMS');
+        // the list scrolls when there are more realms than fit above the details window
+        const w = 31 * ts / 2;
+        const h = Math.min((this.entries.length + 2) * 14 * g.scale, 400);
+        this.bubble = new CompactChoiceBubble<Entry>(g, g.getWidth() - w - ts / 2, 190, w, h, this.entries,
+            (e) => this.label(e), true);
+        this.bubble.skin = 'aelmoor';
         this.bubble.setSelectedIndex(Math.max(0, Math.min(this.entries.length - 1, selected)));
     }
 
@@ -117,8 +122,11 @@ export class RealmSelectState extends BaseState {
         const unclaimed = unclaimedSaves().length;
         this.settingsOptions = this.account === GUEST ? [ 'ACCOUNT INFO', 'CREATE AN ACCOUNT' ] :
             [ 'ACCOUNT INFO', 'CHANGE DISPLAY NAME', 'CHANGE PASSWORD', `CLAIM GUEST SAVES (${unclaimed})`, 'DELETE ACCOUNT' ];
-        this.settings = new ChoiceBubble<string>(g, 2 * ts, 5 * ts, g.getWidth() - 4 * ts, (this.settingsOptions.length + 2) * 18 * g.scale,
+        const b = this.bubble;
+        this.settings = new ChoiceBubble<string>(g, b.x + ts / 2, b.y + ts, b.w - ts, (this.settingsOptions.length + 2) * 18 * g.scale,
             this.settingsOptions, undefined, true, 'ACCOUNT');
+        this.settings.skin = 'aelmoor';
+        this.bubble.setActive(false);
     }
 
     private runSetting(choice: string) {
@@ -126,7 +134,7 @@ export class RealmSelectState extends BaseState {
         const acc = loadAccounts(store)[this.account];
         if (choice === 'ACCOUNT INFO') {
             const chars = charactersByRealm(this.account);
-            openPanel({ title: acc ? `ACCOUNT: ${acc.display}` : 'GUEST', lines: [
+            openPanel({ theme: 'aelmoor', title: acc ? `ACCOUNT: ${acc.display}` : 'GUEST', lines: [
                 ...acc ? [ `Created ${acc.created.substring(0, 10)}${acc.lastLogin ? `, last login ${acc.lastLogin.substring(0, 10)}` : ''}.` ] : [ 'Guest characters are not protected by a password.' ],
                 ...this.realms().filter((r) => chars[r.id]).map((r) => `${r.name}: ${chars[r.id]} character(s)`),
                 'Account-wide progress (titles, pets, forms and the XP bonus for veteran heroes) is shared by every character of this account.',
@@ -135,7 +143,7 @@ export class RealmSelectState extends BaseState {
         } else if (choice === 'CREATE AN ACCOUNT') {
             this.game.setState(new AccountState(this.game));
         } else if (choice === 'CHANGE DISPLAY NAME') {
-            openPanel({ title: 'DISPLAY NAME', lines: [ 'Up to 16 characters.' ], input: { label: 'Name:', submit: 'SAVE', onSubmit: (text) => {
+            openPanel({ theme: 'aelmoor', title: 'DISPLAY NAME', lines: [ 'Up to 16 characters.' ], input: { label: 'Name:', submit: 'SAVE', onSubmit: (text) => {
                 const name = text.replace(/[^\x20-\x7e]/g, '').trim().substring(0, 16);
                 if (name) {
                     updateAccount(store, this.account, (a) => {
@@ -145,8 +153,8 @@ export class RealmSelectState extends BaseState {
                 }
             } } });
         } else if (choice === 'CHANGE PASSWORD') {
-            openPanel({ title: 'CHANGE PASSWORD', lines: [ 'Current password:' ], input: { label: 'Password:', secret: true, submit: 'NEXT', onSubmit: (old) => {
-                openPanel({ title: 'CHANGE PASSWORD', lines: [ 'New password (6+ characters):' ], input: { label: 'Password:', secret: true, submit: 'CHANGE', onSubmit: (pw) => {
+            openPanel({ theme: 'aelmoor', title: 'CHANGE PASSWORD', lines: [ 'Current password:' ], input: { label: 'Password:', secret: true, submit: 'NEXT', onSubmit: (old) => {
+                openPanel({ theme: 'aelmoor', title: 'CHANGE PASSWORD', lines: [ 'New password (6+ characters):' ], input: { label: 'Password:', secret: true, submit: 'CHANGE', onSubmit: (pw) => {
                     void changePassword(store, this.account, old, pw).then((r) => {
                         this.message = r.ok ? 'Password changed.' : r.error;
                     });
@@ -157,7 +165,7 @@ export class RealmSelectState extends BaseState {
             this.message = n ? `${n} guest character(s) now belong to thy account.` : 'No guest characters to claim.';
             this.build(this.bubble.getSelectedIndex());
         } else if (choice === 'DELETE ACCOUNT') {
-            openPanel({ title: 'DELETE ACCOUNT', lines: [ 'This deletes the account AND all its characters on every realm. Type thy password to confirm.' ],
+            openPanel({ theme: 'aelmoor', title: 'DELETE ACCOUNT', lines: [ 'This deletes the account AND all its characters on every realm. Type thy password to confirm.' ],
                 input: { label: 'Password:', secret: true, submit: 'DELETE FOREVER', onSubmit: (pw) => {
                     void deleteAccount(store, this.account, pw).then((r) => {
                         if (r.ok) {
@@ -182,6 +190,7 @@ export class RealmSelectState extends BaseState {
             if (this.settings.handleInput()) {
                 const choice = this.settingsOptions[this.settings.getSelectedIndex()] as string | undefined;
                 delete this.settings;
+                this.bubble.setActive(true);
                 if (choice) {
                     this.runSetting(choice);
                 }
@@ -202,7 +211,7 @@ export class RealmSelectState extends BaseState {
             this.message = chars >= MAX_CHARACTERS_PER_REALM ? `${e.realm.name} is full for thee (5 characters).` : '';
             this.chooseRealm(e.realm);
         } else if (e.id === 'private') {
-            openPanel({ title: 'PRIVATE REALM', lines: [ 'Type a realm name. Friends who join a realm of the same name (in this browser, or by invite code in MULTIPLAYER) meet thee there.' ],
+            openPanel({ theme: 'aelmoor', title: 'PRIVATE REALM', lines: [ 'Type a realm name. Friends who join a realm of the same name (in this browser, or by invite code in MULTIPLAYER) meet thee there.' ],
                 input: { label: 'Realm name:', submit: 'ENTER', onSubmit: (name) => {
                     const realm = customRealm(name);
                     updateAccount(accountStore(), this.account, (a) => {
@@ -222,14 +231,20 @@ export class RealmSelectState extends BaseState {
 
     override render(ctx: CanvasRenderingContext2D) {
         const game = this.game;
-        game.clearScreen();
+        drawAelBackdrop(ctx, game);
         const sc = game.scale;
+        const b = this.bubble;
         const acc = loadAccounts(accountStore())[this.account];
-        const head = `ACCOUNT: ${acc?.display.toUpperCase() ?? 'GUEST'}`;
-        game.drawString(head.substring(0, 30), 10 * sc, 10 * sc);
-        game.drawString('REALM       TYPE     POP  #', 14 * sc, 26 * sc);
-        this.bubble.paint(ctx);
-        const e = this.entries[this.bubble.getSelectedIndex()] as Entry | undefined;
+        drawAelHeading(ctx, 'Choose a Realm', b.x + b.w / 2, 58, 40, `Account: ${acc?.display ?? 'Guest'}`);
+        clearText(game, () => {
+            game.drawString('REALM       TYPE     POP  #', b.x + b.getXMargin(), b.y - 30, AEL_TEXT.gold);
+        });
+        b.paint(ctx);
+        const e = this.entries[b.getSelectedIndex()] as Entry | undefined;
+        const lh = game.stringHeight() + 3 * sc;
+        const details = { x: b.x, y: b.y + b.h + 6 * sc, w: b.w, h: 3 * lh + 12 * sc };
+        drawAelPanel(ctx, details, sc, { studs: false });
+        const lines: string[] = [];
         if (e?.kind === 'realm') {
             const online = this.watcher.online(e.realm.id);
             const now = new Date();
@@ -237,25 +252,32 @@ export class RealmSelectState extends BaseState {
                 ? `${seasonRealmTitle(now)}: ${seasonDaysLeft(now)} days left. Then heroes move to ${REALMS[0].name}.`
                 : getRealm(e.realm.id).blurb;
             const words = blurb.split(' ');
-            const lines: string[] = [];
+            const wrapped: string[] = [];
             let cur = '';
             for (const w of words) {
-                if ((cur + ' ' + w).trim().length > 30) {
-                    lines.push(cur.trim());
+                if ((cur + ' ' + w).trim().length > 28) {
+                    wrapped.push(cur.trim());
                     cur = w;
                 } else {
                     cur += ` ${w}`;
                 }
             }
-            lines.push(cur.trim());
-            lines.push(online.length ? `ONLINE: ${online.map((p) => `${p.name} ${p.level}`).join(', ')}`.substring(0, 30) : 'NOBODY ONLINE HERE');
-            [ ...lines.slice(0, 2), lines[lines.length - 1] ].forEach((l, i) => {
-                game.drawString(l, 8 * sc, game.getHeight() - 46 * sc + i * (game.stringHeight() + 3 * sc));
+            wrapped.push(cur.trim());
+            lines.push(...wrapped.slice(0, 2));
+            lines.push(online.length ? `ONLINE: ${online.map((p) => `${p.name} ${p.level}`).join(', ')}`.substring(0, 28) : 'NOBODY ONLINE HERE');
+        } else if (e?.kind === 'action') {
+            lines.push(e.id === 'private' ? 'Meet friends on a realm' : e.id === 'account' ? 'Name, password, guest' : 'Return to the account',
+                e.id === 'private' ? 'of thine own naming.' : e.id === 'account' ? 'saves and more.' : 'screen.');
+        }
+        clearText(game, () => {
+            lines.forEach((l, i) => {
+                game.drawString(l, details.x + 9 * sc, details.y + 6 * sc + i * lh, i === lines.length - 1 && e?.kind === 'realm' ? AEL_TEXT.dim : undefined);
             });
-        }
+            if (this.message) {
+                game.drawString(this.message.substring(0, 30), details.x + 2 * sc, details.y + details.h + 5 * sc, AEL_TEXT.gold);
+            }
+        });
         this.settings?.paint(ctx);
-        if (this.message) {
-            game.drawString(this.message.substring(0, 30), 10 * sc, game.getHeight() - 10 * sc);
-        }
+        drawAelCaption(ctx, 'Z / Enter: enter realm     X: back', game.getWidth() / 2, game.getHeight() - 14, 15);
     }
 }

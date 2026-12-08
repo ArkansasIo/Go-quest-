@@ -1,5 +1,6 @@
 import { BitmapFont, Delay } from 'gtp';
 import { drawPanel } from './ui/wowTheme';
+import { AEL_TEXT, drawAelPanel } from './ui/aelmoorTheme';
 import { DwGame } from './DwGame';
 
 export interface BreakApartDelay {
@@ -31,7 +32,7 @@ export class Bubble {
     y: number;
     w: number;
     h: number;
-    /** 'classic' black boxes, 'ff' rounded gradient windows (the battle screen), or 'wow' gold-framed navy windows. */
+    /** 'classic' black boxes, 'ff' rounded gradient windows (the battle screen), 'wow' gold-framed navy windows, or 'aelmoor' (the start screens). */
     skin: BubbleSkin = 'classic';
 
     /**
@@ -320,6 +321,8 @@ export class Bubble {
             drawFfWindow(ctx, this.x, this.y, this.w, this.h, this.game.scale);
         } else if (this.skin === 'wow') {
             drawPanel(ctx, { x: this.x, y: this.y, w: this.w, h: this.h }, this.game.scale);
+        } else if (this.skin === 'aelmoor') {
+            drawAelPanel(ctx, { x: this.x, y: this.y, w: this.w, h: this.h }, this.game.scale);
         } else {
             ctx.fillStyle = 'rgb(0,0,0)';
             ctx.fillRect(this.x, this.y, this.w, this.h);
@@ -414,6 +417,13 @@ export class Bubble {
             this.game.drawString(this.title!, x + 2 * scale, this.y - fontHeight / 2 + scale, 'r8');
             return;
         }
+        if (this.skin === 'aelmoor') {
+            // a small gilded plate riding the top edge
+            drawAelPanel(ctx, { x: x - 6 * scale, y: this.y - fontHeight / 2 - 3 * scale, w: stringW + 12 * scale, h: fontHeight + 7 * scale },
+                scale, { studs: false });
+            this.game.drawString(this.title!, x + 2 * scale, this.y - fontHeight / 2 + scale, AEL_TEXT.gold);
+            return;
+        }
         ctx.fillStyle = 'rgb(0,0,0)';
         ctx.fillRect(x, this.y, stringW, fontHeight);
 
@@ -475,7 +485,8 @@ export class Bubble {
     }
 }
 
-export type BubbleSkin = 'classic' | 'ff' | 'wow';
+/** 'aelmoor' is the smoky, gilded window of the start screens (see ui/aelmoorTheme). */
+export type BubbleSkin = 'classic' | 'ff' | 'wow' | 'aelmoor';
 
 /**
  * A Final Fantasy style window: a black vertical gradient with rounded corners and a bright

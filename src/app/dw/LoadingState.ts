@@ -94,6 +94,9 @@ export class LoadingState extends BaseState {
         font.addVariant('blue', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xff });
         font.addVariant('statIncrease', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xa0 });
         font.addVariant('statDecrease', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xa0, toB: 0xa0 });
+        // the start screens' lantern gold and parchment grey
+        font.addVariant('aelGold', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xf6, toG: 0xd0, toB: 0x7a });
+        font.addVariant('aelDim', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xc8, toG: 0xba, toB: 0x9c });
         // rarity colours r1-r9 (Poor to Divine)
         RARITY_TINT.forEach(([ r, g, bl ], i) => {
             font.addVariant(`r${i + 1}`, { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: r, toG: g, toB: bl });
@@ -224,10 +227,9 @@ export class LoadingState extends BaseState {
             const game: DwGame = this.game;
 
             game.assets.addImage('title', 'res/title.png');
-            game.assets.addImage('aelmoorTitleBg', 'res/aelmoor/title_bg.png');
-            game.assets.addImage('aelmoorHero', 'res/aelmoor/hero.png');
+            game.assets.addImage('aelmoorTitleScreen', 'res/aelmoor/title_screen.png');
+            game.assets.addImage('aelmoorMenuBg', 'res/aelmoor/menu_bg.png');
             game.assets.addImage('aelmoorCodex', 'res/aelmoor/codex.png');
-            game.assets.addImage('aelmoorDuskKing', 'res/aelmoor/dusk_king.png');
             game.assets.addSpriteSheet('hero', 'res/hero.png', 16, 16, 1, 1, true);
             game.assets.addSpriteSheet('npcs', 'res/npcs.png', 16, 16, 1, 1, true);
             game.assets.addImage('battleBG', 'res/battle_backgrounds.png');

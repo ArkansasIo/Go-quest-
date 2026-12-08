@@ -1,5 +1,6 @@
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
+import { AEL_TEXT, clearText, drawAelBackdrop, drawAelCaption, drawAelHeading, drawAelPanel, drawAelSelection } from './ui/aelmoorTheme';
 
 const MAX_LENGTH = 8;
 const GRID = [ 'ABCDEFGHI', 'JKLMNOPQR', 'STUVWXYZ-', 'abcdefghi', 'jklmnopqr', 'stuvwxyz\'' ];
@@ -102,36 +103,47 @@ export class NameEntryState extends BaseState {
         const game = this.game;
         const sc = game.scale;
         const w = game.getWidth();
-        game.clearScreen('#080c12');
-        ctx.strokeStyle = '#d8b048';
-        ctx.lineWidth = sc;
-        ctx.strokeRect(8 * sc, 8 * sc, w - 16 * sc, game.getHeight() - 16 * sc);
-        const title = 'WHAT IS THY NAME?';
-        game.drawString(title, (w - game.stringWidth(title)) / 2, 20 * sc);
-        const shown = (this.name + '_'.repeat(MAX_LENGTH)).substring(0, MAX_LENGTH);
-        game.drawString(shown, (w - game.stringWidth(shown)) / 2, 40 * sc, 'blue');
+        drawAelBackdrop(ctx, game);
         const cellW = game.stringWidth('M') * 2;
-        const x0 = (w - cellW * 9) / 2;
         const lh = game.stringHeight() + 8 * sc;
-        GRID.forEach((line, r) => {
-            line.split('').forEach((ch, c) => {
-                const x = x0 + c * cellW;
-                const y = 64 * sc + r * lh;
-                if (r === this.row && c === this.col) {
-                    game.drawArrow(x - game.stringWidth('>'), y);
+        const panel = { x: w - 15 * cellW - 36, y: 140, w: 15 * cellW, h: 0 };
+        const cx = panel.x + panel.w / 2;
+        drawAelHeading(ctx, 'What Is Thy Name?', cx, 62, 38, 'The Elder will call thee by it');
+        const nameY = panel.y + 14 * sc;
+        const gridY = nameY + 22 * sc;
+        const ay = gridY + GRID.length * lh + 6 * sc;
+        panel.h = ay + game.stringHeight() + 12 * sc - panel.y;
+        drawAelPanel(ctx, panel, sc);
+        const shown = (this.name + '_'.repeat(MAX_LENGTH)).substring(0, MAX_LENGTH);
+        const x0 = cx - cellW * 9 / 2;
+        // the selected cell
+        if (this.row < GRID.length) {
+            drawAelSelection(ctx, { x: x0 + this.col * cellW - game.stringWidth('>') - 2 * sc, y: gridY + this.row * lh - 3 * sc,
+                w: cellW, h: game.stringHeight() + 6 * sc }, sc);
+        } else {
+            drawAelSelection(ctx, { x: x0 + this.col * cellW * 5 - game.stringWidth('>') - 2 * sc, y: ay - 3 * sc,
+                w: cellW * 3, h: game.stringHeight() + 6 * sc }, sc);
+        }
+        clearText(game, () => {
+            game.drawString(shown, cx - game.stringWidth(shown) / 2, nameY, AEL_TEXT.gold);
+            GRID.forEach((line, r) => {
+                line.split('').forEach((ch, c) => {
+                    const x = x0 + c * cellW;
+                    const y = gridY + r * lh;
+                    if (r === this.row && c === this.col) {
+                        game.drawArrow(x - game.stringWidth('>'), y);
+                    }
+                    game.drawString(ch, x + 2 * sc, y);
+                });
+            });
+            ACTIONS.forEach((label, c) => {
+                const x = x0 + c * cellW * 5;
+                if (this.row === GRID.length && this.col === c) {
+                    game.drawArrow(x - game.stringWidth('>'), ay);
                 }
-                game.drawString(ch, x + 2 * sc, y);
+                game.drawString(label, x + 2 * sc, ay, AEL_TEXT.gold);
             });
         });
-        const ay = 64 * sc + GRID.length * lh + 6 * sc;
-        ACTIONS.forEach((label, c) => {
-            const x = x0 + c * cellW * 5;
-            if (this.row === GRID.length && this.col === c) {
-                game.drawArrow(x - game.stringWidth('>'), ay);
-            }
-            game.drawString(label, x + 2 * sc, ay);
-        });
-        const help = 'TYPE OR USE ARROWS + Z. ENTER: DONE';
-        game.drawString(help.substring(0, 33), 12 * sc, game.getHeight() - 22 * sc);
+        drawAelCaption(ctx, 'Type, or use the arrows and Z.     Enter: done', w / 2, game.getHeight() - 18, 15);
     }
 }

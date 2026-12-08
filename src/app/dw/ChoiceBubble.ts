@@ -1,6 +1,7 @@
 import { InputManager } from 'gtp';
 import { Bubble, ColoredTextSpan } from './Bubble';
 import { DwGame } from './DwGame';
+import { drawAelSelection } from './ui/aelmoorTheme';
 
 export type ChoiceStringifier<Choice> = (choice: Choice, contentCharWidth: number) => string;
 
@@ -146,6 +147,9 @@ export class ChoiceBubble<ChoiceBubbleChoice> extends Bubble {
             this.choices.slice(first, first + rows).forEach((choice, i) => {
                 const index = first + i;
                 if (this.curChoice === index) {
+                    if (this.skin === 'aelmoor') {
+                        this.paintAelSelection(ctx, y);
+                    }
                     this.drawArrow(this.x + Bubble.ARROW_MARGIN, y);
                 }
                 const rawText = this.choiceStringifier(choice, contentCharWidth);
@@ -162,6 +166,14 @@ export class ChoiceBubble<ChoiceBubbleChoice> extends Bubble {
                 this.game.drawString('v', right - this.game.stringWidth('v'), y - this.yInc);
             }
         }
+    }
+
+    /** The gold band behind the chosen row, in the start screens' skin. */
+    private paintAelSelection(ctx: CanvasRenderingContext2D, y: number) {
+        const sc = this.game.scale;
+        const fh = this.game.stringHeight();
+        const h = Math.min(this.yInc, fh + 6 * sc);
+        drawAelSelection(ctx, { x: this.x + 5 * sc, y: y + (fh - h) / 2 - sc, w: this.w - 10 * sc, h }, sc);
     }
 
     reset() {
