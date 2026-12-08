@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RealmRoomLink } from './transport';
+import { RealmRoomLink, WorldLink } from './transport';
 
 class MockWebSocket {
     static readonly OPEN = 1;
@@ -85,5 +85,49 @@ describe('RealmRoomLink', () => {
         expect(onError).toHaveBeenCalledWith('Log in first.');
         expect(onClose).toHaveBeenCalledOnce();
         expect(socket.readyState).toBe(3);
+    });
+});
+
+describe('WorldLink', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        MockWebSocket.last = undefined;
+    });
+
+    it('joins with its ticket, opens on the asked-for world and relays frames', () => {
+        vi.stubGlobal('WebSocket', MockWebSocket);
+        const link = new WorldLink('ws://world.example/ws', 'ticket.sig', 'ardenhold-world-01');
+        const socket = MockWebSocket.last!;
+        const onOpen = vi.fn();
+        const onMessage = vi.fn();
+        link.onOpen = onOpen;
+        link.onMessage = onMessage;
+        expect(link.kind).toBe('world');
+        socket.open();
+        expect(JSON.parse(socket.sent[0])).toEqual({ type: 'join', ticket: 'ticket.sig' });
+        socket.receive({ type: 'ready', world: 'ardenhold-world-01', worldName: 'Ardenhold 1', players: 3, maxPlayers: 100 });
+        expect(onOpen).toHaveBeenCalledOnce();
+        expect([ link.worldName, link.players, link.maxPlayers ]).toEqual([ 'Ardenhold 1', 3, 100 ]);
+        link.send('hi', 'peer-2');
+        expect(JSON.parse(socket.sent[1])).toEqual({ type: 'direct', to: 'peer-2', data: 'hi' });
+        socket.receive({ type: 'message', from: 'peer-2', data: 'yo' });
+        expect(onMessage).toHaveBeenCalledWith('yo', 'peer-2');
+    });
+
+    it('refuses a ready frame for another world, and reports ticket errors', () => {
+        vi.stubGlobal('WebSocket', MockWebSocket);
+        const wrong = new WorldLink('ws://world.example/ws', 't.s', 'ardenhold-world-01');
+        const onError = vi.fn();
+        wrong.onError = onError;
+        MockWebSocket.last!.open();
+        MockWebSocket.last!.receive({ type: 'ready', world: 'ardenhold-world-02' });
+        expect(onError).toHaveBeenCalledWith('The world server put thee in a different world than requested.');
+
+        const stale = new WorldLink('ws://world.example/ws', 't.s', 'ardenhold-world-01');
+        const onStaleError = vi.fn();
+        stale.onError = onStaleError;
+        MockWebSocket.last!.open();
+        MockWebSocket.last!.receive({ type: 'error', error: 'That ticket was already used; ask the realm for a new one.' });
+        expect(onStaleError).toHaveBeenCalledWith('That ticket was already used; ask the realm for a new one.');
     });
 });

@@ -9,7 +9,7 @@ import { ActDef, MAX_SIDE_QUESTS, QuestDef, actDone, campaign, campaignTotals, g
 import { EXPANSIONS } from './aelmoor/campaignData';
 import { powerRating, ratingColor, recommendedPower } from './aelmoor/power';
 import { proficiencyBonus } from './systems/d20';
-import { STANCE_TEXT, Stance, createCombatSettings } from './systems/combat';
+import { BATTLE_MODE_LABEL, BATTLE_MODE_TEXT, STANCE_TEXT, Stance, createCombatSettings, nextBattleMode } from './systems/combat';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -202,11 +202,9 @@ export class QuestMenus {
             return {
                 title: 'COMBAT SETTINGS',
                 items: [
-                    item(`MODE: ${c.mode === 'realtime' ? 'REAL-TIME' : 'TURN-BASED'}`, () => {
-                        c.mode = c.mode === 'realtime' ? 'turn' : 'realtime';
-                        return info(undefined, c.mode === 'realtime' ?
-                            'REAL-TIME: both sides fill a time gauge; the foe acts when its gauge fills, without waiting for thee.' :
-                            'TURN-BASED: thou actest, then the foe.');
+                    item(`MODE: ${BATTLE_MODE_LABEL[c.mode] ?? 'TURN-BASED'}`, () => {
+                        c.mode = nextBattleMode(c.mode);
+                        return info(undefined, BATTLE_MODE_TEXT[c.mode]);
                     }, 'blue'),
                     item(`SPEED: ${SPEEDS[c.speed]}`, () => {
                         c.speed = c.speed % 3 + 1;

@@ -12,10 +12,11 @@
     "serve": "vite preview",
     "server": "node server/server.cjs",
     "server:admin": "node server/admin-cli.cjs",
+    "server:world": "node server/world/server.cjs",
     "lint": "eslint src/",
     "lint:fix": "eslint --fix src/",
     "test": "vitest --coverage src/",
-    "test:server": "node --test server/*.test.cjs server/mysql/*.test.cjs",
+    "test:server": "node --test server/*.test.cjs server/mysql/*.test.cjs server/world/*.test.cjs",
     "tsc": "tsc --noEmit"
   },
   "devDependencies": {

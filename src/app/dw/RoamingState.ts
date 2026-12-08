@@ -123,7 +123,9 @@ export class RoamingState extends BaseState {
 
         this.partyTrail = new PartyTrail(game);
         this.commandBubble = new CommandBubble(game);
+        this.commandBubble.skin = 'wow';
         this.statBubble = new StatBubble(this.game);
+        this.statBubble.skin = 'wow';
         this.stationaryTimer = new Delay({ millis: 1000 });
 
         this.updateMethods = new Map<RoamingSubState, UpdateFunction>();
@@ -148,6 +150,7 @@ export class RoamingState extends BaseState {
         });
 
         this.textBubble = new TextBubble(this.game);
+        this.textBubble.skin = 'wow';
         this.showTextBubble = false;
         this.substate = 'ROAMING'; // Can't call setState to appease tsc
         this.showStats = false;
@@ -412,6 +415,7 @@ export class RoamingState extends BaseState {
                     this.game.cheatsUnlocked = true;
                     // Rebuild the command list now that the hidden commands are enabled.
                     this.commandBubble = new CommandBubble(this.game);
+                    this.commandBubble.skin = 'wow';
                     this.game.audio.playSound('openChest');
                     this.game.setStatusMessage('A hidden developer menu has been unlocked.');
                     return true;
@@ -1300,7 +1304,7 @@ export class RoamingState extends BaseState {
 
             const game: DwGame = this.game;
             if (!game.party.getInventory().remove('Magic Key')) {
-                this.showOneLineConversation(false, 'You do not have a key!'); // TODO: Verify text
+                this.showOneLineConversation(false, 'Thou hast no key to open this door.');
                 return false;
             }
 
@@ -1476,6 +1480,7 @@ export class RoamingState extends BaseState {
 
     showInventory() {
         this.itemBubble = new ItemBubble(this.game);
+        this.itemBubble.skin = 'wow';
     }
 
     private showNoSpellsMessage() {
@@ -1512,10 +1517,12 @@ export class RoamingState extends BaseState {
         }
 
         this.spellBubble = new SpellBubble(this.game);
+        this.spellBubble.skin = 'wow';
     }
 
     showStatus() {
         this.statusBubble = new StatusBubble(this.game);
+        this.statusBubble.skin = 'wow';
     }
 
     showWarpBubble() {

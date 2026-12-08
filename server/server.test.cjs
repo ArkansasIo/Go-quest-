@@ -17,16 +17,22 @@ const freePort = () => new Promise((resolve, reject) => {
   srv.on('error', reject);
 });
 
-const api = async (method, p, { token, body } = {}) => {
+const api = async (method, p, { token, body, headers = {} } = {}) => {
   const res = await fetch(base + p, {
     method,
-    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
   let json; try { json = JSON.parse(text); } catch (e) { json = undefined; }
-  return { status: res.status, json, text, type: res.headers.get('content-type') };
+  return { status: res.status, json, text, type: res.headers.get('content-type'), replayed: res.headers.get('idempotent-replayed') === 'true' };
 };
+
+// a cloud save that follows the game's rules (server/authority.cjs)
+const heroLog = ({ id = 'hero-erdrick', level = 1, exp = 0, gold = 120, job = 'WARRIOR' } = {}) => ({
+  id, version: 1, hero: { name: 'Erdrick', level, exp, hp: 15, maxHp: 15, mp: 0, maxMp: 0, strength: 4, agility: 4 },
+  party: { gold, inventory: [ 'Herb' ] }, ext: { job },
+});
 
 before(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aelmoor-realm-'));
@@ -166,7 +172,7 @@ test('registers, logs in, and keeps cloud saves per account', async () => {
   assert.deepEqual(empty.json.slots, [ null, null, null ]);
 
   assert.equal((await api('PUT', '/api/saves/0', { token, body: { state: { nothing: true } } })).status, 400);
-  const state = { name: 'Erdrick', lvl: 7, cls: 'WARRIOR', log: { hero: { name: 'Erdrick', level: 7 } } };
+  const state = { name: 'Erdrick', lvl: 7, cls: 'WARRIOR', log: heroLog({ level: 7, exp: 450 }) };
   assert.equal((await api('PUT', '/api/saves/0', { token, body: { state } })).status, 200);
   const list = await api('GET', '/api/saves', { token });
   assert.equal(list.json.slots[0].name, 'Erdrick');
@@ -208,28 +214,123 @@ test('rolls loot on the server for signed-in players only', async () => {
   }
 });
 
-test('serves the season calendar and keeps season claims and rankings per account', async () => {
+test('serves the season calendar and keeps verified season claims and rankings per account', async () => {
   const cal = await api('GET', '/api/season');
   assert.equal(cal.status, 200);
   assert.match(cal.json.week.key, /^\d{4}-W\d{2}$/);
   assert.equal(cal.json.week.objectives.length, 3);
   const reg = await api('POST', '/api/register', { body: { username: 'season_one', password: 'correct horse' } });
   const token = reg.json.token;
-  assert.equal((await api('POST', '/api/season/claim', { body: { kind: 'weekly', id: cal.json.week.objectives[0] } })).status, 401);
-  const first = await api('POST', '/api/season/claim', { token, body: { kind: 'weekly', id: cal.json.week.objectives[0] } });
+  const objective = cal.json.week.objectives[0];
+  assert.equal((await api('POST', '/api/season/claim', { body: { kind: 'weekly', id: objective } })).status, 401);
+
+  // nothing done yet: the server has no progress for this account, so the claim is refused
+  const early = await api('POST', '/api/season/claim', { token, body: { kind: 'weekly', id: objective } });
+  assert.equal(early.status, 409);
+  assert.equal(early.json.needs.have, 0);
+
+  // a modest progress report covers every weekly objective's target
+  const progress = { key: cal.json.season.key, progress: { kills: 80, eliteKills: 5, worldBosses: 1, crafts: 5, dungeons: 1, trials: 1, keystones: 1, raids: 1 }, weekKey: cal.json.week.key, weekBaseline: {} };
+  const first = await api('POST', '/api/season/claim', { token, body: { kind: 'weekly', id: objective, progress } });
   assert.equal(first.status, 200);
   assert.equal(first.json.duplicate, false);
-  const again = await api('POST', '/api/season/claim', { token, body: { kind: 'weekly', id: cal.json.week.objectives[0] } });
+  assert.deepEqual(first.json.reward, { currency: 5, renown: 15 });
+  const again = await api('POST', '/api/season/claim', { token, body: { kind: 'weekly', id: objective } });
   assert.equal(again.json.duplicate, true);
   assert.equal((await api('POST', '/api/season/claim', { token, body: { kind: 'weekly', id: 'w_nope' } })).status, 400);
-  assert.equal((await api('PUT', '/api/season/scores', { token, body: { scores: { renown: 321 } } })).status, 200);
-  assert.equal((await api('PUT', '/api/season/scores', { token, body: { scores: { renown: 999 } } })).status, 429);
+
+  // impossible counters are capped, not believed
+  const huge = await api('PUT', '/api/season/scores', { token, body: { scores: { renown: 99999 }, progress: { progress: { worldBosses: 1e9 } } } });
+  assert.equal(huge.status, 200);
+  assert.ok(huge.json.clamped.includes('worldBosses'));
+  assert.equal(huge.json.scores.renown, 15, 'renown comes from the claims the server recorded');
+  assert.equal((await api('PUT', '/api/season/scores', { token, body: {} })).status, 429);
   const board = await api('GET', '/api/season/rankings?category=renown', { token });
-  assert.equal(board.json.you.score, 321);
+  assert.equal(board.json.you.score, 15);
+  const mine = await api('GET', '/api/season/progress', { token });
+  assert.ok(mine.json.progress.worldBosses < 1e9);
+  const hist = await api('GET', '/api/season/history', { token });
+  assert.equal(hist.json.claims.length, 1);
+  assert.equal(hist.json.claims[0].kind, 'weekly');
+  assert.equal(hist.json.claims[0].id, objective);
   assert.equal((await api('POST', '/api/season/privacy', { token, body: { hidden: true } })).json.hidden, true);
   assert.equal((await api('GET', '/api/season/rankings?category=renown', { token })).json.you, undefined);
 });
 
+test('refuses cloud saves that break the game rules and reads the slot list from the save', async () => {
+  // the realm throttles registrations per address, so these tests reuse accounts made earlier
+  const token = (await api('POST', '/api/login', { body: { username: 'looter', password: 'correct horse' } })).json.token;
+  const put = (log, extra = {}) => api('PUT', '/api/saves/1', { token, body: { state: { name: 'Fake', lvl: 720, cls: 'GOD', ...extra, log } } });
+
+  const xp = await put(heroLog({ level: 30, exp: 10 }));
+  assert.equal(xp.status, 422);
+  assert.equal(xp.json.reason, 'xp');
+  assert.equal((await put(heroLog({ gold: 5e9 }))).json.reason, 'gold');
+  assert.equal((await put({ ...heroLog(), party: { gold: 1, inventory: Array(500).fill('Herb') } })).json.reason, 'inventory');
+  assert.equal((await put({ ...heroLog(), id: undefined })).status, 400);
+
+  // the summary fields are ignored: the slot shows what the save holds
+  assert.equal((await put(heroLog({ id: 'hero-rk', level: 5, exp: 110 }))).status, 200);
+  const slots = (await api('GET', '/api/saves', { token })).json.slots;
+  assert.deepEqual([ slots[1].name, slots[1].lvl, slots[1].cls ], [ 'Erdrick', 5, 'WARRIOR' ]);
+
+  // the same hero cannot jump 25 levels a moment after its last upload
+  const jump = await put(heroLog({ id: 'hero-rk', level: 30, exp: 65535 }));
+  assert.equal(jump.status, 422);
+  assert.equal(jump.json.reason, 'rate');
+  assert.equal((await put(heroLog({ id: 'hero-rk', level: 9, exp: 1300 }))).status, 200);
+  // going back to an older save of the hero is fine
+  assert.equal((await put(heroLog({ id: 'hero-rk', level: 6, exp: 220 }))).status, 200);
+
+  // the leaderboard cannot show a level above the best checked cloud save
+  assert.equal((await api('PUT', '/api/hero', { token, body: { name: 'Erdrick', lvl: 700 } })).status, 200);
+  const heroes = (await api('GET', '/api/heroes', { token })).json.heroes;
+  assert.equal(heroes.find((h) => h.account === 'looter').lvl, 6);
+});
+
+test('makes market and season writes replay-safe with Idempotency-Key and records them in the ledger', async () => {
+  const seller = (await api('POST', '/api/login', { body: { username: 'lantern_two', password: 'correct horse' } })).json.token;
+  const buyer = (await api('POST', '/api/login', { body: { username: 'season_one', password: 'correct horse' } })).json.token;
+  const key = (k) => ({ 'Idempotency-Key': k });
+
+  // listing: the seller name comes from the account, and bad items are refused
+  assert.equal((await api('POST', '/api/market', { token: seller, body: { item: { name: 'x'.repeat(41) }, price: 10 } })).status, 400);
+  assert.equal((await api('POST', '/api/market', { token: seller, body: { item: { name: 'Blade', deep: { a: { b: { c: 1 } } } }, price: 10 } })).status, 400);
+  assert.equal((await api('POST', '/api/market', { token: seller, body: { stack: { id: '<script>' }, price: 10 } })).status, 400);
+  const listed = await api('POST', '/api/market', { token: seller, headers: key('list-0001'), body: { item: { name: 'Copper Sword' }, price: 100, sellerName: 'season_one' } });
+  assert.equal(listed.status, 200);
+  const relisted = await api('POST', '/api/market', { token: seller, headers: key('list-0001'), body: { item: { name: 'Copper Sword' }, price: 100 } });
+  assert.equal(relisted.replayed, true);
+  assert.equal(relisted.json.id, listed.json.id, 'a retried listing does not list twice');
+  const listings = (await api('GET', '/api/market', { token: buyer })).json.listings.filter((l) => l.seller !== undefined && l.item && l.item.name === 'Copper Sword');
+  assert.equal(listings.length, 1);
+  assert.equal(listings[0].sellerName, 'lantern_two');
+
+  // buying: a retry with the same key answers the same, instead of "that listing is gone"
+  const bought = await api('POST', '/api/market/buy', { token: buyer, headers: key('buy-00001'), body: { id: listed.json.id } });
+  assert.equal(bought.status, 200);
+  const retry = await api('POST', '/api/market/buy', { token: buyer, headers: key('buy-00001'), body: { id: listed.json.id } });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.replayed, true);
+  assert.equal((await api('POST', '/api/market/buy', { token: buyer, headers: key('buy-00002'), body: { id: listed.json.id } })).status, 404);
+  // a key belongs to one route, and must look like a key
+  assert.equal((await api('POST', '/api/market/cancel', { token: buyer, headers: key('buy-00001'), body: { id: 'x' } })).status, 409);
+  assert.equal((await api('POST', '/api/market/claim', { token: buyer, headers: key('bad key!') })).status, 400);
+
+  // proceeds are paid once
+  const claimed = await api('POST', '/api/market/claim', { token: seller, headers: key('claim-0001') });
+  assert.equal(claimed.json.gold, 95);
+  assert.equal((await api('POST', '/api/market/claim', { token: seller, headers: key('claim-0001') })).json.gold, 95);
+  assert.equal((await api('POST', '/api/market/claim', { token: seller, headers: key('claim-0002') })).json.gold, 0);
+
+  // each side sees its own ledger entries
+  const sellerLedger = (await api('GET', '/api/ledger', { token: seller })).json.entries.map((e) => e.action);
+  assert.deepEqual(sellerLedger.slice(0, 3), [ 'market.claim', 'market.sale', 'market.list' ]);
+  const buyerLedger = (await api('GET', '/api/ledger', { token: buyer })).json.entries;
+  assert.equal(buyerLedger[0].action, 'market.buy');
+  assert.equal(buyerLedger[0].details.buyerGold, -100);
+  assert.equal(buyerLedger[0].details.idemKey, 'buy-00001');
+});
 
 // Opens a live stream and collects its events until closed.
 const openStream = async (token, query) => {

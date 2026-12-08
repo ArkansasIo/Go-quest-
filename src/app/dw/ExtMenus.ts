@@ -47,8 +47,9 @@ import {
 } from './systems/progression';
 import {
     JOURNEY, PASS_TIERS, RANKING_CATEGORIES, RANKING_LABEL, RankingCategory, chapterComplete, claimChapter, claimEventCache, claimWeekly,
-    eventKey, monthlyEvent, passTier, passTierReward, refreshSeason, seasonFor, seasonRank, seasonScores, weeklyProgress, weeklyQuests,
+    eventKey, monthlyEvent, passTier, passTierReward, refreshSeason, seasonFor, seasonRank, seasonReport, seasonScores, weeklyProgress, weeklyQuests,
 } from './systems/seasons';
+import { SeasonClaimKind, realmRefused } from './net/realmClient';
 import { openPanel } from './multiplayer/overlay';
 import { SocketKind, addToBag, parseSocketable, socketableName, socketCapacity } from './systems/sockets';
 import { TALISMAN_SLOTS, describeTalisman, talismanDisplay, talismanMods } from './systems/talismans';
@@ -129,7 +130,29 @@ export class ExtMenus {
     hubRoot(): MenuNodeFactory {
         return () => ({
             title: 'ADVENTURER HUB',
+            icon: 'person',
+            pageSize: 40,
             items: [
+                // the classic MMO main menu first, then every system by area
+                item('CHARACTER', () => this.characterMenu()),
+                item('INVENTORY', () => this.inventoryMenus.inventoryRoot()),
+                item('GEAR & EQUIPMENT', () => this.gearRoot()),
+                item('TALENTS', () => this.game.heroSystems.talentsRoot()),
+                item('QUESTS', () => this.journalMenu()),
+                item('MAP', () => this.atlasMenu()),
+                item('DUNGEON FINDER', () => this.groupMenus.dungeonFinderMenu()),
+                item('GUILD', () => this.communityMenus.guildRoot()),
+                item('ACHIEVEMENTS', () => this.achievementsInfo()),
+                item('COLLECTIONS', () => () => ({
+                    title: 'COLLECTIONS',
+                    icon: 'chest',
+                    items: [
+                        item('MOUNTS', () => this.mountsMenu()),
+                        item('PETS', () => this.game.heroSystems.petsRoot()),
+                        item('WARDROBE', () => this.game.heroSystems.wardrobeRoot()),
+                        item('TALISMANS', () => this.talismansRoot()),
+                    ],
+                })),
                 item('CHARACTER & GEAR', () => () => ({
                     title: 'CHARACTER & GEAR',
                     items: [
@@ -688,7 +711,7 @@ export class ExtMenus {
                 }),
                 item('APPEARANCE & TRANSMOG', () => this.game.appearance.root()),
                 item('GEAR LOADOUTS', () => this.game.heroSystems.loadoutsRoot()),
-                item(`COMBAT: ${this.game.story.combat?.mode === 'realtime' ? 'REAL-TIME' : 'TURN'}`, () => this.questMenus.rulesMenu()),
+                item(`COMBAT: ${({ turn: 'TURN', realtime: 'REAL-TIME', action: 'ACTION' } as const)[this.game.story.combat?.mode ?? 'turn'] ?? 'TURN'}`, () => this.questMenus.rulesMenu()),
                 item('D20 ABILITY SCORES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
                 item('SUBCLASS', () => this.subclassMenu()),
@@ -1425,10 +1448,19 @@ export class ExtMenus {
                     item('JOURNEY', () => () => ({
                         title: 'JOURNEY',
                         items: JOURNEY.map((ch) => item(`${st.claimedChapters.includes(ch.chapter) ? '*' : chapterComplete(st, ch) ? '!' : ' '}${ch.chapter} ${ch.text}`.substring(0, 30), () => {
-                            const reward = claimChapter(st, ch.chapter);
-                            if (reward) {
-                                this.ext.addGold(this.game.party, reward.gold);
-                                return info(undefined, `Chapter ${ch.chapter} complete! +${reward.gold} gold, +${reward.currency} ${season.currency}, +${reward.renown} renown.`);
+                            const claimable = !st.claimedChapters.includes(ch.chapter) && chapterComplete(st, ch) &&
+                                (ch.chapter === 1 || st.claimedChapters.includes(ch.chapter - 1));
+                            if (claimable) {
+                                return this.realmClaim(`CHAPTER ${ch.chapter}`, 'chapter', String(ch.chapter), () => {
+                                    const reward = claimChapter(st, ch.chapter);
+                                    if (!reward) {
+                                        return [ 'That chapter is already claimed.' ];
+                                    }
+                                    this.ext.addGold(this.game.party, reward.gold);
+                                    return [ `Chapter ${ch.chapter} complete! +${reward.gold} gold, +${reward.currency} ${season.currency}, +${reward.renown} renown.` ];
+                                }, () => {
+                                    st.claimedChapters.push(ch.chapter);
+                                });
                             }
                             return info(`CHAPTER ${ch.chapter}`, ch.text, `Progress ${Math.min(ch.target, st.progress[ch.objective] ?? 0)}/${ch.target}`,
                                 st.claimedChapters.includes(ch.chapter) ? 'Claimed.' : 'Claim chapters in order.');
@@ -1482,11 +1514,15 @@ export class ExtMenus {
                         if (!realm.signedIn) {
                             return info('SEASON PASS', ...open.map(grant));
                         }
-                        void Promise.all(open.map(async(t) => ({ t, r: await realm.claimSeason('pass', String(t)) }))).then((results) => {
+                        const report = seasonReport(st, now);
+                        void Promise.all(open.map(async(t) => ({ t, r: await realm.claimSeason('pass', String(t), report) }))).then((results) => {
                             const lines = results.map(({ t, r }) => {
                                 if (r.ok && r.value.duplicate) {
                                     st.claimedPassTiers.push(t);
                                     return `Tier ${t}: already claimed on this realm account.`;
+                                }
+                                if (!r.ok && realmRefused(r)) {
+                                    return `Tier ${t}: the realm says ${r.error}`.substring(0, 120);
                                 }
                                 return grant(t);
                             });
@@ -1504,15 +1540,21 @@ export class ExtMenus {
      * Claims a seasonal reward. Signed in to a realm, the server records the claim first, so the
      * same reward cannot be taken again from another device; offline the claim is local only.
      */
-    private realmClaim(title: string, kind: 'weekly' | 'event', id: string, grant: () => string[], markOnly: () => void): MenuResult {
+    private realmClaim(title: string, kind: SeasonClaimKind, id: string, grant: () => string[], markOnly: () => void): MenuResult {
         const realm = this.game.ui.realm;
         if (!realm.signedIn) {
             return info(undefined, ...grant());
         }
-        void realm.claimSeason(kind, id).then((r) => {
+        void realm.claimSeason(kind, id, seasonReport(this.ext.save.season)).then((r) => {
             if (r.ok && r.value.duplicate) {
                 markOnly();
                 openPanel({ title, lines: [ 'Already claimed on this realm account (perhaps on another device).' ] });
+                return;
+            }
+            // the realm answered and said no (for instance, it has not seen enough progress yet):
+            // nothing is granted, so the reward can be claimed once the realm agrees
+            if (!r.ok && realmRefused(r)) {
+                openPanel({ title, lines: [ 'The realm did not accept this claim:', r.error ] });
                 return;
             }
             const lines = grant();
@@ -1536,8 +1578,18 @@ export class ExtMenus {
                 title: 'REALM RANKINGS',
                 items: [
                     item('SEND MY SCORES', () => {
-                        void realm.sendSeasonScores(seasonScores(st)).then((r) => {
-                            openPanel({ title: 'REALM RANKINGS', lines: [ r.ok ? 'Thy season scores are on the realm board.' : r.error ] });
+                        void realm.sendSeasonScores(seasonReport(st)).then((r) => {
+                            if (!r.ok) {
+                                openPanel({ title: 'REALM RANKINGS', lines: [ r.error ] });
+                                return;
+                            }
+                            const local = seasonScores(st);
+                            openPanel({ title: 'REALM RANKINGS', lines: [
+                                'The realm counted thy season:',
+                                ...RANKING_CATEGORIES.map((cat) => `${RANKING_LABEL[cat].padEnd(16)} ${r.value.scores[cat] ?? 0}${(r.value.scores[cat] ?? 0) < local[cat] ? ` (here ${local[cat]})` : ''}`),
+                                ...r.value.clamped.length ? [ 'Some counters rose faster than the realm allows.' ] : [],
+                                'Only claims made while signed in count on the realm.',
+                            ] });
                         });
                         return info(undefined, 'Sending...');
                     }),

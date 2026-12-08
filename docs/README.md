@@ -12,6 +12,8 @@ Start with the player-facing overview and the current project guides:
 | [Accessibility](ACCESSIBILITY.md) | In-game accessibility and input options |
 | [Build and tests](BUILD.md) | Development setup, build commands, and validation |
 | [Server setup](SERVER.md) | Optional MySQL account, cloud-save, and multiplayer relay backend |
+| [Server jobs](SERVER_JOBS.md) | Scheduled housekeeping (backups, sessions, auction expiry, season close, log checks) |
+| [World server](WORLD_SERVER.md) | Live worlds on their own processes, entered with a ticket from the realm |
 | [itch.io release](ITCH_IO.md) | Build and manually upload the browser game |
 | [Contributing](CONTRIBUTING.md) | Guidelines for code, maps, assets, and documentation |
 

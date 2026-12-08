@@ -2,6 +2,49 @@
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
 
+## Unreleased
+
+* **Realm server checks cloud saves:** a save must follow the game's rules (whole-number level
+  1-720, enough XP for that level, gold and bag sizes in range) and the same hero can gain at
+  most 5 levels plus one a minute between uploads. The slot list is read from the save itself.
+* **Verified season claims:** the realm keeps its own copy of each account's season progress,
+  capped by how fast the game can earn it, and checks weekly quests, event caches, pass tiers
+  and (new) journey chapters against it. Ranking scores are worked out by the realm, not sent by
+  the game. When the realm refuses a claim, the game no longer grants it locally.
+* **Replay-safe economy:** auction listings, purchases, cancellations, proceeds and season claims
+  accept an `Idempotency-Key`, so a retried request does not count twice. Every movement of gold,
+  items and seasonal rewards goes into a hash-chained `ledger.log`; players can read their own
+  entries and staff can verify the chain.
+* **Auction house:** listed items must be small plain data, listings are rate-limited and the
+  seller name is the signed-in account. The realm leaderboard cannot show a level above the
+  account's best checked cloud save.
+* **ACTION battles:** a third combat mode (COMBAT SETTINGS > MODE) for ARPG-style fights in
+  real time: move freely, hold Z to attack, X to dodge, 1-4 for thy combat arts on cooldowns and H
+  for a potion, against the foe and its pack. Foes telegraph their blows with red circles to step
+  out of. Damage and rewards use the classic rules.
+* **Scheduled server jobs:** the realm server runs its housekeeping on cron schedules (UTC):
+  hourly backups, expired sessions, auction expiry every minute, season-close snapshots, old
+  Idempotency-Keys, expired invites, a nightly audit/ledger chain check and the world-server
+  registry. Each can be moved or turned off with `GBQ_CRON_<JOB>`; staff can list them and run
+  one now. The MySQL backend deletes expired sessions hourly the same way.
+* **World server** (`npm run server:world`): live worlds run on their own processes after the
+  realm server. The realm hands out one-use signed join tickets and lists a world as online only
+  while a world server reports it. The world server checks movement, shows each player the 7
+  nearest players on their map (plus recent contacts), keeps say local, and routes direct
+  messages anywhere in the world. In game: **MULTIPLAYER > JOIN A WORLD**.
+* **Season claim history** for players and support (`GET /api/season/history`).
+* **Realm server storage is crash-safe:** `realm.json` is synced to disk before it replaces the
+  old file (also on shutdown), copied to `backups/` at start and by the hourly backup job, and a damaged file is
+  kept aside and restored from the newest backup instead of being overwritten by an empty realm.
+* **MySQL backend matches the game again:** cloud saves get the same rule checks and level-gain
+  limit (new `hero_progress` table), season claims are checked against server progress (new
+  `season_progress` table) in a per-account transaction, ranking scores are worked out by the
+  server, `/api/season/progress` and `/api/season/history` exist, CORS allows `Idempotency-Key`,
+  and expired sessions are deleted hourly. Existing databases gain the new columns at startup.
+* **Magic Keys** cost 53 gold, and 83 in the remote cities. Map loading accepts Magic Key chests
+  and names the map when chest or hidden-item data is bad. New lines for the Tantegel prison
+  guard, prisoner and old man.
+
 ## 1.12.0
 
 * **Combat arts:** 36 arts (18 physical, 18 casting) from level 1 to 100. Equip 4; they recharge

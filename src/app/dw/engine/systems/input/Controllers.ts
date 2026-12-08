@@ -101,6 +101,15 @@ export class Controllers {
     private toastEl?: HTMLElement;
     private toastTimer?: ReturnType<typeof setTimeout>;
     private mouseHoldTimer?: ReturnType<typeof setTimeout>;
+    /**
+     * Until this time (performance.now()), left clicks on the canvas belong to an open window
+     * that hit-tests them itself: they neither confirm nor start a mouse walk.
+     */
+    clickClaimUntil = 0;
+
+    private clicksClaimed(): boolean {
+        return typeof performance !== 'undefined' && performance.now() < this.clickClaimUntil;
+    }
     private mouseWalking = false;
     private mouseDirKey?: number;
     private lastWheel = 0;
@@ -312,6 +321,9 @@ export class Controllers {
             return;
         }
         e.preventDefault();
+        if (e.button === 0 && this.clicksClaimed()) {
+            return;
+        }
         if (e.button === 0) {
             try {
                 canvas.setPointerCapture(e.pointerId);
@@ -340,6 +352,12 @@ export class Controllers {
 
     private onMouseUp(e: PointerEvent) {
         if (e.pointerType !== 'mouse' || e.button !== 0) {
+            return;
+        }
+        if (this.clicksClaimed()) {
+            clearTimeout(this.mouseHoldTimer);
+            this.mouseHoldTimer = undefined;
+            this.stopMouseWalk();
             return;
         }
         if (this.mouseHoldTimer !== undefined) {

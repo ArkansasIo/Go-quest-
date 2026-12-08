@@ -17,6 +17,10 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { createDebugLog, createAuditLog } = require('./logs.cjs');
 const { createLootRoller } = require('./loot.cjs');
 const season = require('./season.cjs');
+const authority = require('./authority.cjs');
+const { createStore } = require('./storage.cjs');
+const tickets = require('./world/tickets.cjs');
+const { createScheduler } = require('./cron.cjs');
 const { DEFAULT_WORLD_CAPACITY, DEFAULT_WORLD_COUNT, MAX_PLAYERS_PER_WORLD, MAX_WORLDS_PER_REALM, listWorlds, resolveWorld } = require('./worlds.cjs');
 const { REGIONS, listRegions } = require('./regions.cjs');
 
@@ -31,6 +35,8 @@ const LOG_DIR = process.env.GBQ_LOG_DIR || path.join(DATA_DIR, 'logs');
 //   GBQ_LOG_DIR                           (default <data>/logs)   GBQ_LOG_QUIET=1 stops console echo
 const log = createDebugLog({ dir: LOG_DIR, level: process.env.GBQ_LOG_LEVEL || 'info', echo: process.env.GBQ_LOG_QUIET !== '1' });
 const audit = createAuditLog({ dir: LOG_DIR, onError: (e, entry) => log.error('audit write failed', { err: e, action: entry.action }) });
+// economy ledger: every movement of gold, items and seasonal rewards, hash-chained like audit.log
+const ledger = createAuditLog({ dir: LOG_DIR, file: 'ledger.log', onError: (e, entry) => log.error('ledger write failed', { err: e, action: entry.action }) });
 process.on('uncaughtException', e => { log.error('uncaught exception', e); log.flush(); try { flush(); } catch (err) { /* best effort */ } process.exit(1); });
 process.on('unhandledRejection', e => log.error('unhandled promise rejection', e instanceof Error ? e : { reason: String(e) }));
 const ROOT_ACCOUNT_ID = String(process.env.GBQ_ROOT_ID || '').toLowerCase();
@@ -46,13 +52,24 @@ const TOPICS = new Set(['srv_join', 'srv_char', 'srv_battle', 'srv_turn', 'srv_a
 
 // ---------------------------------------------------------------- storage
 fs.mkdirSync(DATA_DIR, { recursive: true });
+// realm.json is written atomically and synced to disk; an unreadable file is kept aside and the newest
+// backup used instead (server/storage.cjs). Backups run as the `backup` job (GBQ_CRON_BACKUP); GBQ_BACKUP_KEEP (24).
+const store = createStore({ file: DB_FILE, keepBackups: Math.max(1, +process.env.GBQ_BACKUP_KEEP || 24), log });
 let db = { accounts: {}, sessions: {}, saves: {}, heroes: {}, market: {}, proceeds: {}, friendships: {}, friendRequests: {}, inviteCodes: {}, bans: {}, adminAudit: [] };
-try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); }
-catch (e) { if (e.code === 'ENOENT') log.info('no realm data yet; starting a new realm', { file: DB_FILE }); else log.error('realm data unreadable; starting empty (the old file is left in place)', { file: DB_FILE, err: e }); }
+{
+  const loaded = store.load();
+  if (loaded.data) db = Object.assign(db, loaded.data);
+  if (loaded.source === 'empty') log.info('no realm data yet; starting a new realm', { file: DB_FILE });
+  else log.info('realm data loaded', { file: DB_FILE, from: loaded.source, accounts: Object.keys(db.accounts).length });
+  // anything not read from realm.json itself (an unfinished save, a backup) goes straight back to disk
+  if (loaded.source !== 'file' && loaded.data) store.write(db);
+}
 db.friendships ||= {}; db.friendRequests ||= {}; db.inviteCodes ||= {};
 db.customRealms ||= [];
 db.bans ||= {}; db.adminAudit ||= [];
 db.staffRoles ||= {};
+db.idempotency ||= {}; // account id -> Idempotency-Key -> remembered answer (see server/authority.cjs)
+db.heroProgress ||= {}; // account id -> hero id -> { level, exp, at } of the last accepted cloud save
 db.realmSettings = Object.assign({
   realmName: process.env.REALM || 'LOCAL REALM', maintenance: false, registrationOpen: true,
   chatEnabled: true, marketplaceEnabled: true, invitesEnabled: true,
@@ -71,11 +88,17 @@ const save = () => { dirty = true; };
 setInterval(() => {
   if (!dirty) return; dirty = false;
   const t0 = Date.now();
-  try { const tmp = DB_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, DB_FILE); }
+  try { store.write(db); }
   catch (e) { dirty = true; log.error('realm data write failed; will retry', { file: DB_FILE, err: e }); return; }
   log.debug('realm data saved', { ms: Date.now() - t0 });
 }, 1000).unref();
-const flush = () => { if (dirty) { fs.writeFileSync(DB_FILE, JSON.stringify(db)); dirty = false; } };
+const flush = () => { if (dirty) { store.write(db); dirty = false; } };
+const backupNow = () => {
+  flush(); const f = store.backup();
+  if (f) log.info('realm data backed up', { file: f });
+  return f ? { file: path.basename(f) } : null;
+};
+try { backupNow(); } catch (e) { log.error('realm data backup failed', { err: e }); } // one copy as the server starts; then the backup job
 const shutdown = sig => { log.info('shutting down', { signal: sig }); try { flush(); } catch (e) { log.error('final save failed', e); } log.flush(); process.exit(0); };
 process.on('SIGINT', () => shutdown('SIGINT')); process.on('SIGTERM', () => shutdown('SIGTERM'));
 
@@ -100,13 +123,14 @@ function sessionFor(req, url) {
 const fails = new Map();
 const throttled = key => { const f = fails.get(key); return f && f.n >= 10 && Date.now() - f.t < 600e3; };
 const fail = key => { const f = fails.get(key); if (!f || Date.now() - f.t > 600e3) fails.set(key, { n: 1, t: Date.now() }); else f.n++; };
-// housekeeping: stale throttle windows (one per name tried) and expired sessions otherwise pile up forever
-setInterval(() => {
+// housekeeping (the `sessions` job): stale throttle windows (one per name tried) and expired sessions otherwise pile up forever
+function purgeSessions() {
   const now = Date.now();
-  for (const [k, f] of fails) if (now - f.t > 600e3) fails.delete(k);
+  let windows = 0; for (const [k, f] of fails) if (now - f.t > 600e3) { fails.delete(k); windows++; }
   let n = 0; for (const t in db.sessions) if (db.sessions[t].exp < now) { delete db.sessions[t]; n++; }
   if (n) { save(); log.debug('expired sessions removed', { count: n }); }
-}, 600e3).unref();
+  return { sessions: n, throttleWindows: windows };
+}
 const publicAcct = a => ({ id: a.id, uid: a.uid, name: a.name, created: a.created });
 const isAdmin = acct => !!ADMIN_ACCOUNT_ID && acct.id.toLowerCase() === ADMIN_ACCOUNT_ID;
 const isRoot = acct => !!ROOT_ACCOUNT_ID && acct.id.toLowerCase() === ROOT_ACCOUNT_ID;
@@ -164,6 +188,55 @@ try {
   loot = createLootRoller({ tables: JSON.parse(fs.readFileSync(LOOT_TABLES_FILE, 'utf8')), equipment: JSON.parse(fs.readFileSync(EQUIPMENT_FILE, 'utf8')) });
 } catch (e) { log.warn('loot tables unavailable; /api/loot is off', { file: LOOT_TABLES_FILE, err: e }); }
 const lootWindows = new Map(); // account id -> recent roll times
+const listingWindows = new Map(); // account id -> recent auction listing times
+const LISTINGS_PER_MINUTE = +process.env.GBQ_LISTINGS_PER_MINUTE || 10;
+const idempotency = authority.createIdempotency(db.idempotency);
+// routes where a retried request must not repeat its effect; the client sends an Idempotency-Key
+const IDEMPOTENT_ROUTES = new Set(['POST /api/market', 'POST /api/market/buy', 'POST /api/market/cancel', 'POST /api/market/claim', 'POST /api/season/claim']);
+
+// ---------------------------------------------------------------- world servers (server/world/, docs/WORLD_SERVER.md)
+// World servers host the live worlds. They report here every few seconds; a signed-in player gets a
+// short-lived join ticket for a world and connects to the server hosting it. Off unless
+// GBQ_WORLD_SECRET (32+ characters, the same on every world server) is set.
+const WORLD_SECRET = process.env.GBQ_WORLD_SECRET || '';
+const WORLD_SERVERS_ENABLED = tickets.secretIsValid(WORLD_SECRET);
+if (WORLD_SECRET && !WORLD_SERVERS_ENABLED) log.warn(`GBQ_WORLD_SECRET is shorter than ${tickets.MIN_SECRET_LENGTH} characters; world servers are off`);
+const WORLD_SERVER_TTL_MS = 30 * 1000;
+const worldServers = new Map(); // serverId -> { endpoint, worlds: Map<worldId, { players, maxPlayers }>, seen }
+/** The live world server hosting a world, or undefined. */
+function worldHost(worldId) {
+  const t = Date.now();
+  for (const [id, ws] of worldServers) {
+    if (t - ws.seen > WORLD_SERVER_TTL_MS) { worldServers.delete(id); log.warn('world server stopped reporting; its worlds are offline', { serverId: id }); continue; }
+    const w = ws.worlds.get(worldId);
+    if (w) return { serverId: id, endpoint: ws.endpoint, players: w.players, maxPlayers: w.maxPlayers };
+  }
+  return undefined;
+}
+/** With world servers on, a world is online only while a world server hosts it. */
+function withWorldHosts(worlds) {
+  if (!WORLD_SERVERS_ENABLED) return worlds;
+  return worlds.map((w) => {
+    const host = worldHost(w.id);
+    if (!host) return { ...w, hosted: false, endpoint: null, status: 'offline' };
+    const players = w.players + host.players, maxPlayers = Math.min(w.maxPlayers, host.maxPlayers);
+    return { ...w, hosted: true, endpoint: host.endpoint, players, maxPlayers, status: players >= maxPlayers ? 'full' : 'online' };
+  });
+}
+const constantTimeEqual = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+
+/** Moves expired auction listings back to their sellers (the `market-expiry` job, and before market requests). */
+function expireListings(now = Date.now()) {
+  db.market = db.market || {}; db.proceeds = db.proceeds || {};
+  let n = 0;
+  for (const [id, l] of Object.entries(db.market)) {
+    if (l.expires >= now) continue;
+    (db.proceeds[l.seller] ||= { gold: 0, returned: [] }).returned.push(l); delete db.market[id]; n++;
+    ledger.record({ action: 'market.expire', actor: l.sellerName, actorId: l.seller, target: id, details: { price: l.price } });
+  }
+  if (n) save();
+  return { expired: n };
+}
 
 // ---------------------------------------------------------------- live realm (SSE)
 const clients = new Map(); // peer -> { res, uid, name, presence }
@@ -262,7 +335,38 @@ const server = http.createServer(async (req, res) => {
       return serveClient(res, p);
     }
 
-    if (p === '/api/health') return json(res, 200, { ok: true, game: GAME_NAME, realm: db.realmSettings.realmName, regionId: SERVER_REGION_ID, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: realmDirectory(), realmCount: realmDirectory().length, maxRealms: MAX_REALMS, regions: REGIONS.map(({ id, code, name }) => ({ id, code, name })) });
+    if (p === '/api/health') return json(res, 200, { ok: true, worldServers: WORLD_SERVERS_ENABLED ? [...worldServers.keys()].filter(id => Date.now() - worldServers.get(id).seen <= WORLD_SERVER_TTL_MS).length : null, game: GAME_NAME, realm: db.realmSettings.realmName, regionId: SERVER_REGION_ID, maintenance: db.realmSettings.maintenance, players: clients.size, accounts: Object.keys(db.accounts).length, realms: realmDirectory(), realmCount: realmDirectory().length, maxRealms: MAX_REALMS, regions: REGIONS.map(({ id, code, name }) => ({ id, code, name })) });
+    // world servers report the worlds they host (authorised by the shared world secret, not a player session)
+    if (p === '/api/internal/world-servers/heartbeat' && req.method === 'POST') {
+      if (!WORLD_SERVERS_ENABLED) return json(res, 404, { error: 'World servers are not enabled on this realm.' });
+      const auth = String(req.headers.authorization || '');
+      if (!auth.startsWith('Bearer ') || !constantTimeEqual(auth.slice(7), WORLD_SECRET)) {
+        A({ action: 'world.heartbeat', actor: 'world-server', outcome: 'denied', details: { reason: 'bad_secret' } });
+        return json(res, 401, { error: 'Bad world secret.' });
+      }
+      const b = await body(req);
+      const serverId = typeof b.serverId === 'string' && /^[\w.-]{1,64}$/.test(b.serverId) ? b.serverId : null;
+      if (!serverId) return json(res, 400, { error: 'serverId: 1-64 letters, digits, . _ or -.' });
+      if (b.leaving === true) { worldServers.delete(serverId); log.info('world server left', { serverId }); return json(res, 200, { ok: true, worlds: [] }); }
+      let endpoint;
+      try { endpoint = new URL(String(b.endpoint || '')); } catch (e) { endpoint = null; }
+      if (!endpoint || !['ws:', 'wss:'].includes(endpoint.protocol)) return json(res, 400, { error: 'endpoint must be a ws:// or wss:// URL.' });
+      const realms = realmDirectory(), hosted = new Map(), accepted = [];
+      for (const w of Array.isArray(b.worlds) ? b.worlds.slice(0, 500) : []) {
+        const id = w && typeof w.id === 'string' ? w.id : '';
+        const realmId = id.replace(/-world-\d{2,3}$/, '');
+        const world = resolveWorld(realms, db.realmSettings, realmId, id);
+        if (!world) continue; // not a world of this realm
+        const other = [...worldServers].find(([sid, ws]) => sid !== serverId && Date.now() - ws.seen <= WORLD_SERVER_TTL_MS && ws.worlds.has(id));
+        if (other) { log.warn('two world servers claim one world; keeping the first', { world: id, kept: other[0], refused: serverId }); continue; }
+        hosted.set(id, { players: Math.max(0, Math.floor(+w.players) || 0), maxPlayers: Math.max(1, Math.min(world.maxPlayers, Math.floor(+w.maxPlayers) || world.maxPlayers)) });
+        accepted.push({ id, name: world.name });
+      }
+      const fresh = !worldServers.has(serverId);
+      worldServers.set(serverId, { endpoint: endpoint.toString(), worlds: hosted, seen: Date.now() });
+      if (fresh) { log.info('world server joined', { serverId, endpoint: endpoint.toString(), worlds: accepted.length }); A({ action: 'world.server.join', actor: serverId, target: endpoint.toString(), details: { worlds: accepted.map(w => w.id) } }); }
+      return json(res, 200, { ok: true, worlds: accepted });
+    }
     if (p === '/api/loot/tables' && req.method === 'GET') {
       if (!loot) return json(res, 503, { error: 'Loot tables are not available on this realm.' });
       return json(res, 200, { sources: loot.publicTables() });
@@ -272,7 +376,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/realms' && req.method === 'GET') {
       const counts = worldCounts();
       const realms = realmDirectory().map(realm => {
-        const worlds = listWorlds([realm], db.realmSettings, counts);
+        const worlds = withWorldHosts(listWorlds([realm], db.realmSettings, counts));
         const onlinePlayers = worlds.reduce((sum, world) => sum + world.players, 0);
         const capacity = worlds.reduce((sum, world) => sum + world.maxPlayers, 0);
         return { ...realm, worldCount: worlds.length, worldPlayerCapacity: db.realmSettings.worldPlayerCapacity, onlinePlayers, totalCapacity: capacity, status: onlinePlayers >= capacity ? 'full' : 'online' };
@@ -291,7 +395,7 @@ const server = http.createServer(async (req, res) => {
       const realmList = realmDirectory();
       const regionId = url.searchParams.get('region');
       if (regionId && !REGION_IDS.has(regionId)) return json(res, 400, { error: 'Choose a valid region.' });
-      const worlds = listWorlds(realmList, db.realmSettings, worldCounts()).filter(world => world.realmId === realmId && (!regionId || world.regionId === regionId));
+      const worlds = withWorldHosts(listWorlds(realmList, db.realmSettings, worldCounts())).filter(world => world.realmId === realmId && (!regionId || world.regionId === regionId));
       return json(res, 200, { realmId, regionId: regionId || null, worlds, worldCount: worlds.length, totalWorldsPerRealm: db.realmSettings.worldCount, maxPlayersPerWorld: db.realmSettings.worldPlayerCapacity });
     }
 
@@ -302,8 +406,8 @@ const server = http.createServer(async (req, res) => {
       const realms = realmDirectory();
       if (preferredRealmId && !realms.some(realm => realm.id === preferredRealmId)) return json(res, 400, { error: 'Choose a valid realm.' });
       const counts = worldCounts();
-      const candidates = listWorlds(realms, db.realmSettings, counts)
-        .filter(world => world.players < world.maxPlayers)
+      const candidates = withWorldHosts(listWorlds(realms, db.realmSettings, counts))
+        .filter(world => world.players < world.maxPlayers && world.status !== 'offline')
         .filter(world => world.regionId === SERVER_REGION_ID || REGION_ENDPOINTS[world.regionId])
         .sort((a, b) => {
           const aPreferred = Number(a.realmId === preferredRealmId) * 2 + Number(a.regionId === preferredRegionId);
@@ -314,7 +418,8 @@ const server = http.createServer(async (req, res) => {
         const world = candidates[0];
         return json(res, 200, { status: 'available', selected: { ...world, endpoint: REGION_ENDPOINTS[world.regionId] || null }, reason: world.realmId === preferredRealmId ? 'preferred-realm-available' : 'overflow-realm-or-world', alternativesChecked: realms.length * db.realmSettings.worldCount });
       }
-      if (realms.length < MAX_REALMS) {
+      // an overflow realm has no world server behind it, so with world servers on, players wait instead
+      if (realms.length < MAX_REALMS && !WORLD_SERVERS_ENABLED) {
         const nextNumber = db.customRealms.length + 1;
         let id = 'overflow-' + String(nextNumber).padStart(3, '0');
         while (realms.some(realm => realm.id === id)) id = 'overflow-' + String(Number(id.slice(-3)) + 1).padStart(3, '0');
@@ -374,6 +479,22 @@ const server = http.createServer(async (req, res) => {
     const deny = (why = 'permission', message = 'Permission denied.') => { A({ ...actx, action: 'admin.access', target: `${req.method} ${p}`, outcome: 'denied', details: { reason: why, role: adminRoleFor(sess.acct) } }); return json(res, 403, { error: message }); };
 
     if (db.realmSettings.maintenance && !['root', 'admin'].includes(adminRoleFor(sess.acct)) && !p.startsWith('/api/admin/') && !['/api/logout', '/api/me'].includes(p)) return json(res, 503, { error: 'The realm is under maintenance. Please try again later.' });
+
+    // Idempotency-Key: a retried economic request (say after a dropped connection) gets the first
+    // answer again instead of buying, listing or claiming twice. `reply` remembers the answer.
+    let reply = (code, obj) => json(res, code, obj);
+    const route = `${req.method} ${p}`, idemKey = req.headers['idempotency-key'];
+    if (idemKey !== undefined && IDEMPOTENT_ROUTES.has(route)) {
+      const step = idempotency.begin(uid, String(idemKey), route);
+      if (step.error) return json(res, 400, { error: step.error });
+      if (step.conflict) return json(res, 409, { error: step.conflict });
+      if (step.replay) { res.setHeader('Idempotent-Replayed', 'true'); return json(res, step.replay.status, step.replay.body); }
+      reply = (code, obj) => { step.finish(code, obj); save(); return json(res, code, obj); };
+      // an answer that did not go through reply() (a thrown error, a disabled feature) is not
+      // remembered, so the same key can be retried
+      res.on('finish', () => step.abandon());
+    }
+    const L = (event) => ledger.record({ actor: sess.acct.name, actorId: uid, ip, reqId, ...event, details: { ...event.details, ...(idemKey ? { idemKey: String(idemKey).slice(0, 64) } : {}) } });
 
 
     if (p.startsWith('/api/admin/')) {
@@ -539,6 +660,31 @@ const server = http.createServer(async (req, res) => {
         addAdminAudit(actx, action, target.name, action === 'ban' ? { reason: db.bans[targetId].reason } : undefined);
         save(); return json(res, 200, { ok: true });
       }
+      // GET /api/admin/jobs -> scheduled jobs; POST /api/admin/jobs/<name>/run -> run one now
+      if (p === '/api/admin/jobs' && req.method === 'GET') {
+        if (!hasPermission(sess.acct, 'logs.view')) return deny();
+        return json(res, 200, { jobs: jobs.list() });
+      }
+      const jobMatch = p.match(/^\/api\/admin\/jobs\/([a-z0-9-]{2,41})\/run$/);
+      if (jobMatch && req.method === 'POST') {
+        if (!hasPermission(sess.acct, 'settings.manage')) return deny();
+        if (!jobs.has(jobMatch[1])) return json(res, 404, { error: 'No such job.' });
+        const result = await jobs.runNow(jobMatch[1]);
+        addAdminAudit(actx, 'job.run', jobMatch[1], { ok: !!result.ok, skipped: !!result.skipped });
+        return json(res, result.ok || result.skipped ? 200 : 500, result);
+      }
+      // GET /api/admin/ledger?action=market.&actor=&limit=100 -> economy ledger, newest first
+      if (p === '/api/admin/ledger' && req.method === 'GET') {
+        if (!hasPermission(sess.acct, 'audit.view')) return deny();
+        const q = Object.fromEntries(url.searchParams), limit = Math.max(1, Math.min(1000, parseInt(q.limit, 10) || 100));
+        return json(res, 200, { entries: ledger.query({ limit, action: q.action || '', actor: q.actor || '', target: q.target || '', since: +q.since || 0 }), seq: ledger.seq });
+      }
+      if (p === '/api/admin/ledger/verify' && req.method === 'GET') {
+        if (!hasPermission(sess.acct, 'audit.view')) return deny();
+        const result = ledger.verify();
+        if (!result.ok) log.error('ledger chain verification failed', result);
+        return json(res, 200, result);
+      }
       return json(res, 404, { error: 'No such admin operation.' });
     }
 
@@ -555,6 +701,32 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { source, level: Math.floor(+level), drops });
     }
     if (p === '/api/logout' && req.method === 'POST') { delete db.sessions[sess.token]; save(); A({ ...actx, action: 'auth.logout' }); return json(res, 200, { ok: true }); }
+    // the caller's own economy ledger entries, newest first
+    if (p === '/api/ledger' && req.method === 'GET') {
+      const limit = Math.max(1, Math.min(200, parseInt(url.searchParams.get('limit'), 10) || 50));
+      return json(res, 200, { entries: ledger.query({ limit, actor: uid }).map(({ seq, at, action, target, details }) => ({ seq, at, action, target, details })) });
+    }
+    // POST /api/worlds/join { realm, world? } -> { ticket, endpoint, world, expiresAt }: a one-use ticket for a world server
+    if (p === '/api/worlds/join' && req.method === 'POST') {
+      if (!WORLD_SERVERS_ENABLED) return json(res, 501, { error: 'This realm has no world servers.' });
+      if (!db.realmSettings.livePlayEnabled) return json(res, 503, { error: 'Live realm features are disabled.' });
+      const b = await body(req), realmId = String(b.realm || REALMS[0].id), realms = realmDirectory();
+      if (!realms.some(r => r.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+      const worlds = withWorldHosts(listWorlds(realms, db.realmSettings, worldCounts())).filter(w => w.realmId === realmId);
+      let world;
+      if (b.world !== undefined) {
+        world = worlds.find(w => w.id === String(b.world));
+        if (!world) return json(res, 400, { error: 'That world is not part of this realm.' });
+        if (world.status === 'offline') return json(res, 503, { error: 'That world is offline. Choose another world.' });
+        if (world.status === 'full') return json(res, 409, { error: 'That world is full. Choose another world.' });
+      } else {
+        world = worlds.filter(w => w.status === 'online').sort((a, c) => a.players / a.maxPlayers - c.players / c.maxPlayers || a.index - c.index)[0];
+        if (!world) return json(res, 503, { error: 'No world of this realm is online with room to spare. Try again shortly.', retryAfterSeconds: 15 });
+      }
+      const t = tickets.issueTicket(WORLD_SECRET, { uid, name: sess.acct.name, realmId, worldId: world.id });
+      A({ ...actx, action: 'world.join', target: world.id, details: { endpoint: world.endpoint } });
+      return json(res, 200, { ticket: t.ticket, expiresAt: t.expiresAt, endpoint: world.endpoint, world: { id: world.id, name: world.name, players: world.players, maxPlayers: world.maxPlayers, regionId: world.regionId } });
+    }
     if (p === '/api/me') return json(res, 200, { account: publicAcct(sess.acct), slots: Object.keys(db.saves[uid] || {}), role: adminRoleFor(sess.acct), canClaimAdmin: ADMIN_ENABLED && !hasRealmAdmin() && isLocalRequest(req) });
     if (p.startsWith('/api/friends') && !db.realmSettings.socialEnabled) return json(res, 503, { error: 'Realm social features are disabled.' });
     if (p === '/api/friends' && req.method === 'GET') {
@@ -635,9 +807,17 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET') return mine[slot] ? json(res, 200, { slot, state: mine[slot].state, saved: mine[slot].saved }) : json(res, 404, { error: 'Empty slot.' });
       if (req.method === 'PUT') {
         const { state } = await body(req, db.realmSettings.maxSaveBytes);
-        if (!state || typeof state !== 'object' || typeof state.name !== 'string' || !state.cls) return json(res, 400, { error: 'Not a Lanterns of Aelmoor save.' });
+        // the save must follow the game's rules (server/authority.cjs); the slot list is read from the save itself
+        const heroId = state && state.log && typeof state.log.id === 'string' ? state.log.id : '';
+        const tracked = db.heroProgress[uid] ||= {}, previous = heroId && Object.hasOwn(tracked, heroId) ? tracked[heroId] : undefined;
+        const check = authority.validateSave(state, previous);
+        if (!check.ok) {
+          if (check.reason !== 'shape') { A({ ...actx, action: 'save.write', target: `slot ${slot}`, outcome: 'denied', details: { reason: check.reason, hero: heroId.slice(0, 64) } }); log.info('cloud save refused', { reqId, account: sess.acct.name, reason: check.reason }); }
+          return json(res, check.reason === 'shape' ? 400 : 422, { error: check.error, reason: check.reason });
+        }
+        tracked[heroId] = { level: check.hero.level, exp: check.hero.exp, at: Date.now() };
         const prevLvl = mine[slot] ? mine[slot].meta.lvl : null;
-        mine[slot] = { state, saved: Date.now(), meta: { name: String(state.name).slice(0, 12), lvl: +state.lvl || 1, cls: String(state.cls).slice(0, 16) } }; save();
+        mine[slot] = { state, saved: Date.now(), meta: check.meta }; save();
         // saves are frequent: audit only new slots and level changes; every write goes to the debug log
         if (prevLvl !== mine[slot].meta.lvl) A({ ...actx, action: 'save.write', target: `slot ${slot}`, details: { hero: mine[slot].meta.name, cls: mine[slot].meta.cls, lvl: mine[slot].meta.lvl, prevLvl } });
         log.debug('cloud save written', { reqId, account: sess.acct.name, slot, bytes: +req.headers['content-length'] || undefined });
@@ -655,57 +835,106 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/market')) {
       if (!db.realmSettings.marketplaceEnabled) return json(res, 503, { error: 'The marketplace is disabled.' });
       const now = Date.now(); db.market = db.market || {}; db.proceeds = db.proceeds || {};
-      for (const [id, l] of Object.entries(db.market)) if (l.expires < now) { (db.proceeds[l.seller] ||= { gold: 0, returned: [] }).returned.push(l); delete db.market[id]; }
+      expireListings(now);
       if (p === '/api/market' && req.method === 'GET') return json(res, 200, { listings: Object.values(db.market).sort((a, b) => b.ts - a.ts).slice(0, 300) });
       if (p === '/api/market' && req.method === 'POST') {
         const b = await body(req, 16384), price = Math.floor(+b.price);
-        if (!Number.isFinite(price) || price < 1 || price > 1e9) return json(res, 400, { error: 'Bad price.' });
-        const item = b.item && typeof b.item === 'object' ? b.item : null, stack = b.stack && typeof b.stack.id === 'string' ? { id: b.stack.id.slice(0, 40), n: Math.max(1, Math.min(999, Math.floor(+b.stack.n) || 1)) } : null;
-        if (!item === !stack) return json(res, 400, { error: 'List one item or one stack.' });
-        if (Object.values(db.market).filter(l => l.seller === uid).length >= db.realmSettings.maxListingsPerPlayer) return json(res, 400, { error: 'You have reached the active listing limit.' });
+        if (!Number.isFinite(price) || price < 1 || price > 1e9) return reply(400, { error: 'Bad price.' });
+        let item = null, stack = null;
+        if (b.item !== undefined && b.item !== null) {
+          const clean = authority.sanitizeListingItem(b.item);
+          if (clean.error) return reply(400, { error: clean.error });
+          item = clean.item;
+        }
+        if (b.stack && typeof b.stack === 'object') {
+          if (typeof b.stack.id !== 'string' || !authority.STACK_ID_RE.test(b.stack.id)) return reply(400, { error: 'A stack needs an id of 1-40 letters, digits, spaces or \' _ -.' });
+          stack = { id: b.stack.id, n: Math.max(1, Math.min(999, Math.floor(+b.stack.n) || 1)) };
+        }
+        if (!item === !stack) return reply(400, { error: 'List one item or one stack.' });
+        if (Object.values(db.market).filter(l => l.seller === uid).length >= db.realmSettings.maxListingsPerPlayer) return reply(400, { error: 'You have reached the active listing limit.' });
+        const recent = (listingWindows.get(uid) || []).filter(t => now - t < 60000);
+        if (recent.length >= LISTINGS_PER_MINUTE) return reply(429, { error: 'Too many listings at once. Wait a minute.' });
+        recent.push(now); listingWindows.set(uid, recent);
         const id = crypto.randomBytes(8).toString('hex'), hours = Math.max(1, Math.min(48, +b.hours || 12));
-        db.market[id] = { id, seller: uid, sellerName: String(b.sellerName || sess.acct.name).slice(0, 12), item, stack, price, ts: now, expires: now + hours * 3600e3 };
-        A({ ...actx, action: 'market.list', target: id, details: { what: item ? String(item.name || item.id || 'item').slice(0, 40) : `${stack.id} x${stack.n}`, price, hours } });
-        save(); return json(res, 200, { ok: true, id });
+        // the seller is the signed-in account: a name in the request could impersonate another player
+        db.market[id] = { id, seller: uid, sellerName: sess.acct.name.slice(0, 16), item, stack, price, ts: now, expires: now + hours * 3600e3 };
+        const what = item ? String(item.name || item.id).slice(0, 40) : `${stack.id} x${stack.n}`;
+        A({ ...actx, action: 'market.list', target: id, details: { what, price, hours } });
+        L({ action: 'market.list', target: id, details: { what, price, hours } });
+        save(); return reply(200, { ok: true, id });
       }
       if (p === '/api/market/buy' && req.method === 'POST') {
         const { id } = await body(req), l = own(db.market, String(id));
-        if (!l) return json(res, 404, { error: 'That listing is gone.' });
-        if (l.seller === uid) return json(res, 400, { error: 'That is your own listing.' });
-        delete db.market[id]; (db.proceeds[l.seller] ||= { gold: 0, returned: [] }).gold += Math.floor(l.price * 0.95);
-        A({ ...actx, action: 'market.buy', target: id, details: { seller: l.sellerName, sellerId: l.seller, price: l.price, sellerCredit: Math.floor(l.price * 0.95) } });
-        save(); return json(res, 200, { ok: true, listing: l });
+        if (!l) return reply(404, { error: 'That listing is gone.' });
+        if (l.seller === uid) return reply(400, { error: 'That is your own listing.' });
+        const credit = Math.floor(l.price * 0.95);
+        delete db.market[id]; (db.proceeds[l.seller] ||= { gold: 0, returned: [] }).gold += credit;
+        A({ ...actx, action: 'market.buy', target: id, details: { seller: l.sellerName, sellerId: l.seller, price: l.price, sellerCredit: credit } });
+        L({ action: 'market.buy', target: id, details: { buyerGold: -l.price, sellerId: l.seller, sellerCredit: credit, fee: l.price - credit } });
+        ledger.record({ action: 'market.sale', actor: l.sellerName, actorId: l.seller, target: id, ip, reqId, details: { price: l.price, credit, fee: l.price - credit, buyerId: uid } });
+        save(); return reply(200, { ok: true, listing: l });
       }
       if (p === '/api/market/cancel' && req.method === 'POST') {
         const { id } = await body(req), l = own(db.market, String(id));
-        if (!l || l.seller !== uid) return json(res, 404, { error: 'Not your listing.' });
-        delete db.market[id]; A({ ...actx, action: 'market.cancel', target: id, details: { price: l.price } }); save(); return json(res, 200, { ok: true, listing: l });
+        if (!l || l.seller !== uid) return reply(404, { error: 'Not your listing.' });
+        delete db.market[id]; A({ ...actx, action: 'market.cancel', target: id, details: { price: l.price } });
+        L({ action: 'market.cancel', target: id, details: { price: l.price } });
+        save(); return reply(200, { ok: true, listing: l });
       }
-      if (p === '/api/market/claim' && req.method === 'GET') {
+      // POST is the replay-safe way to collect proceeds; GET is kept for older clients
+      if (p === '/api/market/claim' && (req.method === 'POST' || req.method === 'GET')) {
         const pr = db.proceeds[uid] || { gold: 0, returned: [] }; delete db.proceeds[uid]; save();
-        if (pr.gold || pr.returned.length) A({ ...actx, action: 'market.claim', details: { gold: pr.gold, returned: pr.returned.length } });
-        return json(res, 200, pr);
+        if (pr.gold || pr.returned.length) {
+          A({ ...actx, action: 'market.claim', details: { gold: pr.gold, returned: pr.returned.length } });
+          L({ action: 'market.claim', details: { gold: pr.gold, returned: pr.returned.map(r => r.id) } });
+        }
+        return reply(200, pr);
       }
     }
 
-    // seasons: idempotent claims, bounded scores, rankings with tie-breaks, hide-me, closing snapshots
+    // seasons: verified, idempotent claims; server-worked scores; rankings with tie-breaks; hide-me; closing snapshots
     if (p.startsWith('/api/season/')) {
       if (season.snapshotClosedSeasons(db)) save();
+      // claims and score updates can carry the game's progress report (server/season.cjs recordProgress)
+      const takeProgress = (progress) => {
+        if (progress === undefined) return null;
+        const r = season.recordProgress(db, uid, progress);
+        if (r.clamped && r.clamped.length) { A({ ...actx, action: 'season.progress', outcome: 'denied', details: { clamped: r.clamped } }); log.info('season progress capped', { reqId, account: sess.acct.name, clamped: r.clamped }); }
+        return r;
+      };
       if (p === '/api/season/claim' && req.method === 'POST') {
-        const { kind, id } = await body(req);
+        const { kind, id, progress } = await body(req);
+        const pr = takeProgress(progress);
+        if (pr && pr.error) return reply(400, { error: pr.error });
         const r = season.claim(db, uid, String(kind || ''), id);
-        if (r.error) return json(res, 400, { error: r.error });
-        if (!r.duplicate) { save(); A({ ...actx, action: 'season.claim', target: `${kind}:${id}` }); }
-        return json(res, 200, r);
+        if (pr) save();
+        if (r.error) return reply(400, { error: r.error });
+        if (r.unverified) return reply(409, { error: r.unverified, needs: r.needs });
+        if (!r.duplicate) {
+          save(); A({ ...actx, action: 'season.claim', target: `${kind}:${id}` });
+          L({ action: 'season.claim', target: `${kind}:${id}`, details: { reward: r.reward } });
+          season.refreshScores(db, uid, sess.acct.name);
+        }
+        return reply(200, r);
       }
       if (p === '/api/season/scores' && req.method === 'PUT') {
         const last = seasonScoreAt.get(uid) || 0;
         if (Date.now() - last < 5000) return json(res, 429, { error: 'Scores were just sent; try again in a few seconds.' });
         seasonScoreAt.set(uid, Date.now());
-        const { scores } = await body(req);
-        const r = season.submitScores(db, uid, sess.acct.name, scores);
-        if (r.error) return json(res, 400, { error: r.error });
-        save(); return json(res, 200, r);
+        // scores the client sends are ignored: the server works them out from its own records
+        const { progress } = await body(req);
+        const pr = takeProgress(progress);
+        if (pr && pr.error) return json(res, 400, { error: pr.error });
+        const r = season.refreshScores(db, uid, sess.acct.name);
+        save(); return json(res, 200, { ...r, clamped: pr ? pr.clamped : [] });
+      }
+      if (p === '/api/season/progress' && req.method === 'GET') {
+        const mine = season.progressOf(db, uid);
+        return json(res, 200, { season: season.seasonOf(new Date()).key, progress: mine.progress, week: mine.week, weekKey: mine.weekKey, eventKey: mine.eventKey, eventBoss: mine.eventBoss, scores: season.scoresFor(db, uid) });
+      }
+      if (p === '/api/season/history' && req.method === 'GET') {
+        const limit = Math.max(1, Math.min(500, parseInt(url.searchParams.get('limit'), 10) || 200));
+        return json(res, 200, { claims: season.history(db, uid, limit) });
       }
       if (p === '/api/season/rankings' && req.method === 'GET') {
         const r = season.rankings(db, String(url.searchParams.get('category') || 'renown'), String(url.searchParams.get('season') || season.seasonOf(new Date()).key), uid);
@@ -732,7 +961,9 @@ const server = http.createServer(async (req, res) => {
       const h = await body(req);
       // whole numbers in range: Infinity used to serialise as null and negatives sorted oddly
       const int = (v, min, max, dflt) => { const n = Math.floor(+v); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : dflt; };
-      db.heroes[uid] = { name: String(h.name || sess.acct.name).slice(0, 12), cls: String(h.cls || '').slice(0, 16), lvl: int(h.lvl, 1, 720, 1), ach: int(h.ach, 0, 1e6, 0), tower: int(h.tower, 0, 100, 0), rating: int(h.rating, 0, 1e5, 1000), ch: int(h.ch, 0, 1e4, 0), account: sess.acct.name, ts: Date.now() };
+      // the level shown can be no higher than the account's best checked cloud save
+      const bestSaved = Object.values(db.saves[uid] || {}).reduce((m, sv) => Math.max(m, (sv && sv.meta && sv.meta.lvl) || 1), 1);
+      db.heroes[uid] = { name: String(h.name || sess.acct.name).slice(0, 12), cls: String(h.cls || '').slice(0, 16), lvl: Math.min(bestSaved, int(h.lvl, 1, 720, 1)), ach: int(h.ach, 0, 1e6, 0), tower: int(h.tower, 0, 100, 0), rating: int(h.rating, 0, 1e5, 1000), ch: int(h.ch, 0, 1e4, 0), account: sess.acct.name, ts: Date.now() };
       save(); return json(res, 200, { ok: true });
     }
 
@@ -823,7 +1054,33 @@ const server = http.createServer(async (req, res) => {
 });
 server.on('clientError', (e, socket) => { log.debug('client connection error', { err: e.message, code: e.code }); if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); });
 server.on('error', e => { log.error('server error', e); if (e.code === 'EADDRINUSE') { log.flush(); process.exit(1); } });
+// ---------------------------------------------------------------- scheduled jobs (server/cron.cjs, docs/SERVER_JOBS.md)
+const jobs = createScheduler({ log });
+jobs.add('backup', '0 * * * *', backupNow, 'Copy realm.json into backups/ and keep the newest GBQ_BACKUP_KEEP');
+jobs.add('sessions', '*/10 * * * *', purgeSessions, 'Delete expired sessions and old login-throttle windows');
+jobs.add('market-expiry', '* * * * *', () => db.realmSettings.marketplaceEnabled ? expireListings() : { expired: 0 }, 'Return expired auction listings to their sellers');
+jobs.add('season-close', '5 0 * * *', () => { const made = season.snapshotClosedSeasons(db); if (made) save(); return { snapshots: made }; }, 'Freeze the final rankings of seasons that have ended');
+jobs.add('idempotency-prune', '30 3 * * *', () => { const removed = idempotency.pruneAll(); if (removed) save(); return { removed }; }, 'Forget Idempotency-Keys older than a day');
+jobs.add('invites-prune', '*/15 * * * *', () => {
+  let n = 0; for (const [code, invite] of Object.entries(db.inviteCodes)) if (invite.expiresAt <= Date.now()) { delete db.inviteCodes[code]; n++; }
+  if (n) save(); return { removed: n };
+}, 'Delete expired invite codes');
+jobs.add('chain-verify', '15 4 * * *', () => {
+  const a = audit.verify(), l = ledger.verify();
+  if (!a.ok) log.error('audit chain verification failed', a);
+  if (!l.ok) log.error('ledger chain verification failed', l);
+  audit.record({ action: 'system.chain.verify', actor: 'system', outcome: a.ok && l.ok ? 'success' : 'failure', details: { audit: a.ok ? { checked: a.checked } : a, ledger: l.ok ? { checked: l.checked } : l } });
+  if (!a.ok || !l.ok) throw new Error('A log chain is broken; see the debug log.');
+  return { audit: a.checked, ledger: l.checked };
+}, 'Check that audit.log and ledger.log have not been edited');
+jobs.add('world-registry', '* * * * *', () => {
+  const t = Date.now(); let n = 0;
+  for (const [id, ws] of worldServers) if (t - ws.seen > WORLD_SERVER_TTL_MS) { worldServers.delete(id); n++; log.warn('world server stopped reporting; its worlds are offline', { serverId: id }); }
+  return { dropped: n, live: worldServers.size };
+}, 'Take worlds offline when their world server stops reporting');
+
 server.listen(PORT, HOST, () => {
+  jobs.start();
   log.info(`${GAME_NAME} realm server on http://${HOST}:${PORT}`, { accounts: Object.keys(db.accounts).length, logLevel: log.level, logDir: LOG_DIR, auditSeq: audit.seq });
   audit.record({ action: 'server.start', actor: 'system', details: { host: HOST, port: PORT, pid: process.pid } });
 });

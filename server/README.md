@@ -9,7 +9,8 @@ It serves the built game and an API on the same origin. The API covers:
 - **Leaderboard:** a realm leaderboard.
 - **Social:** friends and invite codes.
 - **Live play:** presence and chat, with updates pushed to the browser over Server-Sent Events.
-- **Auction house:** listings and proceeds.
+- **Auction house:** listings and proceeds, with replay-safe writes (see below).
+- **Economy ledger:** every movement of gold, items and seasonal rewards.
 - **Loot tables:** the dungeon, raid, world boss and arch-boss tables, and server-side loot rolls (see `docs/LOOT_TABLES.md`).
 - **Admin API:** off unless `GBQ_ENABLE_ADMIN=1`.
 
@@ -33,7 +34,9 @@ For play over the internet, put the server behind an HTTPS reverse proxy. Set `G
 |---|---|---|
 | `PORT`, `HOST` | `8787`, `127.0.0.1` | Where to listen |
 | `REALM` | `LOCAL REALM` | Realm name shown to players |
-| `GBQ_DATA` | `server/data` | Data folder. `realm.json` is written atomically once a second and on shutdown. Delete it to reset the realm. |
+| `GBQ_DATA` | `server/data` | Data folder. `realm.json` is saved once a second and on shutdown (see Storage). Delete it to reset the realm. |
+| `GBQ_BACKUP_KEEP` | `24` | How many copies of `realm.json` to keep in `<data>/backups/` |
+| `GBQ_CRON_<JOB>` | see [docs/SERVER_JOBS.md](../docs/SERVER_JOBS.md) | Move a scheduled job (`"*/5 * * * *"`) or turn it off (`off`) |
 | `GBQ_CLIENT_DIR` | `dist` | Folder of the built game to serve |
 | `GBQ_LOG_DIR`, `GBQ_LOG_LEVEL`, `GBQ_LOG_QUIET` | `<data>/logs`, `info`, off | Logs (see below) |
 | `GBQ_ENABLE_ADMIN`, `GBQ_ADMIN_ID`, `GBQ_ROOT_ID` | off | Staff API access |
@@ -41,6 +44,18 @@ For play over the internet, put the server behind an HTTPS reverse proxy. Set `G
 | `GBQ_LOOT_ROLLS_PER_MINUTE` | `60` | Server loot rolls allowed per account per minute |
 
 `server/data/` is git-ignored.
+
+## Storage
+
+All accounts, sessions and cloud saves live in `realm.json` (`storage.cjs`):
+
+- **Saving** writes a temporary file, syncs it to disk, then renames it over `realm.json`, so a crash or power cut leaves the old file or the new one, never half of one. The shutdown save works the same way.
+- **Backups:** a copy goes to `<data>/backups/realm-<UTC time>.json` when the server starts and then by the hourly `backup` job (`GBQ_CRON_BACKUP`); the newest `GBQ_BACKUP_KEEP` are kept.
+- **Damaged file:** if `realm.json` can't be read at startup, it is renamed to `realm.json.corrupt-<time>` (never overwritten) and the newest readable backup is loaded and saved back. A finished temporary file left by a crash mid-save is used the same way. Deleting `realm.json` on purpose still starts a new realm; backups are only used when the file is there but unreadable.
+
+## Scheduled jobs
+
+`cron.cjs` runs the realm's housekeeping on cron schedules (UTC): hourly backups, expired sessions, auction expiry, season-close snapshots, old Idempotency-Keys, expired invites, a nightly check of the audit and ledger chains, and the world-server registry. Staff see them at `GET /api/admin/jobs` and run one with `POST /api/admin/jobs/<name>/run`. See [docs/SERVER_JOBS.md](../docs/SERVER_JOBS.md).
 
 ## Logs and admin
 
@@ -51,13 +66,21 @@ For play over the internet, put the server behind an HTTPS reverse proxy. Set `G
 
 `npm run server:admin -- list|create|promote|demote` manages staff accounts while the server is stopped.
 
+## World servers
+
+Live worlds can run on separate world servers (`server/world/`): set the same `GBQ_WORLD_SECRET` (32+ characters) here and on each world server. The realm then issues one-use join tickets (`POST /api/worlds/join`) and shows a world as online only while a world server hosts it. See [docs/WORLD_SERVER.md](../docs/WORLD_SERVER.md).
+
 ## Seasons
 
-The server owns the season calendar (UTC season, ISO week and monthly event), records seasonal claims once per account, and keeps season rankings with fixed tie-breaks and a hide-me option. See [docs/SEASONAL_SYSTEMS.md](../docs/SEASONAL_SYSTEMS.md#realm-server-season-api).
+The server owns the season calendar (UTC season, ISO week and monthly event). It keeps its own copy of each account's season progress, checks claims against it, records each claim once, and works out season rankings itself, with fixed tie-breaks and a hide-me option. See [docs/SEASONAL_SYSTEMS.md](../docs/SEASONAL_SYSTEMS.md#realm-server-season-api).
 
-## Trust model
+## What the server checks (`authority.cjs`)
 
-This server stores what the client sends. Cloud saves, leaderboard entries and auction gold are not checked against game rules, so a modified client can cheat. It is fine for friends and LAN play. A public MMO needs the server-authoritative work in `docs/REMAINING_CONTENT_INTEGRATION_BACKLOG.md`.
+- **Cloud saves** must follow the game's rules: a hero id, a whole-number level from 1 to 720, at least the XP that level needs (the curve in `src/app/dw/systems/progression.ts`), finite stats, gold from 0 to a billion, and at most 200 bag items and 2,000 armory pieces. Between two uploads of the same hero, it can gain at most 5 levels plus one per minute; uploading an older save is always allowed. A hero the realm has not seen before (a new hero id) is accepted at any level the rules allow, so heroes played offline can be uploaded; the gain limit applies from its first upload on. Refused saves answer `422` with a `reason` (`level`, `xp`, `stats`, `gold`, `inventory` or `rate`) and are written to the audit log. The slot list is read from the save, not from the client's summary fields.
+- **Leaderboard:** `PUT /api/hero` cannot show a level above the account's best checked cloud save.
+- **Auction listings** must be a stack with a plain id, or an item of plain data (under 2 KB, nested at most 3 deep, with a name or id). Each account can list at most `GBQ_LISTINGS_PER_MINUTE` (default 10) items a minute. The seller name is the signed-in account.
+- **Idempotency-Key:** `POST /api/market`, `/api/market/buy`, `/api/market/cancel`, `/api/market/claim` and `/api/season/claim` accept an `Idempotency-Key` header (8-64 letters, digits, `-` or `_`). A retry with the same key gets the first answer again, with `Idempotent-Replayed: true`, instead of buying, listing or claiming twice. A key belongs to one account and one route and is kept for 24 hours. `GET /api/market/claim` still works for older clients.
+- **Economy ledger:** `ledger.log`, next to `audit.log`, records listings, sales, purchases, cancellations, expiries, proceeds paid out and season rewards. It is hash-chained the same way. `GET /api/ledger` returns the caller's own entries; staff with `audit.view` use `GET /api/admin/ledger` and `GET /api/admin/ledger/verify`.
 
 ## Tests
 

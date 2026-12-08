@@ -2,6 +2,11 @@
 
 The menu layer uses a classic 8-bit fantasy visual language with World of Warcraft-style information architecture. It is designed to keep the game world visible beneath the active panel, while nested menus remain readable at the game's native pixel scale.
 
+> **Where it is drawn:** the live nested menus are rendered by `src/app/dw/ui/WowMenuView.ts` with the
+> palette and panel helpers in `src/app/dw/ui/wowTheme.ts` (pull request #92). `NesWowMenuTheme.ts`
+> below is a stand-alone palette and panel API following the same rules, for screens outside that
+> renderer; `ExtMenu.ts` does not use it.
+
 ## Shared API
 
 - `NES_WOW_MENU_THEME`: single source of truth for navy panels, gold trim, selection, text and status colors.

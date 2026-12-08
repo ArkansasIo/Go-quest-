@@ -22,6 +22,7 @@ import { HitContext, conditionalMultiplier, elementFromName, heroHit, incomingHi
 import type { FiredPower } from './GearMastery';
 import type { PowerTrigger } from './systems/gearPowers';
 import { Rng, defaultRng } from './systems/rng';
+import { ActionBattle, POTIONS, skillsFromArts } from './ActionBattle';
 import { StatMods, addMods, capMods } from './systems/stats';
 import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
 import { battleTrack, cueFor, isTownMusic } from './aelmoor/soundtrack';
@@ -195,6 +196,8 @@ export class BattleState extends BaseState {
     private floaters: { text: string; color: string; age: number; foe: boolean; dx: number }[] = [];
     private lastFoeHp?: number;
     private lastHeroHp?: number;
+    /** ACTION mode: the real-time arena fight (ActionBattle.ts). */
+    private readonly action?: ActionBattle;
 
     constructor(game: DwGame, enemyName: string, options: BattleOptions = {}) {
         super(game);
@@ -313,6 +316,76 @@ export class BattleState extends BaseState {
         if (ext.save.race === 'lunari') {
             this.heroEffects.apply('trueveil', 2);
         }
+
+        // ACTION mode: an arena fight. Duels and fights beside allies stay classic for now.
+        if (this.settings().mode === 'action' && !options.arena && !this.groupMembers.length) {
+            this.action = this.createActionBattle();
+        }
+    }
+
+    /** The real-time arena, wired to this battle's damage rules, rewards and death. */
+    private createActionBattle(): ActionBattle {
+        const game = this.game;
+        const arts = typeof game.gearProgress === 'object' ? game.gearProgress.state.arts : [];
+        return new ActionBattle({
+            game, rng: this.rng, enemyName: this.enemyName, agility: this.enemy.agility,
+            boss: this.isBossFight(), elite: !!this.monsterJob,
+            leaderMaxHp: () => this.enemy.maxHp,
+            leaderHp: () => this.enemy.hp,
+            foeImage: (hit) => this.enemy.getImage(hit),
+            backdrop: () => this.getBackdrop(),
+            strikeLeader: (mult) => {
+                const r = this.strikeEnemy(mult);
+                return { damage: r.damage, dead: r.dead || this.enemy.isDead() };
+            },
+            addDamage: (mult) => {
+                const hero = game.hero;
+                const base = hero.computePhysicalAttackDamage(this.enemy) * mult;
+                const hit = heroHit(this.rng, base, this.heroMods(), 0, this.monsterJob?.armour ?? 0, false, hero.computePhysicalAttackDamage(this.enemy) * mult, this.hitContext());
+                return { damage: Math.max(1, Math.round(hit.damage)), crit: hit.crit };
+            },
+            foeStrikes: (leader) => {
+                const hero = game.hero;
+                const result = this.enemy.ai(hero, this.enemy);
+                const raw = Math.max(1, Math.round(result.damage * (leader ? 1 : 0.55)));
+                const incoming = incomingHit(this.rng, raw, this.heroMods(), this.heroEffects.getTakenPct(), result.type === 'physical', {
+                    element: result.type === 'physical' ? 'physical' : elementFromName(`${this.enemy.name} ${result.type}`),
+                    elite: this.isBossFight() || this.isEliteFight(),
+                    heroHealth: hero.hp / Math.max(1, hero.maxHp),
+                });
+                if (incoming.dodged) {
+                    return { damage: 0, dodged: true };
+                }
+                const damage = this.heroEffects.absorbDamage(incoming.damage);
+                hero.takeDamage(damage);
+                this.addFury(0, damage);
+                return { damage, dodged: false };
+            },
+            healHero: (pct) => {
+                const hero = game.hero, n = Math.min(hero.maxHp - hero.hp, Math.round(hero.maxHp * pct));
+                hero.incHp(n);
+                return n;
+            },
+            drinkPotion: () => {
+                const hero = game.hero, bag = game.party.getInventory();
+                for (const [ name, pct ] of POTIONS) {
+                    if (bag.remove(name)) {
+                        const n = Math.min(hero.maxHp - hero.hp, Math.round(hero.maxHp * pct));
+                        hero.incHp(n);
+                        return n;
+                    }
+                }
+                return undefined;
+            },
+            victory: () => {
+                this.textBubble.addToConversation({ text: `The ${this.enemy.name} and its pack are beaten!` }, true);
+                this.defeatedEnemy();
+            },
+            death: () => {
+                this.textBubble.addToConversation({ text: 'Thou art dead.' }, true);
+                this.dead = true;
+            },
+        }, skillsFromArts(arts));
     }
 
     private backToRoaming() {
@@ -1859,6 +1932,11 @@ Thy gold increases by ${result.gold}.`;
 
     override render(ctx: CanvasRenderingContext2D) {
 
+        if (this.action && !this.enemiesDead && !this.dead) {
+            this.action.render(ctx);
+            this.textBubble?.paint(ctx);
+            return;
+        }
         const game: DwGame = this.game;
         const l = this.layout;
         const width: number = game.getWidth();
@@ -2397,6 +2475,8 @@ Thy gold increases by ${result.gold}.`;
         if (!this.textBubble.isDone()) {
             this.textBubble.handleInput();
             this.textBubble.update(delta);
+        } else if (this.action && !this.action.finished && !this.enemiesDead && !this.dead) {
+            this.action.update(delta);
         } else if (this.realTime() && !this.enemiesDead && !this.dead) {
             this.updateRealTime(delta);
         } else if (!this.commandExecuting && !this.enemiesDead && !this.dead && this.hotkeys()) {

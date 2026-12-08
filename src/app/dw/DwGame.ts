@@ -1308,6 +1308,8 @@ export class DwGame extends Game {
 
     /** The font without a black background behind each glyph (set when assets load). */
     clearFont?: BitmapFont;
+    /** The smaller see-through font of the windowed menus (set when assets load). */
+    uiFont?: BitmapFont;
     private clearTextDepth = 0;
 
     /** Runs a drawing callback with see-through text (the battle windows). */
@@ -1663,7 +1665,7 @@ export class DwGame extends Game {
                         map.talkAcrosses.set(this.parseTalkAcrossKey(obj), true);
                         break;
                     case 'chest':
-                        chest = this.parseChestContents(obj);
+                        chest = this.parseChestContents(obj, map.name);
                         map.chests.set(chest.location, chest);
                         break;
                     default:
@@ -1686,7 +1688,7 @@ export class DwGame extends Game {
                 let hiddenItem: HiddenItem;
                 switch (obj.type) {
                     case 'item':
-                        hiddenItem = this.parseHiddenItem(obj);
+                        hiddenItem = this.parseHiddenItem(obj, map.name);
                         map.hiddenItems.set(hiddenItem.location, hiddenItem);
                         break;
                     default:
@@ -1707,7 +1709,7 @@ export class DwGame extends Game {
 
     }
 
-    private parseChestContents(chest: TiledObject): Chest {
+    private parseChestContents(chest: TiledObject, mapName: string): Chest {
 
         const id: string = chest.name;
         let value: number;
@@ -1723,8 +1725,11 @@ export class DwGame extends Game {
                 text = String(getProperty(chest, 'contents'));
                 value = 0;
                 break;
+            case 'magicKey':
+                value = 0;
+                break;
             default:
-                console.error(`Invalid contentType for chest ${chest.name}: ${contentType}`);
+                console.error(`Bad map data in ${mapName}: chest ${chest.name} has unsupported contentType "${String(contentType)}"; expected gold, item, gear or magicKey.`);
                 value = 1;
                 break;
         }
@@ -1751,7 +1756,7 @@ export class DwGame extends Game {
         return new Door(name, row, col, replacementTileIndex);
     }
 
-    private parseHiddenItem(hiddenItem: TiledObject): HiddenItem {
+    private parseHiddenItem(hiddenItem: TiledObject, mapName: string): HiddenItem {
         const id: string = hiddenItem.name;
         let value: Item;
 
@@ -1761,7 +1766,7 @@ export class DwGame extends Game {
                 value = HERB;
                 break;
             default:
-                console.error(`Invalid itemType for hiddenItem ${hiddenItem.name}: ${itemType}`);
+                console.error(`Bad map data in ${mapName}: hidden item ${hiddenItem.name} has unsupported item "${itemType}"; expected herb.`);
                 value = HERB;
                 break;
         }

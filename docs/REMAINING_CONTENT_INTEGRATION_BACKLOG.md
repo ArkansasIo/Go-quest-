@@ -21,6 +21,8 @@ These systems still require end-to-end verification. Do not recreate them as par
 5. Add database-backed integration tests for every mutation route.
 6. Keep offline saves usable, but never merge offline rewards into an online character without server validation.
 
+*Progress 2026-12-07 (realm server, `server/authority.cjs`):* cloud saves are checked against the game's rules and a per-hero level-gain limit; the leaderboard is capped by the best checked save; auction listings, purchases, cancellations, proceeds and season claims accept an `Idempotency-Key`; and a hash-chained `ledger.log` records every economic write. Gold, XP and inventory are still client-owned, and buyers still pay auction gold client-side.
+
 **Acceptance:** a clean database migrates from zero; a new account creates a character; reconnect reloads authoritative state; tampered client values cannot grant currency, XP, loot, materials or upgrades.
 
 ## Priority 1 — complete seasonal gameplay
@@ -62,6 +64,8 @@ Event production and seasonal progress must share a database transaction or use 
 - Scope public boards by region/realm and provide privacy/opt-out controls.
 - Prevent offline saves and untrusted client events from affecting ranks.
 - Snapshot final standings at season close.
+
+*Progress 2026-12-07 (realm server):* weekly objectives (three of nine, ISO-week cycles), monthly events and seasonal rankings exist. Claims are idempotent, kept as history, and checked against a server copy of season progress that is monotonic and capped by elapsed time per counter. Ranking scores are derived on the server from recorded claims and that progress, and journey chapters are claimed in order on the server. Without server-owned combat these are bounded, not proven; the trusted completion hooks above are still open, as are the dungeon/keystone, raid and crafting ranking categories.
 
 **Acceptance:** duplicate requests cannot duplicate rewards; UTC boundary tests cover leap years and quarter transitions; event participation and rankings originate only from trusted server events.
 

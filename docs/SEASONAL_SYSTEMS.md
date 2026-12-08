@@ -76,18 +76,25 @@ Apply migration `018_seasonal_progression.sql` with `npm run mmorpg:migrate` bef
 
 ## Realm server season API
 
-The realm server in `server/` (code in `server/season.cjs`) owns the season calendar and makes claims idempotent. Every route except `GET /api/season` needs you to be signed in.
+The realm server in `server/` (code in `server/season.cjs`) owns the season calendar, keeps its own copy of each account's season progress, checks claims against it, and makes claims idempotent. Every route except `GET /api/season` needs you to be signed in.
 
 | Route | What it does |
 | --- | --- |
 | `GET /api/season` | The calendar from the server's clock: season (key, start, end), ISO week (key, start, end, the three objectives) and monthly event (key, start, end). |
-| `POST /api/season/claim` `{ kind, id }` | `kind` is `weekly` (an objective id from this week), `event` (this month's key) or `pass` (tier 1-50). The server records each claim once per account and cycle, and says `duplicate: true` if you claim it again. The server sets the reward; any reward value the client sends is ignored. |
-| `PUT /api/season/scores` `{ scores }` | Scores for `renown`, `journey`, `pass` and `bosses`. Each score is clamped to a range, and the server keeps only your best. You can send scores at most once every 5 seconds. |
+| `POST /api/season/claim` `{ kind, id, progress }` | `kind` is `weekly` (an objective id from this week), `event` (this month's key), `pass` (tier 1-50) or `chapter` (journey chapter 1-12, in order). `progress` is the game's progress report (below). The server records each claim once per account and cycle, and says `duplicate: true` if you claim it again. It answers `409` with `needs: { objective, have, target }` when its copy of your progress does not cover the claim yet. The server sets the reward; any reward value the client sends is ignored. Accepts an `Idempotency-Key` header. |
+| `PUT /api/season/scores` `{ progress }` | Updates the server's copy of your progress and puts your scores on the board. The server works out the scores (below) and returns them, with any counters it had to cap in `clamped`. Scores the client sends are ignored. At most once every 5 seconds. |
+| `GET /api/season/progress` | The server's copy of your progress this season, this week and this event month, and your scores. |
+| `GET /api/season/history` | Every season claim the account has made, newest first, with its reward. |
 | `GET /api/season/rankings?category=` | The top 50 and your own rank. Ties go to whoever reached the score first, then to the lower account id. Accounts hidden from rankings are left out. |
 | `POST /api/season/privacy` `{ hidden }` | Hides you from, or shows you in, the season rankings. |
 | `GET /api/season/snapshot?season=` | Final standings of a season that has ended. The server freezes them once, the first time a season route is called after that season ends. |
 
-In the game, when you're signed in, WEEKLY QUESTS, EVENT CACHE and SEASON PASS check with the realm server before granting a reward. If the server says you already claimed it, perhaps on another device, the game marks it claimed without granting it again. When the server can't be reached, or you aren't signed in, claims stay on this device as before.
+**Progress report.** The game sends `{ key, progress, weekKey, weekBaseline, eventKey, eventBossKills }` from its season state (`seasonReport` in `src/app/dw/systems/seasons.ts`). The server keeps the highest value it has accepted for each counter, so a second device with less progress never lowers it. Each counter is capped by how fast play can raise it: a small burst plus one every few seconds (kills, crafts) to one every few minutes (world bosses, raids, trials) since the season began. This week's progress is capped by the time since Monday, and this month's world bosses by the time since the event began and by the season's world-boss count. The rates are in `RATES` in `server/season.cjs`.
 
-**Limits:** progress still comes from your own game. The realm server checks claims against the calendar, records each one once, and clamps scores, but it can't prove an objective was completed, because no combat runs on the server.
+**Checks.** A weekly claim needs this week's progress to reach the quest's target. An event cache needs a world boss this event month. A pass tier needs enough pass XP, worked out from the counters the way the game does (2 per kill, 15 per anything else). A journey chapter needs its objective's target and the chapter before it claimed on the realm.
 
+**Scores.** Renown is 15 per weekly claim plus each journey chapter's renown, counting only claims the realm recorded this season. Journey is the number of chapters claimed on the realm. Pass is the tier from the server's pass XP. Bosses is world bosses, raids and trials from the server's counters. Claims made offline do not count toward realm scores.
+
+In the game, when you're signed in, WEEKLY QUESTS, EVENT CACHE, SEASON PASS and JOURNEY check with the realm server before granting a reward. If the server says you already claimed it, perhaps on another device, the game marks it claimed without granting it again. If the server refuses the claim, the game grants nothing and shows why. When the server can't be reached, or you aren't signed in, claims stay on this device as before.
+
+**Limits:** no combat runs on the server, so it cannot prove a counter was earned. It can only refuse counters that rise faster than play allows. The MySQL backend (`server/mysql/`) uses the same checks, with progress in its `season_progress` table.

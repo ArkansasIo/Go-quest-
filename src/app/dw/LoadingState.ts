@@ -64,6 +64,31 @@ export class LoadingState extends BaseState {
         return map;
     }
 
+    /**
+     * A copy of an image loaded at one scale, redrawn at another: down to one pixel per pixel,
+     * then up, so every pixel stays square.
+     */
+    static rescaled(image: Image, from: number, to: number): Image {
+        if (from === to || typeof document === 'undefined') {
+            return image;
+        }
+        const w = Math.round(image.width / from);
+        const h = Math.round(image.height / from);
+        const one = document.createElement('canvas');
+        one.width = w;
+        one.height = h;
+        const c1 = one.getContext('2d')!;
+        c1.imageSmoothingEnabled = false;
+        image.drawScaled(c1, 0, 0, w, h);
+        const out = document.createElement('canvas');
+        out.width = w * to;
+        out.height = h * to;
+        const c2 = out.getContext('2d')!;
+        c2.imageSmoothingEnabled = false;
+        c2.drawImage(one, 0, 0, w * to, h * to);
+        return new Image(out);
+    }
+
     /** The named colours every copy of the font knows. */
     static addFontVariants(font: BitmapFont) {
         font.addVariant('blue', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xff });
@@ -281,6 +306,14 @@ export class LoadingState extends BaseState {
                 LoadingState.addFontVariants(clearFont);
                 clearFont.addVariant('shadow', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x00, toG: 0x00, toB: 0x00 });
                 game.clearFont = clearFont;
+                // A smaller copy for the windowed menus (two canvas pixels per font pixel).
+                const uiFont = new BitmapFont(LoadingState.rescaled(clearImage, game.scale, Math.max(1, game.scale - 1)), 8, 9, 1, 1,
+                    Math.max(1, game.scale - 1));
+                LoadingState.addFontVariants(uiFont);
+                uiFont.addVariant('shadow', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x00, toG: 0x00, toB: 0x00 });
+                uiFont.addVariant('uiGold', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xd8, toB: 0x60 });
+                uiFont.addVariant('uiDim', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x98, toG: 0xa8, toB: 0xc8 });
+                game.uiFont = uiFont;
                 game.assets.set('font', bitmapFont);
 
                 game.assets.addTmxMap(game.initLoadedMap('overworld.json'));

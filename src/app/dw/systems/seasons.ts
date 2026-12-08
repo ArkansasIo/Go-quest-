@@ -206,6 +206,29 @@ export const claimEventCache = (state: SeasonState, date: Date): boolean => {
     return true;
 };
 
+/** What the game tells the realm server about its season progress (server/season.cjs recordProgress). */
+export interface SeasonProgressReport {
+    key: string;
+    progress: Partial<Record<SeasonObjective, number>>;
+    weekKey: string;
+    weekBaseline: Partial<Record<SeasonObjective, number>>;
+    eventKey: string;
+    eventBossKills: number;
+}
+
+/**
+ * The season counters to send with a realm claim or score update. The realm keeps its own copy,
+ * caps it by how fast the game can earn each counter, and checks claims against it.
+ */
+export const seasonReport = (state: SeasonState, date = new Date()): SeasonProgressReport => ({
+    key: state.key,
+    progress: { ...state.progress },
+    weekKey: state.weekKey,
+    weekBaseline: { ...state.weekBaseline },
+    eventKey: eventKey(date),
+    eventBossKills: state.eventBossKills[eventKey(date)] ?? 0,
+});
+
 /** Ranking categories shared with the realm server. */
 export const RANKING_CATEGORIES = [ 'renown', 'journey', 'pass', 'bosses' ] as const;
 export type RankingCategory = typeof RANKING_CATEGORIES[number];

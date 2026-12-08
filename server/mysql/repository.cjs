@@ -27,10 +27,47 @@ const schemaStatements = () => fs.readFileSync(path.join(__dirname, 'schema.sql'
   .map(statement => statement.trim())
   .filter(Boolean);
 
+// Columns added after a table first shipped: CREATE TABLE IF NOT EXISTS leaves older tables as they were.
+const ADDED_COLUMNS = [
+  ['season_claims', 'season_key', 'VARCHAR(32) NULL'],
+  ['season_claims', 'reward', 'JSON NULL'],
+];
+
+const parseJson = value => (typeof value === 'string' ? JSON.parse(value) : value);
+
 function createRepository(pool) {
+  /** Runs fn(connection) in a transaction; rolls back if it throws. */
+  async function transaction(fn) {
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const result = await fn(conn);
+      await conn.commit();
+      return result;
+    } catch (error) {
+      try { await conn.rollback(); } catch { /* the connection may be gone */ }
+      throw error;
+    } finally {
+      conn.release();
+    }
+  }
+
   return {
     async migrate() {
       for (const statement of schemaStatements()) await pool.query(statement);
+      for (const [table, column, type] of ADDED_COLUMNS) {
+        const [rows] = await pool.execute(
+          'SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+          [table, column],
+        );
+        if (Number(rows[0].n) === 0) await pool.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      }
+    },
+
+    /** Deletes expired sessions; returns how many. */
+    async purgeExpiredSessions(now = Date.now()) {
+      const [result] = await pool.execute('DELETE FROM sessions WHERE expires_at <= ?', [now]);
+      return result.affectedRows;
     },
 
     async countAccounts() {
@@ -130,24 +167,48 @@ function createRepository(pool) {
       return typeof payload === 'string' ? JSON.parse(payload) : payload;
     },
 
-    async putSave(accountId, slot, state) {
+    /** The last accepted cloud save of a hero: { level, exp, at }, or undefined. */
+    async getHeroProgress(accountId, heroId) {
+      const [rows] = await pool.execute(
+        'SELECT hero_level, hero_exp, updated_at FROM hero_progress WHERE account_id = ? AND hero_id = ? LIMIT 1',
+        [accountId, String(heroId)],
+      );
+      return rows[0] ? { level: rows[0].hero_level, exp: Number(rows[0].hero_exp), at: Number(rows[0].updated_at) } : undefined;
+    },
+
+    /**
+     * Stores a cloud save. `meta` ({ name, lvl, cls }) is what the slot list shows and `hero`
+     * ({ id, level, exp }) updates the hero's progress record, both in one transaction. Without
+     * `meta`, the slot list falls back to the save's summary fields.
+     */
+    async putSave(accountId, slot, state, meta, hero) {
       if (!validSlot(slot)) throw Object.assign(new Error('Save slot must be 0, 1 or 2.'), { status: 400 });
       const payload = JSON.stringify(state);
       if (Buffer.byteLength(payload, 'utf8') > 1024 * 1024) {
         throw Object.assign(new Error('Cloud save is too large.'), { status: 413 });
       }
-      const name = typeof state?.name === 'string' ? state.name.slice(0, 12) : '';
-      const cls = typeof state?.cls === 'string' ? state.cls.slice(0, 16) : 'HERO';
-      const level = Number.isInteger(state?.lvl) ? Math.max(0, Math.min(720, state.lvl)) : 1;
+      const name = String(meta ? meta.name : typeof state?.name === 'string' ? state.name : '').slice(0, 12);
+      const cls = String(meta ? meta.cls : typeof state?.cls === 'string' ? state.cls : 'HERO').slice(0, 16);
+      const rawLevel = meta ? meta.lvl : state?.lvl;
+      const level = Number.isInteger(rawLevel) ? Math.max(0, Math.min(720, rawLevel)) : 1;
       const saved = Date.now();
-      await pool.execute(
-        `INSERT INTO cloud_saves
-         (account_id, slot, saved_at, character_name, character_level, character_class, payload)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE saved_at = VALUES(saved_at), character_name = VALUES(character_name),
-           character_level = VALUES(character_level), character_class = VALUES(character_class), payload = VALUES(payload)`,
-        [accountId, slot, saved, name, level, cls, payload],
-      );
+      await transaction(async conn => {
+        await conn.execute(
+          `INSERT INTO cloud_saves
+           (account_id, slot, saved_at, character_name, character_level, character_class, payload)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE saved_at = VALUES(saved_at), character_name = VALUES(character_name),
+             character_level = VALUES(character_level), character_class = VALUES(character_class), payload = VALUES(payload)`,
+          [accountId, slot, saved, name, level, cls, payload],
+        );
+        if (hero) {
+          await conn.execute(
+            `INSERT INTO hero_progress (account_id, hero_id, hero_level, hero_exp, updated_at) VALUES (?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE hero_level = VALUES(hero_level), hero_exp = VALUES(hero_exp), updated_at = VALUES(updated_at)`,
+            [accountId, String(hero.id).slice(0, 64), hero.level, hero.exp, saved],
+          );
+        }
+      });
       return saved;
     },
 
@@ -157,6 +218,59 @@ function createRepository(pool) {
     },
 
     // ---------------------------------------------------------------- seasons
+
+    /** Every season claim of an account, as season.cjs keeps them: { [claimKey]: { at, season, reward } }. */
+    async listSeasonClaims(accountId) {
+      const [rows] = await pool.execute(
+        'SELECT claim_key, claimed_at, season_key, reward FROM season_claims WHERE account_id = ?',
+        [accountId],
+      );
+      return Object.fromEntries(rows.map(row => [row.claim_key, {
+        at: Number(row.claimed_at), ...(row.season_key ? { season: row.season_key } : {}), ...(row.reward ? { reward: parseJson(row.reward) } : {}),
+      }]));
+    },
+
+    /**
+     * Season work for one account, serialized per account. Loads the account's claims and its season
+     * progress into a view shaped like the realm server's db ({ seasonClaims, seasonProgress }), runs
+     * fn(view), then stores the progress and any claims fn added, in one transaction. Returns fn's result.
+     */
+    async seasonTransaction(accountId, seasonKey, fn) {
+      return transaction(async conn => {
+        // lock the account row so two requests for one account cannot interleave
+        await conn.execute('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [accountId]);
+        const [claimRows] = await conn.execute(
+          'SELECT claim_key, claimed_at, season_key, reward FROM season_claims WHERE account_id = ?', [accountId]);
+        const claims = Object.fromEntries(claimRows.map(row => [row.claim_key, {
+          at: Number(row.claimed_at), ...(row.season_key ? { season: row.season_key } : {}), ...(row.reward ? { reward: parseJson(row.reward) } : {}),
+        }]));
+        const known = new Set(Object.keys(claims));
+        const [progressRows] = await conn.execute(
+          'SELECT data FROM season_progress WHERE season_key = ? AND account_id = ? LIMIT 1', [seasonKey, accountId]);
+        const view = { seasonClaims: { [accountId]: claims }, seasonProgress: { [seasonKey]: {} } };
+        if (progressRows[0]) view.seasonProgress[seasonKey][accountId] = parseJson(progressRows[0].data);
+        const before = JSON.stringify(view.seasonProgress[seasonKey][accountId] ?? null);
+
+        const result = await fn(view);
+
+        const progress = view.seasonProgress[seasonKey]?.[accountId];
+        if (progress && JSON.stringify(progress) !== before) {
+          await conn.execute(
+            `INSERT INTO season_progress (season_key, account_id, data, updated_at) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE data = VALUES(data), updated_at = VALUES(updated_at)`,
+            [seasonKey, accountId, JSON.stringify(progress), Date.now()],
+          );
+        }
+        for (const [key, claim] of Object.entries(view.seasonClaims[accountId] || {})) {
+          if (known.has(key)) continue;
+          await conn.execute(
+            'INSERT INTO season_claims (account_id, claim_key, claimed_at, season_key, reward) VALUES (?, ?, ?, ?, ?)',
+            [accountId, key, claim.at, claim.season ?? null, claim.reward ? JSON.stringify(claim.reward) : null],
+          );
+        }
+        return result;
+      });
+    },
 
     /** Records a claim once. Returns { duplicate, claimedAt }. */
     async claimSeason(accountId, claimKey, at) {
