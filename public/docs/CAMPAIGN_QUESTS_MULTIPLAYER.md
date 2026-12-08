@@ -1,5 +1,7 @@
 # Story campaign and quest structure
 
+> **Note (2026-12-04):** This page describes *Lost Kingdom of Shadowbane Chronicles*, a separate plain-JavaScript project. Paths it mentions, such as `backend/`, `client/`, `server/server.cjs`, `tools/build.py` and `npm run build:itch`, do not exist in this repository. This repo is a TypeScript game built with Vite: see the root `README.md` and `package.json` (`npm run dev`, `npm run build`, `npm test`). Treat this page as design reference, not as a description of the code here.
+
 The Shattered Crown is an original six-act Lost Kingdom of Shadowbane Chronicles campaign spanning levels 1-720. Each act contains three chapters, five main story quests and six side quests. The story is authored for the four original continents and a final rift region.
 
 Quest records define stable IDs, objective type/target/count, act, recommended level, repeatability and rewards. Side quests are optional and can be replayable where explicitly marked.

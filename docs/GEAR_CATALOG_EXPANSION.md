@@ -1,5 +1,7 @@
 # Aelmoor Equipment Expansion
 
+> **In this repository** (TypeScript): `src/app/dw/aelmoor/gearSystem.ts`, `systems/gear.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 The browser game already has a shared equipment pipeline. This expansion adds 16 original weapon bases and 12 original body-armour bases to that pipeline rather than introducing a second inventory implementation.
 
 ## Added weapons

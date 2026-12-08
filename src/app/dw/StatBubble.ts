@@ -3,6 +3,13 @@ import { DwGame } from './DwGame';
 import { Party } from './Party';
 import { Hero } from './Hero';
 
+/**
+ * Numbers that fit the narrow stat box: up to 99999 as is, then thousands ("5600K") and
+ * millions ("12M"). Paragon heroes reach millions of experience.
+ */
+export const compactNumber = (n: number): string =>
+    n < 100000 ? String(n) : n < 10000000 ? `${Math.floor(n / 1000)}K` : `${Math.floor(n / 1000000)}M`;
+
 export class StatBubble extends Bubble {
 
     selection: number;
@@ -22,8 +29,8 @@ export class StatBubble extends Bubble {
         this.selection = 0;
     }
 
-    private calculateX2Offs(val: number) {
-        return this.game.stringWidth(val.toString(10));
+    private calculateX2Offs(val: number | string) {
+        return this.game.stringWidth(typeof val === 'number' ? val.toString(10) : val);
         //         var digits = 1;
         //         while (val > 10) {
         //            digits++;
@@ -70,13 +77,15 @@ export class StatBubble extends Bubble {
         y0 += Y_INC;
 
         this.game.drawString('G', x, y0);
-        xOffs = this.calculateX2Offs(party.gold);
-        this.game.drawString(party.gold, x2 - xOffs, y0);
+        const gold = compactNumber(party.gold);
+        xOffs = this.calculateX2Offs(gold);
+        this.game.drawString(gold, x2 - xOffs, y0);
         y0 += Y_INC;
 
         this.game.drawString('E', x, y0);
-        xOffs = this.calculateX2Offs(hero.exp);
-        this.game.drawString(hero.exp, x2 - xOffs, y0);
+        const exp = compactNumber(hero.exp);
+        xOffs = this.calculateX2Offs(exp);
+        this.game.drawString(exp, x2 - xOffs, y0);
         y0 += Y_INC;
 
     }

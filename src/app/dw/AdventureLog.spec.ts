@@ -6,6 +6,7 @@ import {
     getAdventureLogSummaries,
     loadAdventureLog,
     saveAdventureLog,
+    SaveLoadError,
 } from '@/app/dw/AdventureLog';
 import { Direction } from '@/app/dw/Direction';
 
@@ -166,15 +167,57 @@ describe('AdventureLog', () => {
         });
 
         describe('when called with an ID that does not exist in localStorage', () => {
-            it('returns a fresh adventure log', () => {
-                const log = loadAdventureLog('nonexistent-uuid');
-                expectAdventureLogisForNewGame(log);
+            it('reports a missing save instead of silently creating a new character', () => {
+                expect(() => loadAdventureLog('nonexistent-uuid')).toThrow(SaveLoadError);
+                expect(() => loadAdventureLog('nonexistent-uuid')).toThrow(expect.objectContaining({ code: 'not-found' }));
             });
+        });
 
-            it('returns a log with a different ID from the one requested', () => {
-                const log = loadAdventureLog('nonexistent-uuid');
-                expect(log.id).not.toBe('nonexistent-uuid');
-            });
+        it('recovers a damaged primary save from its last known-good backup', () => {
+            const log = createNewAdventureLog();
+            log.hero.level = 4;
+            saveAdventureLog(log);
+            log.hero.level = 9;
+            saveAdventureLog(log);
+            localStorage.setItem(`dw:adventureLog:${log.id}`, '{broken json');
+            expect(loadAdventureLog(log.id).hero.level).toBe(4);
+        });
+
+        it('lists a recoverable save when only its backup record remains', () => {
+            const log = createNewAdventureLog();
+            log.hero.level = 6;
+            saveAdventureLog(log);
+            log.hero.level = 10;
+            saveAdventureLog(log);
+            localStorage.removeItem(`dw:adventureLog:${log.id}`);
+            const summaries = getAdventureLogSummaries();
+            expect(summaries).toHaveLength(1);
+            expect(summaries[0].id).toBe(log.id);
+            expect(summaries[0].level).toBe(6);
+            expect(loadAdventureLog(log.id).hero.level).toBe(6);
+        });
+
+        it('rebuilds a missing or damaged slot index from saved characters', () => {
+            const log = createNewAdventureLog();
+            log.hero.level = 8;
+            saveAdventureLog(log);
+            localStorage.setItem('dw:adventureLogIndex', 'not-json');
+            const summaries = getAdventureLogSummaries();
+            expect(summaries).toHaveLength(1);
+            expect(summaries[0].id).toBe(log.id);
+            expect(summaries[0].level).toBe(8);
+        });
+
+        it('fills fields missing from an older save without losing its progress', () => {
+            const log = createNewAdventureLog();
+            log.hero.level = 12;
+            const old = { ...log, mapStates: undefined, party: { gold: 500, inventory: [ 'Herb' ] } };
+            localStorage.setItem(`dw:adventureLog:${log.id}`, JSON.stringify(old));
+            const loaded = loadAdventureLog(log.id);
+            expect(loaded.hero.level).toBe(12);
+            expect(loaded.party.gold).toBe(500);
+            expect(loaded.party.inventory).toEqual([ 'Herb' ]);
+            expect(loaded.mapStates.brecconary.openedChests).toEqual([]);
         });
     });
 
@@ -294,6 +337,42 @@ describe('AdventureLog', () => {
             saveAdventureLog(createNewAdventureLog());
 
             expect(getAdventureLogSummaries()).toHaveLength(2);
+        });
+    });
+
+    describe('save recovery and damaged browser storage', () => {
+        it('recovers the last known-good save when the current record is corrupted', () => {
+            const log = createNewAdventureLog();
+            log.hero.level = 8;
+            saveAdventureLog(log);
+            log.hero.level = 12;
+            saveAdventureLog(log);
+            localStorage.setItem(`dw:adventureLog:${log.id}`, '{broken json');
+
+            const loaded = loadAdventureLog(log.id);
+            expect(loaded.hero.level).toBe(8);
+        });
+
+        it('reports a malformed save without a backup as damaged', () => {
+            localStorage.setItem('dw:adventureLog:broken-save', '{broken json');
+            expect(() => loadAdventureLog('broken-save')).toThrow(/damaged/);
+        });
+
+        it('still recovers from a backup written by the earlier backup key', () => {
+            const log = createNewAdventureLog();
+            log.hero.level = 6;
+            localStorage.setItem(`dw:adventureLog:${log.id}`, '{broken json');
+            localStorage.setItem(`dw:adventureLogBackup:${log.id}`, JSON.stringify(log));
+            expect(loadAdventureLog(log.id).hero.level).toBe(6);
+        });
+
+        it('repairs a malformed save index on the next successful save', () => {
+            localStorage.setItem('dw:adventureLogIndex', '{broken json');
+            const log = createNewAdventureLog();
+            expect(() => {
+                saveAdventureLog(log);
+            }).not.toThrow();
+            expect(getAdventureLogSummaries().map((summary) => summary.id)).toEqual([ log.id ]);
         });
     });
 

@@ -1,8 +1,9 @@
 import { Conversation } from './Conversation';
 import { DwGame } from './DwGame';
-import { NpcText } from './mapLogic/MapLogic';
+import { NpcText } from './engine/systems/scripting/MapLogic';
 import { MerchantConversationArgs } from './ConversationSegment';
 import { Item } from './Item';
+import { findGear } from './aelmoor/gearSystem';
 
 export const merchantConversationTemplate =
     (game: DwGame, conversation: Conversation, segmentArgs: MerchantConversationArgs): NpcText => {
@@ -35,8 +36,19 @@ export const merchantConversationTemplate =
                 id: Conversation.PURCHASE_SEGMENT,
                 action: () => {
                     if (conversation.item) {
-                        game.party.addInventoryItem(conversation.item as Item);
-                        game.party.gold -= conversation.item.baseCost;
+                        const bought = conversation.item;
+                        game.party.gold -= bought.baseCost;
+                        if (bought instanceof Item) {
+                            game.party.addInventoryItem(bought);
+                        } else {
+                            // Equipment is worn right away; what it replaces goes to the armory
+                            const owned = findGear(game.getEquipment(), bought.name);
+                            if (owned) {
+                                game.addToArmory(owned);
+                                game.equipGear(owned);
+                                game.ext.applyDerived(game.hero);
+                            }
+                        }
                     } else {
                         throw new Error('No item specified in conversation!');
                     }

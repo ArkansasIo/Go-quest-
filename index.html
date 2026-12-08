@@ -1,58 +1,129 @@
 <!doctype html>
 <html lang="en">
-
 <head>
-   <title>Souldcrest Stormfire</title>
    <meta charset="UTF-8">
    <meta name="viewport" content="width=device-width, initial-scale=1">
-   <link rel="stylesheet" type="text/css" href="css/dw.css">
+   <meta name="theme-color" content="#080c12">
+   <meta name="description" content="Follow the lantern-lit road across Aelmoor and recover the twelve pages of the Ember Codex.">
+   <meta name="author" content="ArkansasIo">
+   <meta name="generator" content="Arklight Engine 1.0">
+   <link rel="icon" type="image/png" href="res/branding/arklight_logo.png">
+   <title>Lanterns of Aelmoor — The Ember Codex</title>
+   <script>
+      // Inside an embed frame (itch.io, game portals) or with ?embed, show only the game, sized to the frame.
+      (function () {
+         var framed = false;
+         try { framed = window.self !== window.top; } catch (e) { framed = true; }
+         if (framed || /[?&]embed\b/.test(location.search)) { document.documentElement.className += ' embedded'; }
+      })();
+   </script>
+   <link rel="stylesheet" type="text/css" href="/css/dw.css">
    <script type="module" src="src/app/dw.ts"></script>
 </head>
-
 <body>
-
-   <header class="banner">
-      <h1>SOULDCREST STORMFIRE</h1>
-      <p class="byline">by ArkansasIo</p>
-   </header>
-
-   <main class="layout">
-
-      <section class="frame">
-         <div id='parent'></div>
-      </section>
-
-      <aside class="panel">
-         <h3>CONTROLS</h3>
-         <ul>
-            <li><b>ARROWS</b> Move</li>
-            <li><b>Z</b> Action / menu</li>
-            <li><b>X</b> Cancel / back</li>
-            <li><b>ENTER</b> Start</li>
-         </ul>
-         <h3>HOTKEYS</h3>
-         <ul>
-            <li><b>M</b> World map</li>
-            <li><b>SPACE</b> Main menu</li>
-            <li><b>G</b> Gear &nbsp; <b>B</b> Bag &nbsp; <b>F</b> Forge</li>
-            <li><b>C</b> Character &nbsp; <b>K</b> Talents</li>
-            <li><b>L</b> Spells &nbsp; <b>N</b> Skill cores</li>
-            <li><b>I</b> Items &nbsp; <b>1</b> Status</li>
-            <li><b>J</b> Journal &nbsp; <b>Q</b> Season</li>
-            <li><b>E</b> Dungeons &nbsp; <b>T</b> Atlas</li>
-            <li><b>V</b> World tier &nbsp; <b>U</b> Ride</li>
-            <li><b>P</b> Professions &nbsp; <b>Y</b> Companion</li>
-            <li><b>S</b> Save &nbsp; <b>H</b> Help</li>
-         </ul>
-         <h3>CHEATS</h3>
-         <ul>
-            <li><b>SHIFT+A</b> Cycle armors</li>
-            <li><b>SHIFT+W</b> Cycle weapons</li>
-         </ul>
+   <div class="app-shell">
+      <aside class="realm-nav" aria-label="Game navigation">
+         <a class="brand-mark" href="#play" aria-label="Lanterns of Aelmoor home">
+            <span class="brand-kicker">THE LANTERN PACT</span>
+            <span class="brand-title">AELMOOR</span>
+         </a>
+         <nav>
+            <a class="nav-link active" href="#play"><span class="nav-index">01</span> Enter the realm</a>
+            <a class="nav-link" href="#story"><span class="nav-index">02</span> The story</a>
+            <a class="nav-link" href="#controls"><span class="nav-index">03</span> Controls</a>
+            <a class="nav-link" href="#controllers"><span class="nav-index">04</span> Controllers</a>
+         </nav>
+         <div class="nav-footnote">ONE LANTERN<br>STILL BURNS</div>
       </aside>
 
-   </main>
+      <main class="game-main">
+         <header class="page-heading">
+            <p class="eyebrow">A D20 FANTASY ADVENTURE</p>
+            <h1>Lanterns of Aelmoor</h1>
+            <p class="subtitle">Twelve pages. Twelve tyrants. One light left.</p>
+         </header>
 
+         <section class="game-frame" id="play" aria-label="Game screen">
+            <div id="parent"></div>
+         </section>
+
+         <section class="story-panel" id="story">
+            <div class="section-heading">
+               <span class="section-index">I</span>
+               <h2>The Ember Codex</h2>
+            </div>
+            <p>For three centuries, the Lantern Pact kept the dark beyond Aelmoor. Then the sun failed over Duskmoor, and the Ember Codex was torn into twelve pages. You wake in Elderwood with ash on your hands and one lantern still burning. The road is open.</p>
+         </section>
+
+         <section class="controls-panel" id="controls">
+            <div class="section-heading">
+               <span class="section-index">II</span>
+               <h2>Field controls</h2>
+            </div>
+            <div class="control-list">
+               <div><kbd>↑ ↓ ← →</kbd><span>Move / choose</span></div>
+               <div><kbd>Z</kbd><span>Confirm / command menu</span></div>
+               <div><kbd>X</kbd><span>Cancel / back</span></div>
+               <div><kbd>M</kbd><span>World map (Z cycles region, kingdom, zone views)</span></div>
+               <div><kbd>E</kbd><span>Equipment (12 slots; I shows full stats)</span></div>
+               <div><kbd>J</kbd><span>Codex journal: pages, contracts, cores, mastery, bestiary</span></div>
+               <div><kbd>C</kbd><span>Status</span></div>
+               <div><kbd>Q</kbd><span>Spells</span></div>
+               <div><kbd>I</kbd><span>Items</span></div>
+               <div><kbd>T</kbd><span>Talk</span></div>
+               <div><kbd>F</kbd><span>Search</span></div>
+               <div><kbd>G</kbd><span>Take stairs</span></div>
+               <div><kbd>D</kbd><span>Open door</span></div>
+               <div><kbd>V</kbd><span>Take / open chest</span></div>
+               <div><kbd>H</kbd><span>Adventurer menu (jobs, crafting, companions...)</span></div>
+               <div><kbd>K</kbd><span>Controls &amp; keybinds (rebind any of these)</span></div>
+               <div><kbd>ESC</kbd><span>Cancel / back (same as X)</span></div>
+               <div><kbd>NUMPAD 8 4 6 2</kbd><span>Move / choose</span></div>
+            </div>
+         </section>
+
+         <section class="controls-panel" id="controllers">
+            <div class="section-heading">
+               <span class="section-index">III</span>
+               <h2>PS5 controller</h2>
+            </div>
+            <div class="control-list">
+               <div><kbd>D-PAD / L-STICK</kbd><span>Move / choose</span></div>
+               <div><kbd>&#x2715; CROSS</kbd><span>Confirm</span></div>
+               <div><kbd>&#x25CB; CIRCLE</kbd><span>Cancel / back</span></div>
+               <div><kbd>&#x25B3; TRIANGLE</kbd><span>Command menu</span></div>
+               <div><kbd>&#x25A1; SQUARE</kbd><span>Talk</span></div>
+               <div><kbd>L1 / R1</kbd><span>Items / spells</span></div>
+               <div><kbd>L2 / R2</kbd><span>Equipment / status</span></div>
+               <div><kbd>CREATE / TOUCHPAD</kbd><span>World map</span></div>
+               <div><kbd>OPTIONS</kbd><span>Adventurer menu</span></div>
+               <div><kbd>L3 / R3</kbd><span>Codex journal / minimap</span></div>
+               <div><kbd>R-STICK</kbd><span>&#x2191; stairs &#xB7; &#x2193; take &#xB7; &#x2190; door &#xB7; &#x2192; search</span></div>
+               <div><kbd>PS</kbd><span>Controls</span></div>
+            </div>
+            <p class="controls-note">Connect a DualSense by USB or Bluetooth and press any button. Xbox and other standard pads use the same layout.</p>
+         </section>
+
+         <section class="controls-panel" id="mouse-touch">
+            <div class="section-heading">
+               <span class="section-index">IV</span>
+               <h2>Mouse &amp; touch</h2>
+            </div>
+            <div class="control-list">
+               <div><kbd>LEFT CLICK</kbd><span>Confirm</span></div>
+               <div><kbd>HOLD LEFT</kbd><span>Walk toward the pointer</span></div>
+               <div><kbd>RIGHT CLICK</kbd><span>Cancel / back</span></div>
+               <div><kbd>MIDDLE CLICK</kbd><span>Command menu</span></div>
+               <div><kbd>WHEEL</kbd><span>Menu up / down</span></div>
+               <div><kbd>BACK / FORWARD</kbd><span>Cancel / world map</span></div>
+               <div><kbd>TOUCH D-PAD</kbd><span>Move (slide to turn)</span></div>
+               <div><kbd>&#x2715; &#x25CB; &#x25B3; &#x25A1;</kbd><span>Confirm, cancel, menu, talk</span></div>
+               <div><kbd>MAP ITEMS SPELLS EQUIP HUB</kbd><span>Shortcuts above the pads</span></div>
+            </div>
+            <p class="controls-note">Touch controls appear on phones and tablets. Turn any controller on or off in ADVENTURER (H) &gt; INTERFACE &amp; STORY &gt; CONTROLS &amp; GAMEPAD.</p>
+         </section>
+         <footer class="page-footer">LANTERNS OF AELMOOR · BY ARKANSASIO · POWERED BY ARKLIGHT ENGINE · <span id="build-info">v1.8.0</span></footer>
+      </main>
+   </div>
 </body>
-
 </html>

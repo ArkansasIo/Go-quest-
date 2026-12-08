@@ -4,9 +4,18 @@
  * achievements. It works on plain hero/party shapes so it can be unit tested without a
  * canvas or the gtp engine.
  */
+import {
+    DEFAULT_DIFFICULTY, MAX_DIFFICULTY, bestDifficulty, clampDifficulty, difficultyLock, difficultyScale, firstClearOn, getDifficulty, isLockedOutOn,
+    lockoutKey,
+} from './difficulty';
+import {
+    CAPSTONE_AFFIXES, CAPSTONE_REWARD_RARITY, capstoneChestGold, capstoneForTier, capstoneLock, capstoneScale, getCapstone, tierUnlocked,
+} from './capstones';
+import { MINING_RUNE_CHANCE, applyRunePity, gatherGemTier, openRaidChest } from './socketSources';
+import { withAttributes } from './attributes';
 import { AchievementDef, CounterKey, bump, checkAchievements, titlesFor } from './achievements';
 import {
-    BossDef, SET_PIECE_CHANCE, getBoss, recordBossVictory, rollBossGem, rollBossRunes,
+    BossDef, SET_PIECE_CHANCE, getBoss, recordBossVictory, rollBossGem, rollBossRunes, runePoolFor,
 } from './bosses';
 import {
     COMPANIONS, CompanionState, MountDef, Stance, addAffinity, affinityForGift, affinityForVictory, bondTier,
@@ -20,33 +29,27 @@ import {
 } from './gear';
 import {
     JOBS, RACES, addJobXp, getJob, getRace, isTown, supportLevel, supportTraitMods, SUPPORT_UNLOCK_LEVEL,
-    Role } from './jobs';
+} from './jobs';
 import {
     MaterialFamily, PROFESSIONS, RecipeDef, SUPPLIES, SupplyId, contentLevel, craft, createProfessionState,
     gather, getMaterial, getProfession, lessonCap, lessonCost, perkValue, MATERIALS,
 } from './professions';
-import { MASTERY_GAIN, MasteryStat, checkLevelUp, masteryPointsForLevel } from './progression';
+import { CLASSIC_MAX_LEVEL, MASTERY_GAIN, MasteryStat, checkLevelUp, masteryPointsForLevel, statsForLevel, tierForLevel } from './progression';
 import { Rng, chance, defaultRng, pick } from './rng';
 import { SeasonObjective, recordSeasonProgress, refreshSeason , weekKey } from './seasons';
+import { FactionId, FactionStanding, changeFactionReputation as adjustFactionReputation, factionById, factionStanding } from './factions';
 import {
-    GEM_FAMILIES, RUNE_FAMILIES, SocketKind, addToBag, fuse, socketFromBag, socketableId, socketableName,
+    GEM_FAMILIES, RUNE_FAMILIES, SocketKind, addToBag, fuse, parseSocketable, socketFromBag, socketableId, socketableName,
     tierForItemLevel, unsocketToBag, emptySockets, socketCapacity,
 } from './sockets';
-import { StatMods, SubstatKey, addMods, capMods } from './stats';
-import { TALENT_RESPEC_COST_PER_POINT, canLearn, getTalent, learnTalent, talentMods, talentPointsForLevel, talentPointsSpent } from './talents';
-import { FORGE_SHARD_COST, IMPRINT_COST, extractAspect, forgeAffix, imprintAspect, initialPotential, salvageShards } from './forge';
-import { Adventurer, EventProgress, currentEvent, formGroup, groupFinderBonus, queueTime } from './events';
-import { rollUnique } from './legendaries';
-import { CHECK_REWARD_BONUS, STORY, abilityCheck, currentAct, getAct } from './story';
-import {
-    ArmoryItem, MAX_UPGRADE, UpgradeSlot, attemptUpgrade, masteryMods, masteryRank, upgradeCost, weaponTypeOf,
-} from './armory';
+import { StatMods, addMods, capMods } from './stats';
+import { Talisman, TalismanRarity, TalismanSlot, addTalisman, createTalisman, equippedTalismanMods, equipTalisman, unequipTalisman, totalTalismanPower, upgradeTalismanItem, enchantTalismanItem, rerollTalismanItem, talismanSetMods, talismanCollectionMods, talismanCollectionCount, refreshTalismanPower, saveTalismanPreset, applyTalismanPreset, deleteTalismanPreset } from './talismans';
 import {
     AttributeScores, SUBCLASS_LEVEL, SkillCoreDef, attributeMods, computeAttributes, coreSlotsFor, getClass, getCore,
     getSubclass, rollCore, rollGearBase,
 } from './characters';
 import {
-    MAX_WORLD_TIER, WORLD_TIER_NAMES, availableInstances, getInstance, heroContentLevel, instanceBoss, instanceClearGold, isLockedOut,
+    MAX_WORLD_TIER, WORLD_TIER_NAMES, getInstance, heroContentLevel, instanceBoss, instanceClearGold,
     stageEnemy, worldTierScaling, worldTierUnlockLevel,
 } from './instances';
 
@@ -74,7 +77,7 @@ export interface PartyLike {
     gold: number;
 }
 
-/** The classic game caps gold at 9999; the extended game allows more. */
+/** Dragon Warrior caps gold at 9999 on screen; the extended game allows more. */
 export const GOLD_CAP = 999999;
 
 export interface VictoryContext {
@@ -94,6 +97,9 @@ export interface VictoryResult {
     lines: string[];
 }
 
+/** A dungeon, raid, trial or tower, or a capstone dungeon. */
+const findRunPlace = (id: string) => getInstance(id) ?? getCapstone(id);
+
 export class Extended {
 
     save: ExtSave;
@@ -108,7 +114,7 @@ export class Extended {
     // Equipment enhancements and derived stats
 
     /**
-     * Makes sure each equipped classic item has an enhancement record. Equipping a
+     * Makes sure each equipped Dragon Warrior item has an enhancement record. Equipping a
      * different item (shop, chest, cheat) gives it a fresh Common enhancement.
      */
     syncEnhancements(hero: HeroLike): void {
@@ -121,7 +127,7 @@ export class Extended {
                 // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete this.save.enhancements[slot];
             } else if (current?.baseName !== item.name) {
-                const enh = createEnhancement(this.rng, Math.max(1, Math.round(contentLevel(hero.level))), 'Common');
+                const enh = createEnhancement(this.rng, Math.max(1, Math.round(contentLevel(hero.level))), 'Common', 0, 1, slot);
                 this.save.enhancements[slot] = { ...enh, baseName: item.name };
             }
         }
@@ -163,18 +169,153 @@ export class Extended {
     }
 
     /** Every passive modifier on the hero, capped to gear caps. */
+    /** Mods from systems outside the save (guild perks, housing), set by the game. */
+    externalMods: () => StatMods = () => ({});
+
     derivedMods(hero: HeroLike): StatMods {
-        return capMods(addMods(
+        // primary attribute points (STR, AGI, INT, WIL, STA, FAI) become their sub-attributes
+        return withAttributes(capMods(addMods(
+            this.externalMods(),
             getRace(this.save.race).mods,
             this.jobMods(hero),
             attributeMods(this.attributes()),
             getSubclass(this.save.job, this.save.subclasses[this.save.job])?.mods,
             ...this.save.equippedCores.map((id) => getCore(id)?.mods),
-            talentMods(this.save.talents),
-            masteryMods(this.weaponMasteryRank(hero)),
             aggregateEquipmentStats(this.equippedPieces()),
+            equippedTalismanMods(this.save.talismans),
+            talismanSetMods(this.save.talismans),
+            talismanCollectionMods(this.save.talismans),
             this.companionMods(),
-        ));
+        )));
+    }
+
+    // -----------------------------------------------------------------------
+    // Talismans: nine independently rolled charm slots
+
+    /** Add a generated talisman to the collection; callers decide the reward source. */
+    grantTalisman(level: number, rarity: TalismanRarity = 'RARE', hero?: HeroLike): Talisman {
+        const talisman = createTalisman(level, rarity, this.rng);
+        this.save.talismans = addTalisman(this.save.talismans, talisman);
+        if (hero) this.applyDerived(hero);
+        return talisman;
+    }
+
+    equipTalisman(slot: TalismanSlot, id: string, hero: HeroLike): { ok: boolean; message: string } {
+        const item = this.save.talismans.inventory.find((entry) => entry.id === id);
+        if (!item) return { ok: false, message: 'That talisman is not in thy collection.' };
+        this.save.talismans = equipTalisman(this.save.talismans, slot, id);
+        this.applyDerived(hero);
+        return { ok: true, message: `${item.name} equipped in ${slot}.` };
+    }
+
+    unequipTalisman(slot: TalismanSlot, hero: HeroLike): { ok: boolean; message: string } {
+        const id = this.save.talismans.equipped[slot];
+        if (!id) return { ok: false, message: 'That charm slot is already empty.' };
+        this.save.talismans = unequipTalisman(this.save.talismans, slot);
+        this.applyDerived(hero);
+        return { ok: true, message: `${slot} emptied.` };
+    }
+
+    talismanPower(): number {
+        return totalTalismanPower(this.save.talismans);
+    }
+
+    talismanCollectionProgress(): number {
+        return talismanCollectionCount(this.save.talismans);
+    }
+
+    saveTalismanLoadout(name: string): { ok: boolean; message: string } {
+        const normalized = name.trim().slice(0, 24);
+        if (!normalized) return { ok: false, message: 'Give this talisman loadout a name.' };
+        const exists = (this.save.talismans.presets ?? []).some((preset) => preset.name.toLowerCase() === normalized.toLowerCase());
+        this.save.talismans = saveTalismanPreset(this.save.talismans, normalized);
+        return { ok: true, message: `${normalized} loadout ${exists ? 'updated' : 'saved'}.` };
+    }
+
+    applyTalismanLoadout(name: string, hero: HeroLike): { ok: boolean; message: string } {
+        if (!(this.save.talismans.presets ?? []).some((preset) => preset.name === name)) {
+            return { ok: false, message: 'That saved talisman loadout no longer exists.' };
+        }
+        this.save.talismans = applyTalismanPreset(this.save.talismans, name);
+        this.applyDerived(hero);
+        return { ok: true, message: `${name} talisman loadout equipped.` };
+    }
+
+    deleteTalismanLoadout(name: string): { ok: boolean; message: string } {
+        if (!(this.save.talismans.presets ?? []).some((preset) => preset.name === name)) {
+            return { ok: false, message: 'That saved talisman loadout no longer exists.' };
+        }
+        this.save.talismans = deleteTalismanPreset(this.save.talismans, name);
+        return { ok: true, message: `${name} loadout deleted.` };
+    }
+
+    /** Socket a gem into an owned talisman; capacity follows the shared 1-4 socket item-level bands. */
+    socketTalisman(id: string, gemId: string): { ok: boolean; message: string } {
+        const item = this.save.talismans.inventory.find((entry) => entry.id === id);
+        if (!item) return { ok: false, message: 'That talisman is not in thy collection.' };
+        const capacity = socketCapacity('gem', item.itemLevel);
+        const sockets = item.gemSockets ?? emptySockets('gem', item.itemLevel);
+        while (sockets.length < capacity) sockets.push(null);
+        const index = sockets.indexOf(null);
+        if (index < 0) return { ok: false, message: 'Every talisman gem socket is full.' };
+        const result = socketFromBag('gem', this.save.gems, sockets, index, gemId);
+        if (!result.ok) return { ok: false, message: result.error };
+        Object.assign(item, refreshTalismanPower({ ...item, gemSockets: result.sockets }));
+        return { ok: true, message: `${socketableName(gemId)} socketed into ${item.name}.` };
+    }
+
+    unsocketTalisman(id: string, index: number): { ok: boolean; message: string } {
+        const item = this.save.talismans.inventory.find((entry) => entry.id === id);
+        if (!item?.gemSockets) return { ok: false, message: 'That talisman has no gem sockets.' };
+        const result = unsocketToBag(this.save.gems, item.gemSockets, index);
+        if (!result.ok) return { ok: false, message: result.error };
+        Object.assign(item, refreshTalismanPower({ ...item, gemSockets: result.sockets }));
+        return { ok: true, message: `${socketableName(result.removed!)} returned to the gem bag.` };
+    }
+
+    /** Temper a talisman with gold. Upgrades are capped at rank 20. */
+    upgradeTalisman(id: string, party: PartyLike, hero: HeroLike): { ok: boolean; message: string } {
+        const index = this.save.talismans.inventory.findIndex((entry) => entry.id === id);
+        const current = this.save.talismans.inventory[index];
+        if (!current) return { ok: false, message: 'That talisman is not in thy collection.' };
+        const rank = current.enhancementLevel ?? 0;
+        if (rank >= 20) return { ok: false, message: 'This talisman has reached temper rank +20.' };
+        const cost = Math.max(100, current.itemLevel * 200 * (rank + 1));
+        if (party.gold < cost) return { ok: false, message: `Tempering costs ${cost.toLocaleString()} gold.` };
+        party.gold -= cost;
+        this.save.talismans.inventory[index] = upgradeTalismanItem(current);
+        this.applyDerived(hero);
+        return { ok: true, message: `${current.name} tempered to +${rank + 1} for ${cost.toLocaleString()} gold.` };
+    }
+
+    /** Add a secondary affix at the enchanter. */
+    enchantTalisman(id: string, party: PartyLike, hero: HeroLike): { ok: boolean; message: string } {
+        const index = this.save.talismans.inventory.findIndex((entry) => entry.id === id);
+        const current = this.save.talismans.inventory[index];
+        if (!current) return { ok: false, message: 'That talisman is not in thy collection.' };
+        const cost = Math.max(250, current.itemLevel * 350);
+        if (party.gold < cost) return { ok: false, message: `Enchanting costs ${cost.toLocaleString()} gold.` };
+        const enchanted = enchantTalismanItem(current, this.rng);
+        if (!enchanted) return { ok: false, message: 'This talisman has no remaining enchantment capacity.' };
+        party.gold -= cost;
+        this.save.talismans.inventory[index] = enchanted;
+        this.applyDerived(hero);
+        return { ok: true, message: `${current.name} gained a secondary affix for ${cost.toLocaleString()} gold.` };
+    }
+
+    /** Reroll the magnitude of one secondary affix while preserving its stat identity. */
+    rerollTalisman(id: string, party: PartyLike, hero: HeroLike): { ok: boolean; message: string } {
+        const index = this.save.talismans.inventory.findIndex((entry) => entry.id === id);
+        const current = this.save.talismans.inventory[index];
+        if (!current) return { ok: false, message: 'That talisman is not in thy collection.' };
+        const cost = Math.max(200, current.itemLevel * 250);
+        if (party.gold < cost) return { ok: false, message: `A stat reroll costs ${cost.toLocaleString()} gold.` };
+        const rerolled = rerollTalismanItem(current, this.rng);
+        if (!rerolled) return { ok: false, message: 'This talisman has no secondary stat to reroll.' };
+        party.gold -= cost;
+        this.save.talismans.inventory[index] = rerolled;
+        this.applyDerived(hero);
+        return { ok: true, message: `${current.name}: one secondary stat rerolled for ${cost.toLocaleString()} gold.` };
     }
 
     // -----------------------------------------------------------------------
@@ -247,6 +388,9 @@ export class Extended {
         if (hero.level < worldTierUnlockLevel(tier)) {
             return { ok: false, message: `World tier ${tier} unlocks at level ${worldTierUnlockLevel(tier)}.` };
         }
+        if (!tierUnlocked(this.save.capstones, tier)) {
+            return { ok: false, message: `Clear the capstone dungeon ${capstoneForTier(tier)?.name ?? ''} to open world tier ${tier}.` };
+        }
         this.save.worldTier = tier;
         return { ok: true, message: `World tier is now ${tier}: ${WORLD_TIER_NAMES[tier - 1]}.` };
     }
@@ -254,41 +398,80 @@ export class Extended {
     // -----------------------------------------------------------------------
     // Instances (dungeons, raids, trials, towers)
 
-    startRun(instanceId: string, hero: HeroLike): { ok: boolean; message: string } {
-        const instance = getInstance(instanceId);
+    /** The difficulty chosen for instances, 1-5. */
+    get difficulty(): number {
+        return clampDifficulty(this.save.difficulty);
+    }
+
+    /** Chooses the difficulty for the next instance run. */
+    setDifficulty(d: number): string {
+        this.save.difficulty = clampDifficulty(d);
+        const def = getDifficulty(this.save.difficulty);
+        return `Difficulty is now ${def.level}: ${def.name}. ${def.blurb}`;
+    }
+
+    startRun(instanceId: string, hero: HeroLike, difficulty = this.difficulty): { ok: boolean; message: string } {
+        const instance = findRunPlace(instanceId);
         if (!instance) {
             return { ok: false, message: 'No such place.' };
         }
-        if (isLockedOut(this.save.lockouts, instance)) {
-            return { ok: false, message: 'Thou hast cleared this raid this week. It resets next week.' };
+        const capstone = getCapstone(instanceId);
+        if (capstone) {
+            const lock = capstoneLock(capstone, hero.level, this.save.worldTier);
+            if (lock) {
+                return { ok: false, message: lock };
+            }
+            this.save.activeRun = { instanceId, stage: 0 };
+            return { ok: true, message: `Thou enterest the capstone ${capstone.name}. ${capstone.affixes.map((a) => CAPSTONE_AFFIXES[a].name).join(', ')}.` };
+        }
+        const d = clampDifficulty(difficulty);
+        const def = getDifficulty(d);
+        if (isLockedOutOn(this.save.lockouts, instance, d)) {
+            return { ok: false, message: `Thou hast cleared this raid on ${def.name} this week. It resets next week.` };
         }
         if (heroContentLevel(hero.level) + 20 < instance.level) {
             return { ok: false, message: 'Thou art not strong enough to enter.' };
         }
-        this.save.activeRun = { instanceId, stage: 0 };
-        return { ok: true, message: `Thou enterest ${instance.name}.` };
+        const lock = difficultyLock(instance, this.save.instances[instance.id], d);
+        if (lock) {
+            return { ok: false, message: lock };
+        }
+        this.save.activeRun = { instanceId, stage: 0, difficulty: d };
+        return { ok: true, message: `Thou enterest ${instance.name} (${def.name}).` };
     }
 
     /** The encounter for the current stage of the active run. */
-    currentRunEncounter(): { enemy: string; bossId?: string; label: string } | undefined {
+    currentRunEncounter(): { enemy: string; bossId?: string; label: string; scale?: number } | undefined {
         const run = this.save.activeRun;
-        const instance = run ? getInstance(run.instanceId) : undefined;
+        const instance = run ? findRunPlace(run.instanceId) : undefined;
         if (!run || !instance) {
             return undefined;
         }
-        if (run.stage >= instance.stages) {
-            const boss = instanceBoss(instance);
-            return { enemy: boss.baseEnemy, bossId: boss.id, label: `${instance.name}: BOSS` };
+        const capstone = getCapstone(run.instanceId);
+        const boss = run.stage >= instance.stages;
+        if (capstone) {
+            if (boss) {
+                const def = instanceBoss(instance);
+                return { enemy: def.baseEnemy, bossId: def.id, label: `${capstone.name}: ${capstone.bossName}`, scale: capstoneScale(capstone, true) };
+            }
+            return { enemy: stageEnemy(instance, run.stage + 2), label: `${instance.name} ${run.stage + 1}/${instance.stages}`, scale: capstoneScale(capstone, false) };
         }
-        return { enemy: stageEnemy(instance, run.stage), label: `${instance.name} ${run.stage + 1}/${instance.stages}` };
+        const scale = difficultyScale(run.difficulty, boss);
+        const tag = run.difficulty && run.difficulty !== DEFAULT_DIFFICULTY ? ` [${getDifficulty(run.difficulty).name}]` : '';
+        const scaled = scale === 1 ? {} : { scale };
+        if (boss) {
+            const def = instanceBoss(instance);
+            return { enemy: def.baseEnemy, bossId: def.id, label: `${instance.name}${tag}: BOSS`, ...scaled };
+        }
+        return { enemy: stageEnemy(instance, run.stage), label: `${instance.name}${tag} ${run.stage + 1}/${instance.stages}`, ...scaled };
     }
 
     /**
      * Advances the run after a victory. Returns lines, and whether the run is complete.
      */
-    advanceRun(party: PartyLike): { done: boolean; lines: string[] } {
+    advanceRun(party: PartyLike): { done: boolean; lines: string[]; rewardRarity?: number } {
         const run = this.save.activeRun;
-        const instance = run ? getInstance(run.instanceId) : undefined;
+        const instance = run ? findRunPlace(run.instanceId) : undefined;
         if (!run || !instance) {
             return { done: true, lines: [] };
         }
@@ -298,12 +481,15 @@ export class Extended {
         }
         // Boss defeated: the run is complete
         delete this.save.activeRun;
+        const d = clampDifficulty(run.difficulty);
         const record = this.save.instances[instance.id] ??= { clears: 0 };
-        const first = record.clears === 0;
+        const firstEver = record.clears === 0;
+        const firstHere = firstClearOn(record, d);
+        const wasBest = bestDifficulty(record);
         record.clears++;
         record.lastClear = new Date().toISOString();
         if (instance.kind === 'raid') {
-            this.save.lockouts[instance.id] = weekKey(new Date());
+            this.save.lockouts[lockoutKey(instance, d)] = weekKey(new Date());
         }
         if (instance.kind === 'tower') {
             record.best = Math.max(record.best ?? 0, instance.stages);
@@ -311,256 +497,33 @@ export class Extended {
         const objective: Record<string, SeasonObjective> = { dungeon: 'dungeons', raid: 'raids', trial: 'trials', tower: 'trials' };
         this.record(objective[instance.kind], 'instancesCleared');
         const lines = [ `Thou hast conquered ${instance.name}!` ];
-        if (this.save.groupRole) {
-            const bonus = groupFinderBonus(this.save.groupRole);
-            this.addGold(party, bonus);
-            lines.push(`Group finder bonus: ${bonus} gold. Thy party disbands.`);
-            delete this.save.groupRole;
+        const capstone = getCapstone(instance.id);
+        if (capstone) {
+            if (!this.save.capstones.includes(capstone.id)) {
+                this.save.capstones.push(capstone.id);
+                const gold = capstoneChestGold(capstone);
+                this.addGold(party, gold);
+                lines.push(`CAPSTONE CLEARED! World tier ${capstone.unlocksTier} (${WORLD_TIER_NAMES[capstone.unlocksTier - 1]}) is open.`,
+                    `Capstone chest: ${gold} gold.`);
+                return { done: true, lines, rewardRarity: CAPSTONE_REWARD_RARITY };
+            }
+            return { done: true, lines };
         }
-        if (first) {
-            const gold = Math.round(instanceClearGold(instance) * worldTierScaling(this.save.worldTier).rewardMult);
+        const def = getDifficulty(d);
+        record.clearedOn = [ ...new Set([ ...record.clearedOn ?? (firstEver ? [] : [ DEFAULT_DIFFICULTY ]), d ]) ].sort((a, b) => a - b);
+        record.bestDifficulty = Math.max(wasBest, d);
+        if (firstHere) {
+            const gold = Math.round(instanceClearGold(instance) * def.reward * worldTierScaling(this.save.worldTier).rewardMult);
             this.addGold(party, gold);
-            lines.push(`First clear chest: ${gold} gold.`);
+            lines.push(`First ${def.name} clear chest: ${gold} gold.`);
         }
-        return { done: true, lines };
-    }
-
-    // -----------------------------------------------------------------------
-    // Story
-
-    /** Rolls the current act's 5e ability check once. */
-    rollStoryCheck(hero: HeroLike): { ok: boolean; lines: string[] } {
-        const act = currentAct(this.save.story);
-        if (!act) {
-            return { ok: false, lines: [ 'Thy legend is complete.' ] };
+        if (d > wasBest && d < MAX_DIFFICULTY && d >= DEFAULT_DIFFICULTY) {
+            lines.push(`${getDifficulty(d + 1).name} difficulty is now open here.`);
         }
-        if (act.act in this.save.story.checks) {
-            return { ok: false, lines: [ 'Thou hast already made this check.' ] };
-        }
-        const r = abilityCheck(this.rng, act.check, this.attributes(), hero.level);
-        this.save.story.checks[act.act] = r.success;
-        const crit = r.critical === 'nat20' ? ' NATURAL 20!' : r.critical === 'nat1' ? ' NATURAL 1!' : '';
-        return { ok: true, lines: [
-            `${act.check.skill} check (${act.check.ability}) DC ${r.dc}:`,
-            `d20 = ${r.roll}, +${r.modifier} = ${r.total}.${crit} ${r.success ? 'SUCCESS' : 'FAILURE'}`,
-            r.success ? act.check.success : act.check.failure,
-        ] };
-    }
-
-    /** Completes an act after its villain falls; returns narrative and reward lines. */
-    completeAct(actNumber: number, hero: HeroLike, party: PartyLike): string[] {
-        const act = getAct(actNumber);
-        if (!act || this.save.story.completed >= actNumber) {
-            return [];
-        }
-        this.save.story.completed = actNumber;
-        const bonus = this.save.story.checks[actNumber] ? CHECK_REWARD_BONUS : 1;
-        const gold = Math.round(act.reward.gold * bonus);
-        const xp = Math.round(act.reward.xp * bonus);
-        this.addGold(party, gold);
-        const lines = [ act.finale, `ACT ${act.act} COMPLETE: ${act.title}`, `Thou earnest ${gold} gold.` ];
-        lines.push(...this.gainExperience(hero, xp));
-        if (actNumber === STORY.length) {
-            this.save.extraTitles.push('the Souldcrest');
-            lines.push('Title earned: the Souldcrest.');
-        }
-        return lines;
-    }
-
-    // -----------------------------------------------------------------------
-    // Weapon mastery, upgrades and the armory
-
-    currentWeaponType(hero: HeroLike): string {
-        return weaponTypeOf(hero.weapon?.name, this.save.enhancements.weapon?.name);
-    }
-
-    weaponMasteryRank(hero: HeroLike): number {
-        return masteryRank(this.save.weaponKills[this.currentWeaponType(hero)] ?? 0);
-    }
-
-    /** Counts a kill toward the equipped weapon's mastery; returns a line on rank up. */
-    addWeaponKill(hero: HeroLike): string | undefined {
-        const type = this.currentWeaponType(hero);
-        const before = masteryRank(this.save.weaponKills[type] ?? 0);
-        this.save.weaponKills[type] = (this.save.weaponKills[type] ?? 0) + 1;
-        const after = masteryRank(this.save.weaponKills[type]);
-        return after > before ? `${type.toUpperCase()} mastery rank ${after}!` : undefined;
-    }
-
-    upgradeGear(slot: UpgradeSlot, hero: HeroLike, party: PartyLike): { ok: boolean; message: string } {
-        const gear = this.save.enhancements[slot];
-        if (!gear) {
-            return { ok: false, message: 'Nothing is equipped there.' };
-        }
-        const level = gear.upgrade ?? 0;
-        if (level >= MAX_UPGRADE) {
-            return { ok: false, message: `Already at +${MAX_UPGRADE}.` };
-        }
-        const cost = upgradeCost(level, gear.itemLevel);
-        if (party.gold < cost.gold || this.save.shards < cost.shards) {
-            return { ok: false, message: `Upgrading needs ${cost.gold} gold and ${cost.shards} shards.` };
-        }
-        party.gold -= cost.gold;
-        this.save.shards -= cost.shards;
-        const result = attemptUpgrade(this.rng, level);
-        gear.upgrade = result.level;
-        this.applyDerived(hero);
-        switch (result.outcome) {
-            case 'success': return { ok: true, message: `Success! Thy ${slot} is now +${result.level}.` };
-            case 'downgrade': return { ok: false, message: `The upgrade failed. Thy ${slot} fell to +${result.level}.` };
-            default: return { ok: false, message: 'The upgrade failed, but thy gear is unharmed.' };
-        }
-    }
-
-    buyFromArmory(item: ArmoryItem, hero: HeroLike, party: PartyLike): { ok: boolean; message: string } {
-        if (party.gold < item.price) {
-            return { ok: false, message: `The ${item.name} costs ${item.price} gold.` };
-        }
-        if (this.save.bag.length >= BAG_MAX_SIZE) {
-            return { ok: false, message: 'Thy bag is full.' };
-        }
-        party.gold -= item.price;
-        const gear = createGearInstance(this.rng, item.slot, Math.max(1, Math.round(contentLevel(hero.level))),
-            { quality: 'Rare', name: item.name, baseMods: item.mods, worldTier: this.save.worldTier });
-        this.addToBag(gear);
-        return { ok: true, message: `Thou hast bought the ${item.name}. EQUIP it from the BAG.` };
-    }
-
-    // -----------------------------------------------------------------------
-    // Talents
-
-    talentPointsLeft(hero: HeroLike): number {
-        return talentPointsForLevel(hero.level) - talentPointsSpent(this.save.talents);
-    }
-
-    learn(talentId: string, hero: HeroLike): { ok: boolean; message: string } {
-        const check = canLearn(this.save.talents, hero.level, talentId);
-        if (!check.ok) {
-            return { ok: false, message: check.reason ?? 'Thou canst not learn that.' };
-        }
-        learnTalent(this.save.talents, hero.level, talentId);
-        this.applyDerived(hero);
-        return { ok: true, message: `${getTalent(talentId)?.name ?? 'Talent'} is now rank ${this.save.talents[talentId]}.` };
-    }
-
-    respecTalents(hero: HeroLike, party: PartyLike): { ok: boolean; message: string } {
-        const cost = talentPointsSpent(this.save.talents) * TALENT_RESPEC_COST_PER_POINT;
-        if (party.gold < cost) {
-            return { ok: false, message: `Resetting talents costs ${cost} gold.` };
-        }
-        party.gold -= cost;
-        this.save.talents = {};
-        this.applyDerived(hero);
-        return { ok: true, message: `Thy talents are reset for ${cost} gold.` };
-    }
-
-    // -----------------------------------------------------------------------
-    // Salvage, aspects and forging
-
-    salvage(index: number): { ok: boolean; message: string } {
-        const gear = this.save.bag[index];
-        if (!gear) {
-            return { ok: false, message: 'No such item.' };
-        }
-        this.save.bag.splice(index, 1);
-        const shards = salvageShards(gear);
-        this.save.shards += shards;
-        const aspect = extractAspect(gear);
-        let extra = '';
-        if (aspect && !this.save.aspects.some((a) => a.key === aspect.key && a.value >= aspect.value)) {
-            this.save.aspects = this.save.aspects.filter((a) => a.key !== aspect.key);
-            this.save.aspects.push(aspect);
-            extra = ` ${aspect.name} added to the codex!`;
-        }
-        return { ok: true, message: `Salvaged ${gearDisplayName(gear, gear.slot)} for ${shards} shards.${extra}` };
-    }
-
-    imprint(aspectIndex: number, slot: SocketSlot, hero: HeroLike): { ok: boolean; message: string } {
-        const aspect = this.save.aspects[aspectIndex];
-        const gear = this.save.enhancements[slot];
-        if (!aspect || !gear) {
-            return { ok: false, message: 'Nothing to imprint.' };
-        }
-        if (this.save.shards < IMPRINT_COST) {
-            return { ok: false, message: `Imprinting costs ${IMPRINT_COST} shards.` };
-        }
-        this.save.shards -= IMPRINT_COST;
-        imprintAspect(gear, aspect);
-        this.applyDerived(hero);
-        return { ok: true, message: `${aspect.name} imprinted on thy ${slot}.` };
-    }
-
-    forge(slot: SocketSlot, key: SubstatKey, hero: HeroLike): { ok: boolean; message: string } {
-        const gear = this.save.enhancements[slot];
-        if (!gear) {
-            return { ok: false, message: 'Nothing is equipped there.' };
-        }
-        if (this.save.shards < FORGE_SHARD_COST) {
-            return { ok: false, message: `Forging costs ${FORGE_SHARD_COST} shards.` };
-        }
-        gear.potential ??= initialPotential(gear);
-        const result = forgeAffix(this.rng, gear, gear.potential, key);
-        if (result.ok) {
-            this.save.shards -= FORGE_SHARD_COST;
-            gear.potential -= result.spent;
-            this.applyDerived(hero);
-        }
-        return { ok: result.ok, message: result.message };
-    }
-
-    // -----------------------------------------------------------------------
-    // World events and group finder
-
-    /** Event progress for the current rotation (resetting stale progress). */
-    eventProgress(now = Date.now()): EventProgress {
-        const event = currentEvent(now);
-        if (this.save.eventProgress?.key !== event.key) {
-            this.save.eventProgress = { key: event.key, kills: 0, claimed: false };
-        }
-        return this.save.eventProgress;
-    }
-
-    /** Records an event foe defeated; returns lines (completion reward on the last one). */
-    eventKill(hero: HeroLike, party: PartyLike): string[] {
-        const event = currentEvent();
-        const progress = this.eventProgress();
-        if (progress.claimed) {
-            return [];
-        }
-        progress.kills++;
-        if (progress.kills < event.def.goal) {
-            return [ `${event.def.name}: ${progress.kills}/${event.def.goal}.` ];
-        }
-        progress.claimed = true;
-        const mult = worldTierScaling(this.save.worldTier).rewardMult;
-        const gold = Math.round(event.def.rewardGold * mult);
-        this.addGold(party, gold);
-        this.record(event.def.kind === 'world_boss' ? 'worldBosses' : undefined, 'eventsCompleted');
-        return [ `${event.def.name} complete! Thou earnest ${gold} gold.`, ...this.gainExperience(hero, Math.round(event.def.rewardXp * mult)) ];
-    }
-
-    /** Queues for a random dungeon at the hero's level with an NPC group. */
-    groupFinder(role: Role, hero: HeroLike): { ok: boolean; message: string; group?: Adventurer[] } {
-        const options = availableInstances('dungeon', hero.level).filter((i) => !isLockedOut(this.save.lockouts, i));
-        if (!options.length) {
-            return { ok: false, message: 'No dungeons are open to thee.' };
-        }
-        const instance = options[options.length - 1 - Math.floor(this.rng() * Math.min(3, options.length))];
-        const started = this.startRun(instance.id, hero);
-        if (!started.ok) {
-            return started;
-        }
-        this.save.groupRole = role;
-        const group = formGroup(this.rng, role);
-        return {
-            ok: true,
-            message: `Group found in ${queueTime(role)}s! ${instance.name} with ${group.map((g) => `${g.name} (${g.role})`).join(', ')}.`,
-            group,
-        };
+        return { done: true, lines, ...def.dropRarity ? { rewardRarity: def.dropRarity } : {} };
     }
 
     abandonRun(): string {
-        delete this.save.groupRole;
         const run = this.save.activeRun;
         delete this.save.activeRun;
         return run ? 'Thou hast left the instance.' : 'Thou art not in an instance.';
@@ -597,6 +560,23 @@ export class Extended {
         return this.save.jobs[jobId]?.level ?? 1;
     }
 
+    /**
+     * Gives a hero from an older save the paragon stat growth for levels they reached
+     * before it existed (those levels gave no base stats past 30).
+     */
+    catchUpParagonStats(hero: HeroLike): void {
+        const applied = Math.max(CLASSIC_MAX_LEVEL, this.save.paragonStatsLevel ?? CLASSIC_MAX_LEVEL);
+        if (hero.level > applied) {
+            const before = statsForLevel(applied);
+            const after = statsForLevel(hero.level);
+            hero.strength += after.strength - before.strength;
+            hero.agility += after.agility - before.agility;
+            hero.maxHp += after.maxHp - before.maxHp;
+            hero.maxMp += after.maxMp - before.maxMp;
+        }
+        this.save.paragonStatsLevel = Math.max(applied, hero.level);
+    }
+
     /** Adds XP to the hero (and job), handling level ups. Returns text lines. */
     gainExperience(hero: HeroLike, xp: number): string[] {
         const lines: string[] = [];
@@ -626,10 +606,13 @@ export class Extended {
             }
             for (const m of result.milestones) {
                 lines.push(m.text);
-                if (m.type === 'title' || m.type === 'prestige') {
-                    this.save.extraTitles.push(m.type === 'prestige' ? 'Legend of Alefgard' : `Paragon ${m.level - 30}`);
+                const title = m.type === 'prestige' ? 'The Undimmed Lantern' : m.type === 'tier' ? tierForLevel(m.level).name :
+                    m.type === 'title' ? `Paragon ${m.level - CLASSIC_MAX_LEVEL}` : undefined;
+                if (title && !this.save.extraTitles.includes(title)) {
+                    this.save.extraTitles.push(title);
                 }
             }
+            this.save.paragonStatsLevel = result.newLevel;
             bump(this.save.counters, 'levelUps', result.newLevel - result.oldLevel);
         }
         const job = this.save.jobs[this.save.job] ??= { level: 1, xp: 0 };
@@ -710,6 +693,34 @@ export class Extended {
         }
     }
 
+    /** Current local-save reputation for a faction. */
+    factionReputation(id: FactionId): number {
+        return this.save.factionReputation[id] ?? 0;
+    }
+
+    /**
+     * Changes local faction reputation and returns the resulting standing.
+     * This is an offline progression hook; online rewards must be server-validated.
+     */
+    changeFactionReputation(id: FactionId, amount: number): {
+        faction: string;
+        previous: number;
+        current: number;
+        standing: FactionStanding;
+        standingChanged: boolean;
+    } {
+        const faction = factionById(id);
+        if (!faction) {
+            throw new Error(`Unknown faction: ${id}`);
+        }
+        const previous = this.factionReputation(id);
+        const current = adjustFactionReputation(previous, amount);
+        this.save.factionReputation[id] = current;
+        const beforeStanding = factionStanding(previous);
+        const standing = factionStanding(current);
+        return { faction: faction.name, previous, current, standing, standingChanged: beforeStanding !== standing };
+    }
+
     /** Returns lines for any newly unlocked achievements. */
     achievementLines(hero: HeroLike): string[] {
         const newly: AchievementDef[] = checkAchievements(this.save.achievements, this.save.counters, hero.level);
@@ -742,14 +753,6 @@ export class Extended {
         lines.push(...this.gainExperience(hero, xp));
 
         this.record('kills', 'kills');
-        if (ctx.enemyName.startsWith('gen_') && !this.save.bestiarySeen.includes(ctx.enemyName)) {
-            this.save.bestiarySeen.push(ctx.enemyName);
-            lines.push('A new entry in thy bestiary!');
-        }
-        const masteryLine = this.addWeaponKill(hero);
-        if (masteryLine) {
-            lines.push(masteryLine);
-        }
         if (ctx.elite) {
             this.record('eliteKills', 'eliteKills');
         }
@@ -784,16 +787,6 @@ export class Extended {
                 lines.push(`Thou hast found ${base.name} (${gear.quality}, rarity ${QUALITIES.indexOf(gear.quality) + 1}).`);
             }
         }
-        if (chance(this.rng, (boss ? 0.1 : 0.003) * mfMult)) {
-            const unique = rollUnique(this.rng, level);
-            if (unique) {
-                const gear = createGearInstance(this.rng, unique.slot, Math.max(level, unique.level),
-                    { quality: 'Legendary', name: unique.name, baseMods: unique.mods, worldTier: this.save.worldTier });
-                if (this.addToBag(gear)) {
-                    lines.push(`A legendary! Thou hast found ${unique.name}.`);
-                }
-            }
-        }
         if (boss && chance(this.rng, 0.25 * mfMult)) {
             const core = rollCore(this.rng, level);
             this.save.cores.push(core.id);
@@ -806,6 +799,22 @@ export class Extended {
                 lines.push(`Thou hast found ${gearDisplayName(gear)} (${gear.quality})!`);
                 bump(this.save.counters, 'artifacts');
             }
+        }
+
+        // Talismans are a separate nine-slot progression track. Bosses have the best
+        // chance, with raid/world/arc bosses weighted toward higher rarities.
+        const talismanChance = (boss
+            ? [ 'raid', 'world', 'arc' ].includes(boss.category) ? 0.28 : 0.18
+            : ctx.elite ? 0.035 : 0.004) * mfMult;
+        if (chance(this.rng, talismanChance)) {
+            const roll = this.rng();
+            const rarity: TalismanRarity = boss && [ 'raid', 'world', 'arc' ].includes(boss.category)
+                ? roll < 0.08 ? 'MYTHIC' : roll < 0.62 ? 'LEGENDARY' : 'RARE'
+                : boss ? roll < 0.04 ? 'MYTHIC' : roll < 0.5 ? 'LEGENDARY' : 'RARE'
+                    : ctx.elite ? roll < 0.12 ? 'LEGENDARY' : 'RARE'
+                        : roll < 0.5 ? 'RARE' : 'MAGIC';
+            const talisman = this.grantTalisman(level, rarity);
+            lines.push(`The ${ctx.enemyName} dropped a ${talisman.rarity} talisman: ${talisman.name} (iLvl ${talisman.itemLevel}, ${talisman.combatPower.toLocaleString()} CP)!`);
         }
 
         if (boss) {
@@ -847,9 +856,25 @@ export class Extended {
             this.addGold(ctx.party, result.gold);
             lines.push(`First clear! Thou hast earned ${result.gold} gold and ${result.sigils} sigil${result.sigils > 1 ? 's' : ''}.`);
         }
-        for (const rune of rollBossRunes(this.rng, boss, mf)) {
+        const runes = rollBossRunes(this.rng, boss, mf);
+        for (const rune of runes) {
             addToBag(this.save.runes, rune);
             lines.push(`The ${boss.name} dropped a ${socketableName(rune)} rune.`);
+        }
+        // bad luck protection: enough kills without a rune guarantee the next one
+        const pityRune = applyRunePity(this.save.runePity ??= {}, boss.id, runes.length, this.rng, boss.level, runePoolFor(boss.category));
+        if (pityRune) {
+            addToBag(this.save.runes, pityRune);
+            lines.push(`Persistence pays: the ${boss.name} yields a ${socketableName(pityRune)} rune.`);
+        }
+        if (boss.category === 'raid') {
+            const chest = openRaidChest(this.save.raidChests ??= {}, boss.id, weekKey(new Date()), this.rng, boss.level);
+            if (chest) {
+                chest.forEach((id) => {
+                    addToBag(parseSocketable(id)?.kind === 'rune' ? this.save.runes : this.save.gems, id);
+                });
+                lines.push(`The weekly raid chest holds ${chest.map(socketableName).join(', ')}.`);
+            }
         }
         const gem = rollBossGem(this.rng, boss);
         addToBag(this.save.gems, gem);
@@ -1101,9 +1126,14 @@ export class Extended {
             lines.push(`${prof.name} skill is now ${state.skill}.`);
         }
         if (result.rareBonus) {
-            const gem = socketableId(pick(this.rng, GEM_FAMILIES).id, 1);
+            const gem = socketableId(pick(this.rng, GEM_FAMILIES).id, gatherGemTier(state.skill));
             addToBag(this.save.gems, gem);
             lines.push(`A glimmer! Thou hast found a ${socketableName(gem)}.`);
+        }
+        if (profId === 'mining' && chance(this.rng, MINING_RUNE_CHANCE)) {
+            const rune = socketableId(pick(this.rng, RUNE_FAMILIES).id, gatherGemTier(state.skill));
+            addToBag(this.save.runes, rune);
+            lines.push(`Carved into the ore: a ${socketableName(rune)} rune!`);
         }
         if (result.heroXp > 0) {
             lines.push(...this.gainExperience(hero, result.heroXp));
@@ -1129,7 +1159,7 @@ export class Extended {
                 const base = hero[output.slot];
                 if (base) {
                     const masterwork = perkValue(state, 'crafting', 'extra') > 0 && chance(this.rng, 0.2);
-                    const enh = createEnhancement(this.rng, recipe.skill + 10, masterwork ? 'Epic' : 'Rare');
+                    const enh = createEnhancement(this.rng, recipe.skill + 10, masterwork ? 'Epic' : 'Rare', 0, 1, output.slot);
                     const old = this.save.enhancements[output.slot];
                     enh.gems = old?.gems.length ? [ ...old.gems, ...enh.gems ].slice(0, enh.gems.length) : enh.gems;
                     this.save.enhancements[output.slot] = { ...enh, baseName: base.name };

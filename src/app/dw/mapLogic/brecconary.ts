@@ -1,11 +1,12 @@
 import { DwGame } from '../DwGame';
-import { AbstractMapLogic, NpcTextGeneratorMap } from './AbstractMapLogic';
-import { NpcText } from './MapLogic';
+import { AbstractMapLogic, NpcTextGeneratorMap } from '../engine/systems/scripting/AbstractMapLogic';
+import { NpcText } from '../engine/systems/scripting/MapLogic';
+import { itemShop } from './shops';
 
 const talks: NpcTextGeneratorMap = {
 
     greeter: (game: DwGame): NpcText => {
-        return 'Thou art most welcome in Brecconary.';
+        return 'Thou art most welcome in Elderwood.';
     },
 
     oldman1: (game: DwGame): NpcText => {
@@ -65,11 +66,7 @@ const talks: NpcTextGeneratorMap = {
     },
 
     itemMerchant: (game: DwGame): NpcText => {
-        return {
-            conversationType: 'merchant',
-            choices: [ 'bambooPole', 'club', 'copperSword' ],
-            introText: 'We deal in weapons and armor.\nDost thou wish to buy anything today?',
-        };
+        return itemShop(game, 'Herbs, torches and oils. Everything a new adventurer needs.', 1, 'brecconary_items', [ 'Herb', 'Torch', 'Ward Oil' ]);
     },
 };
 

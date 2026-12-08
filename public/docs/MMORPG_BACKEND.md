@@ -1,5 +1,7 @@
 # GB Quest dedicated MMORPG backend
 
+> **Note (2026-12-04):** This page describes *Lost Kingdom of Shadowbane Chronicles*, a separate plain-JavaScript project. Paths it mentions, such as `backend/`, `client/`, `server/server.cjs`, `tools/build.py` and `npm run build:itch`, do not exist in this repository. This repo is a TypeScript game built with Vite: see the root `README.md` and `package.json` (`npm run dev`, `npm run build`, `npm test`). Treat this page as design reference, not as a description of the code here.
+
 This service is separate from itch.io. itch.io serves the HTML5 game ZIP; this Node.js service owns online accounts, characters, world movement, combat outcomes. The browser connects to the API over HTTPS and the live realm over WSS.
 
 ## Included

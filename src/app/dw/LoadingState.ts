@@ -1,18 +1,27 @@
 import { BitmapFont, FadeOutInState, Game, Image, ImageAtlas, ImageAtlasInfo, ImageMap, Utils } from 'gtp';
+import { ITEM_ICON_IDS, iconAsset } from './aelmoor/itemIcons';
+import { loadSoundInto } from './AudioDirector';
+import { JINGLES, SFX_IDS, TRACKS } from './aelmoor/soundtrack';
 import { BaseState } from './BaseState';
+import { RARITY_TINT } from './aelmoor/rarity';
 import { Weapon,WeaponData } from './Weapon';
 import { Armor,ArmorData } from './Armor';
 import { Shield,ShieldData } from './Shield';
 import { DwGame } from './DwGame';
 import { GameStudioAdvertState } from './GameStudioAdvertState';
-import { SOUNDS, renderSound } from './systems/chiptune';
 import { EquipmentMap } from './dw';
+import { WorldData, setWorldData, BIOMES } from './systems/world';
 
 export interface EquipmentData {
     weapons: Record<string, WeaponData>;
     armor: Record<string, ArmorData>;
     shields: Record<string, ShieldData>;
 }
+
+/** Sounds still loading after this long are not waited for. */
+const SOUND_TIMEOUT_MS = 15000;
+/** After this long the loading screen lists what it is still waiting for. */
+const STALL_REPORT_MS = 10000;
 
 export class LoadingState extends BaseState {
 
@@ -53,6 +62,42 @@ export class LoadingState extends BaseState {
         }
 
         return map;
+    }
+
+    /**
+     * A copy of an image loaded at one scale, redrawn at another: down to one pixel per pixel,
+     * then up, so every pixel stays square.
+     */
+    static rescaled(image: Image, from: number, to: number): Image {
+        if (from === to || typeof document === 'undefined') {
+            return image;
+        }
+        const w = Math.round(image.width / from);
+        const h = Math.round(image.height / from);
+        const one = document.createElement('canvas');
+        one.width = w;
+        one.height = h;
+        const c1 = one.getContext('2d')!;
+        c1.imageSmoothingEnabled = false;
+        image.drawScaled(c1, 0, 0, w, h);
+        const out = document.createElement('canvas');
+        out.width = w * to;
+        out.height = h * to;
+        const c2 = out.getContext('2d')!;
+        c2.imageSmoothingEnabled = false;
+        c2.drawImage(one, 0, 0, w * to, h * to);
+        return new Image(out);
+    }
+
+    /** The named colours every copy of the font knows. */
+    static addFontVariants(font: BitmapFont) {
+        font.addVariant('blue', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xff });
+        font.addVariant('statIncrease', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xa0 });
+        font.addVariant('statDecrease', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xa0, toB: 0xa0 });
+        // rarity colours r1-r9 (Poor to Divine)
+        RARITY_TINT.forEach(([ r, g, bl ], i) => {
+            font.addVariant(`r${i + 1}`, { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: r, toG: g, toB: bl });
+        });
     }
 
     private static createShieldArray(shields: EquipmentMap<Shield>): Shield[] {
@@ -113,9 +158,65 @@ export class LoadingState extends BaseState {
         return map;
     }
 
+    /** Sounds still loading, and whether the gtp assets are done. */
+    private pendingSounds = 0;
+    private assetsDone = false;
+    private finished = false;
+    private elapsed = 0;
+    private loadError?: string;
+
+    /**
+     * Loads a sound without ever blocking the game. The engine's own loader waits forever if
+     * a browser cannot decode a file (Safari before 18.4 has no OGG), so sounds load here
+     * instead: AAC (.m4a) where OGG is unsupported, and a failed sound is simply skipped.
+     */
+    private loadSound(id: string, base: string, loopStart = 0, loopByDefault = true) {
+        if (!this.game.audio.isInitialized()) {
+            return;
+        }
+        this.pendingSounds++;
+        void loadSoundInto(this.game.audio, id, base, loopStart, loopByDefault).finally(() => {
+            this.pendingSounds--;
+            this.finishWhenReady();
+        });
+    }
+
+    /** Moves on once images, data and sounds are in (sounds give up after a while). */
+    private finishWhenReady(force = false) {
+        if (this.finished || !this.assetsDone || this.pendingSounds > 0 && !force) {
+            return;
+        }
+        this.finished = true;
+        const game = this.game;
+        // the 65 non-core music tracks stream in from here on
+        game.director.startStreaming();
+        try {
+            const skipTitle: string | null = Utils.getRequestParam('skipTitle');
+            if (skipTitle !== null) { // Allow empty strings
+                game.startNewGame();
+            } else {
+                game.setState(new FadeOutInState(this, new GameStudioAdvertState(this.game)));
+            }
+        } catch (e) {
+            this.loadError = e instanceof Error ? e.message : String(e);
+            console.error('Starting the game failed:', e);
+        }
+    }
+
+    /** Asset ids the engine is still waiting for. */
+    private stillLoading(): string[] {
+        const loader = this.game.assets as unknown as { loadingAssetData?: Record<string, unknown> };
+        return Object.keys(loader.loadingAssetData ?? {});
+    }
+
     override update(delta: number) {
 
         this.handleDefaultKeys();
+        this.elapsed += delta;
+        // sounds that take too long are left to finish in the background
+        if (this.assetsDone && !this.finished && this.elapsed > SOUND_TIMEOUT_MS) {
+            this.finishWhenReady(true);
+        }
 
         if (!this.assetsLoaded) {
 
@@ -123,10 +224,25 @@ export class LoadingState extends BaseState {
             const game: DwGame = this.game;
 
             game.assets.addImage('title', 'res/title.png');
+            game.assets.addImage('aelmoorTitleBg', 'res/aelmoor/title_bg.png');
+            game.assets.addImage('aelmoorHero', 'res/aelmoor/hero.png');
+            game.assets.addImage('aelmoorCodex', 'res/aelmoor/codex.png');
+            game.assets.addImage('aelmoorDuskKing', 'res/aelmoor/dusk_king.png');
             game.assets.addSpriteSheet('hero', 'res/hero.png', 16, 16, 1, 1, true);
             game.assets.addSpriteSheet('npcs', 'res/npcs.png', 16, 16, 1, 1, true);
             game.assets.addImage('battleBG', 'res/battle_backgrounds.png');
+            for (const id of [ ...new Set([ ...BIOMES.map((b) => b.backdrop), 'dungeon', 'cave', 'tower' ]) ]) {
+                game.assets.addImage(`backdrop_${id}`, `res/backdrops/${id}.png`);
+            }
+            void game.assets.addJson('world', 'res/world.json');
+            void game.assets.addJson('zone_tiles.json', 'res/maps/zone_tiles.json');
+            void game.assets.addJson('area_tiles.json', 'res/maps/area_tiles.json');
             game.assets.addImage('font', 'res/font_8x9.png');
+            // item pictures for the bag grid
+            for (const id of ITEM_ICON_IDS) {
+                game.assets.addImage(iconAsset(id), `res/items/${id}.png`);
+            }
+            game.assets.addImage('arklightLogo', 'res/branding/arklight_logo.png');
             void game.assets.addJson('enemies', 'res/enemies.json');
             void game.assets.addJson('enemyTerritories', 'res/enemyTerritories.json');
             game.assets.addCanvas('enemiesImage', 'res/monsters.png');
@@ -143,12 +259,17 @@ export class LoadingState extends BaseState {
             void game.assets.addJson('erdricksCave2.json', 'res/maps/erdricksCave2.json');
             void game.assets.addJson('garinham.json', 'res/maps/garinham.json');
             void game.assets.addJson('kol.json', 'res/maps/kol.json');
-            // All 48 sounds are original chiptune generated in code (see systems/chiptune.ts),
-            // rendered to WAV in memory and registered under the ids the game plays them by.
-            for (const sound of SOUNDS) {
-                const url = URL.createObjectURL(new Blob([ renderSound(sound) ], { type: 'audio/wav' }));
-                void game.assets.addSound(sound.id, url, 0, sound.loop);
-            }
+            // Original soundtrack and sound effects (tools/audio/gen_audio.py)
+            this.game.director.install();
+            TRACKS.filter((t) => t.core).forEach((t) => {
+                this.loadSound(t.id, `res/audio/${t.file}`);
+            });
+            Object.entries(JINGLES).forEach(([ id, file ]) => {
+                this.loadSound(id, `res/audio/${file}`, 0, id === 'dead' || id === 'overnight');
+            });
+            SFX_IDS.forEach((id) => {
+                this.loadSound(id, `res/audio/sfx_${id}`);
+            });
             game.assets.onLoad(() => {
 
                 // TODO: This could be done much, much more cleanly
@@ -161,6 +282,8 @@ export class LoadingState extends BaseState {
                         game.assets.set(id, images[ id ]);
                     }
                 }
+
+                setWorldData(game.assets.get<WorldData>('world'));
 
                 const equipment: EquipmentData = game.assets.get('equipment');
                 const weaponsMap: EquipmentMap<Weapon> = LoadingState.createWeaponsMap(equipment.weapons);
@@ -175,15 +298,22 @@ export class LoadingState extends BaseState {
 
                 const font: Image = game.assets.get('font');
                 const bitmapFont = new BitmapFont(font, 8, 9, 1, 1, game.scale);
-                bitmapFont.addVariant('blue',
-                    { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xff },
-                );
-                bitmapFont.addVariant('statIncrease',
-                    { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xa0, toG: 0xff, toB: 0xa0 },
-                );
-                bitmapFont.addVariant('statDecrease',
-                    { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xa0, toB: 0xa0 },
-                );
+                LoadingState.addFontVariants(bitmapFont);
+                // A copy without the black behind each glyph, for the battle windows.
+                const clearImage = font.createRecoloredCopy();
+                clearImage.makeColorTranslucent(0, 0);
+                const clearFont = new BitmapFont(clearImage, 8, 9, 1, 1, game.scale);
+                LoadingState.addFontVariants(clearFont);
+                clearFont.addVariant('shadow', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x00, toG: 0x00, toB: 0x00 });
+                game.clearFont = clearFont;
+                // A smaller copy for the windowed menus (two canvas pixels per font pixel).
+                const uiFont = new BitmapFont(LoadingState.rescaled(clearImage, game.scale, Math.max(1, game.scale - 1)), 8, 9, 1, 1,
+                    Math.max(1, game.scale - 1));
+                LoadingState.addFontVariants(uiFont);
+                uiFont.addVariant('shadow', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x00, toG: 0x00, toB: 0x00 });
+                uiFont.addVariant('uiGold', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xd8, toB: 0x60 });
+                uiFont.addVariant('uiDim', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x98, toG: 0xa8, toB: 0xc8 });
+                game.uiFont = uiFont;
                 game.assets.set('font', bitmapFont);
 
                 game.assets.addTmxMap(game.initLoadedMap('overworld.json'));
@@ -195,12 +325,8 @@ export class LoadingState extends BaseState {
                 game.assets.addTmxMap(game.initLoadedMap('garinham.json'));
                 game.assets.addTmxMap(game.initLoadedMap('kol.json'));
                 game.assets.onLoad(() => {
-                    const skipTitle: string | null = Utils.getRequestParam('skipTitle');
-                    if (skipTitle !== null) { // Allow empty strings
-                        game.startNewGame();
-                    } else {
-                        game.setState(new FadeOutInState(this, new GameStudioAdvertState(this.game)));
-                    }
+                    this.assetsDone = true;
+                    this.finishWhenReady();
                 });
             });
 
@@ -225,6 +351,19 @@ export class LoadingState extends BaseState {
 
         ctx.fillStyle = 'rgb(0, 0, 0)';
         ctx.fillText(str, this.textX, this.textY);
+
+        // if loading stalls, say what it is waiting for (and any error) instead of hanging silently
+        if (this.loadError || this.elapsed > STALL_REPORT_MS) {
+            ctx.font = '12px sans-serif';
+            ctx.fillStyle = 'rgb(255, 255, 255)';
+            const pending = this.stillLoading();
+            const lines = this.loadError ? [ 'Something went wrong starting the game:', this.loadError, 'Try a hard refresh (Ctrl+Shift+R).' ] :
+                [ `Still waiting for: ${pending.slice(0, 4).join(', ') || (this.pendingSounds ? `${this.pendingSounds} sound(s)` : 'nothing')}`,
+                    'If this does not finish, try a hard refresh (Ctrl+Shift+R).' ];
+            lines.forEach((line, i) => {
+                ctx.fillText(line.substring(0, 60), 10, this.textY! + 30 + i * 16);
+            });
+        }
 
     }
 }

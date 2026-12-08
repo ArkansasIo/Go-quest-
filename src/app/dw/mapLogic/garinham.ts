@@ -1,6 +1,6 @@
 import { DwGame } from '../DwGame';
-import { AbstractMapLogic, NpcTextGeneratorMap } from './AbstractMapLogic';
-import { NpcText } from './MapLogic';
+import { AbstractMapLogic, NpcTextGeneratorMap } from '../engine/systems/scripting/AbstractMapLogic';
+import { NpcText } from '../engine/systems/scripting/MapLogic';
 
 const talks: NpcTextGeneratorMap = {
 

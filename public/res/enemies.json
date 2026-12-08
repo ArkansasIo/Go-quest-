@@ -1,525 +1,2410 @@
 {
-  "Slime": {
-    "name": "Slime",
-    "image": "Slime",
-    "damagedImage": "Slime_damaged",
-    "str": 5,
-    "agility": 3,
-    "hp": 3,
-    "resist":{"sleep":0,"stopSpell":15,"hurt":0},
-    "dodge": 1,
-    "xp": 1,
-    "gp": 1,
-    "ai": "attackOnly"
+ "Slime": {
+  "name": "Teal Ooze",
+  "image": "Slime",
+  "damagedImage": "Slime_damaged",
+  "str": 5,
+  "agility": 3,
+  "hp": 3,
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "RedSlime": {
-    "name": "Red Slime",
-    "image": "RedSlime",
-    "damagedImage": "Slime_damaged",
-    "str": 7,
-    "agility": 3,
-    "hp": 4,
-    "resist":{"sleep":0,"stopSpell":15,"hurt":0},
-    "dodge": 1,
-    "xp": 1,
-    "gp": 2,
-    "ai": "attackOnly"
+  "dodge": 1,
+  "xp": 1,
+  "gp": 1,
+  "ai": "attackOnly"
+ },
+ "RedSlime": {
+  "name": "Ember Ooze",
+  "image": "RedSlime",
+  "damagedImage": "Slime_damaged",
+  "str": 7,
+  "agility": 3,
+  "hp": 4,
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "Drakee": {
-    "name": "Drakee",
-    "image": "Drakee",
-    "damagedImage": "Drakee_damaged",
-    "str": 9,
-    "agility": 6,
-    "hp": [5, 6],
-    "resist":{"sleep":0,"stopSpell":15,"hurt":0},
-    "dodge": 1,
-    "xp": 2,
-    "gp": 2,
-    "ai": "attackOnly"
+  "dodge": 1,
+  "xp": 1,
+  "gp": 2,
+  "ai": "attackOnly"
+ },
+ "Drakee": {
+  "name": "Lantern Wisp",
+  "image": "Drakee",
+  "damagedImage": "Drakee_damaged",
+  "str": 9,
+  "agility": 6,
+  "hp": [
+   5,
+   6
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "Ghost": {
-    "name": "Ghost",
-    "image": "Ghost",
-    "damagedImage": "Ghost_damaged",
-    "str": 11,
-    "agility": 8,
-    "hp": [6, 7],
-    "resist":{"sleep":0,"stopSpell":15,"hurt":0},
-    "dodge": 4,
-    "xp": 3,
-    "gp": [3, 4],
-    "ai": "attackOnly"
+  "dodge": 1,
+  "xp": 2,
+  "gp": 2,
+  "ai": "attackOnly"
+ },
+ "Ghost": {
+  "name": "Goblin Raider",
+  "image": "Ghost",
+  "damagedImage": "Ghost_damaged",
+  "str": 11,
+  "agility": 8,
+  "hp": [
+   6,
+   7
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "Magician": {
-    "name": "Magician",
-    "image": "Magician",
-    "damagedImage": "Magician_damaged",
-    "str": 11,
-    "agility": 12,
-    "hp": [10, 13],
-    "resist":{"sleep":0,"stopSpell":0,"hurt":0},
-    "dodge": 1,
-    "xp": 4,
-    "gp": [9, 11],
-    "ai": "halfHurtHalfAttack"
+  "dodge": 4,
+  "xp": 3,
+  "gp": [
+   3,
+   4
+  ],
+  "ai": "attackOnly"
+ },
+ "Magician": {
+  "name": "Bone Squire",
+  "image": "Magician",
+  "damagedImage": "Magician_damaged",
+  "str": 11,
+  "agility": 12,
+  "hp": [
+   10,
+   13
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 0,
+   "hurt": 0
   },
-  "Magidrakee": {
-    "name": "Magidrakee",
-    "image": "Magidrakee",
-    "damagedImage": "Drakee_damaged",
-    "str": 14,
-    "agility": 14,
-    "hp": [12, 15],
-    "resist":{"sleep":0,"stopSpell":0,"hurt":0},
-    "dodge": 1,
-    "xp": 5,
-    "gp": [9, 11],
-    "ai": "halfHurtHalfAttack"
+  "dodge": 1,
+  "xp": 4,
+  "gp": [
+   9,
+   11
+  ],
+  "ai": "halfHurtHalfAttack"
+ },
+ "Magidrakee": {
+  "name": "Frost Wisp",
+  "image": "Magidrakee",
+  "damagedImage": "Drakee_damaged",
+  "str": 14,
+  "agility": 14,
+  "hp": [
+   12,
+   15
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 0,
+   "hurt": 0
   },
-  "Scorpion": {
-    "name": "Scorpion",
-    "image": "Scorpion",
-    "damagedImage": "Scorpion_damaged",
-    "str": 18,
-    "agility": 16,
-    "hp": [16, 20],
-    "resist":{"sleep":0,"stopSpell":15,"hurt":0},
-    "dodge": 1,
-    "xp": 6,
-    "gp": [12, 15],
-    "ai": "attackOnly"
+  "dodge": 1,
+  "xp": 5,
+  "gp": [
+   9,
+   11
+  ],
+  "ai": "halfHurtHalfAttack"
+ },
+ "Scorpion": {
+  "name": "Red Stinger",
+  "image": "Scorpion",
+  "damagedImage": "Scorpion_damaged",
+  "str": 18,
+  "agility": 16,
+  "hp": [
+   16,
+   20
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "Druin": {
-    "name": "Druin",
-    "image": "Druin",
-    "damagedImage": "Druin_damaged",
-    "str": 20,
-    "agility": 18,
-    "hp": [17, 22],
-    "resist":{"sleep":0,"stopSpell":15,"hurt":0},
-    "dodge": 2,
-    "xp": 7,
-    "gp": [12, 15],
-    "ai": "attackOnly"
+  "dodge": 1,
+  "xp": 6,
+  "gp": [
+   12,
+   15
+  ],
+  "ai": "attackOnly"
+ },
+ "Druin": {
+  "name": "Thornling",
+  "image": "Druin",
+  "damagedImage": "Druin_damaged",
+  "str": 20,
+  "agility": 18,
+  "hp": [
+   17,
+   22
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "Poltergeist": {
-    "name": "Poltergeist",
-    "image": "Poltergeist",
-    "damagedImage": "Ghost_damaged",
-    "str": 18,
-    "agility": 20,
-    "hp": [18, 23],
-    "resist":{"sleep":0,"stopSpell":0,"hurt":0},
-    "dodge": 6,
-    "xp": 8,
-    "gp": [13, 17],
-    "ai": "75Hurt25Attack"
+  "dodge": 2,
+  "xp": 7,
+  "gp": [
+   12,
+   15
+  ],
+  "ai": "attackOnly"
+ },
+ "Poltergeist": {
+  "name": "Goblin Hexer",
+  "image": "Poltergeist",
+  "damagedImage": "Ghost_damaged",
+  "str": 18,
+  "agility": 20,
+  "hp": [
+   18,
+   23
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 0,
+   "hurt": 0
   },
-  "Droll": {
-    "name": "Droll",
-    "image": "Droll",
-    "damagedImage": "Droll_damaged",
-    "str": 24,
-    "agility": 24,
-    "hp": [19, 25],
-    "resist":{"sleep":0,"stopSpell":14,"hurt":0},
-    "dodge": 2,
-    "xp": 10,
-    "gp": [18, 24],
-    "ai": "attackOnly"
+  "dodge": 6,
+  "xp": 8,
+  "gp": [
+   13,
+   17
+  ],
+  "ai": "75Hurt25Attack"
+ },
+ "Droll": {
+  "name": "Howling Shade",
+  "image": "Droll",
+  "damagedImage": "Droll_damaged",
+  "str": 24,
+  "agility": 24,
+  "hp": [
+   19,
+   25
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 14,
+   "hurt": 0
   },
-  "Drakeema": {
-    "name": "Drakeema",
-    "image": "Drakeema",
-    "damagedImage": "Drakee_damaged",
-    "str": 22,
-    "agility": 26,
-    "hp": [16, 20],
-    "resist":{"sleep":2,"stopSpell":0,"hurt":0},
-    "dodge": 6,
-    "xp": 11,
-    "gp": [15, 19],
-    "ai": "drakeemaAi"
+  "dodge": 2,
+  "xp": 10,
+  "gp": [
+   18,
+   24
+  ],
+  "ai": "attackOnly"
+ },
+ "Drakeema": {
+  "name": "Fen Wisp",
+  "image": "Drakeema",
+  "damagedImage": "Drakee_damaged",
+  "str": 22,
+  "agility": 26,
+  "hp": [
+   16,
+   20
+  ],
+  "resist": {
+   "sleep": 2,
+   "stopSpell": 0,
+   "hurt": 0
   },
-  "Skeleton": {
-    "name": "Skeleton",
-    "image": "Skeleton",
-    "damagedImage": "Skeleton_damaged",
-    "str": 28,
-    "agility": 22,
-    "hp": [23, 30],
-    "resist":{"sleep":0,"stopSpell":15,"hurt":0},
-    "dodge": 4,
-    "xp": 11,
-    "gp": [22, 29],
-    "ai": "attackOnly"
+  "dodge": 6,
+  "xp": 11,
+  "gp": [
+   15,
+   19
+  ],
+  "ai": "drakeemaAi"
+ },
+ "Skeleton": {
+  "name": "Skeleton",
+  "image": "Skeleton",
+  "damagedImage": "Skeleton_damaged",
+  "str": 28,
+  "agility": 22,
+  "hp": [
+   23,
+   30
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "Warlock": {
-    "name": "Warlock",
-    "image": "Warlock",
-    "damagedImage": "Warlock_damaged",
-    "str": 28,
-    "agility": 22,
-    "hp": [23, 30],
-    "resist":{"sleep":3,"stopSpell":1,"hurt":0},
-    "dodge": 2,
-    "xp": 13,
-    "gp": [26, 34],
-    "ai": "25Sleep50Hurt25Attack"
+  "dodge": 4,
+  "xp": 11,
+  "gp": [
+   22,
+   29
+  ],
+  "ai": "attackOnly"
+ },
+ "Warlock": {
+  "name": "Bone Warden",
+  "image": "Warlock",
+  "damagedImage": "Warlock_damaged",
+  "str": 28,
+  "agility": 22,
+  "hp": [
+   23,
+   30
+  ],
+  "resist": {
+   "sleep": 3,
+   "stopSpell": 1,
+   "hurt": 0
   },
-  "Metal Scorpion": {
-    "name": "Metal Scorpion",
-    "shortName": "Metal Scorp",
-    "image": "MetalScorpion",
-    "damagedImage": "MetalScorpion_damaged",
-    "str": 36,
-    "agility": 42,
-    "hp": [17, 22],
-    "resist":{"sleep":0,"stopSpell":15,"hurt":0},
-    "dodge": 2,
-    "xp": 14,
-    "gp": [30, 39],
-    "ai": "attackOnly"
+  "dodge": 2,
+  "xp": 13,
+  "gp": [
+   26,
+   34
+  ],
+  "ai": "25Sleep50Hurt25Attack"
+ },
+ "Metal Scorpion": {
+  "name": "Iron Stinger",
+  "shortName": "Metal Scorp",
+  "image": "MetalScorpion",
+  "damagedImage": "MetalScorpion_damaged",
+  "str": 36,
+  "agility": 42,
+  "hp": [
+   17,
+   22
+  ],
+  "resist": {
+   "sleep": 0,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "Wolf": {
-    "name": "Wolf",
-    "image": "Wolf",
-    "damagedImage": "Wolf_damaged",
-    "str": 40,
-    "agility": 30,
-    "hp": [26, 34],
-    "resist":{"sleep":1,"stopSpell":15,"hurt":0},
-    "dodge": 2,
-    "xp": 16,
-    "gp": [37, 49],
-    "ai": "attackOnly"
+  "dodge": 2,
+  "xp": 14,
+  "gp": [
+   30,
+   39
+  ],
+  "ai": "attackOnly"
+ },
+ "Wolf": {
+  "name": "Moor Wolf",
+  "image": "Wolf",
+  "damagedImage": "Wolf_damaged",
+  "str": 40,
+  "agility": 30,
+  "hp": [
+   26,
+   34
+  ],
+  "resist": {
+   "sleep": 1,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "Wraith": {
-    "name": "Wraith",
-    "image": "Wraith",
-    "damagedImage": "Wraith_damaged",
-    "str": 44,
-    "agility": 34,
-    "hp": [28, 36],
-    "resist": {"sleep": 7, "stopSpell": 0, "hurt": 0},
-    "dodge": 4,
-    "xp": 17,
-    "gp": [45, 59],
-    "ai": "wraithAi"
+  "dodge": 2,
+  "xp": 16,
+  "gp": [
+   37,
+   49
+  ],
+  "ai": "attackOnly"
+ },
+ "Wraith": {
+  "name": "Restless Bones",
+  "image": "Wraith",
+  "damagedImage": "Wraith_damaged",
+  "str": 44,
+  "agility": 34,
+  "hp": [
+   28,
+   36
+  ],
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 0,
+   "hurt": 0
   },
-  "MetalSlime": {
-    "name": "Metal Slime",
-    "image": "MetalSlime",
-    "damagedImage": "Slime_damaged",
-    "str": 10,
-    "agility": 255,
-    "hp": 4,
-    "resist": {"sleep": 15, "stopSpell": 15, "hurt": 15},
-    "dodge": 1,
-    "xp": 115,
-    "gp": [4, 5],
-    "ai": "75Hurt25Attack"
+  "dodge": 4,
+  "xp": 17,
+  "gp": [
+   45,
+   59
+  ],
+  "ai": "wraithAi"
+ },
+ "MetalSlime": {
+  "name": "Glimmer Ooze",
+  "image": "MetalSlime",
+  "damagedImage": "Slime_damaged",
+  "str": 10,
+  "agility": 255,
+  "hp": 4,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 15,
+   "hurt": 15
   },
-  "Specter": {
-    "name": "Specter",
-    "image": "Specter",
-    "damagedImage": "Specter_damaged",
-    "str": 40,
-    "agility": 38,
-    "hp": [28, 36],
-    "resist": {"sleep": 3, "stopSpell": 1, "hurt": 0},
-    "dodge": 4,
-    "xp": 18,
-    "gp": [52, 69],
-    "ai": "specterAi"
+  "dodge": 1,
+  "xp": 115,
+  "gp": [
+   4,
+   5
+  ],
+  "ai": "75Hurt25Attack"
+ },
+ "Specter": {
+  "name": "Goblin Chief",
+  "image": "Specter",
+  "damagedImage": "Specter_damaged",
+  "str": 40,
+  "agility": 38,
+  "hp": [
+   28,
+   36
+  ],
+  "resist": {
+   "sleep": 3,
+   "stopSpell": 1,
+   "hurt": 0
   },
-  "Wolflord": {
-    "name": "Wolflord",
-    "image": "Wolflord",
-    "damagedImage": "Wolflord_damaged",
-    "str": 50,
-    "agility": 36,
-    "hp": [29, 38],
-    "resist": {"sleep": 4, "stopSpell": 7, "hurt": 0},
-    "dodge": 2,
-    "xp": 20,
-    "gp": [60, 79],
-    "ai": "stopSpellAi"
+  "dodge": 4,
+  "xp": 18,
+  "gp": [
+   52,
+   69
+  ],
+  "ai": "specterAi"
+ },
+ "Wolflord": {
+  "name": "Dire Wolf",
+  "image": "Wolflord",
+  "damagedImage": "Wolflord_damaged",
+  "str": 50,
+  "agility": 36,
+  "hp": [
+   29,
+   38
+  ],
+  "resist": {
+   "sleep": 4,
+   "stopSpell": 7,
+   "hurt": 0
   },
-  "Druinlord": {
-    "name": "Druinlord",
-    "image": "Druinlord",
-    "damagedImage": "Druinlord_damaged",
-    "str": 47,
-    "agility": 40,
-    "hp": [27, 35],
-    "resist": {"sleep": 15, "stopSpell": 0, "hurt": 0},
-    "dodge": 4,
-    "xp": 20,
-    "gp": [63, 84],
-    "ai": "druinlordAi"
+  "dodge": 2,
+  "xp": 20,
+  "gp": [
+   60,
+   79
+  ],
+  "ai": "stopSpellAi"
+ },
+ "Druinlord": {
+  "name": "Briar Crawler",
+  "image": "Druinlord",
+  "damagedImage": "Druinlord_damaged",
+  "str": 47,
+  "agility": 40,
+  "hp": [
+   27,
+   35
+  ],
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 0,
+   "hurt": 0
   },
-  "Drollmagi": {
-    "name": "Drollmagi",
-    "image": "Drollmagi",
-    "damagedImage": "Droll_damaged",
-    "str": 52,
-    "agility": 50,
-    "hp": [29, 38],
-    "resist": {"sleep": 2, "stopSpell": 2, "hurt": 0},
-    "dodge": 1,
-    "xp": 22,
-    "gp": [67, 89],
-    "ai": "stopSpellAi"
+  "dodge": 4,
+  "xp": 20,
+  "gp": [
+   63,
+   84
+  ],
+  "ai": "druinlordAi"
+ },
+ "Drollmagi": {
+  "name": "Wailing Shade",
+  "image": "Drollmagi",
+  "damagedImage": "Droll_damaged",
+  "str": 52,
+  "agility": 50,
+  "hp": [
+   29,
+   38
+  ],
+  "resist": {
+   "sleep": 2,
+   "stopSpell": 2,
+   "hurt": 0
   },
-  "Wyvern": {
-    "name": "Wyvern",
-    "image": "Wyvern",
-    "damagedImage": "Wyvern_damaged",
-    "str": 56,
-    "agility": 48,
-    "hp": [32, 42],
-    "resist": {"sleep": 4, "stopSpell": 15, "hurt": 0},
-    "dodge": 2,
-    "xp": 24,
-    "gp": [75, 99],
-    "ai": "attackOnly"
+  "dodge": 1,
+  "xp": 22,
+  "gp": [
+   67,
+   89
+  ],
+  "ai": "stopSpellAi"
+ },
+ "Wyvern": {
+  "name": "Sand Serpent",
+  "image": "Wyvern",
+  "damagedImage": "Wyvern_damaged",
+  "str": 56,
+  "agility": 48,
+  "hp": [
+   32,
+   42
+  ],
+  "resist": {
+   "sleep": 4,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "RogueScorpion": {
-    "name": "Rogue Scorpion",
-    "shortName": "Rogue Scorp",
-    "image": "RogueScorpion",
-    "damagedImage": "Scorpion_damaged",
-    "str": 60,
-    "agility": 90,
-    "hp": [27, 35],
-    "resist": {"sleep": 7, "stopSpell": 15, "hurt": 0},
-    "dodge": 2,
-    "xp": 26,
-    "gp": [82, 109],
-    "ai": "attackOnly"
+  "dodge": 2,
+  "xp": 24,
+  "gp": [
+   75,
+   99
+  ],
+  "ai": "attackOnly"
+ },
+ "RogueScorpion": {
+  "name": "Reef Stinger",
+  "shortName": "Rogue Scorp",
+  "image": "RogueScorpion",
+  "damagedImage": "Scorpion_damaged",
+  "str": 60,
+  "agility": 90,
+  "hp": [
+   27,
+   35
+  ],
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "WraithKnight": {
-    "name": "Wraith Knight",
-    "image": "WraithKnight",
-    "damagedImage": "SkeletonWithSword_damaged",
-    "str": 68,
-    "agility": 56,
-    "hp": [35, 46],
-    "resist": {"sleep": 5, "stopSpell": 0, "hurt": 3},
-    "dodge": 4,
-    "xp": 28,
-    "gp": [90, 119],
-    "ai": "wraithKnightAi"
+  "dodge": 2,
+  "xp": 26,
+  "gp": [
+   82,
+   109
+  ],
+  "ai": "attackOnly"
+ },
+ "WraithKnight": {
+  "name": "Grave Knight",
+  "image": "WraithKnight",
+  "damagedImage": "SkeletonWithSword_damaged",
+  "str": 68,
+  "agility": 56,
+  "hp": [
+   35,
+   46
+  ],
+  "resist": {
+   "sleep": 5,
+   "stopSpell": 0,
+   "hurt": 3
   },
-  "Golem": {
-    "name": "Golem",
-    "image": "Golem",
-    "damagedImage": "Golem_damaged",
-    "str": 120,
-    "agility": 60,
-    "hp": [53, 70],
-    "resist": {"sleep": 15, "stopSpell": 15, "hurt": 15},
-    "dodge": 0,
-    "xp": 5,
-    "gp": [7, 9],
-    "ai": "attackOnly"
+  "dodge": 4,
+  "xp": 28,
+  "gp": [
+   90,
+   119
+  ],
+  "ai": "wraithKnightAi"
+ },
+ "Golem": {
+  "name": "Brick Golem",
+  "image": "Golem",
+  "damagedImage": "Golem_damaged",
+  "str": 120,
+  "agility": 60,
+  "hp": [
+   53,
+   70
+  ],
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 15,
+   "hurt": 15
   },
-  "Goldman": {
-    "name": "Goldman",
-    "image": "Goldman",
-    "damagedImage": "Golem_lefthand_damaged",
-    "str": 48,
-    "agility": 40,
-    "hp": [38, 50],
-    "resist": {"sleep": 13, "stopSpell": 15, "hurt": 0},
-    "dodge": 1,
-    "xp": 6,
-    "gp": [150, 199],
-    "ai": "attackOnly"
+  "dodge": 0,
+  "xp": 5,
+  "gp": [
+   7,
+   9
+  ],
+  "ai": "attackOnly"
+ },
+ "Goldman": {
+  "name": "Gilded Golem",
+  "image": "Goldman",
+  "damagedImage": "Golem_lefthand_damaged",
+  "str": 48,
+  "agility": 40,
+  "hp": [
+   38,
+   50
+  ],
+  "resist": {
+   "sleep": 13,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "Knight": {
-    "name": "Knight",
-    "image": "Knight",
-    "damagedImage": "Knight_damaged",
-    "str": 76,
-    "agility": 78,
-    "hp": [42, 55],
-    "resist": {"sleep": 6, "stopSpell": 7, "hurt": 0},
-    "dodge": 1,
-    "xp": 33,
-    "gp": [97, 129],
-    "ai": "stopSpellAi"
+  "dodge": 1,
+  "xp": 6,
+  "gp": [
+   150,
+   199
+  ],
+  "ai": "attackOnly"
+ },
+ "Knight": {
+  "name": "Stonekin Brute",
+  "image": "Knight",
+  "damagedImage": "Knight_damaged",
+  "str": 76,
+  "agility": 78,
+  "hp": [
+   42,
+   55
+  ],
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 7,
+   "hurt": 0
   },
-  "Magiwyvern": {
-    "name": "Magiwyvern",
-    "image": "Magiwyvern",
-    "damagedImage": "Magiwyvern_damaged",
-    "str": 78,
-    "agility": 68,
-    "hp": [44, 58],
-    "resist": {"sleep": 2, "stopSpell": 0, "hurt": 0},
-    "dodge": 2,
-    "xp": 34,
-    "gp": [105, 139],
-    "ai": "magiwyvernAi"
+  "dodge": 1,
+  "xp": 33,
+  "gp": [
+   97,
+   129
+  ],
+  "ai": "stopSpellAi"
+ },
+ "Magiwyvern": {
+  "name": "Dune Wyrm",
+  "image": "Magiwyvern",
+  "damagedImage": "Magiwyvern_damaged",
+  "str": 78,
+  "agility": 68,
+  "hp": [
+   44,
+   58
+  ],
+  "resist": {
+   "sleep": 2,
+   "stopSpell": 0,
+   "hurt": 0
   },
-  "DemonKnight": {
-    "name": "Demon Knight",
-    "image": "DemonKnight",
-    "damagedImage": "SkeletonWithSword_damaged",
-    "str": 79,
-    "agility": 64,
-    "hp": [38, 50],
-    "resist": {"sleep": 15, "stopSpell": 15, "hurt": 15},
-    "dodge": 15,
-    "xp": 37,
-    "gp": [112, 149],
-    "ai": "attackOnly"
+  "dodge": 2,
+  "xp": 34,
+  "gp": [
+   105,
+   139
+  ],
+  "ai": "magiwyvernAi"
+ },
+ "DemonKnight": {
+  "name": "Shade Knight",
+  "image": "ShadeKnight",
+  "damagedImage": "ShadeKnight_damaged",
+  "str": 79,
+  "agility": 64,
+  "hp": [
+   38,
+   50
+  ],
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 15,
+   "hurt": 15
   },
-  "Werewolf": {
-    "name": "Werewolf",
-    "image": "Werewolf",
-    "damagedImage": "Werewolf_damaged",
-    "str": 86,
-    "agility": 70,
-    "hp": [46, 60],
-    "resist": {"sleep": 7, "stopSpell": 15, "hurt": 0},
-    "dodge": 7,
-    "xp": 40,
-    "gp": [116, 154],
-    "ai": "attackOnly"
+  "dodge": 15,
+  "xp": 37,
+  "gp": [
+   112,
+   149
+  ],
+  "ai": "attackOnly"
+ },
+ "Werewolf": {
+  "name": "Rime Wolf",
+  "image": "Werewolf",
+  "damagedImage": "Werewolf_damaged",
+  "str": 86,
+  "agility": 70,
+  "hp": [
+   46,
+   60
+  ],
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 15,
+   "hurt": 0
   },
-  "GreenDragon": {
-    "name": "Green Dragon",
-    "image": "GreenDragon",
-    "damagedImage": "GreenDragon_damaged",
-    "str": 88,
-    "agility": 74,
-    "hp": [49, 65],
-    "resist": {"sleep": 7, "stopSpell": 15, "hurt": 2},
-    "dodge": 2,
-    "xp": 45,
-    "gp": [120, 159],
-    "ai": "greenDragonAi"
+  "dodge": 7,
+  "xp": 40,
+  "gp": [
+   116,
+   154
+  ],
+  "ai": "attackOnly"
+ },
+ "GreenDragon": {
+  "name": "Moss Drake",
+  "image": "GreenDragon",
+  "damagedImage": "GreenDragon_damaged",
+  "str": 88,
+  "agility": 74,
+  "hp": [
+   49,
+   65
+  ],
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 15,
+   "hurt": 2
   },
-  "Starwyvern": {
-    "name": "Starwyvern",
-    "image": "Starwyvern",
-    "damagedImage": "Starwyvern_damaged",
-    "str": 86,
-    "agility": 80,
-    "hp": [49, 65],
-    "resist": {"sleep": 8, "stopSpell": 0, "hurt": 1},
-    "dodge": 2,
-    "xp": 43,
-    "gp": [120, 159],
-    "ai": "starwyvernAi"
+  "dodge": 2,
+  "xp": 45,
+  "gp": [
+   120,
+   159
+  ],
+  "ai": "greenDragonAi"
+ },
+ "Starwyvern": {
+  "name": "Gold Wyrm",
+  "image": "Starwyvern",
+  "damagedImage": "Starwyvern_damaged",
+  "str": 86,
+  "agility": 80,
+  "hp": [
+   49,
+   65
+  ],
+  "resist": {
+   "sleep": 8,
+   "stopSpell": 0,
+   "hurt": 1
   },
-  "Wizard": {
-    "name": "Wizard",
-    "image": "Wizard",
-    "damagedImage": "Wizard_damaged",
-    "str": 80,
-    "agility": 70,
-    "hp": [49, 65],
-    "resist": {"sleep": 15, "stopSpell": 7, "hurt": 15},
-    "dodge": 2,
-    "xp": 50,
-    "gp": [123, 164],
-    "ai": "wizardAi"
+  "dodge": 2,
+  "xp": 43,
+  "gp": [
+   120,
+   159
+  ],
+  "ai": "starwyvernAi"
+ },
+ "Wizard": {
+  "name": "Lich Adept",
+  "image": "Wizard",
+  "damagedImage": "Wizard_damaged",
+  "str": 80,
+  "agility": 70,
+  "hp": [
+   49,
+   65
+  ],
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 7,
+   "hurt": 15
   },
-  "AxeKnight": {
-    "name": "Axe Knight",
-    "image": "AxeKnight",
-    "damagedImage": "AxeKnight_damaged",
-    "str": 94,
-    "agility": 82,
-    "hp": [53, 70],
-    "resist": {"sleep": 15, "stopSpell": 3, "hurt": 1},
-    "dodge": 1,
-    "xp": 54,
-    "gp": [123, 164],
-    "ai": "axeKnightAi"
+  "dodge": 2,
+  "xp": 50,
+  "gp": [
+   123,
+   164
+  ],
+  "ai": "wizardAi"
+ },
+ "AxeKnight": {
+  "name": "Stonekin Axeman",
+  "image": "AxeKnight",
+  "damagedImage": "AxeKnight_damaged",
+  "str": 94,
+  "agility": 82,
+  "hp": [
+   53,
+   70
+  ],
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 3,
+   "hurt": 1
   },
-  "BlueDragon": {
-    "name": "Blue Dragon",
-    "image": "BlueDragon",
-    "damagedImage": "FireBreathingDragon_damaged",
-    "str": 98,
-    "agility": 84,
-    "hp": [53, 70],
-    "resist": {"sleep": 15, "stopSpell": 15, "hurt": 7},
-    "dodge": 2,
-    "xp": 60,
-    "gp": [112, 149],
-    "ai": "greenDragonAi"
+  "dodge": 1,
+  "xp": 54,
+  "gp": [
+   123,
+   164
+  ],
+  "ai": "axeKnightAi"
+ },
+ "BlueDragon": {
+  "name": "Storm Drake",
+  "image": "BlueDragon",
+  "damagedImage": "FireBreathingDragon_damaged",
+  "str": 98,
+  "agility": 84,
+  "hp": [
+   53,
+   70
+  ],
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 15,
+   "hurt": 7
   },
-  "Stoneman": {
-    "name": "Stoneman",
-    "image": "Stoneman",
-    "damagedImage": "Golem_lefthand_damaged",
-    "str": 100,
-    "agility": 40,
-    "hp": [121, 160],
-    "resist": {"sleep": 2, "stopSpell": 15, "hurt": 7},
-    "dodge": 1,
-    "xp": 65,
-    "gp": [105, 139],
-    "ai": "attackOnly"
+  "dodge": 2,
+  "xp": 60,
+  "gp": [
+   112,
+   149
+  ],
+  "ai": "greenDragonAi"
+ },
+ "Stoneman": {
+  "name": "Stone Colossus",
+  "image": "Stoneman",
+  "damagedImage": "Golem_lefthand_damaged",
+  "str": 100,
+  "agility": 40,
+  "hp": [
+   121,
+   160
+  ],
+  "resist": {
+   "sleep": 2,
+   "stopSpell": 15,
+   "hurt": 7
   },
-  "ArmoredKnight": {
-    "name": "Armored Knight",
-    "shortName": "Armrd Knight",
-    "image": "ArmoredKnight",
-    "damagedImage": "ArmoredKnight_damaged",
-    "str": 105,
-    "agility": 86,
-    "hp": [68, 90],
-    "resist": {"sleep": 15, "stopSpell": 7, "hurt": 1},
-    "dodge": 2,
-    "xp": 70,
-    "gp": [105, 139],
-    "ai": "armoredKnightAi"
+  "dodge": 1,
+  "xp": 65,
+  "gp": [
+   105,
+   139
+  ],
+  "ai": "attackOnly"
+ },
+ "ArmoredKnight": {
+  "name": "Ironclad Stonekin",
+  "shortName": "Armrd Knight",
+  "image": "ArmoredKnight",
+  "damagedImage": "ArmoredKnight_damaged",
+  "str": 105,
+  "agility": 86,
+  "hp": [
+   68,
+   90
+  ],
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 7,
+   "hurt": 1
   },
-  "RedDragon": {
-    "name": "Red Dragon",
-    "image": "RedDragon",
-    "damagedImage": "FireBreathingDragon_damaged",
-    "str": 120,
-    "agility": 90,
-    "hp": [76, 100],
-    "resist": {"sleep": 15, "stopSpell": 7, "hurt": 15},
-    "dodge": 2,
-    "xp": 100,
-    "gp": [105, 139],
-    "ai": "redDragonAi"
+  "dodge": 2,
+  "xp": 70,
+  "gp": [
+   105,
+   139
+  ],
+  "ai": "armoredKnightAi"
+ },
+ "RedDragon": {
+  "name": "Ember Drake",
+  "image": "RedDragon",
+  "damagedImage": "FireBreathingDragon_damaged",
+  "str": 120,
+  "agility": 90,
+  "hp": [
+   76,
+   100
+  ],
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 7,
+   "hurt": 15
   },
-  "Dragonlord": {
-    "name": "Dragonlord",
-    "image": "Dragonlord",
-    "damagedImage": "Dragonlord_damaged",
-    "str": 90,
-    "agility": 75,
-    "hp": [76, 100],
-    "resist": {"sleep": 15, "stopSpell": 15, "hurt": 15},
-    "dodge": 0,
-    "xp": 0,
-    "gp": 0,
-    "ai": "dragonlord1Ai"
+  "dodge": 2,
+  "xp": 100,
+  "gp": [
+   105,
+   139
+  ],
+  "ai": "redDragonAi"
+ },
+ "Dragonlord": {
+  "name": "The Dusk King",
+  "image": "Dragonlord",
+  "damagedImage": "Dragonlord_damaged",
+  "str": 90,
+  "agility": 75,
+  "hp": [
+   76,
+   100
+  ],
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 15,
+   "hurt": 15
   },
-  "DragonlordForm2": {
-    "name": "Dragonlord 2",
-    "image": "DragonlordForm2",
-    "damagedImage": "DragonlordForm2_damaged",
-    "str": 140,
-    "agility": 200,
-    "hp": 130,
-    "resist": {"sleep": 15, "stopSpell": 15, "hurt": 15},
-    "dodge": 0,
-    "xp": 0,
-    "gp": 0,
-    "ai": "dragonlord2Ai"
-  }
+  "dodge": 0,
+  "xp": 0,
+  "gp": 0,
+  "ai": "dragonlord1Ai",
+  "shortName": "Dusk King"
+ },
+ "DragonlordForm2": {
+  "name": "Dusk King Unbound",
+  "image": "DragonlordForm2",
+  "damagedImage": "DragonlordForm2_damaged",
+  "str": 140,
+  "agility": 200,
+  "hp": 130,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 15,
+   "hurt": 15
+  },
+  "dodge": 0,
+  "xp": 0,
+  "gp": 0,
+  "ai": "dragonlord2Ai",
+  "shortName": "Dusk King"
+ },
+ "BogOoze": {
+  "name": "Bog Ooze",
+  "image": "BogOoze",
+  "damagedImage": "BogOoze_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 1,
+   "stopSpell": 15,
+   "hurt": 1
+  },
+  "str": 21,
+  "agility": 11,
+  "hp": [
+   22,
+   27
+  ],
+  "xp": 9,
+  "gp": [
+   15,
+   19
+  ],
+  "level": 4
+ },
+ "MireWisp": {
+  "name": "Mire Wisp",
+  "image": "MireWisp",
+  "damagedImage": "MireWisp_damaged",
+  "ai": "halfHurtHalfAttack",
+  "dodge": 2,
+  "resist": {
+   "sleep": 1,
+   "stopSpell": 7,
+   "hurt": 1
+  },
+  "str": 22,
+  "agility": 20,
+  "hp": [
+   14,
+   17
+  ],
+  "xp": 13,
+  "gp": [
+   19,
+   24
+  ],
+  "level": 5
+ },
+ "FenHag": {
+  "name": "Fen Hag",
+  "image": "FenHag",
+  "damagedImage": "FenHag_damaged",
+  "ai": "25Sleep50Hurt25Attack",
+  "dodge": 2,
+  "resist": {
+   "sleep": 2,
+   "stopSpell": 7,
+   "hurt": 1
+  },
+  "str": 29,
+  "agility": 26,
+  "hp": [
+   19,
+   23
+  ],
+  "xp": 24,
+  "gp": [
+   26,
+   33
+  ],
+  "level": 7
+ },
+ "BriarHound": {
+  "name": "Briar Hound",
+  "image": "BriarHound",
+  "damagedImage": "BriarHound_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 2,
+   "stopSpell": 15,
+   "hurt": 2
+  },
+  "str": 34,
+  "agility": 44,
+  "hp": [
+   20,
+   25
+  ],
+  "xp": 30,
+  "gp": [
+   30,
+   38
+  ],
+  "level": 8
+ },
+ "ThornSprite": {
+  "name": "Thorn Sprite",
+  "image": "ThornSprite",
+  "damagedImage": "ThornSprite_damaged",
+  "ai": "drakeemaAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 3,
+   "stopSpell": 7,
+   "hurt": 2
+  },
+  "str": 36,
+  "agility": 33,
+  "hp": [
+   24,
+   29
+  ],
+  "xp": 37,
+  "gp": [
+   34,
+   42
+  ],
+  "level": 9
+ },
+ "CragGoblin": {
+  "name": "Crag Goblin",
+  "image": "CragGoblin",
+  "damagedImage": "CragGoblin_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 3,
+   "stopSpell": 15,
+   "hurt": 2
+  },
+  "str": 49,
+  "agility": 36,
+  "hp": [
+   31,
+   39
+  ],
+  "xp": 45,
+  "gp": [
+   38,
+   47
+  ],
+  "level": 10
+ },
+ "SnowSerpent": {
+  "name": "Snowpeak Serpent",
+  "image": "SnowSerpent",
+  "damagedImage": "SnowSerpent_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 3,
+   "stopSpell": 15,
+   "hurt": 2
+  },
+  "str": 53,
+  "agility": 39,
+  "hp": [
+   34,
+   42
+  ],
+  "xp": 53,
+  "gp": [
+   42,
+   52
+  ],
+  "level": 11
+ },
+ "DuneStinger": {
+  "name": "Dune Stinger",
+  "image": "DuneStinger",
+  "damagedImage": "DuneStinger_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 4,
+   "stopSpell": 15,
+   "hurt": 3
+  },
+  "str": 49,
+  "agility": 64,
+  "hp": [
+   30,
+   37
+  ],
+  "xp": 62,
+  "gp": [
+   45,
+   56
+  ],
+  "level": 12
+ },
+ "Mummy": {
+  "name": "Sand-Bound Dead",
+  "image": "Mummy",
+  "damagedImage": "Mummy_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 4,
+   "stopSpell": 15,
+   "hurt": 3
+  },
+  "str": 56,
+  "agility": 32,
+  "hp": [
+   65,
+   81
+  ],
+  "xp": 71,
+  "gp": [
+   49,
+   61
+  ],
+  "level": 13
+ },
+ "TideOoze": {
+  "name": "Tide Ooze",
+  "image": "TideOoze",
+  "damagedImage": "TideOoze_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 4,
+   "stopSpell": 15,
+   "hurt": 3
+  },
+  "str": 52,
+  "agility": 30,
+  "hp": [
+   60,
+   74
+  ],
+  "xp": 62,
+  "gp": [
+   45,
+   56
+  ],
+  "level": 12
+ },
+ "Wrecker": {
+  "name": "Wrecker Cutthroat",
+  "image": "Wrecker",
+  "damagedImage": "Wrecker_damaged",
+  "ai": "stopSpellAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 4,
+   "stopSpell": 15,
+   "hurt": 3
+  },
+  "str": 57,
+  "agility": 74,
+  "hp": [
+   36,
+   44
+  ],
+  "xp": 81,
+  "gp": [
+   52,
+   65
+  ],
+  "level": 14
+ },
+ "Deckhand": {
+  "name": "Drowned Deckhand",
+  "image": "Deckhand",
+  "damagedImage": "Deckhand_damaged",
+  "ai": "wraithKnightAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 5,
+   "stopSpell": 15,
+   "hurt": 3
+  },
+  "str": 71,
+  "agility": 52,
+  "hp": [
+   48,
+   59
+  ],
+  "xp": 91,
+  "gp": [
+   56,
+   70
+  ],
+  "level": 15
+ },
+ "CoralSerpent": {
+  "name": "Coral Serpent",
+  "image": "CoralSerpent",
+  "damagedImage": "CoralSerpent_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 5,
+   "stopSpell": 15,
+   "hurt": 3
+  },
+  "str": 71,
+  "agility": 52,
+  "hp": [
+   48,
+   59
+  ],
+  "xp": 91,
+  "gp": [
+   56,
+   70
+  ],
+  "level": 15
+ },
+ "StormWisp": {
+  "name": "Storm Wisp",
+  "image": "StormWisp",
+  "damagedImage": "StormWisp_damaged",
+  "ai": "halfHurtHalfAttack",
+  "dodge": 2,
+  "resist": {
+   "sleep": 4,
+   "stopSpell": 7,
+   "hurt": 3
+  },
+  "str": 54,
+  "agility": 49,
+  "hp": [
+   37,
+   46
+  ],
+  "xp": 81,
+  "gp": [
+   52,
+   65
+  ],
+  "level": 14
+ },
+ "SaltShade": {
+  "name": "Salt Shade",
+  "image": "SaltShade",
+  "damagedImage": "SaltShade_damaged",
+  "ai": "specterAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 5,
+   "stopSpell": 7,
+   "hurt": 4
+  },
+  "str": 60,
+  "agility": 56,
+  "hp": [
+   43,
+   54
+  ],
+  "xp": 102,
+  "gp": [
+   60,
+   75
+  ],
+  "level": 16
+ },
+ "MagmaOoze": {
+  "name": "Magma Ooze",
+  "image": "MagmaOoze",
+  "damagedImage": "MagmaOoze_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 5,
+   "stopSpell": 15,
+   "hurt": 3
+  },
+  "str": 64,
+  "agility": 36,
+  "hp": [
+   76,
+   94
+  ],
+  "xp": 91,
+  "gp": [
+   56,
+   70
+  ],
+  "level": 15
+ },
+ "Salamander": {
+  "name": "Cinder Salamander",
+  "image": "Salamander",
+  "damagedImage": "Salamander_damaged",
+  "ai": "greenDragonAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 5,
+   "stopSpell": 15,
+   "hurt": 4
+  },
+  "str": 80,
+  "agility": 59,
+  "hp": [
+   54,
+   67
+  ],
+  "xp": 114,
+  "gp": [
+   63,
+   79
+  ],
+  "level": 17
+ },
+ "ForgeGolem": {
+  "name": "Forge Golem",
+  "image": "ForgeGolem",
+  "damagedImage": "ForgeGolem_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 15,
+   "hurt": 4
+  },
+  "str": 76,
+  "agility": 43,
+  "hp": [
+   93,
+   114
+  ],
+  "xp": 126,
+  "gp": [
+   67,
+   84
+  ],
+  "level": 18
+ },
+ "AshHound": {
+  "name": "Ash Hound",
+  "image": "AshHound",
+  "damagedImage": "AshHound_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 5,
+   "stopSpell": 15,
+   "hurt": 4
+  },
+  "str": 64,
+  "agility": 84,
+  "hp": [
+   41,
+   50
+  ],
+  "xp": 102,
+  "gp": [
+   60,
+   75
+  ],
+  "level": 16
+ },
+ "FlameStinger": {
+  "name": "Flame Stinger",
+  "image": "FlameStinger",
+  "damagedImage": "FlameStinger_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 5,
+   "stopSpell": 15,
+   "hurt": 4
+  },
+  "str": 68,
+  "agility": 88,
+  "hp": [
+   43,
+   54
+  ],
+  "xp": 114,
+  "gp": [
+   63,
+   79
+  ],
+  "level": 17
+ },
+ "EmberSmith": {
+  "name": "Ember Smith",
+  "image": "EmberSmith",
+  "damagedImage": "EmberSmith_damaged",
+  "ai": "axeKnightAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 15,
+   "hurt": 4
+  },
+  "str": 84,
+  "agility": 62,
+  "hp": [
+   58,
+   71
+  ],
+  "xp": 126,
+  "gp": [
+   67,
+   84
+  ],
+  "level": 18
+ },
+ "RimeOoze": {
+  "name": "Rime Ooze",
+  "image": "RimeOoze",
+  "damagedImage": "RimeOoze_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 5,
+   "stopSpell": 15,
+   "hurt": 4
+  },
+  "str": 68,
+  "agility": 39,
+  "hp": [
+   82,
+   101
+  ],
+  "xp": 102,
+  "gp": [
+   60,
+   75
+  ],
+  "level": 16
+ },
+ "FrostTroll": {
+  "name": "Frost Troll",
+  "image": "FrostTroll",
+  "damagedImage": "FrostTroll_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 15,
+   "hurt": 4
+  },
+  "str": 80,
+  "agility": 46,
+  "hp": [
+   98,
+   121
+  ],
+  "xp": 138,
+  "gp": [
+   70,
+   88
+  ],
+  "level": 19
+ },
+ "IceWarden": {
+  "name": "Ice Warden",
+  "image": "IceWarden",
+  "damagedImage": "IceWarden_damaged",
+  "ai": "riftWardenAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 15,
+   "hurt": 5
+  },
+  "str": 93,
+  "agility": 69,
+  "hp": [
+   65,
+   80
+  ],
+  "xp": 151,
+  "gp": [
+   74,
+   93
+  ],
+  "level": 20
+ },
+ "WinterWyrm": {
+  "name": "Winter Wyrm",
+  "image": "WinterWyrm",
+  "damagedImage": "WinterWyrm_damaged",
+  "ai": "stormDrakeAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 15,
+   "hurt": 5
+  },
+  "str": 93,
+  "agility": 69,
+  "hp": [
+   65,
+   80
+  ],
+  "xp": 151,
+  "gp": [
+   74,
+   93
+  ],
+  "level": 20
+ },
+ "SnowWraith": {
+  "name": "Snow Wraith",
+  "image": "SnowWraith",
+  "damagedImage": "SnowWraith_damaged",
+  "ai": "frostStalkerAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 7,
+   "hurt": 4
+  },
+  "str": 67,
+  "agility": 62,
+  "hp": [
+   49,
+   61
+  ],
+  "xp": 126,
+  "gp": [
+   67,
+   84
+  ],
+  "level": 18
+ },
+ "FrostWolf": {
+  "name": "Frostfang",
+  "image": "FrostWolf",
+  "damagedImage": "FrostWolf_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 15,
+   "hurt": 4
+  },
+  "str": 71,
+  "agility": 93,
+  "hp": [
+   46,
+   57
+  ],
+  "xp": 126,
+  "gp": [
+   67,
+   84
+  ],
+  "level": 18
+ },
+ "JungleOoze": {
+  "name": "Jungle Ooze",
+  "image": "JungleOoze",
+  "damagedImage": "JungleOoze_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 15,
+   "hurt": 4
+  },
+  "str": 76,
+  "agility": 43,
+  "hp": [
+   93,
+   114
+  ],
+  "xp": 126,
+  "gp": [
+   67,
+   84
+  ],
+  "level": 18
+ },
+ "VineHorror": {
+  "name": "Vine Horror",
+  "image": "VineHorror",
+  "damagedImage": "VineHorror_damaged",
+  "ai": "plagueCallerAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 6,
+   "stopSpell": 15,
+   "hurt": 5
+  },
+  "str": 93,
+  "agility": 69,
+  "hp": [
+   65,
+   80
+  ],
+  "xp": 151,
+  "gp": [
+   74,
+   93
+  ],
+  "level": 20
+ },
+ "IdolGuard": {
+  "name": "Idol Guardian",
+  "image": "IdolGuard",
+  "damagedImage": "IdolGuard_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 15,
+   "hurt": 5
+  },
+  "str": 92,
+  "agility": 53,
+  "hp": [
+   116,
+   143
+  ],
+  "xp": 179,
+  "gp": [
+   82,
+   102
+  ],
+  "level": 22
+ },
+ "Raptor": {
+  "name": "Jungle Raptor",
+  "image": "Raptor",
+  "damagedImage": "Raptor_damaged",
+  "ai": "greenDragonAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 15,
+   "hurt": 5
+  },
+  "str": 82,
+  "agility": 108,
+  "hp": [
+   54,
+   67
+  ],
+  "xp": 165,
+  "gp": [
+   78,
+   98
+  ],
+  "level": 21
+ },
+ "TempleStinger": {
+  "name": "Temple Stinger",
+  "image": "TempleStinger",
+  "damagedImage": "TempleStinger_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 15,
+   "hurt": 5
+  },
+  "str": 82,
+  "agility": 108,
+  "hp": [
+   54,
+   67
+  ],
+  "xp": 165,
+  "gp": [
+   78,
+   98
+  ],
+  "level": 21
+ },
+ "Shaman": {
+  "name": "Deep Shaman",
+  "image": "Shaman",
+  "damagedImage": "Shaman_damaged",
+  "ai": "wizardAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 7,
+   "hurt": 5
+  },
+  "str": 82,
+  "agility": 76,
+  "hp": [
+   61,
+   76
+  ],
+  "xp": 179,
+  "gp": [
+   82,
+   102
+  ],
+  "level": 22
+ },
+ "BarrowWight": {
+  "name": "Barrow Wight",
+  "image": "BarrowWight",
+  "damagedImage": "BarrowWight_damaged",
+  "ai": "voidLichAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 15,
+   "hurt": 5
+  },
+  "str": 102,
+  "agility": 76,
+  "hp": [
+   72,
+   89
+  ],
+  "xp": 179,
+  "gp": [
+   82,
+   102
+  ],
+  "level": 22
+ },
+ "BoneColossus": {
+  "name": "Bone Colossus",
+  "image": "BoneColossus",
+  "damagedImage": "BoneColossus_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 8,
+   "stopSpell": 15,
+   "hurt": 6
+  },
+  "str": 100,
+  "agility": 57,
+  "hp": [
+   127,
+   156
+  ],
+  "xp": 208,
+  "gp": [
+   89,
+   111
+  ],
+  "level": 24
+ },
+ "GraveHound": {
+  "name": "Grave Hound",
+  "image": "GraveHound",
+  "damagedImage": "GraveHound_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 15,
+   "hurt": 5
+  },
+  "str": 82,
+  "agility": 108,
+  "hp": [
+   54,
+   67
+  ],
+  "xp": 165,
+  "gp": [
+   78,
+   98
+  ],
+  "level": 21
+ },
+ "LichAcolyte": {
+  "name": "Lich Acolyte",
+  "image": "LichAcolyte",
+  "damagedImage": "LichAcolyte_damaged",
+  "ai": "wizardAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 7,
+   "hurt": 5
+  },
+  "str": 85,
+  "agility": 79,
+  "hp": [
+   65,
+   80
+  ],
+  "xp": 193,
+  "gp": [
+   86,
+   107
+  ],
+  "level": 23
+ },
+ "Mourner": {
+  "name": "Mourning Shade",
+  "image": "Mourner",
+  "damagedImage": "Mourner_damaged",
+  "ai": "specterAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 7,
+   "hurt": 5
+  },
+  "str": 82,
+  "agility": 76,
+  "hp": [
+   61,
+   76
+  ],
+  "xp": 179,
+  "gp": [
+   82,
+   102
+  ],
+  "level": 22
+ },
+ "CryptKnight": {
+  "name": "Crypt Knight",
+  "image": "CryptKnight",
+  "damagedImage": "CryptKnight_damaged",
+  "ai": "armoredKnightAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 8,
+   "stopSpell": 15,
+   "hurt": 6
+  },
+  "str": 111,
+  "agility": 82,
+  "hp": [
+   79,
+   98
+  ],
+  "xp": 208,
+  "gp": [
+   89,
+   111
+  ],
+  "level": 24
+ },
+ "CrystalOoze": {
+  "name": "Crystal Ooze",
+  "image": "CrystalOoze",
+  "damagedImage": "CrystalOoze_damaged",
+  "ai": "75Hurt25Attack",
+  "dodge": 2,
+  "resist": {
+   "sleep": 7,
+   "stopSpell": 15,
+   "hurt": 5
+  },
+  "str": 92,
+  "agility": 53,
+  "hp": [
+   116,
+   143
+  ],
+  "xp": 179,
+  "gp": [
+   82,
+   102
+  ],
+  "level": 22
+ },
+ "Sentinel": {
+  "name": "Crystal Sentinel",
+  "image": "Sentinel",
+  "damagedImage": "Sentinel_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 8,
+   "stopSpell": 15,
+   "hurt": 6
+  },
+  "str": 104,
+  "agility": 60,
+  "hp": [
+   133,
+   165
+  ],
+  "xp": 224,
+  "gp": [
+   93,
+   116
+  ],
+  "level": 25
+ },
+ "Courtier": {
+  "name": "Pactbound Courtier",
+  "image": "Courtier",
+  "damagedImage": "Courtier_damaged",
+  "ai": "wizardAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 8,
+   "stopSpell": 7,
+   "hurt": 6
+  },
+  "str": 89,
+  "agility": 82,
+  "hp": [
+   67,
+   83
+  ],
+  "xp": 208,
+  "gp": [
+   89,
+   111
+  ],
+  "level": 24
+ },
+ "PrismWyrm": {
+  "name": "Prism Wyrm",
+  "image": "PrismWyrm",
+  "damagedImage": "PrismWyrm_damaged",
+  "ai": "starwyvernAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 8,
+   "stopSpell": 15,
+   "hurt": 6
+  },
+  "str": 115,
+  "agility": 86,
+  "hp": [
+   83,
+   103
+  ],
+  "xp": 224,
+  "gp": [
+   93,
+   116
+  ],
+  "level": 25
+ },
+ "MirrorKnight": {
+  "name": "Mirror Knight",
+  "image": "MirrorKnight",
+  "damagedImage": "MirrorKnight_damaged",
+  "ai": "armoredKnightAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 8,
+   "stopSpell": 15,
+   "hurt": 6
+  },
+  "str": 119,
+  "agility": 89,
+  "hp": [
+   87,
+   107
+  ],
+  "xp": 239,
+  "gp": [
+   97,
+   121
+  ],
+  "level": 26
+ },
+ "Glassfang": {
+  "name": "Glassfang",
+  "image": "Glassfang",
+  "damagedImage": "Glassfang_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 8,
+   "stopSpell": 15,
+   "hurt": 6
+  },
+  "str": 94,
+  "agility": 123,
+  "hp": [
+   63,
+   78
+  ],
+  "xp": 208,
+  "gp": [
+   89,
+   111
+  ],
+  "level": 24
+ },
+ "DuskOoze": {
+  "name": "Dusk Ooze",
+  "image": "DuskOoze",
+  "damagedImage": "DuskOoze_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 8,
+   "stopSpell": 15,
+   "hurt": 6
+  },
+  "str": 104,
+  "agility": 60,
+  "hp": [
+   133,
+   165
+  ],
+  "xp": 224,
+  "gp": [
+   93,
+   116
+  ],
+  "level": 25
+ },
+ "NightKnight": {
+  "name": "Knight of the Long Night",
+  "image": "NightKnight",
+  "damagedImage": "NightKnight_damaged",
+  "ai": "stopSpellAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 9,
+   "stopSpell": 15,
+   "hurt": 7
+  },
+  "str": 128,
+  "agility": 95,
+  "hp": [
+   95,
+   118
+  ],
+  "xp": 273,
+  "gp": [
+   104,
+   130
+  ],
+  "level": 28
+ },
+ "Shadowwyrm": {
+  "name": "Shadow Wyrm",
+  "image": "Shadowwyrm",
+  "damagedImage": "Shadowwyrm_damaged",
+  "ai": "redDragonAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 9,
+   "stopSpell": 15,
+   "hurt": 7
+  },
+  "str": 133,
+  "agility": 99,
+  "hp": [
+   99,
+   122
+  ],
+  "xp": 290,
+  "gp": [
+   107,
+   134
+  ],
+  "level": 29
+ },
+ "Gloomlord": {
+  "name": "Gloom Lord",
+  "image": "Gloomlord",
+  "damagedImage": "Gloomlord_damaged",
+  "ai": "wizardAi",
+  "dodge": 2,
+  "resist": {
+   "sleep": 9,
+   "stopSpell": 7,
+   "hurt": 7
+  },
+  "str": 102,
+  "agility": 95,
+  "hp": [
+   81,
+   100
+  ],
+  "xp": 273,
+  "gp": [
+   104,
+   130
+  ],
+  "level": 28
+ },
+ "DuskHound": {
+  "name": "Duskhound",
+  "image": "DuskHound",
+  "damagedImage": "DuskHound_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 9,
+   "stopSpell": 15,
+   "hurt": 6
+  },
+  "str": 105,
+  "agility": 138,
+  "hp": [
+   73,
+   90
+  ],
+  "xp": 256,
+  "gp": [
+   100,
+   125
+  ],
+  "level": 27
+ },
+ "Eclipse": {
+  "name": "Eclipse Colossus",
+  "image": "Eclipse",
+  "damagedImage": "Eclipse_damaged",
+  "ai": "attackOnly",
+  "dodge": 2,
+  "resist": {
+   "sleep": 10,
+   "stopSpell": 15,
+   "hurt": 7
+  },
+  "str": 123,
+  "agility": 71,
+  "hp": [
+   165,
+   204
+  ],
+  "xp": 308,
+  "gp": [
+   111,
+   139
+  ],
+  "level": 30
+ },
+ "KingGruk": {
+  "name": "King Gruk",
+  "image": "KingGruk",
+  "damagedImage": "KingGruk_damaged",
+  "ai": "stopSpellAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 39,
+  "agility": 25,
+  "hp": 103,
+  "xp": 184,
+  "gp": [
+   219,
+   274
+  ],
+  "level": 6
+ },
+ "GrandmaSilt": {
+  "name": "Grandma Silt",
+  "image": "GrandmaSilt",
+  "damagedImage": "GrandmaSilt_damaged",
+  "ai": "wizardAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 56,
+  "agility": 36,
+  "hp": 139,
+  "xp": 336,
+  "gp": [
+   282,
+   352
+  ],
+  "level": 9
+ },
+ "Briarqueen": {
+  "name": "The Briarqueen",
+  "image": "Briarqueen",
+  "damagedImage": "Briarqueen_damaged",
+  "ai": "druinlordAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 66,
+  "agility": 43,
+  "hp": 164,
+  "xp": 464,
+  "gp": [
+   330,
+   412
+  ],
+  "level": 11
+ },
+ "Khalvorn": {
+  "name": "Khalvorn the Wyrm",
+  "image": "Khalvorn",
+  "damagedImage": "Khalvorn_damaged",
+  "ai": "starwyvernAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 78,
+  "agility": 51,
+  "hp": 192,
+  "xp": 608,
+  "gp": [
+   373,
+   466
+  ],
+  "level": 13
+ },
+ "DuneDevourer": {
+  "name": "The Dune Devourer",
+  "image": "DuneDevourer",
+  "damagedImage": "DuneDevourer_damaged",
+  "ai": "greenDragonAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 89,
+  "agility": 57,
+  "hp": 220,
+  "xp": 768,
+  "gp": [
+   416,
+   520
+  ],
+  "level": 15
+ },
+ "CaptainVerra": {
+  "name": "Captain Verra",
+  "image": "CaptainVerra",
+  "damagedImage": "CaptainVerra_damaged",
+  "ai": "axeKnightAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 100,
+  "agility": 65,
+  "hp": 250,
+  "xp": 952,
+  "gp": [
+   459,
+   574
+  ],
+  "level": 17
+ },
+ "Pyrrhax": {
+  "name": "Pyrrhax, Lord of Embers",
+  "image": "Pyrrhax",
+  "damagedImage": "Pyrrhax_damaged",
+  "ai": "redDragonAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 111,
+  "agility": 73,
+  "hp": 278,
+  "xp": 1144,
+  "gp": [
+   502,
+   628
+  ],
+  "level": 19
+ },
+ "Isvara": {
+  "name": "Isvara, Queen of Rime",
+  "image": "Isvara",
+  "damagedImage": "Isvara_damaged",
+  "ai": "wizardAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 121,
+  "agility": 79,
+  "hp": 307,
+  "xp": 1360,
+  "gp": [
+   550,
+   688
+  ],
+  "level": 21
+ },
+ "OldIdol": {
+  "name": "The Old Idol",
+  "image": "OldIdol",
+  "damagedImage": "OldIdol_damaged",
+  "ai": "attackOnly",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 132,
+  "agility": 87,
+  "hp": 339,
+  "xp": 1584,
+  "gp": [
+   594,
+   742
+  ],
+  "level": 23
+ },
+ "VaelMorrow": {
+  "name": "Vael Morrow the Lich",
+  "image": "VaelMorrow",
+  "damagedImage": "VaelMorrow_damaged",
+  "ai": "wizardAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 144,
+  "agility": 95,
+  "hp": 371,
+  "xp": 1832,
+  "gp": [
+   637,
+   796
+  ],
+  "level": 25
+ },
+ "Serrin": {
+  "name": "Lady Serrin",
+  "image": "Serrin",
+  "damagedImage": "Serrin_damaged",
+  "ai": "wizardAi",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 155,
+  "agility": 101,
+  "hp": 403,
+  "xp": 2088,
+  "gp": [
+   680,
+   850
+  ],
+  "level": 27
+ },
+ "DuskKing": {
+  "name": "The Dusk King",
+  "image": "DuskKing",
+  "damagedImage": "DuskKing_damaged",
+  "ai": "dragonlord1Ai",
+  "dodge": 1,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 12,
+   "hurt": 12
+  },
+  "str": 171,
+  "agility": 112,
+  "hp": 453,
+  "xp": 2504,
+  "gp": [
+   747,
+   934
+  ],
+  "level": 30
+ },
+ "DuskKingUnbound": {
+  "name": "The Dusk King Unbound",
+  "image": "DuskKingUnbound",
+  "damagedImage": "DuskKingUnbound_damaged",
+  "ai": "dragonlord2Ai",
+  "dodge": 0,
+  "boss": true,
+  "resist": {
+   "sleep": 15,
+   "stopSpell": 15,
+   "hurt": 15
+  },
+  "str": 190,
+  "agility": 120,
+  "hp": 360,
+  "xp": 2792,
+  "gp": [
+   790,
+   988
+  ],
+  "level": 32
+ }
 }

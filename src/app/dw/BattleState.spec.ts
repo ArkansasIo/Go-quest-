@@ -31,6 +31,8 @@ describe('BattleState', () => {
     let playSoundSpy: MockInstance<AudioSystem['playSound']>;
 
     beforeEach(() => {
+        // Keep encounter modifiers and optional spell overrides deterministic across Node versions.
+        vi.spyOn(Math, 'random').mockReturnValue(0.99);
         game = new DwGame();
         game.assets.set('font', mockFont);
         game.assets.set('enemies', { slime: slimeData });
@@ -42,6 +44,14 @@ describe('BattleState', () => {
     afterEach(() => {
         vi.resetAllMocks();
         vi.restoreAllMocks();
+    });
+
+    it('uses the area-defined biome backdrop on the overworld', () => {
+        const backdrop = new Image();
+        game.assets.set('backdrop_lanternwood', backdrop);
+        vi.spyOn(game, 'getMap').mockReturnValue({ name: 'overworld', getProperty: (name: string, fallback: unknown) => fallback } as never);
+        vi.spyOn(game, 'currentOverworldBiome').mockReturnValue('lanternwood');
+        expect((battleState as unknown as { getBackdrop: () => HTMLImageElement }).getBackdrop()).toBe(backdrop);
     });
 
     describe('enemyAttack() with fire', () => {

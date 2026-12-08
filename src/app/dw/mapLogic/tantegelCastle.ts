@@ -2,30 +2,31 @@ import { FadeOutInState } from 'gtp';
 import { DwGame } from '../DwGame';
 import { Conversation } from '../Conversation';
 import { TitleScreenState } from '../TitleScreenState';
-import { AbstractMapLogic, NpcTextGeneratorMap } from './AbstractMapLogic';
-import { NpcText } from './MapLogic';
+import { AbstractMapLogic, NpcTextGeneratorMap } from '../engine/systems/scripting/AbstractMapLogic';
+import { NpcText } from '../engine/systems/scripting/MapLogic';
+import { itemShop } from './shops';
 
 const talks: NpcTextGeneratorMap = {
 
     south_soldier_left: (game: DwGame) => {
-        return 'Welcome to Tantegel Castle.';
+        return 'Welcome to Lanternhold Keep.';
     },
 
     south_soldier_right: (game: DwGame): NpcText => {
-        return 'Welcome to Tantegel Castle.';
+        return 'Welcome to Lanternhold Keep.';
     },
 
     bottom_left_merchant_1: (game: DwGame): NpcText => {
         return 'We are merchants who have traveled much in this land.\n' +
-           'Many of our colleagues have been killed by servants of the Dragonlord.';
+           'Many of our colleagues have been killed by servants of the Dusk King.';
     },
 
     bottom_left_merchant_2: (game: DwGame): NpcText => {
-        return "Rumor has it that entire towns have been destroyed by the Dragonlord's servants.";
+        return "Rumor has it that entire towns have been destroyed by the Dusk King's servants.";
     },
 
     bottom_right_soldier: (game: DwGame): NpcText => {
-        return 'Where oh where can I find Princess Gwaelin?';
+        return 'Where oh where can I find the Elder\'s lost apprentice?';
     },
 
     bottom_right_soldier_2: (game: DwGame): NpcText => {
@@ -37,24 +38,24 @@ const talks: NpcTextGeneratorMap = {
     },
 
     stairs_soldier_north: (game: DwGame): NpcText => {
-        return 'King Lorik will record thy deeds in his Imperial Scroll so thou may return to thy quest later.';
+        return 'Warden Aldric will record thy deeds in his Lantern Ledger so thou may return to thy quest later.';
     },
 
     stairs_soldier_south: (game: DwGame): NpcText => {
-        return 'If thou art planning to take a rest, first see King Lorik.';
+        return 'If thou art planning to take a rest, first see Warden Aldric.';
     },
 
     woman_near_stairs: (game: DwGame): NpcText => {
-        return 'Where oh where can I find Princess Gwaelin?';
+        return 'Where oh where can I find the Elder\'s lost apprentice?';
     },
 
     man_near_stairs: (game: DwGame): NpcText => {
-        return 'There was a time when Brecconary was a paradise.\n' +
-           "Then the Dragonlord's minions came.";
+        return 'There was a time when Elderwood was a paradise.\n' +
+           "Then the Dusk King's minions came.";
     },
 
     treasure_room_soldier: (game: DwGame): NpcText => {
-        return 'How did you get in here???'; // TODO
+        return [ 'Halt! This is the royal treasury.', 'Hmm... thou bearest the lantern. Very well, look but touch nothing.' ];
     },
 
     man_in_west_room: (game: DwGame): NpcText => {
@@ -66,23 +67,23 @@ const talks: NpcTextGeneratorMap = {
     },
 
     outside_merchant: (game: DwGame): NpcText => {
-        return 'I have nothing to sell right now!'; // TODO
+        return itemShop(game, 'Fresh herbs and torches, right outside the castle gate!', 1, 'castle_outside', [ 'Herb', 'Torch' ]);
     },
 
     outside_woman: (game: DwGame): NpcText => {
-        return 'What are you doing out here?'; // TODO
+        return [ 'Out for some air? The castle walls are cold even in summer.', 'They say the lantern shines brightest just before dawn.' ];
     },
 
     prison_guard_soldier: (game: DwGame): NpcText => {
-        return 'This is the prison.'; // TODO
+        return [ 'These are the castle cells.', 'None may pass without the king\'s leave.' ];
     },
 
     old_man_east: (game: DwGame): NpcText => {
-        return "Leave me alone, I'm old!"; // TODO
+        return [ 'Eh? Speak up, young one.', 'I have guarded these halls since before the lantern dimmed. Let an old man rest.' ];
     },
 
     prisoner_red_soldier: (game: DwGame): NpcText => {
-        return 'I was arrested for being a peeping tom.'; // TODO
+        return [ 'I only wanted a closer look at the royal treasury.', 'Is that so great a crime?' ];
     },
 
     // King's court NPCs
@@ -135,7 +136,11 @@ const talks: NpcTextGeneratorMap = {
             },
             {
                 id: 'tell',
-                text: 'Thy deeds have been recorded on the Imperial Scrolls of Honor.',
+                text: 'Thy deeds have been recorded on the Lantern Ledger.',
+                action: () => {
+                    game.setHomeward({ map: 'tantegelCastleUpstairs', row: game.hero.mapRow, col: game.hero.mapCol });
+                    game.saveAdventureLog();
+                },
             },
             {
                 id: 'dontTell',
@@ -153,7 +158,7 @@ const talks: NpcTextGeneratorMap = {
                 action: () => {
                     game.setState(new FadeOutInState(game.state, new TitleScreenState(game)));
                 },
-                next: Conversation.DONE, // TODO: Reset to title screen
+                next: Conversation.DONE,
             },
             {
                 id: 'continue',

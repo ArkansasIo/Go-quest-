@@ -11,6 +11,7 @@
 import { Role } from './jobs';
 import { Rng, hashString, pick, seededRng } from './rng';
 import { ZONES, ZoneDef } from './world';
+import { ZONE_GRID_COLS, gridCol } from './zoneGrid';
 
 export type EventKind = 'invasion' | 'world_boss' | 'treasure_beast' | 'blood_moon' | 'meteor';
 
@@ -52,7 +53,7 @@ export const currentEvent = (now = Date.now()): ActiveEvent => {
     const rng: Rng = seededRng(hashString(`event:${slot}`));
     const def = pick(rng, EVENT_TYPES);
     // Events favour the gentler western half so early heroes can join
-    const zone = pick(rng, ZONES.filter((z) => z.gridCol < 7));
+    const zone = pick(rng, ZONES.filter((z) => gridCol(z) < Math.ceil(ZONE_GRID_COLS / 2)));
     return { key: `ev${slot}`, def, zone, endsAt: (slot + 1) * EVENT_PERIOD_MS };
 };
 

@@ -1,10 +1,13 @@
 import { Direction } from './Direction';
 import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
+import type { MenuNodeFactory } from './ExtMenu';
 import { EnemyData } from './Enemy';
 import { Armor } from './Armor';
 import { Shield } from './Shield';
 import { Weapon } from './Weapon';
+import { DUNGEONS, TOWNS } from './aelmoor/regions';
+import { mapForWarpDestination, WARP_DESTINATION_CATEGORIES } from './aelmoor/warpCatalog';
 
 export type CheatOption =
     'Change Gold...' |
@@ -18,13 +21,15 @@ export type CheatOption =
 
 export type GoldOption = '9999 Gold' | '1000 Gold' | '1 Gold' | '0 Gold';
 
-export type WarpLocation =
-    'Brecconary' |
-    'Tantegel (1st floor)' |
-    'Tantegel (throne room)' |
-    'Garinham' |
-    'Erdrick\'s Cave' |
-    'Kol';
+export type WarpLocation = string;
+
+/** Generated Aelmoor destinations reachable with the warp cheat: label -> map. */
+const AELMOOR_WARPS: [string, string][] = [
+    ...TOWNS.map((t): [string, string] => [ t.name, t.map ]),
+    ...DUNGEONS.filter((d) => d.prefix !== 'erdricksCave').map((d): [string, string] => [ d.name, `${d.prefix}1` ]),
+    [ 'The Gatehall', 'gatehall' ],
+    [ 'Tower of Trials 1F', 'tower1' ],
+];
 
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class
 export class Cheats {
@@ -33,7 +38,7 @@ export class Cheats {
 
         const tileSize: number = game.getTileSize();
         const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 10 * tileSize;
+        const h: number = Math.min(game.getHeight() - tileSize, 7 * 18 * game.scale + 1.5 * tileSize);
         const x: number = (game.getWidth() - w) / 2;
         const y: number = (game.getHeight() - h) / 2;
 
@@ -48,7 +53,7 @@ export class Cheats {
             'Battle...',
         ];
 
-        return new ChoiceBubble(game, x, y, w, h, choices, undefined, true);
+        return new ChoiceBubble(game, x, y, w, h, choices, undefined, true, 'CHEATS', 2);
     }
 
     static createGoldSelectBubble(game: DwGame): ChoiceBubble<GoldOption> {
@@ -147,46 +152,76 @@ export class Cheats {
             (weapon, w) => Cheats.weaponStringifier(weapon, w, currentPower), true, 'WEAPON');
     }
 
+
+    /** Nested, region-aware warp browser used by the hidden developer menu. */
+    static warpMenu(game: DwGame): MenuNodeFactory {
+        const openDestination = (label: string) => {
+            Cheats.warp(game, label);
+            return 'close' as const;
+        };
+        const destinationMenu = (title: string, labels: string[]): MenuNodeFactory => () => ({
+            title,
+            items: labels.map((label) => ({ label, run: () => openDestination(label) })),
+        });
+        return () => ({
+            title: 'WARP DESTINATIONS',
+            items: WARP_DESTINATION_CATEGORIES.map((category) => ({
+                label: `${category.title} (${category.destinations.length})`,
+                run: () => destinationMenu(category.title, category.destinations),
+            })),
+        });
+    }
+
     static createWarpBubble(game: DwGame): ChoiceBubble<WarpLocation> {
 
         const tileSize: number = game.getTileSize();
         const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 7 * tileSize;
+        const rows = Math.ceil((6 + AELMOOR_WARPS.length) / 2);
+        const h: number = Math.min(game.getHeight() - tileSize, rows * 18 * game.scale + 1.5 * tileSize);
         const x: number = (game.getWidth() - w) / 2;
         const y: number = (game.getHeight() - h) / 2;
 
         const choices: WarpLocation[] = [
-            'Brecconary',
-            'Tantegel (1st floor)',
-            'Tantegel (throne room)',
-            'Garinham',
-            'Erdrick\'s Cave',
-            'Kol',
+            'Elderwood Village',
+            'Lanternhold (1st floor)',
+            'Lanternhold (throne)',
+            'Briarwick',
+            'Goblin Warren',
+            'Kolvane Oasis',
+            ...AELMOOR_WARPS.map(([ label ]) => label),
         ];
 
-        return new ChoiceBubble(game, x, y, w, h, choices, undefined, true);
+        return new ChoiceBubble(game, x, y, w, h, choices, undefined, true, 'WARP DESTINATION', 2);
     }
 
     static warp(game: DwGame, location: WarpLocation) {
         switch (location) {
-            case 'Brecconary':
-                Cheats.warpTo(game, 'brecconary', 15, 2, 'Brecconary', Direction.EAST);
+            case 'Elderwood Village':
+                Cheats.warpTo(game, 'brecconary', 15, 2, 'Elderwood Village', Direction.EAST);
                 break;
-            case 'Tantegel (1st floor)':
-                Cheats.warpTo(game, 'tantegelCastle', 15, 7, 'Tantegel Castle', Direction.WEST);
+            case 'Lanternhold (1st floor)':
+                Cheats.warpTo(game, 'tantegelCastle', 15, 7, 'Lanternhold Keep', Direction.WEST);
                 break;
-            case 'Tantegel (throne room)':
-                Cheats.warpTo(game, 'tantegelCastleUpstairs', 11, 10, 'the King at Tantegel Castle', Direction.WEST);
+            case 'Lanternhold (throne)':
+                Cheats.warpTo(game, 'tantegelCastleUpstairs', 11, 10, 'the Warden of Lanternhold', Direction.WEST);
                 break;
-            case 'Garinham':
-                Cheats.warpTo(game, 'garinham', 14, 1, 'Garinham');
+            case 'Briarwick':
+                Cheats.warpTo(game, 'garinham', 14, 1, 'Briarwick');
                 break;
-            case 'Erdrick\'s Cave':
-                Cheats.warpTo(game, 'erdricksCave1', 1, 1, 'Erdrick\'s Cave');
+            case 'Goblin Warren':
+                Cheats.warpTo(game, 'erdricksCave1', 1, 1, 'the Goblin Warren');
                 break;
-            case 'Kol':
-                Cheats.warpTo(game, 'kol', 24, 20, 'Kol', Direction.NORTH);
+            case 'Kolvane Oasis':
+                Cheats.warpTo(game, 'kol', 24, 20, 'Kolvane Oasis', Direction.NORTH);
                 break;
+            default: {
+                const target = AELMOOR_WARPS.find(([ label ]) => label === location);
+                const map = target?.[1] ?? mapForWarpDestination(location);
+                if (map) {
+                    game.loadMapAtEntry(map);
+                    game.setStatusMessage(`Warping to ${location}...`);
+                }
+            }
         }
     }
 

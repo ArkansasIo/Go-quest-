@@ -64,11 +64,26 @@ export class InfoBubble extends Bubble {
         return this.pages.length;
     }
 
+    /** The lines on the page being shown. */
+    getPageLines(): string[] {
+        return this.pages[Math.min(this.page, this.pages.length - 1)];
+    }
+
+    getPage(): number {
+        return this.page;
+    }
+
+    /** Turns the page (as the action key does); returns whether that was the last page. */
+    nextPage(): boolean {
+        this.page++;
+        return this.page >= this.pages.length;
+    }
+
     /**
      * @return Whether the bubble has been dismissed.
      */
     handleInput(): boolean {
-        if (this.game.actionKeyPressed() || this.game.cancelKeyPressed()) {
+        if (this.game.actionKeyPressed() || this.game.cancelKeyPressed() || this.game.inputManager.enter(true)) {
             this.page++;
             if (this.page >= this.pages.length) {
                 return true;

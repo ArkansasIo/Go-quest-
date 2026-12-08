@@ -63,15 +63,15 @@ export interface CoreRaceDef {
 
 /** The 9 core playable races (they share ids with the race list in jobs.ts). */
 export const CORE_RACES: CoreRaceDef[] = [
-    { id: 'hearthkin', name: 'HEARTHKIN', attributes: { STR: 1, DEX: 1, CON: 1, INT: 1, WIS: 1, CHA: 1 }, description: 'Common folk of the river towns.' },
-    { id: 'thornelf', name: 'THORNELF', attributes: { DEX: 2, WIS: 1 }, description: 'Long-lived forest kin with keen senses.' },
-    { id: 'stonekin', name: 'STONEKIN', attributes: { CON: 2, STR: 1 }, description: 'Mountain delvers who shrug off poison.' },
-    { id: 'wispling', name: 'WISPLING', attributes: { DEX: 2, CHA: 1, LCK: 2 }, description: 'Small, brave and very lucky.' },
-    { id: 'emberborn', name: 'EMBERBORN', attributes: { CHA: 2, INT: 1 }, description: 'Touched by old fire.' },
-    { id: 'burrowkin', name: 'BURROWKIN', attributes: { INT: 2, CON: 1, WIL: 1 }, description: 'Clever tunnel folk who resist magic.' },
-    { id: 'twinblood', name: 'TWINBLOOD', attributes: { CHA: 2, DEX: 1, CON: 1 }, description: 'Born of two peoples.' },
-    { id: 'tuskborn', name: 'TUSKBORN', attributes: { STR: 2, CON: 1 }, description: 'Fierce and hardy; hard to put down.' },
-    { id: 'drakkin', name: 'DRAKKIN', attributes: { STR: 2, CHA: 1 }, description: 'Dragon-blooded, with fiery breath.' },
+    { id: 'hearthkin', name: 'HUMAN', attributes: { STR: 1, DEX: 1, CON: 1, INT: 1, WIS: 1, CHA: 1 }, description: 'Common folk of the river towns.' },
+    { id: 'thornelf', name: 'WOOD ELF', attributes: { DEX: 2, WIS: 1 }, description: 'Long-lived forest kin with keen senses.' },
+    { id: 'stonekin', name: 'DWARF', attributes: { CON: 2, STR: 1 }, description: 'Mountain delvers who shrug off poison.' },
+    { id: 'wispling', name: 'HALFLING', attributes: { DEX: 2, CHA: 1, LCK: 2 }, description: 'Small, brave and very lucky.' },
+    { id: 'emberborn', name: 'SUN ELF', attributes: { CHA: 2, INT: 1 }, description: 'Touched by old fire.' },
+    { id: 'burrowkin', name: 'GNOME', attributes: { INT: 2, CON: 1, WIL: 1 }, description: 'Clever tunnel folk who resist magic.' },
+    { id: 'twinblood', name: 'HALF-ELF', attributes: { CHA: 2, DEX: 1, CON: 1 }, description: 'Born of two peoples.' },
+    { id: 'tuskborn', name: 'ORC', attributes: { STR: 2, CON: 1 }, description: 'Fierce and hardy; hard to put down.' },
+    { id: 'drakkin', name: 'DRAGONKIN', attributes: { STR: 2, CHA: 1 }, description: 'Dragon-blooded, with fiery breath.' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -101,23 +101,23 @@ const sub = (id: string, name: string, mods: StatMods): SubclassDef => ({ id, na
 /** The 18 base classes. Each picks one of two subclasses at job level 10. */
 export const CLASSES: ClassDef[] = [
     { id: 'hero', name: 'HERO', type: 'dps', subtype: 'hybrid', primary: 'CHA', subclasses: [ sub('paragon', 'PARAGON', { hp: 10, dmg: 5 }), sub('chosen', 'CHOSEN', { crit: 4, saves: 10 }) ] },
-    { id: 'warden', name: 'WARDEN', type: 'tank', subtype: 'melee', primary: 'STR', subclasses: [ sub('champion', 'CHAMPION', { crit: 5 }), sub('tactician', 'TACTICIAN', { acb: 3, block: 5 }) ] },
-    { id: 'berserker', name: 'BERSERKER', type: 'tank', subtype: 'melee', primary: 'STR', subclasses: [ sub('frenzy', 'FRENZY', { haste: 8 }), sub('totem', 'TOTEM', { resist: 6 }) ] },
-    { id: 'vanguard', name: 'VANGUARD', type: 'tank', subtype: 'hybrid', primary: 'STR', subclasses: [ sub('devotion', 'DEVOTION', { heal: 15, acb: 1 }), sub('vengeance', 'VENGEANCE', { dmg: 10 }) ] },
-    { id: 'strider', name: 'STRIDER', type: 'dps', subtype: 'ranged', primary: 'DEX', subclasses: [ sub('hunter', 'HUNTER', { crit: 4, hit: 2 }), sub('beastmaster', 'BEASTMASTER', { hp: 12, thorns: 3 }) ] },
-    { id: 'shade', name: 'SHADE', type: 'dps', subtype: 'melee', primary: 'DEX', subclasses: [ sub('thief', 'THIEF', { gf: 25, mf: 20 }), sub('assassin', 'ASSASSIN', { crit: 6, critdmg: 25 }) ] },
-    { id: 'ascetic', name: 'ASCETIC', type: 'dps', subtype: 'melee', primary: 'DEX', subclasses: [ sub('open_hand', 'OPEN HAND', { haste: 6, dodge: 3 }), sub('shadow', 'WAY OF SHADOW', { dodge: 6 }) ] },
-    { id: 'arcanist', name: 'ARCANIST', type: 'dps', subtype: 'caster', primary: 'INT', subclasses: [ sub('evoker', 'EVOKER', { fire: 15, lightning: 15 }), sub('abjurer', 'ABJURER', { resist: 8, saves: 10 }) ] },
-    { id: 'wildblood', name: 'WILDBLOOD', type: 'dps', subtype: 'caster', primary: 'CHA', subclasses: [ sub('draconic', 'DRACONIC', { fire: 15, acb: 1 }), sub('wild_surge', 'WILD SURGE', { crit: 5, dmg: 5 }) ] },
-    { id: 'pactbound', name: 'PACTBOUND', type: 'dps', subtype: 'caster', primary: 'CHA', subclasses: [ sub('fiend', 'FIEND PACT', { leech: 3 }), sub('archfey', 'ARCHFEY', { dodge: 5 }) ] },
-    { id: 'cantor', name: 'CANTOR', type: 'healer', subtype: 'caster', primary: 'CHA', subclasses: [ sub('lore', 'LORE', { xp: 15 }), sub('valor', 'VALOR', { dmg: 8, acb: 1 }) ] },
-    { id: 'chaplain', name: 'CHAPLAIN', type: 'healer', subtype: 'caster', primary: 'WIS', subclasses: [ sub('life', 'LIFE', { heal: 25 }), sub('tempest', 'TEMPEST', { lightning: 20 }) ] },
-    { id: 'verdant', name: 'VERDANT', type: 'healer', subtype: 'hybrid', primary: 'WIS', subclasses: [ sub('moon', 'MOON', { hp: 15 }), sub('land', 'LAND', { heal: 15, resist: 4 }) ] },
+    { id: 'warden', name: 'WARRIOR', type: 'tank', subtype: 'melee', primary: 'STR', subclasses: [ sub('champion', 'CHAMPION', { crit: 5 }), sub('tactician', 'TACTICIAN', { acb: 3, block: 5 }) ] },
+    { id: 'berserker', name: 'BARBARIAN', type: 'tank', subtype: 'melee', primary: 'STR', subclasses: [ sub('frenzy', 'FRENZY', { haste: 8 }), sub('totem', 'TOTEM', { resist: 6 }) ] },
+    { id: 'vanguard', name: 'PALADIN', type: 'tank', subtype: 'hybrid', primary: 'STR', subclasses: [ sub('devotion', 'DEVOTION', { heal: 15, acb: 1 }), sub('vengeance', 'VENGEANCE', { dmg: 10 }) ] },
+    { id: 'strider', name: 'RANGER', type: 'dps', subtype: 'ranged', primary: 'DEX', subclasses: [ sub('hunter', 'HUNTER', { crit: 4, hit: 2 }), sub('beastmaster', 'BEASTMASTER', { hp: 12, thorns: 3 }) ] },
+    { id: 'shade', name: 'ROGUE', type: 'dps', subtype: 'melee', primary: 'DEX', subclasses: [ sub('thief', 'THIEF', { gf: 25, mf: 20 }), sub('assassin', 'ASSASSIN', { crit: 6, critdmg: 25 }) ] },
+    { id: 'ascetic', name: 'MONK', type: 'dps', subtype: 'melee', primary: 'DEX', subclasses: [ sub('open_hand', 'OPEN HAND', { haste: 6, dodge: 3 }), sub('shadow', 'WAY OF SHADOW', { dodge: 6 }) ] },
+    { id: 'arcanist', name: 'MAGE', type: 'dps', subtype: 'caster', primary: 'INT', subclasses: [ sub('evoker', 'EVOKER', { fire: 15, lightning: 15 }), sub('abjurer', 'ABJURER', { resist: 8, saves: 10 }) ] },
+    { id: 'wildblood', name: 'SORCERER', type: 'dps', subtype: 'caster', primary: 'CHA', subclasses: [ sub('draconic', 'DRACONIC', { fire: 15, acb: 1 }), sub('wild_surge', 'WILD SURGE', { crit: 5, dmg: 5 }) ] },
+    { id: 'pactbound', name: 'WARLOCK', type: 'dps', subtype: 'caster', primary: 'CHA', subclasses: [ sub('fiend', 'FIEND PACT', { leech: 3 }), sub('archfey', 'ARCHFEY', { dodge: 5 }) ] },
+    { id: 'cantor', name: 'BARD', type: 'healer', subtype: 'caster', primary: 'CHA', subclasses: [ sub('lore', 'LORE', { xp: 15 }), sub('valor', 'VALOR', { dmg: 8, acb: 1 }) ] },
+    { id: 'chaplain', name: 'PRIEST', type: 'healer', subtype: 'caster', primary: 'WIS', subclasses: [ sub('life', 'LIFE', { heal: 25 }), sub('tempest', 'TEMPEST', { lightning: 20 }) ] },
+    { id: 'verdant', name: 'DRUID', type: 'healer', subtype: 'hybrid', primary: 'WIS', subclasses: [ sub('moon', 'MOON', { hp: 15 }), sub('land', 'LAND', { heal: 15, resist: 4 }) ] },
     { id: 'necromancer', name: 'NECROMANCER', type: 'dps', subtype: 'caster', primary: 'INT', subclasses: [ sub('gravecaller', 'GRAVECALLER', { necrotic: 20 }), sub('boneweaver', 'BONEWEAVER', { acb: 2, leech: 2 }) ] },
     { id: 'summoner', name: 'SUMMONER', type: 'dps', subtype: 'caster', primary: 'CHA', subclasses: [ sub('spiritcaller', 'SPIRITCALLER', { dmg: 8 }), sub('wardbinder', 'WARDBINDER', { resist: 6, hp: 8 }) ] },
-    { id: 'sunwarden', name: 'SUNWARDEN', type: 'healer', subtype: 'hybrid', primary: 'WIS', subclasses: [ sub('dawnkeeper', 'DAWNKEEPER', { heal: 20 }), sub('sunstriker', 'SUNSTRIKER', { radiant: 20 }) ] },
-    { id: 'runeblade', name: 'RUNEBLADE', type: 'tank', subtype: 'hybrid', primary: 'STR', subclasses: [ sub('blood_rune', 'BLOOD RUNE', { leech: 3 }), sub('frost_brand', 'FROST BRAND', { cold: 20 }) ] },
-    { id: 'artificer', name: 'ARTIFICER', type: 'dps', subtype: 'ranged', primary: 'INT', subclasses: [ sub('gunsmith', 'GUNSMITH', { crit: 4, dmg: 6 }), sub('armorer', 'ARMORER', { acb: 3, thorns: 4 }) ] },
+    { id: 'sunwarden', name: 'CLERIC', type: 'healer', subtype: 'hybrid', primary: 'WIS', subclasses: [ sub('dawnkeeper', 'DAWNKEEPER', { heal: 20 }), sub('sunstriker', 'SUNSTRIKER', { radiant: 20 }) ] },
+    { id: 'runeblade', name: 'RUNE KNIGHT', type: 'tank', subtype: 'hybrid', primary: 'STR', subclasses: [ sub('blood_rune', 'BLOOD RUNE', { leech: 3 }), sub('frost_brand', 'FROST BRAND', { cold: 20 }) ] },
+    { id: 'artificer', name: 'TINKER', type: 'dps', subtype: 'ranged', primary: 'INT', subclasses: [ sub('gunsmith', 'GUNSMITH', { crit: 4, dmg: 6 }), sub('armorer', 'ARMORER', { acb: 3, thorns: 4 }) ] },
 ];
 
 export const SUBCLASS_LEVEL = 10;
@@ -185,9 +185,15 @@ export interface ArmorClassDef {
 export const ARMOR_CLASSES: ArmorClassDef[] = [
     { id: 'cloth', name: 'CLOTH', subtypes: [ 'Robe', 'Vestment', 'Mantle' ], mods: { mp: 6, saves: 4 } },
     { id: 'leather', name: 'LEATHER', subtypes: [ 'Jerkin', 'Brigandine', 'Hide Coat' ], mods: { dodge: 3 } },
-    { id: 'mail', name: 'MAIL', subtypes: [ 'Hauberk', 'Scale Shirt', 'Ringmail' ], mods: { acb: 2, resist: 2 } },
+    { id: 'chain', name: 'MAIL', subtypes: [ 'Hauberk', 'Scale Shirt', 'Ringmail' ], mods: { acb: 2, resist: 2 } },
     { id: 'plate', name: 'PLATE', subtypes: [ 'Cuirass', 'Full Plate', 'Breastplate' ], mods: { acb: 4, dodge: -2 } },
 ];
+
+/** Bonuses for wearing body armour of a class ('cloth', 'leather', 'chain'/'mail', 'plate'). */
+export const armorClassMods = (armorClass: string | undefined): StatMods => {
+    const id = armorClass === 'mail' ? 'chain' : armorClass;
+    return ARMOR_CLASSES.find((a) => a.id === id)?.mods ?? {};
+};
 
 export const SHIELD_TYPES: { id: string; name: string; mods: StatMods }[] = [
     { id: 'buckler', name: 'BUCKLER', mods: { block: 4, dodge: 1 } },
@@ -245,7 +251,7 @@ export const ITEM_CATEGORIES: { id: ItemCategory; name: string; description: str
 // ---------------------------------------------------------------------------
 // Skill cores
 
-export type CoreSchool = 'MIGHT' | 'GUARD' | 'SWIFT' | 'FLAME' | 'FROST' | 'STORM' | 'LIFE' | 'SHADOW' | 'FORTUNE';
+export type CoreSchool = 'MIGHT' | 'GUARD' | 'SWIFT' | 'FLAME' | 'FROST' | 'STORM' | 'LIFE' | 'SHADOW' | 'FORTUNE' | 'EARTH' | 'BLOOD' | 'DAWN';
 
 export interface SkillCoreDef {
     id: string;
@@ -273,18 +279,24 @@ const SCHOOL_DATA: Record<CoreSchool, { passive: StatMods; skillName: string; sk
     LIFE: { passive: { heal: 8, hp: 5 }, skillName: 'RENEW', skill: { healPct: 30, selfEffect: { id: 'regen', turns: 3 } } },
     SHADOW: { passive: { crit: 2, leech: 1 }, skillName: 'SHADOWSTEP', skill: { selfEffect: { id: 'trueveil', turns: 2 }, strike: 1.2 } },
     FORTUNE: { passive: { mf: 10, gf: 10 }, skillName: 'LUCKY STRIKE', skill: { selfEffect: { id: 'focus', turns: 3 } } },
+    EARTH: { passive: { hp: 12, resist: 2 }, skillName: 'STONESKIN', skill: { selfEffect: { id: 'fortify', turns: 4 }, healPct: 10 } },
+    BLOOD: { passive: { leech: 2, dmg: 2 }, skillName: 'HEMORRHAGE', skill: { strike: 1.5, enemyEffect: { id: 'bleeding', turns: 3, stacks: 2 } } },
+    DAWN: { passive: { radiant: 8, heal: 4 }, skillName: 'DAWNBREAK', skill: { strike: 1.6, healPct: 15 } },
 };
 
-const CORE_TIERS = [ 'LESSER', 'GREATER', 'GRAND', 'PRIME' ];
+const CORE_TIERS = [ 'LESSER', 'GREATER', 'GRAND', 'PRIME', 'MYTHIC' ];
 
-/** 9 schools x 4 tiers = 36 cores. Odd tiers grant a skill, even tiers a passive. */
+/** 12 schools x 5 tiers = 60 cores. Odd tiers grant a skill (stronger each tier), even tiers a passive. */
 export const SKILL_CORES: SkillCoreDef[] = (Object.keys(SCHOOL_DATA) as CoreSchool[]).flatMap((school) =>
     CORE_TIERS.map((tierName, i) => {
         const data = SCHOOL_DATA[school];
         const tier = i + 1;
         const id = `core_${school.toLowerCase()}_${tier}`;
         if (tier % 2 === 1) {
-            return { id, name: `${tierName} ${data.skillName}`, school, tier, skill: data.skill };
+            const power = 1 + (tier - 1) * 0.25;
+            const skill = { ...data.skill, strike: data.skill.strike ? Math.round(data.skill.strike * power * 100) / 100 : undefined,
+                healPct: data.skill.healPct ? Math.round(data.skill.healPct * power) : undefined };
+            return { id, name: `${tierName} ${data.skillName}`, school, tier, skill };
         }
         const mods: StatMods = {};
         for (const [ key, value ] of Object.entries(data.passive)) {
@@ -295,12 +307,18 @@ export const SKILL_CORES: SkillCoreDef[] = (Object.keys(SCHOOL_DATA) as CoreScho
 
 export const getCore = (id: string): SkillCoreDef | undefined => SKILL_CORES.find((c) => c.id === id);
 
-/** Core slots unlock at hero levels 1, 10 and 20. */
-export const coreSlotsFor = (level: number): number => level >= 20 ? 3 : level >= 10 ? 2 : 1;
+/** Core slots unlock at hero levels 1, 10, 20, 30 and 45 (paragon). */
+export const coreSlotsFor = (level: number): number => level >= 45 ? 5 : level >= 30 ? 4 : level >= 20 ? 3 : level >= 10 ? 2 : 1;
+
+/** The core three copies of `id` fuse into (same school, next tier), if any. */
+export const fusionResult = (id: string): SkillCoreDef | undefined => {
+    const core = getCore(id);
+    return core ? SKILL_CORES.find((c) => c.school === core.school && c.tier === core.tier + 1) : undefined;
+};
 
 /** Cores drop from bosses; better tiers from stronger bosses. */
 export const rollCore = (rng: Rng, contentLevel: number): SkillCoreDef => {
-    const maxTier = Math.min(4, 1 + Math.floor(contentLevel / 150));
+    const maxTier = Math.min(5, 1 + Math.floor(contentLevel / 120));
     const options = SKILL_CORES.filter((c) => c.tier <= maxTier);
     return pick(rng, options);
 };

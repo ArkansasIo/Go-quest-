@@ -7,6 +7,7 @@ import { CLASSIC_XP, checkLevelUp, levelForXp, masteryPointsForLevel, milestones
 import { BOSSES, GENERATED_BOSS_COUNT, bossRank, createBossProgress, firstClearGold, recordBossVictory, rollBossRunes } from './bosses';
 import { EASTER_EGGS, SequenceRecognizer, WORLD_DISCOVERIES, discover, discoverEgg, placeDiscoveries } from './discoveries';
 import { aggregateEquipmentStats, createSetPiece, setBonuses, calculateGearValue, createEnhancement } from './gear';
+import type { EasterEgg } from './discoveries';
 import { EffectSet } from './effects';
 import { heroHit, incomingHit } from './battleMath';
 import { MATERIALS, RECIPES, buyPerk, canBuyPerk, createProfessionState, perkPointsForSkill } from './professions';
@@ -16,12 +17,55 @@ import { claimChapter, createSeasonState, recordSeasonProgress, seasonFor, weekl
 import { checkAchievements } from './achievements';
 import { Extended, HeroLike } from './Extended';
 import { createExtSave, migrateExtSave } from './ExtSave';
+import { FACTIONS, canUseFactionVendor, factionForBaseAct, factionStanding, factionVendorDiscount } from './factions';
 
 const makeHero = (): HeroLike => ({
     name: 'Erdrick', level: 1, exp: 0, strength: 4, agility: 4, hp: 15, maxHp: 15, mp: 0, maxMp: 0,
     weapon: { name: 'club', displayName: 'Club' },
     armor: { name: 'clothes', displayName: 'Clothes' },
     shield: { name: 'smallShield', displayName: 'Small Shield' },
+});
+
+describe('faction reputation', () => {
+    it('defines twelve distinct Aelmoor factions', () => {
+        expect(FACTIONS).toHaveLength(12);
+        expect(new Set(FACTIONS.map((faction) => faction.id)).size).toBe(12);
+        expect(Array.from({ length: 12 }, (unused, index) => factionForBaseAct(index + 1))).toEqual([
+            'lantern', 'fenfolk', 'fey', 'stonekin', 'nomad', 'saltreach', 'ember', 'frostmarch', 'verdant', 'barrow', 'haven', 'dusk',
+        ]);
+        expect(factionForBaseAct(13)).toBeUndefined();
+    });
+
+    it('maps reputation into the eight standing bands', () => {
+        expect(factionStanding(-42000)).toBe('HATED');
+        expect(factionStanding(-6000)).toBe('HOSTILE');
+        expect(factionStanding(-3000)).toBe('UNFRIENDLY');
+        expect(factionStanding(0)).toBe('NEUTRAL');
+        expect(factionStanding(3000)).toBe('FRIENDLY');
+        expect(factionStanding(9000)).toBe('HONORED');
+        expect(factionStanding(21000)).toBe('REVERED');
+        expect(factionStanding(42000)).toBe('EXALTED');
+    });
+
+    it('unlocks vendor access and discounts at reputation thresholds', () => {
+        expect(canUseFactionVendor(2999, 'FRIENDLY')).toBe(false);
+        expect(canUseFactionVendor(3000, 'FRIENDLY')).toBe(true);
+        expect(factionVendorDiscount(9000)).toBe(10);
+        expect(factionVendorDiscount(42000)).toBe(20);
+    });
+
+    it('persists faction reputation and clamps progression', () => {
+        const save = createExtSave();
+        const extended = new Extended(save);
+        expect(extended.factionReputation('lantern')).toBe(0);
+        expect(extended.changeFactionReputation('lantern', 3200)).toEqual({
+            faction: 'Lantern Pact', previous: 0, current: 3200, standing: 'FRIENDLY', standingChanged: true,
+        });
+        expect(extended.changeFactionReputation('lantern', 50000).current).toBe(42000);
+        expect(migrateExtSave({ ...save, factionReputation: { stonekin: 9000 } }).factionReputation)
+            .toEqual({ stonekin: 9000 });
+        expect(migrateExtSave({ ...save, factionReputation: undefined }).factionReputation).toEqual({});
+    });
 });
 
 describe('sockets', () => {
@@ -123,6 +167,18 @@ describe('discoveries', () => {
         const recognizer = new SequenceRecognizer();
         const results = [ 'R' as const, ...EASTER_EGGS[0].sequence ].map((key) => recognizer.push(key));
         expect(results[results.length - 1]?.id).toBe(EASTER_EGGS[0].id);
+    });
+
+    it('recognizes a separate hidden developer-menu sequence without changing the public egg archive', () => {
+        const developerCode: EasterEgg = {
+            id: 'developer_menu', name: 'DEVELOPER MENU', hint: 'A hidden sequence.',
+            sequence: [ 'U', 'D', 'L', 'R', 'U', 'D', 'L', 'R', 'B', 'B' ], reward: {},
+        };
+        const recognizer = new SequenceRecognizer([ developerCode ]);
+        const results = developerCode.sequence.map((key) => recognizer.push(key));
+        const result = results[results.length - 1];
+        expect(result?.id).toBe('developer_menu');
+        expect(EASTER_EGGS).toHaveLength(4);
     });
 
     it('grants a button secret only once', () => {

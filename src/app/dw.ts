@@ -3,23 +3,32 @@
  */
 import { DwGame } from './dw/DwGame';
 import { LoadingState } from './dw/LoadingState';
-import { applyScreenSize, loadOptions } from './dw/GameOptions';
+import { controllers } from './dw/engine/systems/input/Controllers';
+import { installEmbedFocus, installErrorReporter } from './dw/embedHelpers';
+import { BUILD_DATE, DEVELOPER, ENGINE_NAME, ENGINE_VERSION, GAME_TITLE, versionLabel } from './dw/version';
 
-const SCALE = 2;
-const tileSize: number = 16 * SCALE;
-const CANVAS_WIDTH: number = tileSize * 17; // TODO: No magic numbers for row/column sizes
-const CANVAS_HEIGHT: number = tileSize * 15;
+// 1200 x 800, drawn at 3x: 48-pixel tiles, about 25 x 17 tiles of the world in view.
+const SCALE = 3;
+const CANVAS_WIDTH = 1200;
+const CANVAS_HEIGHT = 800;
 
 const game = new DwGame({ parent: 'parent', scale: SCALE, width: CANVAS_WIDTH, height: CANVAS_HEIGHT,
     keyRefreshMillis: 300, targetFps: 60 });
 game.setState(new LoadingState(game));
+// PS5 / gamepad, touch, mouse and extra keyboard controls
+controllers.install(game);
+// on itch.io and other portals: a prompt when the game loses keyboard focus
+installEmbedFocus();
+// show unexpected errors in the game instead of freezing silently
+installErrorReporter(game);
+const buildInfo = document.getElementById('build-info');
+if (buildInfo) {
+    buildInfo.textContent = versionLabel();
+}
+// Expose the game for automated play-testing (?debug in the URL)
+if (new URLSearchParams(window.location.search).has('debug')) {
+    (window as unknown as { aelmoorGame: DwGame }).aelmoorGame = game;
+}
 game.start();
 
-// Apply the saved screen size, and keep FIT mode fitted when the window changes
-applyScreenSize(game.canvas, loadOptions().screenSize);
-window.addEventListener('resize', () => {
-    const options = loadOptions();
-    if (options.screenSize === 'FIT') {
-        applyScreenSize(game.canvas, options.screenSize);
-    }
-});
+console.info(`${GAME_TITLE} ${versionLabel()} - ${DEVELOPER} - ${ENGINE_NAME} ${ENGINE_VERSION} - built ${BUILD_DATE}`);

@@ -1,7 +1,7 @@
 import { ConversationSegment, ConversationSegmentArgs } from './ConversationSegment';
 import { merchantConversationTemplate } from './MerchantConversationTemplate';
 import { innkeeperConversationTemplate } from './InnkeeperConversationTemplate';
-import { NpcText } from './mapLogic/MapLogic';
+import { NpcText } from './engine/systems/scripting/MapLogic';
 import { DwGame } from './DwGame';
 import { Sellable } from './Sellable';
 

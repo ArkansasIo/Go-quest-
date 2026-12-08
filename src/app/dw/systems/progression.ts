@@ -1,7 +1,9 @@
 /**
- * Level progression. Levels 1-30 follow the classic experience and stat
- * table (keeping the game authentic). Levels 31-720 are Paragon ranks (docs/LEVEL_1_TO_720.md):
- * a tunable quadratic XP curve with milestone rewards instead of unbounded stat growth.
+ * Level progression, 1-720. Levels 1-30 follow the classic Dragon Warrior experience and
+ * stat table. Levels 31-720 are Paragon ranks: base stats keep growing in step with
+ * paragon content (see `paragonGrowth`), the XP curve is paced at roughly eight fights of
+ * level-matched content per level, and milestones hand out mastery points, titles and the
+ * twelve level tiers (docs/LEVEL_1_TO_720.md).
  */
 
 export interface LevelStats {
@@ -31,6 +33,18 @@ export const CLASSIC_STATS: readonly LevelStats[] = [
 export const CLASSIC_MAX_LEVEL = 30;
 export const MAX_LEVEL = 720;
 
+/** Paragon XP curve: XP to go from rank r-1 to r is about BASE + 2 * GROWTH * r. */
+export const PARAGON_XP_BASE = 1500;
+export const PARAGON_XP_GROWTH = 12;
+
+/**
+ * How much stronger a level is than level 30, for heroes and for paragon content alike:
+ * 1x at 30, 2x at 90, 12.5x at 720. Hero base stats and monster stats both scale by it, so
+ * a hero fighting content of their own level feels the same at 50 as at 700.
+ */
+export const paragonGrowth = (level: number): number =>
+    level <= CLASSIC_MAX_LEVEL ? 1 : 1 + (Math.min(level, MAX_LEVEL) - CLASSIC_MAX_LEVEL) / 60;
+
 /** Experience needed to reach a level (1-720). */
 export const xpForLevel = (level: number): number => {
     if (level <= 1) {
@@ -40,7 +54,7 @@ export const xpForLevel = (level: number): number => {
         return CLASSIC_XP[level - 1];
     }
     const rank = Math.min(level, MAX_LEVEL) - CLASSIC_MAX_LEVEL;
-    return CLASSIC_XP[CLASSIC_MAX_LEVEL - 1] + rank * 2500 + rank * rank * 40;
+    return CLASSIC_XP[CLASSIC_MAX_LEVEL - 1] + rank * PARAGON_XP_BASE + rank * rank * PARAGON_XP_GROWTH;
 };
 
 export const levelForXp = (xp: number): number => {
@@ -58,12 +72,70 @@ export const isParagon = (level: number): boolean => level > CLASSIC_MAX_LEVEL;
 
 export const paragonRank = (level: number): number => Math.max(0, level - CLASSIC_MAX_LEVEL);
 
-/** Base stats for a level; Paragon ranks keep level 30's base (growth comes from mastery). */
+/** Base stats for a level: the classic table to 30, then level 30's stats times `paragonGrowth`. */
 export const statsForLevel = (level: number): LevelStats => {
-    return CLASSIC_STATS[Math.min(Math.max(level, 1), CLASSIC_MAX_LEVEL) - 1];
+    const base = CLASSIC_STATS[Math.min(Math.max(level, 1), CLASSIC_MAX_LEVEL) - 1];
+    if (level <= CLASSIC_MAX_LEVEL) {
+        return base;
+    }
+    const g = paragonGrowth(level);
+    return {
+        strength: Math.round(base.strength * g),
+        agility: Math.round(base.agility * g),
+        maxHp: Math.round(base.maxHp * g),
+        maxMp: Math.round(base.maxMp * g),
+    };
 };
 
-export type MilestoneType = 'mastery' | 'title' | 'perk' | 'renown' | 'prestige';
+export interface LevelTier {
+    /** 1-12. */
+    tier: number;
+    name: string;
+    from: number;
+    to: number;
+    /** Flavour line shown on reaching the tier. */
+    text: string;
+}
+
+const TIER_SIZE = 60;
+
+const TIER_INFO: [ string, string ][] = [
+    [ 'Wanderer', 'A traveller with a borrowed lantern.' ],
+    [ 'Lanternbearer', 'The Codex knows thy name.' ],
+    [ 'Pathfinder', 'No road in Aelmoor is closed to thee.' ],
+    [ 'Ember Knight', 'Thy blade carries the Codex flame.' ],
+    [ 'Shieldwarden', 'Kingdoms rest easier behind thee.' ],
+    [ 'Highblade', 'Thy steel is spoken of in six courts.' ],
+    [ 'Starward', 'Thou walkest where the old stars fell.' ],
+    [ 'Dawnlord', 'The long night bends away from thee.' ],
+    [ 'Mythbound', 'Bards argue whether thou art real.' ],
+    [ 'Ascendant', 'The Tower itself makes way for thee.' ],
+    [ 'Eternal', 'Thy lantern will outlast the age.' ],
+    [ 'Legend of Aelmoor', 'There is no higher light.' ],
+];
+
+/** The twelve level tiers, 60 levels each (1-60, 61-120, ... 661-720). */
+export const LEVEL_TIERS: readonly LevelTier[] = TIER_INFO.map(([ name, text ], i) => ({
+    tier: i + 1, name, text, from: i * TIER_SIZE + 1, to: (i + 1) * TIER_SIZE,
+}));
+
+export const tierForLevel = (level: number): LevelTier =>
+    LEVEL_TIERS[Math.min(LEVEL_TIERS.length - 1, Math.max(0, Math.floor((Math.min(level, MAX_LEVEL) - 1) / TIER_SIZE)))];
+
+/** A short label for a level, e.g. "LV 245 Shieldwarden". */
+export const levelLabel = (level: number): string => `LV ${level} ${tierForLevel(level).name}`;
+
+/** Progress through the current level, 0-1 (1 at the level cap). */
+export const levelProgress = (level: number, xp: number): number => {
+    if (level >= MAX_LEVEL) {
+        return 1;
+    }
+    const from = xpForLevel(level);
+    const to = xpForLevel(level + 1);
+    return Math.max(0, Math.min(1, (xp - from) / (to - from)));
+};
+
+export type MilestoneType = 'mastery' | 'title' | 'perk' | 'renown' | 'tier' | 'prestige';
 
 export interface Milestone {
     level: number;
@@ -73,11 +145,15 @@ export interface Milestone {
 
 /** Milestones earned on reaching a given level. */
 export const milestonesAt = (level: number): Milestone[] => {
+    const result: Milestone[] = [];
+    const tier = tierForLevel(level);
+    if (level > 1 && level === tier.from) {
+        result.push({ level, type: 'tier', text: `Thou art now a ${tier.name}! ${tier.text}` });
+    }
     const rank = paragonRank(level);
     if (rank <= 0) {
-        return [];
+        return result;
     }
-    const result: Milestone[] = [];
     if (rank % 5 === 0) {
         result.push({ level, type: 'mastery', text: 'Thou hast earned a mastery point.' });
     }
@@ -91,7 +167,7 @@ export const milestonesAt = (level: number): Milestone[] => {
         result.push({ level, type: 'renown', text: 'Thy renown spreads across the land.' });
     }
     if (level === MAX_LEVEL) {
-        result.push({ level, type: 'prestige', text: 'Thou art a Legend of Alefgard!' });
+        result.push({ level, type: 'prestige', text: 'Thou hast reached level 720. Thy light is the brightest in Aelmoor!' });
     }
     return result;
 };

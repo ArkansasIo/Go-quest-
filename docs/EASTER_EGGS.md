@@ -1,5 +1,7 @@
 # Hidden Easter Eggs
 
+> **In this repository** (TypeScript): `src/app/dw/systems/discoveries.ts`, `RoamingState.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 The game contains four undisclosed button-code secrets. They are detected during normal world exploration; no cheat menu or developer console is required.
 
 ## Discoveries

@@ -3,14 +3,14 @@
  * See docs/GEAR_STATS_ECONOMY.md, docs/BOSS_LOOT_AND_LEGENDARY_SETS.md and
  * docs/ARTIFACTS_AND_RELICS.md.
  *
- * The classic weapon/armor/shield stay as they are; a {@link GearEnhancement}
+ * Dragon Warrior's own weapon/armor/shield stay as they are; a {@link GearEnhancement}
  * is attached to each equipped slot (quality, affixes, sockets, durability, set). Artifacts
  * and relics are two extra slots holding {@link GearInstance}s.
  */
 import { Rng, chance, pick, rollInt } from './rng';
 import { Sockets, emptySockets, socketsMods } from './sockets';
 import { StatMods, SubstatKey, addMods } from './stats';
-import { upgradeMods } from './armory';
+import { rollSlotAffixes, slotImplicitMods, tierForItemLevel } from './slotStats';
 
 /** Rarity grades 1-9. */
 export const QUALITIES = [ 'Poor', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Exalted', 'Divine' ] as const;
@@ -84,7 +84,7 @@ export const LEGENDARY_SETS: LegendarySet[] = [
 
 export const getSet = (id: string): LegendarySet | undefined => LEGENDARY_SETS.find((s) => s.id === id);
 
-/** Base effect families of artifacts and relics (applied in classic-combat terms). */
+/** Base effect families of artifacts and relics (applied in Dragon Warrior terms). */
 export type WondrousEffect = 'HP' | 'AC' | 'SAVE' | 'ABILITY' | 'HIT' | 'INITIATIVE';
 
 const WONDROUS_EFFECTS: WondrousEffect[] = [ 'HP', 'AC', 'SAVE', 'ABILITY', 'HIT', 'INITIATIVE' ];
@@ -124,7 +124,7 @@ export const wondrousBaseMods = (effect: WondrousEffect, itemLevel: number): Sta
     }
 };
 
-/** Enhancement data attached to the classic weapon, armor or shield. */
+/** Enhancement data attached to Dragon Warrior's weapon, armor or shield. */
 export interface GearEnhancement {
     quality: Quality;
     itemLevel: number;
@@ -136,10 +136,6 @@ export interface GearEnhancement {
     setId?: string;
     /** Display name override, e.g. a named set piece. */
     name?: string;
-    /** Forging potential left (set the first time the item is forged). */
-    potential?: number;
-    /** Upgrade level +0 to +15. */
-    upgrade?: number;
 }
 
 /** A standalone piece of gear (artifact, relic, or a set piece / loot in the bag). */
@@ -171,8 +167,12 @@ export const rollQuality = (rng: Rng, magicFind = 0, worldTier = 1): Quality => 
     return 'Common';
 };
 
-export const rollGearAffixes = (rng: Rng, quality: Quality, itemLevel: number): StatMods => {
+/** Rolls a quality's affixes: from the slot's own pool when the slot is known, else the general pool. */
+export const rollGearAffixes = (rng: Rng, quality: Quality, itemLevel: number, slot?: EquipSlot): StatMods => {
     const count = AFFIX_COUNT[quality];
+    if (slot) {
+        return rollSlotAffixes(rng, slot, count, itemLevel);
+    }
     const pool = AFFIX_POOL.slice();
     const mods: StatMods = {};
     for (let i = 0; i < count && pool.length; i++) {
@@ -184,13 +184,13 @@ export const rollGearAffixes = (rng: Rng, quality: Quality, itemLevel: number): 
     return mods;
 };
 
-export const createEnhancement = (rng: Rng, itemLevel: number, quality?: Quality, magicFind = 0, worldTier = 1): GearEnhancement => {
+export const createEnhancement = (rng: Rng, itemLevel: number, quality?: Quality, magicFind = 0, worldTier = 1, slot?: EquipSlot): GearEnhancement => {
     const q = quality ?? rollQuality(rng, magicFind, worldTier);
     const maxDurability = 40 + QUALITIES.indexOf(q) * 10;
     return {
         quality: q,
         itemLevel,
-        affixes: rollGearAffixes(rng, q, itemLevel),
+        affixes: rollGearAffixes(rng, q, itemLevel, slot),
         gems: emptySockets('gem', itemLevel),
         runes: emptySockets('rune', itemLevel),
         durability: maxDurability,
@@ -204,7 +204,7 @@ export const createGearInstance = (rng: Rng, slot: EquipSlot, itemLevel: number,
     quality?: Quality; magicFind?: number; catalogIndex?: number; setId?: string; name?: string;
     worldTier?: number; baseMods?: StatMods;
 } = {}): GearInstance => {
-    const enh = createEnhancement(rng, itemLevel, opts.quality, opts.magicFind, opts.worldTier);
+    const enh = createEnhancement(rng, itemLevel, opts.quality, opts.magicFind, opts.worldTier, slot);
     if (opts.baseMods) {
         enh.affixes = addMods(opts.baseMods, enh.affixes);
     }
@@ -234,11 +234,6 @@ export const createSetPiece = (rng: Rng, setId: string, pieceIndex: number, item
 };
 
 export const gearDisplayName = (gear: GearInstance | GearEnhancement & { slot?: EquipSlot; catalogIndex?: number }, baseName = ''): string => {
-    const name = baseGearName(gear, baseName);
-    return gear.upgrade ? `${name} +${gear.upgrade}` : name;
-};
-
-const baseGearName = (gear: GearInstance | GearEnhancement & { slot?: EquipSlot; catalogIndex?: number }, baseName: string): string => {
     if (gear.name) {
         return gear.name;
     }
@@ -262,7 +257,9 @@ export const gearMods = (gear: GearEnhancement & { slot?: EquipSlot; catalogInde
     if ((gear.slot === 'artifact' || gear.slot === 'relic') && gear.catalogIndex !== undefined) {
         base = wondrousBaseMods(wondrousEffect(gear.catalogIndex), gear.itemLevel);
     }
-    return addMods(base, gear.affixes, socketsMods(gear.gems), socketsMods(gear.runes), upgradeMods(gear.slot, gear.upgrade ?? 0));
+    // artifacts and relics carry their slot's implicit line (the hand-made gear gets it from its tier)
+    const implicit = gear.slot === 'artifact' || gear.slot === 'relic' ? slotImplicitMods(gear.slot, tierForItemLevel(gear.itemLevel)) : undefined;
+    return addMods(base, implicit, gear.affixes, socketsMods(gear.gems), socketsMods(gear.runes));
 };
 
 export interface SetBonusInfo {

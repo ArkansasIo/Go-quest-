@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DwGame } from '@/app/dw/DwGame';
 import { Conversation } from '@/app/dw/Conversation';
 import { ConversationSegment } from '@/app/dw/ConversationSegment';
+import { MAX_LEVEL } from '@/app/dw/systems/progression';
 
 describe('ConversationSegment', () => {
     let game: DwGame;
@@ -37,11 +38,15 @@ describe('ConversationSegment', () => {
             expect(segment.currentText()).toEqual('Welcome, Erdrick.');
         });
 
-        it('token replaces the hero remaining experience', () => {
-            const segment = new ConversationSegment(conversation, game, {
-                text: 'XP remaining to next level is \\w{hero.expRemaining}.',
-            });
-            expect(segment.currentText()).toEqual('XP remaining to next level is 12345.');
+        it('token replaces the experience still needed for the next level', () => {
+            const text = 'XP remaining to next level is \\w{hero.expRemaining}.';
+            game.hero.level = 2; // level 3 needs 23
+            game.hero.exp = 10;
+            expect(new ConversationSegment(conversation, game, { text }).currentText()).toEqual('XP remaining to next level is 13.');
+            game.hero.exp = 30; // already past it
+            expect(new ConversationSegment(conversation, game, { text }).currentText()).toEqual('XP remaining to next level is 0.');
+            game.hero.level = MAX_LEVEL;
+            expect(new ConversationSegment(conversation, game, { text }).currentText()).toEqual('XP remaining to next level is 0.');
         });
 
         it('token replaces the item name', () => {

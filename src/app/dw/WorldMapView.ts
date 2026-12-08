@@ -2,7 +2,8 @@ import { ImageUtils, InputManager, Keys, TiledLayer } from 'gtp';
 import { DwGame } from './DwGame';
 import { DwMap } from './DwMap';
 import { currentEvent } from './systems/events';
-import { BIOMES, COUNTRIES, ZONES, ZONE_GRID_COLS, ZONE_GRID_ROWS, ZoneDef, zoneAt } from './systems/world';
+import { BIOMES, COUNTRIES, ZONES, ZoneDef } from './systems/world';
+import { ZONE_GRID_COLS, ZONE_GRID_ROWS, gridCol, gridRow, zoneAt } from './systems/zoneGrid';
 
 /** Pixel size of the cached, pre-rendered world map. */
 const CACHE_SIZE = 600;
@@ -23,8 +24,8 @@ export class WorldMapView {
     constructor(game: DwGame) {
         this.game = game;
         const hero = this.heroZone();
-        this.cursorRow = hero?.gridRow ?? 0;
-        this.cursorCol = hero?.gridCol ?? 0;
+        this.cursorRow = (hero ? gridRow(hero) : undefined) ?? 0;
+        this.cursorCol = (hero ? gridCol(hero) : undefined) ?? 0;
     }
 
     private overworld(): DwMap | undefined {
@@ -112,8 +113,8 @@ export class WorldMapView {
 
         // Fog of war over unexplored zones, then the zone grid
         for (const zone of ZONES) {
-            const x = left + zone.gridCol * cellW;
-            const y = top + zone.gridRow * cellH;
+            const x = left + gridCol(zone) * cellW;
+            const y = top + gridRow(zone) * cellH;
             if (!zone.subZones.some((s) => visited.includes(s.id))) {
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
                 ctx.fillRect(x, y, cellW, cellH);
@@ -138,7 +139,7 @@ export class WorldMapView {
         const event = currentEvent();
         ctx.strokeStyle = '#f83800';
         ctx.lineWidth = 2 * scale;
-        ctx.strokeRect(left + event.zone.gridCol * cellW + scale, top + event.zone.gridRow * cellH + scale,
+        ctx.strokeRect(left + gridCol(event.zone) * cellW + scale, top + gridRow(event.zone) * cellH + scale,
             cellW - 2 * scale, cellH - 2 * scale);
 
         // Hero position (blinking)

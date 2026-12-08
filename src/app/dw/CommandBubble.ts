@@ -16,7 +16,7 @@ export class CommandBubble extends Bubble {
 
         const tileSize: number = game.getTileSize();
         const w: number = 140 * scale;
-        let h: number = 85 * scale + yInc; // 5 rows: classic 8 commands + GEAR and MORE
+        let h: number = 85 * scale + yInc * 2; // 6 rows: classic 8 commands + EQUIP, MAP, CODEX and MORE
         if (game.getCheatsEnabled()) {
             h += yInc;
         }
@@ -40,7 +40,9 @@ export class CommandBubble extends Bubble {
             'ITEM',
             'DOOR',
             'TAKE',
-            'GEAR',
+            'EQUIP',
+            'MAP',
+            'CODEX',
             'MORE',
         ];
 
@@ -104,6 +106,19 @@ export class CommandBubble extends Bubble {
 
             case 'CHEAT*':
                 screen.showCheatBubble();
+                break;
+
+            case 'EQUIP':
+                screen.showEquipment();
+                break;
+
+            case 'MAP':
+                screen.startRoaming();
+                screen.showWorldMap();
+                break;
+
+            case 'CODEX':
+                screen.showJournal();
                 break;
 
             case 'GEAR':

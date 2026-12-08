@@ -1,4 +1,5 @@
 import { SpriteSheet, TiledLayer, TiledObject, Utils } from 'gtp';
+import { Facing, WornLook, paintGear } from './heroGear';
 import { RoamingEntity,RoamingEntityArgs } from './RoamingEntity';
 import { Hero } from './Hero';
 import { Direction } from './Direction';
@@ -7,7 +8,8 @@ import { Weapon } from './Weapon';
 import { Armor } from './Armor';
 import { Enemy } from './Enemy';
 import { DwGame } from './DwGame';
-import { healSpell, hurtSpell, Spell } from '@/app/dw/Spell';
+import { dyeColor } from './aelmoor/wardrobe';
+import { Spell, spellsForLevel } from '@/app/dw/Spell';
 import { StatMods } from '@/app/dw/systems/stats';
 
 export interface PartyMemberArgs extends RoamingEntityArgs {
@@ -30,7 +32,6 @@ export class PartyMember extends RoamingEntity {
     weapon?: Weapon;
     armor?: Armor;
     shield?: Shield;
-    readonly spells: Spell[];
 
     constructor(game: DwGame, args: PartyMemberArgs) {
 
@@ -47,12 +48,16 @@ export class PartyMember extends RoamingEntity {
         this.mp = args.mp ?? args.maxMp ?? 0;
         this.maxMp = this.mp;
 
-        this.spells = [ healSpell, hurtSpell ];
 
         //BattleEntity.call(this, args); // TODO: Better way to do a mixin?
         //Utils.mixin(RoamingEntityMixin.prototype, this);
         //BattleEntityMixin.call(this);
 
+    }
+
+    /** Spells known at the current level. */
+    get spells(): Spell[] {
+        return spellsForLevel(this.level);
     }
 
     computePhysicalAttackDamage(enemy: Enemy) {
@@ -84,6 +89,9 @@ export class PartyMember extends RoamingEntity {
         }
         if (this.shield) {
             defense += this.shield.defense;
+        }
+        if (typeof this.game.getExtraGearDefense === 'function') {
+            defense += this.game.getExtraGearDefense();
         }
         return defense + Math.round(this.getExtMods().acb ?? 0);
     }
@@ -130,7 +138,7 @@ export class PartyMember extends RoamingEntity {
 
         const tileSize: number = this.game.getTileSize();
 
-        const ssRow = 0;
+        const ssRow = Math.max(0, Math.min(7, this.game.heroLook ?? 0));
         let ssCol = 0;
         switch (this.direction) {
             case Direction.NORTH:
@@ -151,13 +159,48 @@ export class PartyMember extends RoamingEntity {
         const x: number = (this.game.canvas.width - tileSize) / 2;
         const y: number = (this.game.canvas.height - tileSize) / 2;
         const spriteSheet: SpriteSheet = this.game.assets.get('hero');
+        // weapon, armour and shield drawn over (or behind) the hero sprite
+        const facing: Facing = this.direction === Direction.NORTH ? 'north' : this.direction === Direction.EAST ? 'east' :
+            this.direction === Direction.WEST ? 'west' : 'south';
+        const look = this.wornLook();
+        paintGear(ctx, x, y, tileSize, look, facing, Hero.stepInc, true);
         spriteSheet.drawSprite(ctx, x, y, ssRow, ssCol);
+        paintGear(ctx, x, y, tileSize, look, facing, Hero.stepInc, false);
 
+    }
+
+    /** What the hero visibly wears, for the paper-doll overlay. */
+    wornLook(): WornLook {
+        const rarity = (slot: 'weapon' | 'armor' | 'shield') =>
+            typeof this.game.wornRarityOf === 'function' ? this.game.wornRarityOf(slot) : 2;
+        const hs = typeof this.game.heroSystems === 'object' && (this.game.story as unknown) ? this.game.heroSystems : undefined;
+        const wardrobe = hs?.wardrobe;
+        return {
+            plateColor: dyeColor(wardrobe?.slotDyes?.armor ?? wardrobe?.armorDye),
+            glowColor: hs?.glowColor(),
+            slotColors: {
+                helm: dyeColor(wardrobe?.slotDyes?.helm),
+                armor: dyeColor(wardrobe?.slotDyes?.armor ?? wardrobe?.armorDye),
+                gauntlets: dyeColor(wardrobe?.slotDyes?.gauntlets),
+                greaves: dyeColor(wardrobe?.slotDyes?.greaves),
+                cloak: dyeColor(wardrobe?.slotDyes?.cloak),
+                belt: dyeColor(wardrobe?.slotDyes?.belt),
+            },
+            weaponClass: this.weapon ? wardrobe?.weaponLook ?? this.weapon.weaponClass : undefined,
+            weaponRarity: this.weapon ? rarity('weapon') : undefined,
+            armorTier: this.armor ? Math.max(1, this.armor.tier) : undefined,
+            armorRarity: this.armor ? rarity('armor') : undefined,
+            shield: !!this.shield && !wardrobe?.hideShield,
+            shieldRarity: this.shield ? rarity('shield') : undefined,
+        };
     }
 
     override handlePostMove() {
         if (this.game.ext) {
             this.game.ext.save.stepsSinceGather++;
+        }
+        if (typeof this.game.onHeroStep === 'function') {
+            this.game.onHeroStep();
         }
         // If we didn't e.g. move to another map, see if we should fight a monster
         if (!this.possiblyHandleIntersectedObject()) {
@@ -216,7 +259,11 @@ export class PartyMember extends RoamingEntity {
     }
 
     private possiblyStartRandomEncounter() {
-        if (this.game.randomInt(20) === 0) {
+        // a freshly resurrected hero gets a few safe steps
+        if (typeof this.game.consumeGraceStep === 'function' && this.game.consumeGraceStep()) {
+            return;
+        }
+        if (this.game.randomInt(this.game.getEncounterRate?.() ?? 20) === 0) {
             // Riding a mount makes encounters rarer
             const mult = this.game.ext ? this.game.ext.encounterMultiplier() : 1;
             if (mult >= 1 || Math.random() < mult) {

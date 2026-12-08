@@ -1,6 +1,46 @@
 # Jobs, support jobs and races
 
+> **In this repository** (TypeScript): `src/app/dw/systems/jobs.ts` (jobs, races and racial abilities). The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 Code: `src/jobs_data.js` (classes and races), `src/jobs.js` (job change, support jobs, job abilities, racial traits, monster jobs). Art: `tools/gen_jobs.py`. Tests: `tests/jobs.test.js`.
+
+## Names (2026-12)
+
+Class and race names now follow ARPG/MMO conventions. Only the names shown in the game changed: the ids (used in saves, skill trees and code) are the same, so old saves load unchanged.
+
+| id | Class name | | id | Race name |
+|---|---|---|---|---|
+| hero | HERO | | hearthkin | HUMAN |
+| warden | WARRIOR | | thornelf | WOOD ELF |
+| berserker | BARBARIAN | | stonekin | DWARF |
+| vanguard | PALADIN | | wispling | HALFLING |
+| strider | RANGER | | emberborn | SUN ELF |
+| shade | ROGUE | | burrowkin | GNOME |
+| ascetic | MONK | | twinblood | HALF-ELF |
+| arcanist | MAGE | | tuskborn | ORC |
+| wildblood | SORCERER | | drakkin | DRAGONKIN |
+| pactbound | WARLOCK | | hornfolk | MINOTAUR |
+| cantor | BARD | | felinar | CATFOLK |
+| chaplain | PRIEST | | pipkin | GOBLIN |
+| verdant | DRUID | | lunari | NIGHT ELF |
+| necromancer | NECROMANCER | | wolfkin | WEREWOLF |
+| summoner | SUMMONER | | starkin | CELESTIAL |
+| sunwarden | CLERIC | | | |
+| runeblade | RUNE KNIGHT | | | |
+| artificer | TINKER | | | |
+| ronin | SAMURAI | | | |
+| shinobi | NINJA | | | |
+| bladedancer | BLADE DANCER | | | |
+| wyrmlancer | DRAGOON | | | |
+| corsair | GUNSLINGER | | | |
+| beastcaller | BEASTLORD | | | |
+| puppeteer | MACHINIST | | | |
+| dreadknight | DEATH KNIGHT | | | |
+| voidhunter | DEMON HUNTER | | | |
+| scalesage | DRAGON SAGE | | | |
+| stormcaller | SHAMAN | | | |
+
+The tables below use the earlier names.
 
 ## New jobs (11, 27 classes total)
 

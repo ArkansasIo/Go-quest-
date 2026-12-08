@@ -1,5 +1,7 @@
 # Player HUD redesign
 
+> **In this repository** (TypeScript): `src/app/dw/ModernHud.ts` (INTERFACE & STORY > MODERN HUD). The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 The browser game now includes a responsive dark-fantasy DOM HUD layer. The original 160×144 canvas renderer remains intact; the HUD is a separate overlay so the legacy game loop and save format are not rewritten.
 
 ## Source files

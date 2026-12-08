@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
+import worldJson from '../../../public/res/world.json';
 import { DwGame } from '@/app/dw/DwGame';
 import { ColoredTextSpan } from '@/app/dw/Bubble';
 import {
@@ -12,6 +13,8 @@ import { EnemyData } from '@/app/dw/Enemy';
 import { BattleState } from '@/app/dw/BattleState';
 import { BattleTransitionState } from '@/app/dw/BattleTransitionState';
 import { Shield } from '@/app/dw/Shield';
+import { weatherFor } from '@/app/dw/aelmoor/features';
+import { FRONTIER_ENCOUNTERS, WorldData, setWorldData } from '@/app/dw/systems/world';
 
 const mockFont = { cellW: 8, cellH: 9 };
 
@@ -67,6 +70,47 @@ describe('DwGame', () => {
 
     afterEach(() => {
         localStorage.clear();
+    });
+
+    describe('map object parsing', () => {
+        interface Parsers {
+            parseChestContents: (obj: unknown, mapName: string) => { contentType: string; contents: unknown; location: string };
+            parseHiddenItem: (obj: unknown, mapName: string) => { contentType: string };
+        }
+        const tiledObject = (name: string, props: Record<string, unknown>) => ({
+            name, x: 0, y: 0,
+            propertiesByName: new Map(Object.entries(props).map(([ k, value ]) => [ k, { name: k, value } ])),
+        });
+        let parsers: Parsers;
+        let errorSpy: MockInstance;
+
+        beforeEach(() => {
+            parsers = game as unknown as Parsers;
+            vi.spyOn(game, 'getTileSize').mockReturnValue(16);
+            errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        });
+
+        afterEach(() => {
+            errorSpy.mockRestore();
+        });
+
+        it('accepts Magic Key chests without reporting bad map data', () => {
+            const chest = parsers.parseChestContents(tiledObject('key_chest', { contentType: 'magicKey' }), 'tantegelCastle');
+            expect(chest.contentType).toEqual('magicKey');
+            expect(errorSpy).not.toHaveBeenCalled();
+        });
+
+        it('names the map when a chest has an unsupported content type', () => {
+            parsers.parseChestContents(tiledObject('odd_chest', { contentType: 'potato' }), 'brecconary');
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(String(errorSpy.mock.calls[0][0])).toContain('brecconary');
+            expect(String(errorSpy.mock.calls[0][0])).toContain('odd_chest');
+        });
+
+        it('names the map when a hidden item is unsupported', () => {
+            parsers.parseHiddenItem(tiledObject('odd_item', { item: 'potato' }), 'garinham');
+            expect(String(errorSpy.mock.calls[0][0])).toContain('garinham');
+        });
     });
 
     describe('loadAdventureLog()', () => {
@@ -147,13 +191,10 @@ describe('DwGame', () => {
         });
 
         describe('when called with an ID that does not exist in localStorage', () => {
-            beforeEach(() => {
-                game.loadAdventureLog('nonexistent-uuid');
-            });
-
-            it('falls back to a new adventure log', () => {
-                expect(game.hero.hp).toBe(15);
-                expect(game.hero.level).toBe(1);
+            it('reports the missing save so the title screen can show it', () => {
+                expect(() => {
+                    game.loadAdventureLog('nonexistent-uuid');
+                }).toThrow(/could not be found/);
             });
         });
     });
@@ -188,6 +229,79 @@ describe('DwGame', () => {
             const setStateSpy = vi.spyOn(game, 'setState').mockImplementation(() => {});
             game.startEncounter('Slime');
             expect(setStateSpy).toHaveBeenCalledExactlyOnceWith(expect.any(BattleTransitionState));
+        });
+    });
+
+    describe('startRandomEncounter()', () => {
+
+        let bounty: MockInstance;
+
+        const stubMap = (territory: number, encounterPool: string | null = null, area?: number) => {
+            const map = {
+                name: area === undefined ? 'town' : 'overworld',
+                layersByName: new Map([ [ 'enemyTerritoryLayer', { getData: () => territory } ] ]),
+                getProperty: (name: string, def: unknown) => name === 'encounterPool' ? encounterPool : def,
+                getTilesetForGid: () => ({ firstgid: 10 }),
+                getLayerIfExists: (name: string) => name === 'areaLayer' && area !== undefined ? { getData: () => area } : undefined,
+                getLayer: () => ({ getData: () => 27 }),
+            };
+            vi.spyOn(game, 'getMap').mockReturnValue(map as never);
+            (game as unknown as { map: unknown }).map = map;
+        };
+
+        beforeEach(() => {
+            game.assets.set('enemies', mockEnemies);
+            game.assets.set('enemyTerritories', [ [ 'Slime' ] ]);
+            vi.spyOn(game, 'currentRegion').mockReturnValue('elderwood');
+            bounty = vi.spyOn(game.worldEvents, 'bountyEncounter').mockReturnValue({ enemy: 'Drakee', options: { flag: 'wanted:x' } });
+        });
+
+        it('never springs a WANTED foe on a safe tile in town', () => {
+            stubMap(3);
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            expect(game.startRandomEncounter()).toBe(false);
+            expect(start).not.toHaveBeenCalled();
+            expect(bounty).not.toHaveBeenCalled();
+        });
+
+        it('never springs a WANTED foe on a map with an empty encounter pool', () => {
+            stubMap(12, '');
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            expect(game.startRandomEncounter()).toBe(false);
+            expect(start).not.toHaveBeenCalled();
+        });
+
+        it('can meet a WANTED foe in monster territory', () => {
+            stubMap(10);
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            expect(game.startRandomEncounter()).toBe(true);
+            expect(start).toHaveBeenCalledExactlyOnceWith('Drakee', { flag: 'wanted:x' });
+        });
+
+        it('uses a frontier biome for encounters and combat weather without enabling encounters on safe tiles', () => {
+            setWorldData(worldJson as unknown as WorldData);
+            game.loadAdventureLog();
+            bounty.mockReturnValue(undefined);
+            vi.spyOn(game.worldEvents, 'eventScale').mockReturnValue(1);
+            vi.spyOn(game as unknown as { possiblyStartRareBoss: () => boolean }, 'possiblyStartRareBoss').mockReturnValue(false);
+            const start = vi.spyOn(game, 'startEncounter').mockImplementation(() => {});
+            stubMap(10, null, 446 + 90 * 3);
+            expect(game.currentOverworldBiome()).toBe('lanternwood');
+            expect(game.startRandomEncounter()).toBe(true);
+            expect(FRONTIER_ENCOUNTERS.lanternwood).toContain(start.mock.calls[0][0]);
+
+            const time = Array.from({ length: 32 }, (unused, i) => i * 180)
+                .find((minutes) => weatherFor('lanternwood', minutes) !== weatherFor('forest', minutes));
+            expect(time).toBeDefined();
+            game.story.clock = time!;
+            expect(game.endgame.weather()).toBe(weatherFor('lanternwood', time!));
+
+            stubMap(10, null, 0);
+            expect(game.endgame.weather()).toBe(weatherFor('forest', time!));
+            stubMap(3, null, 446 + 90 * 3);
+            start.mockClear();
+            expect(game.startRandomEncounter()).toBe(false);
+            expect(start).not.toHaveBeenCalled();
         });
     });
 

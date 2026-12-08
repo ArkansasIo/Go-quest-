@@ -1,98 +1,126 @@
-# Realm server, accounts and online play
+# MySQL realm server
 
-Lost Kingdom of Shadowbane Chronicles runs in three network modes:
+The optional Node.js backend in `server/mysql/` provides online accounts, cloud saves, health
+and realm endpoints, and authenticated WebSocket room-message relay. The relay is not an
+authoritative game server: movement, combat, party stats, raid results, and local saves remain
+client-controlled.
 
-| Mode | How | What you get |
-|---|---|---|
-| **Offline** | TITLE > ONLINE > MODE: OFFLINE, or SETTINGS > NETWORK | Solo play with AI companions and the simulated NPC realm. Nothing leaves your device. |
-| **Online (shared page)** | open the published claude.ai page | Presence, chat, host-server battles and the leaderboard, through the page's built-in room and database |
-| **Online (realm server)** | run `server/server.cjs` and open `http://localhost:8787` | Accounts (register, log in, log out), cloud saves, the realm leaderboard, and the same live play relayed by your own server |
+## Run locally
 
-## Run the realm server
+Requirements: Docker with Compose, Node.js 22+, and npm.
 
 ```sh
-python3 tools/build.py          # build the client first
-npm run server                  # = node server/server.cjs  -> http://127.0.0.1:8787
-PORT=9000 HOST=0.0.0.0 REALM="ARKANSAS REALM" node server/server.cjs   # LAN play
+npm ci
+npm run build
+cp .env.example .env
 ```
 
-It needs Node 18+ and has no dependencies. Data is kept in `server/data/realm.json`, written atomically once a second and on shutdown; set `GBQ_DATA` to move it. The server serves the client on the same origin: `/` (handheld), `/fullscreen` and `/atlas`. For play over the internet, put it behind an HTTPS reverse proxy.
+Replace both example passwords in `.env`, then start the MySQL database and API:
 
-### Desktop launcher connection
+```sh
+docker compose up --build
+```
 
-The Electron launcher can connect to this API by entering the server base URL (for local development, `http://127.0.0.1:8787`; for remote hosting, an HTTPS URL). It checks `GET /api/health` and `GET /api/realms`, and uses `POST /api/register` or `POST /api/login` for account access. The desktop main process performs these requests, so browser CORS is not involved. Passwords are not persisted by the launcher. Session tokens are stored using Electron `safeStorage` only when a non-plaintext OS-backed storage provider is available; otherwise they remain in memory until the app closes.
+The game and API are available at `http://127.0.0.1:8787`. MySQL is published only on
+`127.0.0.1:3306`; Compose persists its data in the `aelmoor-mysql` volume. Stop the services
+with `docker compose down`; use `docker compose down -v` only when intentionally deleting the
+database volume.
+The local Compose network enables MySQL public-key retrieval for its unencrypted internal
+connection. For a hosted database, configure TLS with `DB_SSL=1` and a trusted server
+certificate; the retrieval option is disabled whenever TLS is enabled.
 
-The launcher can list the account's three cloud-save slots through authenticated `GET /api/saves` and display the saved character name, level, and class. A selected slot is passed as the `characterSlot` game URL query parameter. The desktop game receives a launch context through a restricted preload bridge. The Electron main process retains the session credential and proxies authenticated API calls and the SSE stream; the credential is not written into game local storage. When a slot is selected, the game downloads that cloud save into its local save store before startup and opens that character. Successful desktop saves are then uploaded automatically to the authenticated realm, throttled to at most one upload every 20 seconds. The existing realm service remains one shared room; selected logical region/data-center/world labels are not yet mapped to separate server processes. The current `/api/realms` endpoint returns the legacy realm list; it is not the 11-data-center/85-world directory or a regional routing service.
+For Vite development against this local backend, set the API origin before starting Vite:
 
-## Accounts
+```sh
+VITE_REALM_URL=http://127.0.0.1:8787 npm run dev
+```
 
-- **Register:** TITLE > ACCOUNT > CREATE ACCOUNT. Names are 3–16 letters, digits or `_`; passwords are 8–72 characters.
-- **Log in / log out:** TITLE > ACCOUNT. The session token is kept in this browser for 30 days. Logging out ends the session on the server.
-- Passwords are hashed with scrypt (N=16384, r=8, p=1) using a 16-byte salt per account and compared in constant time. Failed logins are throttled per IP and per name (10 per 10 minutes). A login for an unknown name still runs the hash, so the response time does not reveal which names exist.
-- **Cloud saves:** ACCOUNT > UPLOAD SLOT n / DOWNLOAD SLOT n. Saves are limited to 1 MB each.
+## Host the backend
 
-## API
+Deploy the container behind an HTTPS reverse proxy and keep MySQL private on a persistent
+volume. Set `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` to different strong secrets. Set
+`ALLOWED_ORIGINS` to the exact browser origins that should access the API, comma-separated.
+The WebSocket endpoint uses the same origin allowlist.
 
-| Method | Path | Auth | Body / result |
-|---|---|---|---|
-| GET | `/api/health` | — | `{ ok, realm, players, accounts }` |
-| POST | `/api/register` | — | `{ username, password }` → `{ token, account }` |
-| POST | `/api/login` | — | `{ username, password }` → `{ token, account }` |
-| POST | `/api/logout` | Bearer | ends the session |
-| GET | `/api/me` | Bearer | `{ account, slots }` |
-| POST | `/api/password` | Bearer | `{ oldPassword, newPassword }` (logs out other devices) |
-| GET | `/api/saves` | Bearer | the 3 slot summaries |
-| GET / PUT / DELETE | `/api/saves/0..2` | Bearer | `{ state }` |
-| GET | `/api/heroes` | Bearer | top 50 heroes |
-| PUT | `/api/hero` | Bearer | publish your hero to the leaderboard |
-| GET | `/api/realms` | — | nine-name realm directory (live play is currently one shared room) |
-| GET | `/api/friends` | Bearer | friends and incoming requests |
-| POST | `/api/friends/request` | Bearer | `{ username }` |
-| POST | `/api/friends/accept` | Bearer | `{ accountId }` |
-| POST | `/api/friends/remove` | Bearer | `{ accountId }` |
-| POST | `/api/invites` | Bearer | `{ peer }` creates a 12-character, 15-minute invite code |
-| GET | `/api/invites/{code}` | Bearer | resolves code to an online host peer |
-| GET | `/api/stream?token=` | token | Server-Sent Events: `hello {peer}`, `peers {peers, left}`, `msg {topic, peer, data}` |
-| POST | `/api/presence` | Bearer | `{ peer, presence }` |
-| POST | `/api/emit` | Bearer | `{ peer, topic, data }`. Topics: `srv_join srv_char srv_battle srv_turn srv_act srv_end chat` |
-| GET | `/api/store/catalog` | — | server-owned product catalog and checkout status |
-| POST | `/api/store/checkout` | Bearer | disabled with HTTP 503 until a verified payment provider is configured |
-| GET | `/api/admin/overview` | Admin Bearer | realm summary |
-| GET | `/api/admin/players` | Admin Bearer | account status list |
-| GET | `/api/admin/audit` | Admin Bearer | recent administrative actions |
-| POST | `/api/admin/players/{accountId}/ban` | Admin Bearer | revoke sessions and suspend an account |
-| POST | `/api/admin/players/{accountId}/unban` | Admin Bearer | restore account login |
+When serving the browser game from another host, build it with the realm's public origin:
 
-The client (`src/netlocal.js`) wraps this API in an object with the same shape as the shared page's room (`presence`, `onPeers`, `on`, `emit`, `peers`). The host-server battle code in `systems.js` therefore runs unchanged on either transport. See the protocol in [MULTIPLAYER.md](MULTIPLAYER.md), and the folder boundaries in [ARCHITECTURE.md](ARCHITECTURE.md).
+```sh
+VITE_REALM_URL=https://realm.example.com npm run build
+```
 
-## Trading hub (auction house) and direct trade
+If the backend itself serves the game from `dist/`, leave `VITE_REALM_URL` unset so the
+browser uses the current origin. A static itch.io or GitHub Pages build must use an HTTPS
+realm URL; browsers block insecure HTTP connections from HTTPS pages.
 
-`src/market.js` picks the backend automatically:
+## API and multiplayer
 
-| Mode | When | Listings live in |
+The MySQL API currently exposes:
+
+| Method | Path | Purpose |
 |---|---|---|
-| `realm` | the game is served by `server/server.cjs` and you are logged in | the server (`db.market`); the server pays sellers 95% into `db.proceeds` |
-| `page` | a shared claude.ai page | the page's shared database, collection `market` |
-| `local` | offline | a simulated market: NPC sellers (gear, tiered materials, consumables) and NPC buyers |
+| GET | `/api/health` | Backend identity, account count, and connected player count |
+| GET | `/api/realms` | The single configured realm |
+| POST | `/api/register`, `/api/login` | Create an account or start a session |
+| POST | `/api/logout` | End the authenticated session |
+| GET | `/api/me` | Account details and filled save-slot summaries |
+| GET | `/api/saves` | List the three cloud-save slots |
+| GET / PUT / DELETE | `/api/saves/0..2` | Read, write, or delete an authenticated cloud save |
+| GET | `/api/season` | Season calendar |
+| POST | `/api/season/claim` | Claim a weekly quest, event cache, pass tier or journey chapter, checked against the server's copy of season progress |
+| PUT | `/api/season/scores` | Update season progress; the server works out the ranking scores |
+| GET | `/api/season/progress`, `/api/season/history`, `/api/season/rankings` | Season progress, claim history and rankings |
+| POST | `/api/season/privacy` | Hide from or show in the rankings |
+| WebSocket | `/ws` | Authenticated relay for room messages |
 
-There are two gold sinks: a 5% deposit when you list, and a 5% cut when the item sells. You can have up to 20 listings, and each lasts 12 hours. Unsold items are returned through **CLAIM**, or by mail when offline.
+Use the in-game **ONLINE** menu to register or sign in, and **MULTIPLAYER → JOIN REALM ROOM**
+to connect to a room. Everyone joining the same room name meets in that room. The service
+validates sessions, room identifiers, frame size, message rate, and player hello messages; it
+does not validate the game messages as authoritative world state. Rooms are held in memory and
+are cleared when the backend restarts.
 
-Server endpoints:
+Passwords are hashed with scrypt; the database stores a digest of each bearer session token,
+and expired sessions are deleted every hour. Cloud saves are limited to 1 MiB per slot and
+checked against the game's rules before they are stored (`server/authority.cjs`; see
+[server/README.md](../server/README.md#what-the-server-checks-authoritycjs)): a refused save
+answers `422` with a `reason`. The slot list is read from the save, and each hero's last
+accepted level is kept in `hero_progress` for the level-gain limit. Season work for an account
+runs in one transaction that locks the account row, so two devices cannot claim the same
+reward at once.
 
-| Method | Path | Does |
-|---|---|---|
-| `GET` | `/api/market` | lists active listings |
-| `POST` | `/api/market` | creates a listing: `{ item \| stack, price, hours }` |
-| `POST` | `/api/market/buy` | buys a listing: `{ id }` |
-| `POST` | `/api/market/cancel` | cancels a listing: `{ id }` |
-| `GET` | `/api/market/claim` | collects gold from sales and returned items |
+**Schema changes:** the backend applies `schema.sql` at startup and adds columns introduced
+since a table first shipped, so an existing database upgrades itself. Back up the
+`aelmoor-mysql` volume before upgrading. The MySQL server is separate from the legacy
+JSON-backed `server/server.cjs` server and does not provide its extra endpoints. In particular,
+neither implementation currently provides authoritative MMORPG simulation.
 
-**Direct trade** (`SOCIAL > TRADE`) runs over the `trade` room topic, on the page room or on the realm server. You invite a player who is online with you, and each of you puts up items, stacks and gold. Both sides LOCK, then both CONFIRM, and each client applies the swap. Received items are re-validated with `cleanItem`. Trades have no fees.
+## Accounts and the two backends
 
-Friends, invite codes, the nine-realm directory, and the disabled store frame are described in [ONLINE_REALMS_SOCIAL_STORE.md](ONLINE_REALMS_SOCIAL_STORE.md). The store is a UI prototype only; checkout is disabled until a server-verified payment integration exists.
+The Node realm server (`npm run server`) and the MySQL backend (`server/mysql/`) answer the
+same account routes, so the game works the same against either:
 
-Item ownership is not checked on the server yet. A realm or page you host trusts its players' clients, so a modified client could list or trade items it doesn't own.
+| Route | Node | MySQL |
+| --- | --- | --- |
+| register, login, logout, me | yes | yes |
+| cloud saves (3 slots) | yes | yes |
+| season calendar, verified claims, server scores, progress, history, rankings, privacy | yes | yes (tables `season_claims`, `season_progress`, `season_scores`, `season_hidden`) |
+| cloud-save rule checks and level-gain limit | yes | yes (table `hero_progress`) |
+| Idempotency-Key, economy ledger, auction house | yes | no (season claims are idempotent by their key) |
+| crash-safe storage with backups | yes (`realm.json`, `backups/`) | MySQL's own (back up the volume) |
+| regions, worlds, matchmaking | yes (many realms, overflow realms) | yes (one realm, its own region) |
+| world servers and join tickets ([World server](WORLD_SERVER.md)) | yes | no |
+| login throttling (10 failures in 10 minutes per IP and per name) | yes | yes |
 
-## Dedicated authoritative MMORPG service
+To test the MySQL repository against a real database, point `GBQ_TEST_MYSQL` at an empty
+database you can throw away (its tables are dropped):
+`GBQ_TEST_MYSQL=mysql://user:pass@127.0.0.1:3306/aelmoor_test npm run test:server`.
 
-The separate PostgreSQL + WSS service is now scaffolded for production deployment. It is started with Docker Compose from the repository root using docker-compose.mmorpg.yml. It provides independent account tokens, character records, authoritative movement/combat, zone presence and chat. See [MMORPG_BACKEND.md](MMORPG_BACKEND.md) for its deployment steps and protocol. This service is not automatically public when the itch.io ZIP is uploaded; it must be deployed to a persistent HTTPS/WSS host, and existing legacy realm accounts are not yet migrated into its PostgreSQL account store.
+Set `GBQ_TRUST_PROXY=1` behind a reverse proxy so throttling sees the real client address, and
+`GBQ_REGION_ID` for the region a backend hosts.
+
+**While developing:** `npm run dev` forwards `/api` and `/ws` to a realm server on port 8787
+(`REALM_PORT` changes it). Start `npm run server` alongside it to use accounts, cloud saves
+and seasons. Without a server, the game shows the realm as offline.
+
+**Local accounts** (the ACCOUNT screen after the title) hash passwords in the browser. That
+needs a secure page: https, or `localhost` / `127.0.0.1`. On a plain-http LAN address the
+screen says so, and guests can still play.

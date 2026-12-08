@@ -2,26 +2,26 @@
  * Saved state of every extended system. Stored on the adventure log as <code>ext</code>,
  * so older saves without it load fine (see {@link migrateExtSave}).
  */
-import { StoryProgress, createStoryProgress } from './story';
+import type { CasketItem } from '../aelmoor/casket';
+import { grandfatheredCapstones } from './capstones';
+import { DEFAULT_DIFFICULTY, clampDifficulty } from './difficulty';
 import { Counters } from './achievements';
 import { BossProgress, createBossProgress } from './bosses';
 import { CompanionState } from './companions';
 import { GearEnhancement, GearInstance, SocketSlot } from './gear';
-import { JobProgress , Role } from './jobs';
+import { JobProgress } from './jobs';
 import { MaterialBag, ProfessionState, SupplyId } from './professions';
 import { MasteryStat } from './progression';
 import { SeasonState, createSeasonState } from './seasons';
 import { SocketableBag } from './sockets';
 import { InstanceRecord, InstanceRun } from './instances';
-import { TalentRanks } from './talents';
-import { Aspect } from './forge';
-import { EventProgress } from './events';
+import { TalismanState, createTalismanState } from './talismans';
 
 export const EXT_SAVE_VERSION = 1;
 export const BAG_MAX_SIZE = 30;
 
 export interface SlotEnhancement extends GearEnhancement {
-    /** Name of the classic item this enhancement belongs to. */
+    /** Name of the Dragon Warrior item this enhancement belongs to. */
     baseName: string;
 }
 
@@ -41,6 +41,10 @@ export interface ExtSave {
     bag: GearInstance[];
     gems: SocketableBag;
     runes: SocketableBag;
+    /** Boss kills without a rune, by boss (a full counter guarantees one). */
+    runePity?: Record<string, number>;
+    /** The week each raid boss's weekly chest was last opened. */
+    raidChests?: Record<string, string>;
     bossProgress: BossProgress;
     eggs: string[];
     discoveries: string[];
@@ -50,6 +54,10 @@ export interface ExtSave {
     extraTitles: string[];
     professions: Record<string, ProfessionState>;
     materials: MaterialBag;
+    /** What sits in the Aether Casket. */
+    casket?: CasketItem[];
+    /** Whether the Transmuter has given the Aether Casket. */
+    casketOwned?: boolean;
     supplies: Partial<Record<SupplyId, number>>;
     /** Buffs from supplies applied at the start of the next battle. */
     pendingBuffs: string[];
@@ -69,21 +77,23 @@ export interface ExtSave {
     zonesVisited: string[];
     /** World tier 1-9. */
     worldTier: number;
+    /** Capstone dungeons cleared (each unlocks the next world tier). */
+    capstones: string[];
+    /** The difficulty 1-5 chosen for dungeons, raids, trials and towers (difficulty.ts). */
+    difficulty: number;
+    /**
+     * Highest level whose paragon stat growth is already in the hero's base stats. Saves
+     * from before paragon growth existed stopped growing at 30 and catch up on load.
+     */
+    paragonStatsLevel?: number;
     instances: Record<string, InstanceRecord>;
     /** Raid id -> week key of the last clear. */
     lockouts: Record<string, string>;
+    /** Local faction reputation by faction id; online authority is not implemented here. */
+    factionReputation: Record<string, number>;
+    /** Nine independent charm slots and the owned talisman collection. */
+    talismans: TalismanState;
     activeRun?: InstanceRun;
-    /** Group finder role for the active run, if queued through it. */
-    groupRole?: Role;
-    talents: TalentRanks;
-    shards: number;
-    aspects: Aspect[];
-    eventProgress?: EventProgress;
-    /** Kills per weapon type, for weapon mastery. */
-    weaponKills: Record<string, number>;
-    story: StoryProgress;
-    /** Catalog monsters defeated at least once (bestiary). */
-    bestiarySeen: string[];
 }
 
 export const createExtSave = (now = new Date()): ExtSave => ({
@@ -118,14 +128,12 @@ export const createExtSave = (now = new Date()): ExtSave => ({
     equippedCores: [],
     zonesVisited: [],
     worldTier: 1,
+    capstones: [],
+    difficulty: DEFAULT_DIFFICULTY,
     instances: {},
     lockouts: {},
-    talents: {},
-    shards: 0,
-    aspects: [],
-    weaponKills: {},
-    story: createStoryProgress(),
-    bestiarySeen: [],
+    factionReputation: {},
+    talismans: createTalismanState(),
 });
 
 /**
@@ -140,8 +148,17 @@ export const migrateExtSave = (raw: Partial<ExtSave> | undefined, now = new Date
     merged.bossProgress = { ...fresh.bossProgress, ...raw.bossProgress ?? {} };
     merged.season = { ...fresh.season, ...raw.season ?? {} };
     merged.jobs = { ...fresh.jobs, ...raw.jobs ?? {} };
+    merged.factionReputation = { ...fresh.factionReputation, ...raw.factionReputation ?? {} };
+    merged.talismans = raw.talismans && typeof raw.talismans === 'object'
+        ? { ...createTalismanState(), ...raw.talismans, inventory: Array.isArray(raw.talismans.inventory) ? raw.talismans.inventory : [], equipped: raw.talismans.equipped && typeof raw.talismans.equipped === 'object' ? raw.talismans.equipped : {}, presets: Array.isArray(raw.talismans.presets) ? raw.talismans.presets.filter((preset) => preset && typeof preset.name === 'string' && preset.equipped && typeof preset.equipped === 'object').slice(-8) : [] }
+        : createTalismanState();
     if (!merged.jobs[merged.job]) {
         merged.jobs[merged.job] = { level: 1, xp: 0 };
     }
+    // saves from before capstones keep their world tier: the capstones below it count as cleared
+    if (!Array.isArray(raw.capstones)) {
+        merged.capstones = grandfatheredCapstones(merged.worldTier);
+    }
+    merged.difficulty = clampDifficulty(merged.difficulty);
     return merged;
 };

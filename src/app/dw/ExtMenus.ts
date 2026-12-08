@@ -2,9 +2,27 @@
  * Menu trees for the extended systems: GEAR (equipment, gem/rune forges, bag, repairs)
  * and MORE (journals, jobs, professions, supplies, companions, mounts, season).
  */
-import { STORY, TIER_NAMES, currentAct } from './systems/story';
+import { REALMS } from './aelmoor/accounts';
+import { SUBSTATS, describeMods } from './systems/stats';
+import { BLESSING_CHAPTERS, blessingFor, blessingMods, seasonDaysLeft, seasonLabel } from './aelmoor/seasonRealms';
+import { CAPSTONES, CAPSTONE_AFFIXES, capstoneChestGold, capstoneLock, capstoneScale, tierUnlocked } from './systems/capstones';
+import { RUNE_PITY, jewelerStock } from './systems/socketSources';
+import { ledgerFor, restockLabel } from './systems/vendorRules';
+import { timeOfDay } from './aelmoor/features';
 import { DwGame } from './DwGame';
+import { Cheats } from './Cheats';
 import { HERB } from './Item';
+import { WorkshopMenus } from './WorkshopMenus';
+import { aboutLines } from './version';
+import { QuestMenus } from './QuestMenus';
+import { TradeMenus } from './TradeMenus';
+import { InventoryMenus } from './InventoryMenus';
+import { GroupMenus } from './GroupMenus';
+import { AudioMenus } from './AudioMenus';
+import { CommunityMenus } from './CommunityMenus';
+import { unreadCount } from './aelmoor/mail';
+import { playSfx } from './AudioDirector';
+import { guideBook } from './GuideMenus';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { ACHIEVEMENTS } from './systems/achievements';
 import { BOSSES, BOSS_CATEGORIES, bossCompletion, bossRank } from './systems/bosses';
@@ -18,43 +36,49 @@ import {
     EquipSlot, GearEnhancement, QUALITY_COLOR, SocketSlot, gearDisplayName, gearMods, gearScore,
     quoteVendorPrice, setBonuses,
     AFFIX_COUNT, QUALITIES } from './systems/gear';
-import { JOBS, RACES, availableAbilities, getJob, getRace, isTown, supportLevel, SUPPORT_UNLOCK_LEVEL , Role } from './systems/jobs';
+import { JOBS, RACES, availableAbilities, getJob, getRace, isTown, supportLevel, SUPPORT_UNLOCK_LEVEL } from './systems/jobs';
 import {
-    PROFESSIONS, SUPPLIES, SupplyId, canBuyPerk, getMaterial, lessonCost, perkPointsForSkill, perkTree,
-    pointsSpent, recipesFor, resetPerks, buyPerk, hasMaterials,
-    contentLevel } from './systems/professions';
-import { MasteryStat, paragonRank, xpToNextLevel } from './systems/progression';
+    PROFESSIONS, SUPPLIES, SupplyId, canBuyPerk, perkPointsForSkill, perkTree,
+    pointsSpent, resetPerks, buyPerk,
+} from './systems/professions';
 import {
-    JOURNEY, PASS_TIERS, chapterComplete, claimChapter, claimEventCache, claimWeekly, monthlyEvent, passTier,
-    passTierReward, refreshSeason, seasonFor, seasonRank, weeklyProgress, weeklyQuests,
+    LEVEL_TIERS, MAX_LEVEL, MasteryStat, levelProgress, masteryPointsForLevel, paragonGrowth, paragonRank, statsForLevel, tierForLevel, xpForLevel,
+    xpToNextLevel,
+} from './systems/progression';
+import {
+    JOURNEY, PASS_TIERS, RANKING_CATEGORIES, RANKING_LABEL, RankingCategory, chapterComplete, claimChapter, claimEventCache, claimWeekly,
+    eventKey, monthlyEvent, passTier, passTierReward, refreshSeason, seasonFor, seasonRank, seasonReport, seasonScores, weeklyProgress, weeklyQuests,
 } from './systems/seasons';
-import { SocketKind, parseSocketable, socketableName } from './systems/sockets';
-import { SUBSTATS, describeMods } from './systems/stats';
-import { TALENTS, TREE_NAMES, TreeId, pointsInTree } from './systems/talents';
-import { FORGEABLE, FORGE_SHARD_COST, IMPRINT_COST, initialPotential } from './systems/forge';
-import { currentEvent, groupFinderBonus, minutesLeft, queueTime } from './systems/events';
-import { BATTLE_SPELLS, knownSpells } from './systems/spells';
-import { BOSS_TITLES, UNIQUES } from './systems/legendaries';
-import { optionsMenu } from './InitialMenuState';
-import { HotkeyAction, keybindHelpLines } from './Keybinds';
-import {
-    MASTERY_THRESHOLDS, UpgradeSlot, armoryStock, masteryMods, masteryRank, upgradeChance, upgradeCost,
-} from './systems/armory';
+import { SeasonClaimKind, realmRefused } from './net/realmClient';
+import { openPanel } from './multiplayer/overlay';
+import { SocketKind, addToBag, parseSocketable, socketableName, socketCapacity } from './systems/sockets';
+import { TALISMAN_SLOTS, describeTalisman, talismanDisplay, talismanMods } from './systems/talismans';
 import {
     ARMOR_CLASSES, ATTRIBUTES, ATTRIBUTE_INFO, CLASSES, CORE_RACES, GEAR_TIERS, ITEM_CATEGORIES, SKILL_CORES, WEAPON_TYPES,
     attributeModifier, coreSlotsFor, getClass, getCore,
 } from './systems/characters';
 import { BIOMES, CONTINENTS, COUNTRIES, SETTLEMENTS, UNDERGROUND, ZONES, getBiome, getCountry } from './systems/world';
 import {
-    INSTANCE_COUNTS, InstanceKind, WORLD_TIER_NAMES, availableInstances, instanceBoss, instanceClearGold, isLockedOut,
+    InstanceDef, heroContentLevel,
+    INSTANCE_COUNTS, InstanceKind, WORLD_TIER_NAMES, availableInstances, instanceBoss, instanceClearGold,
     worldTierScaling, worldTierUnlockLevel,
 } from './systems/instances';
+import { DIFFICULTIES, bestDifficulty, difficultyLock, getDifficulty, isLockedOutOn } from './systems/difficulty';
+import { MAPPED_KINDS, instanceMapName, instancesInZone } from './aelmoor/instanceMaps';
 import { EFFECTS } from './systems/effects';
+import { FACTIONS, factionStanding, factionVendorDiscount } from './systems/factions';
+import { ZoneActivityDef, zoneActivityMapName } from './systems/zoneInstances';
 
 /** Steps the hero must walk between gathering attempts. */
 export const GATHER_STEP_COOLDOWN = 12;
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
+
+/** A 16-cell text bar for 0-1 progress. */
+const progressBar = (fraction: number): string => {
+    const filled = Math.round(Math.max(0, Math.min(1, fraction)) * 16);
+    return `[${'#'.repeat(filled)}${'.'.repeat(16 - filled)}] ${Math.floor(fraction * 100)}%`;
+};
 
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
 
@@ -62,7 +86,30 @@ const pad = (text: string, width: number): string => text.length >= width ? text
 
 export class ExtMenus {
 
-    constructor(private readonly game: DwGame) {}
+    /** Professions, forge, rune forge, boonstones, rifts and world bosses. */
+    readonly workshopMenus: WorkshopMenus;
+    /** The campaign and quests. */
+    readonly questMenus: QuestMenus;
+    /** Trading, the arena and weapon mastery. */
+    readonly tradeMenus: TradeMenus;
+    /** Inventory, bank and vault, and town vendors. */
+    readonly inventoryMenus: InventoryMenus;
+    /** The open-world party, Group Finder and 4/6/12-player content. */
+    readonly groupMenus: GroupMenus;
+    /** Volumes, the Music Room and the sound test. */
+    readonly audioMenus: AudioMenus;
+    /** Guild, housing, mail, factions, world events and the journal. */
+    readonly communityMenus: CommunityMenus;
+
+    constructor(private readonly game: DwGame, private readonly openCharacterSheet?: () => void, private readonly openWardrobe?: () => void) {
+        this.workshopMenus = new WorkshopMenus(game, { perks: (id) => this.perkMenu(id), gems: () => this.gearRoot() });
+        this.questMenus = new QuestMenus(game);
+        this.tradeMenus = new TradeMenus(game);
+        this.inventoryMenus = new InventoryMenus(game);
+        this.groupMenus = new GroupMenus(game, () => this.startRunFight());
+        this.audioMenus = new AudioMenus(game);
+        this.communityMenus = new CommunityMenus(game, (n) => this.addHerbs(n));
+    }
 
     private get ext(): Extended {
         return this.game.ext;
@@ -76,42 +123,165 @@ export class ExtMenus {
         this.game.ext.applyDerived(this.game.hero);
     }
 
-    /**
-     * The menu (or message) a hotkey opens. Returns undefined for actions handled elsewhere
-     * (world map, classic items, status).
-     */
-    hotkey(action: HotkeyAction): MenuNodeFactory | MenuInfo | undefined {
-        switch (action) {
-            case 'mainMenu': return this.moreRoot();
-            case 'gear': return this.gearRoot();
-            case 'character': return this.characterMenu();
-            case 'bag': return this.bagMenu();
-            case 'journal': return this.journalMenu();
-            case 'talents': return this.talentsMenu();
-            case 'spells': return info('SPELLS', ...knownSpells(this.ext.save.job, this.ext.jobLevel(this.ext.save.job))
-                .map((sp) => `${sp.name} ${sp.mp}MP (${sp.school})`), 'Cast them in battle with SPELL.');
-            case 'cores': return this.coresMenu();
-            case 'forge': return this.forgeMenu();
-            case 'season': return this.seasonMenu();
-            case 'adventure': return this.adventureMenu();
-            case 'atlas': return this.atlasMenu();
-            case 'worldTier': return this.worldTierMenu();
-            case 'ride': {
-                const r = this.ext.toggleRide(this.mapName());
-                return info(undefined, r.message);
-            }
-            case 'professions': return this.professionsMenu();
-            case 'companion': return this.companionMenu();
-            case 'save':
-                if (this.ext.save.activeRun) {
-                    return info(undefined, 'Thou canst not save inside a dungeon.');
-                }
-                this.game.saveAdventureLog();
-                this.game.audio.playSound('save');
-                return info(undefined, 'Thy deeds have been recorded in the Adventure Log.');
-            case 'help': return info('KEYBINDS', ...keybindHelpLines());
-            default: return undefined;
-        }
+    // =====================================================================
+    // ADVENTURER HUB
+
+    /** One MMORPG-style hub that exposes the existing systems from a single entry point. */
+    hubRoot(): MenuNodeFactory {
+        return () => ({
+            title: 'ADVENTURER HUB',
+            icon: 'person',
+            pageSize: 40,
+            items: [
+                // the classic MMO main menu first, then every system by area
+                item('CHARACTER', () => this.characterMenu()),
+                item('INVENTORY', () => this.inventoryMenus.inventoryRoot()),
+                item('GEAR & EQUIPMENT', () => this.gearRoot()),
+                item('TALENTS', () => this.game.heroSystems.talentsRoot()),
+                item('QUESTS', () => this.journalMenu()),
+                item('MAP', () => this.atlasMenu()),
+                item('DUNGEON FINDER', () => this.groupMenus.dungeonFinderMenu()),
+                item('GUILD', () => this.communityMenus.guildRoot()),
+                item('ACHIEVEMENTS', () => this.achievementsInfo()),
+                item('COLLECTIONS', () => () => ({
+                    title: 'COLLECTIONS',
+                    icon: 'chest',
+                    items: [
+                        item('MOUNTS', () => this.mountsMenu()),
+                        item('PETS', () => this.game.heroSystems.petsRoot()),
+                        item('WARDROBE', () => this.game.heroSystems.wardrobeRoot()),
+                        item('TALISMANS', () => this.talismansRoot()),
+                    ],
+                })),
+                item('CHARACTER & GEAR', () => () => ({
+                    title: 'CHARACTER & GEAR',
+                    items: [
+                        item('CHARACTER', () => this.characterMenu()),
+                        item('GEAR & INVENTORY', () => this.gearRoot()),
+                        item('CRAFTING & PROFESSIONS', () => () => ({
+                            title: 'CRAFTING',
+                            items: [
+                                item('MATERIAL CODEX', () => this.game.materials.root()),
+                                ...this.workshopMenus.craftingRoot()().items,
+                                item('FISHING & COOKING', () => this.game.angling.root()),
+                                item('SUPPLIES', () => this.suppliesMenu()),
+                            ],
+                        })),
+                        item('AUDIO & MUSIC', () => this.audioMenus.root()),
+                    ],
+                })),
+                item('WORLD & ADVENTURE', () => () => ({
+                    title: 'WORLD & ADVENTURE',
+                    items: [
+                        item('WORLD ATLAS & TRAVEL', () => () => ({
+                            title: 'WORLD & TRAVEL',
+                            items: [
+                                item('WORLD ATLAS', () => this.atlasMenu()),
+                                item(`WORLD TIER ${this.ext.save.worldTier}`, () => this.worldTierMenu()),
+                                item('MOUNTS', () => this.mountsMenu()),
+                                item('WORLD EVENTS & WANTED', () => this.communityMenus.worldRoot()),
+                            ],
+                        })),
+                        item('QUESTS & JOURNAL', () => this.journalMenu()),
+                        item('DUNGEONS, RAIDS & BOSSES', () => this.adventureMenu()),
+                        item('ENDGAME SYSTEMS', () => this.game.endgame.root()),
+                        item('SEASON & EVENTS', () => this.seasonMenu()),
+                        item('FACTION REPUTATION', () => this.factionMenu()),
+                        item('YGGDRASIL WORLD ITEMS', () => this.game.worldItems.root()),
+                    ],
+                })),
+                item('SOCIAL & MULTIPLAYER', () => () => ({
+                    title: 'SOCIAL & MULTIPLAYER',
+                    items: [
+                        item('SOCIAL & ECONOMY', () => this.game.social.root()),
+                        item(`MULTIPLAYER${this.game.multiplayer.connected ? ` (${this.game.multiplayer.peerList().length})` : ''}`, () => this.game.multiplayer.root()),
+                        item('PARTY & GROUP FINDER', () => this.groupMenus.root()),
+                        item(`GUILD, HOUSING & MAIL${unreadCount(this.game.community.mailbox) ? ` (${unreadCount(this.game.community.mailbox)} NEW)` : ''}`, () => () => ({
+                            title: 'GUILD, HOME & MAIL',
+                            items: [
+                                item('GUILD', () => this.communityMenus.guildRoot()),
+                                item('HOUSING', () => this.communityMenus.housingRoot()),
+                                item(`MAILBOX (${unreadCount(this.game.community.mailbox)} NEW)`, () => this.communityMenus.mailRoot()),
+                                item('FACTION SERVICES', () => this.communityMenus.factionServices()),
+                            ],
+                        })),
+                        item('SOCIAL & COMPANIONS', () => this.companionMenu()),
+                        item('TRADE & PVP ARENA', () => () => ({
+                            title: 'TRADE & ARENA',
+                            items: [ ...this.tradeMenus.tradeRoot()().items.slice(0, 5), item('PVP ARENA', () => this.tradeMenus.arenaRoot()) ],
+                        })),
+                    ],
+                })),
+                item('SETTINGS & SYSTEM', () => () => ({
+                    title: 'SETTINGS & SYSTEM',
+                    items: [
+                        item('INTERFACE, HUD & ACCESSIBILITY', () => this.game.ui.root()),
+                        item('CONTROLS & CONTROLLER GUIDE', () => this.game.ui.controlsMenu()),
+                        item('DAILY REWARDS & LEADERBOARDS', () => () => ({
+                            title: 'DAILY & RANKINGS',
+                            items: [
+                                item('DAILY REWARDS', () => this.game.heroSystems.loginRoot()),
+                                item('LEADERBOARDS', () => this.game.heroSystems.leaderboardsRoot()),
+                            ],
+                        })),
+                        item('MORE SYSTEMS', () => this.moreRoot()),
+                        item('GAME GUIDE', () => guideBook(), 'blue'),
+                        item('ABOUT & VERSION', () => info('ABOUT', ...aboutLines())),
+                    ],
+                })),
+                item('GAME GUIDE', () => guideBook(), 'blue'),
+                ...this.game.getCheatsEnabled() && [
+                    item('DEVELOPER TOOLS', () => this.developerRoot()),
+                ] || [],
+            ],
+        });
+    }
+
+    /** Hidden, session-only tools unlocked by the developer button sequence. */
+    developerRoot(): MenuNodeFactory {
+        return () => ({
+            title: 'DEVELOPER TOOLS',
+            items: [
+                item('WARP DESTINATIONS', () => Cheats.warpMenu(this.game)),
+                item('PLAYER & PROGRESSION', () => () => ({
+                    title: 'PLAYER & PROGRESSION',
+                    items: [
+                        item('LEVEL UP', () => {
+                            const hero = this.game.hero;
+                            if (hero.level >= MAX_LEVEL) {
+                                return info('LEVEL UP', 'Maximum level reached.');
+                            }
+                            const lines = this.ext.gainExperience(hero, xpToNextLevel(hero.level, hero.exp));
+                            return info('LEVEL UP', lines[0] ?? `Level increased to ${hero.level}.`);
+                        }),
+                        item('MAX HP / MP', () => {
+                            this.game.setHeroStats(255, 255, 255, 255);
+                            return info('PLAYER STATS', 'HP and MP restored to maximum.');
+                        }),
+                        item('MIN HP / MP', () => {
+                            this.game.setHeroStats(1, 1, 1, 1);
+                            return info('PLAYER STATS', 'HP and MP reduced to one.');
+                        }),
+                    ],
+                })),
+                item('GOLD & ECONOMY', () => () => ({
+                    title: 'GOLD & ECONOMY',
+                    items: [ 9999, 1000, 1, 0 ].map((amount) => item(`${amount.toLocaleString()} GOLD`, () => {
+                        this.game.party.gold = amount;
+                        return info('GOLD UPDATED', `Gold set to ${amount.toLocaleString()}.`);
+                    })),
+                })),
+                item('ENCOUNTER TESTING', () => () => ({
+                    title: 'ENCOUNTER TESTING',
+                    items: [
+                        item('START RANDOM ENCOUNTER', () => {
+                            this.game.startRandomEncounter();
+                            return 'close';
+                        }),
+                    ],
+                })),
+            ],
+        });
     }
 
     // =====================================================================
@@ -123,22 +293,54 @@ export class ExtMenus {
             return {
                 title: 'GEAR',
                 items: [
+                    item('INVENTORY', () => this.inventoryMenus.inventoryRoot()),
+                    item('BANK & VAULT', () => this.inventoryMenus.bankRoot()),
                     item('EQUIPMENT', () => this.equipmentInfo()),
                     item('GEM FORGE', () => this.forgeSlots('gem')),
                     item('RUNE FORGE', () => this.forgeSlots('rune')),
+                    item('JEWELER (GEMS & RUNES)', () => this.jewelerMenu()),
                     item(`BAG (${this.ext.save.bag.length})`, () => this.bagMenu()),
                     item('ARTIFACT & RELIC', () => this.wondrousMenu()),
+                    item(`TALISMANS (${this.ext.talismanPower().toLocaleString()} CP)`, () => this.talismansRoot()),
                     item('REPAIR', () => this.repair()),
-                    item(`FORGE (${this.ext.save.shards} SHARDS)`, () => this.forgeMenu()),
-                    item('UPGRADE +1..+15', () => this.upgradeMenu()),
-                    item('ARMORY', () => {
-                        if (!isTown(this.mapName())) {
-                            return info(undefined, 'The armory is in town.');
-                        }
-                        return this.armoryMenu();
-                    }),
-                    item('WEAPON MASTERY', () => this.masteryInfo()),
+                    item('REFORGE', () => this.game.reforging.root()),
+                    ...this.game.casket.owned ? [ item(`AETHER CASKET (${this.game.casket.contents.length})`, () => this.game.casket.root()) ] : [],
                     item('ALL BONUSES', () => this.bonusInfo()),
+                ],
+            };
+        };
+    }
+
+    /** The jeweler: a daily stock of gems and runes for gold, in towns. */
+    private jewelerMenu(): MenuNodeFactory {
+        return () => {
+            const story = this.game.story;
+            const day = timeOfDay(story.clock).day;
+            story.vendorLedger = ledgerFor(story.vendorLedger, day);
+            const ledger = story.vendorLedger;
+            const stock = jewelerStock(this.game.hero.level, day).filter((s) => !ledger.sold.includes(s.id));
+            return {
+                title: `JEWELER  ${this.game.party.gold}G`,
+                items: [
+                    ...stock.map((s) => item(`${pad(`${s.price}G`, 7)}${socketableName(s.socketable)} ${s.kind.toUpperCase()}`.substring(0, 28), () => {
+                        if (!this.game.workshop.atSettlement()) {
+                            return info(undefined, 'The jeweler keeps shop in towns and the Gatehall.');
+                        }
+                        if (ledger.sold.includes(s.id)) {
+                            return info(undefined, 'Already sold. New stock tomorrow.');
+                        }
+                        if (this.game.party.gold < s.price) {
+                            return info(undefined, `Thou needest ${s.price} gold.`);
+                        }
+                        this.game.party.gold -= s.price;
+                        ledger.sold.push(s.id);
+                        addToBag(s.kind === 'gem' ? this.ext.save.gems : this.ext.save.runes, s.socketable);
+                        return info(undefined, `Bought ${socketableName(s.socketable)}. Socket it at the ${s.kind === 'gem' ? 'GEM' : 'RUNE'} FORGE.`);
+                    })),
+                    ...stock.length ? [] : [ item('Sold out until tomorrow.', () => undefined) ],
+                    item(`RESTOCKS IN ${restockLabel(story.clock)}`, () => info('JEWELER', 'Four gems and two runes each day, near the tier thy level finds.',
+                        `Bosses that drop no rune ${RUNE_PITY} times in a row always drop one next.`, 'Each raid boss opens a weekly chest: 2 gems and a rune, a tier higher.',
+                        'Lucky gathers find better gems as thy skill grows; mining can turn up runes.')),
                 ],
             };
         };
@@ -280,7 +482,6 @@ export class ExtMenus {
                         const r = this.ext.equipFromBag(index, this.game.hero);
                         return r.ok ? { lines: [ r.message ] } : info(undefined, r.message);
                     }),
-                    item('SALVAGE', () => info(undefined, this.ext.salvage(index).message)),
                     item('SELL', () => {
                         if (!isTown(this.mapName())) {
                             return info(undefined, 'Thou must be in a town to sell.');
@@ -290,6 +491,144 @@ export class ExtMenus {
                 ],
             };
         };
+    }
+
+    /** Nine-slot talisman collection, slot assignment and full item stat inspection. */
+    /** Compare an owned charm against the charm currently occupying a chosen slot. */
+    private talismanComparison(candidateId: string, slot: typeof TALISMAN_SLOTS[number]): MenuInfo {
+        const candidate = this.ext.save.talismans.inventory.find((entry) => entry.id === candidateId);
+        const equippedId = this.ext.save.talismans.equipped[slot];
+        const equipped = this.ext.save.talismans.inventory.find((entry) => entry.id === equippedId);
+        if (!candidate) return info('TALISMAN COMPARE', 'That charm is no longer in the collection.');
+        if (!equipped) return info('TALISMAN COMPARE',
+            `${slot} is empty; this charm would add ${candidate.combatPower.toLocaleString()} CP.`,
+            `CANDIDATE: ${candidate.name} · ${candidate.rarity} · IL${candidate.itemLevel}`,
+            ...describeTalisman(candidate));
+        const a = talismanMods(candidate);
+        const b = talismanMods(equipped);
+        const keys = [ ...new Set([ ...Object.keys(a), ...Object.keys(b) ]) ].sort();
+        const deltas = Object.fromEntries(keys.map((key) => [ key, (a[key as keyof typeof a] ?? 0) - (b[key as keyof typeof b] ?? 0) ])) as typeof a;
+        const deltaText = keys.filter((key) => (deltas[key as keyof typeof deltas] ?? 0) !== 0).map((key) => {
+            const value = deltas[key as keyof typeof deltas] ?? 0;
+            const stat = SUBSTATS[key as keyof typeof SUBSTATS];
+            return `${value > 0 ? '+' : ''}${Math.round(value * 10) / 10}${stat.unit === '%' ? '%' : ''} ${stat.name}`;
+        }).join(', ');
+        const cpDelta = candidate.combatPower - equipped.combatPower;
+        return info('TALISMAN COMPARISON',
+            `CANDIDATE: ${candidate.name} · ${candidate.rarity} · IL${candidate.itemLevel} · ${candidate.combatPower} CP`,
+            `EQUIPPED: ${equipped.name} · ${equipped.rarity} · IL${equipped.itemLevel} · ${equipped.combatPower} CP`,
+            `COMBAT POWER: ${cpDelta >= 0 ? '+' : ''}${cpDelta} CP`,
+            `ITEM LEVEL: ${candidate.itemLevel - equipped.itemLevel >= 0 ? '+' : ''}${candidate.itemLevel - equipped.itemLevel}`,
+            `STAT DELTAS: ${deltaText || 'No net stat change.'}`,
+            'Positive values favour the candidate; negative values favour the equipped charm.');
+    }
+    private talismanLoadoutsMenu(): MenuNodeFactory {
+        const names = [ 'General', 'Boss Slayer', 'Dungeon Delver', 'PvP Duelist', 'Treasure Hunter' ];
+        return () => ({
+            title: 'TALISMAN LOADOUTS',
+            items: [
+                ...names.map((name) => item(`SAVE: ${name.toUpperCase()}`, () =>
+                    info('TALISMAN LOADOUT', this.ext.saveTalismanLoadout(name).message))),
+                ...(this.ext.save.talismans.presets ?? []).map((preset) => item(preset.name.toUpperCase().substring(0, 28), () => () => ({
+                    title: preset.name.toUpperCase(),
+                    items: [
+                        item('EQUIP THIS LOADOUT', () => info('TALISMAN LOADOUT', this.ext.applyTalismanLoadout(preset.name, this.game.hero).message)),
+                        item('INSPECT SLOT ASSIGNMENTS', () => info(preset.name, ...TALISMAN_SLOTS.map((slot) => {
+                            const charm = this.ext.save.talismans.inventory.find((entry) => entry.id === preset.equipped[slot]);
+                            return `${slot}: ${charm ? talismanDisplay(charm) : 'EMPTY / NO LONGER OWNED'}`;
+                        }))),
+                        item('DELETE LOADOUT', () => info('TALISMAN LOADOUT', this.ext.deleteTalismanLoadout(preset.name).message)),
+                    ],
+                }))),
+                ...!(this.ext.save.talismans.presets ?? []).length
+                    ? [ item('NO SAVED LOADOUTS YET', () => info('LOADOUTS', 'Save a named setup above. Up to eight presets are retained.')) ]
+                    : [],
+            ],
+        });
+    }
+
+    private talismansRoot(): MenuNodeFactory {
+        return () => ({
+            title: `TALISMAN ALTAR · ${this.ext.talismanPower().toLocaleString()} CP`,
+            items: [
+                ...TALISMAN_SLOTS.map((slot) => {
+                    const id = this.ext.save.talismans.equipped[slot];
+                    const talisman = this.ext.save.talismans.inventory.find((entry) => entry.id === id);
+                    return item(`${slot}: ${talisman ? talisman.name : 'EMPTY'}`.substring(0, 30), () => () => ({
+                        title: slot,
+                        items: [
+                            ...talisman ? [ item('UNEQUIP CHARM', () => info(undefined, this.ext.unequipTalisman(slot, this.game.hero).message)) ] : [],
+                            ...this.ext.save.talismans.inventory.map((entry) => item(
+                                talismanDisplay(entry).substring(0, 30),
+                                () => () => ({
+                                    title: entry.name.substring(0, 24),
+                                    items: [
+                                        item('COMPARE WITH THIS SLOT', () => this.talismanComparison(entry.id, slot)),
+                                        item('EQUIP IN THIS SLOT', () => info('TALISMAN EQUIPPED', this.ext.equipTalisman(slot, entry.id, this.game.hero).message)),
+                                        item('INSPECT FULL STATS', () => info(entry.name, ...describeTalisman(entry))),
+                                    ],
+                                }),
+                                entry.rarity === 'MYTHIC' ? '#d8a6ff' : entry.rarity === 'LEGENDARY' ? '#e6a23c' : entry.rarity === 'RARE' ? '#66aaff' : '#b8c0cc',
+                            )),
+                            ...!this.ext.save.talismans.inventory.length ? [ item('NO TALISMANS OWNED', () => info('TALISMAN COLLECTION', 'Find talismans in elite, champion, boss, dungeon, raid, trial and tower reward pools.')) ] : [],
+                        ],
+                    }));
+                }),
+                item('SAVED LOADOUTS', () => this.talismanLoadoutsMenu()),
+                item('CHARACTER SHEET · TALISMAN BUILD', () => () => ({
+                    title: 'TALISMAN CHARACTER SHEET',
+                    items: [
+                        item(`TOTAL CHARM POWER · ${this.ext.talismanPower().toLocaleString()}`, () => info('TALISMAN POWER', 'Combined combat power from all nine equipped charm slots.')),
+                        ...TALISMAN_SLOTS.map((slot) => {
+                            const id = this.ext.save.talismans.equipped[slot];
+                            const charm = this.ext.save.talismans.inventory.find((entry) => entry.id === id);
+                            return item(`${slot}: ${charm ? charm.name : 'EMPTY'}`.substring(0, 30),
+                                () => charm ? info(charm.name, ...describeTalisman(charm)) : info(slot, 'No charm equipped.'));
+                        }),
+                        item(`COLLECTION POWERS · ${this.ext.talismanCollectionProgress()}/9`, () => info('COLLECTION MILESTONES',
+                            '3 unique powers: +50 HP, +2 resistance.',
+                            '6 unique powers: +2 damage, +1 critical chance.',
+                            '9 unique powers: +100 HP, +3 damage, +3 resistance, +1 critical chance.')),
+                        item('SET BONUS RULES', () => info('TALISMAN SETS',
+                            'Equip 2 matching powers: +20% of that power.',
+                            'Equip 4 matching powers: +30% additional power.',
+                            'Equip 6 matching powers: +50% additional power.')),
+                    ],
+                })),
+                item(`COLLECTION (${this.ext.save.talismans.inventory.length})`, () => () => ({
+                    title: 'TALISMAN COLLECTION',
+                    items: this.ext.save.talismans.inventory.map((entry) => item(
+                        talismanDisplay(entry).substring(0, 30),
+                        () => () => ({
+                            title: entry.name,
+                            items: [
+                                item('COMPARE AGAINST EQUIPPED', () => () => ({
+                                    title: 'COMPARE TALISMAN',
+                                    items: TALISMAN_SLOTS.map((slot) => item(`${slot}: ${this.ext.save.talismans.equipped[slot] ? this.ext.save.talismans.inventory.find((x) => x.id === this.ext.save.talismans.equipped[slot])?.name ?? 'EMPTY' : 'EMPTY'}`.substring(0, 30),
+                                        () => this.talismanComparison(entry.id, slot))),
+                                })),
+                                item('INSPECT STATS', () => info(entry.name, ...describeTalisman(entry))),
+                                item(`TEMPER +${entry.enhancementLevel ?? 0}/20`, () => info('TALISMAN TEMPERING', this.ext.upgradeTalisman(entry.id, this.game.party, this.game.hero).message)),
+                                item('ENCHANT · ADD AFFIX', () => info('TALISMAN ENCHANTING', this.ext.enchantTalisman(entry.id, this.game.party, this.game.hero).message)),
+                                item('REROLL SECONDARY STAT', () => info('TALISMAN ENCHANTING', this.ext.rerollTalisman(entry.id, this.game.party, this.game.hero).message)),
+                                item(`GEM SOCKETS · ${(entry.gemSockets ?? []).filter(Boolean).length}/${socketCapacity('gem', entry.itemLevel)}`, () => () => ({
+                                    title: 'TALISMAN GEM SOCKETS',
+                                    items: [
+                                        ...Object.entries(this.ext.save.gems).filter(([ , count ]) => count > 0).map(([ gemId, count ]) =>
+                                            item(`${socketableName(gemId)} ×${count}`, () => info('TALISMAN SOCKET', this.ext.socketTalisman(entry.id, gemId).message))),
+                                        ...(entry.gemSockets ?? []).map((gemId, index) => item(
+                                            `SOCKET ${index + 1}: ${gemId ? socketableName(gemId) : 'EMPTY'}`,
+                                            () => info('TALISMAN SOCKET', gemId ? this.ext.unsocketTalisman(entry.id, index).message : 'This socket is empty.'))),
+                                        ...!Object.values(this.ext.save.gems).some((count) => count > 0) ? [ item('NO GEMS IN BAG', () => info('GEM BAG', 'Find gems from monsters, bosses, mining and reward chests.')) ] : [],
+                                    ],
+                                })),
+                            ],
+                        }),
+                        entry.rarity === 'MYTHIC' ? '#e6a23c' : entry.rarity === 'LEGENDARY' ? '#d58b35' : undefined,
+                    )),
+                })),
+            ],
+        });
     }
 
     private wondrousMenu(): MenuNodeFactory {
@@ -318,7 +657,6 @@ export class ExtMenus {
         return () => ({
             title: 'MENU',
             items: [
-                item('STORY', () => this.storyMenu()),
                 item('CHARACTER', () => this.characterMenu()),
                 item('WORLD', () => () => ({
                     title: 'WORLD',
@@ -331,24 +669,14 @@ export class ExtMenus {
                 item('ADVENTURE', () => this.adventureMenu()),
                 item('CRAFT', () => () => ({
                     title: 'CRAFT',
-                    items: [
-                        item('PROFESSIONS', () => this.professionsMenu()),
-                        item('SUPPLIES', () => this.suppliesMenu()),
-                    ],
+                    items: [ ...this.workshopMenus.craftingRoot()().items, item('FISHING & COOKING', () => this.game.angling.root()),
+                        item('SUPPLIES', () => this.suppliesMenu()) ],
                 })),
                 item('SOCIAL', () => this.companionMenu()),
                 item('JOURNAL', () => this.journalMenu()),
                 item('SEASON', () => this.seasonMenu()),
+                item('FACTIONS', () => this.factionMenu()),
                 item('TITLE', () => this.titleMenu()),
-                item('SAVE GAME', () => {
-                    if (this.ext.save.activeRun) {
-                        return info(undefined, 'Thou canst not save inside a dungeon.');
-                    }
-                    this.game.saveAdventureLog();
-                    this.game.audio.playSound('save');
-                    return info(undefined, 'Thy deeds have been recorded in the Adventure Log.');
-                }),
-                item('OPTIONS', () => optionsMenu(this.game)),
             ],
         });
     }
@@ -359,14 +687,35 @@ export class ExtMenus {
         return () => ({
             title: 'CHARACTER',
             items: [
-                item('PROFILE', () => this.heroInfo()),
-                item('ATTRIBUTES', () => this.attributesInfo()),
+                item('PROFILE', () => {
+                    if (this.openCharacterSheet) {
+                        this.openCharacterSheet();
+                        return 'close';
+                    }
+                    return this.heroInfo();
+                }),
+                item(`LEVEL ${this.game.hero.level}/${MAX_LEVEL}`, () => this.levelMenu()),
+                item(`POWER ${this.game.workshop.power().total}`, () => this.workshopMenus.powerInfo()),
+                item('WEAPON MASTERY', () => this.tradeMenus.masteryRoot()),
+                item(`SPELL SCHOOLS ${this.game.spellSchools.book.attuned.length}/3`, () => this.game.spellSchools.root()),
+                item('COMBAT & PROGRESS', () => this.game.combatPlus.root()),
+                item('STATS & GEAR POWER', () => this.game.gearMastery.root()),
+                item('TALENTS & SKILL TREE', () => this.game.heroSystems.talentsRoot()),
+                item('PETS', () => this.game.heroSystems.petsRoot()),
+                item('WARDROBE & DYES', () => {
+                    if (this.openWardrobe) {
+                        this.openWardrobe();
+                        return 'close';
+                    }
+                    return this.game.heroSystems.wardrobeRoot();
+                }),
+                item('APPEARANCE & TRANSMOG', () => this.game.appearance.root()),
+                item('GEAR LOADOUTS', () => this.game.heroSystems.loadoutsRoot()),
+                item(`COMBAT: ${({ turn: 'TURN', realtime: 'REAL-TIME', action: 'ACTION' } as const)[this.game.story.combat?.mode ?? 'turn'] ?? 'TURN'}`, () => this.questMenus.rulesMenu()),
+                item('D20 ABILITY SCORES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
                 item('SUBCLASS', () => this.subclassMenu()),
                 item(`SKILL CORES ${this.ext.save.equippedCores.length}/${coreSlotsFor(this.game.hero.level)}`, () => this.coresMenu()),
-                item(`TALENTS (${this.ext.talentPointsLeft(this.game.hero)})`, () => this.talentsMenu()),
-                item('SPELLS', () => info('SPELLS', ...knownSpells(this.ext.save.job, this.ext.jobLevel(this.ext.save.job))
-                    .map((sp) => `${sp.name} ${sp.mp}MP (${sp.school})`), 'Cast them in battle with SPELL.')),
                 item('STATS', () => this.bonusInfo()),
                 item('CATALOG', () => this.catalogMenu()),
             ],
@@ -435,148 +784,9 @@ export class ExtMenus {
                 item(`GEAR TIERS (${GEAR_TIERS.length})`, () => info('GEAR TIERS', GEAR_TIERS.map((t, i) => `${i + 1}.${t}`).join('  '))),
                 item('RARITY (1-9)', () => info('RARITY', ...QUALITIES.map((q, i) => `${i + 1}. ${q}: ${AFFIX_COUNT[q]} affixes`))),
                 item('ITEMS', () => info('ITEMS', ...ITEM_CATEGORIES.map((c) => `${c.name}: ${c.description}`))),
-                item('SKILL CORES (36)', () => info('SKILL CORES', ...SKILL_CORES.map((c) => `${c.name} (${c.school} T${c.tier}) ${c.skill ? 'SKILL' : describeMods(c.mods ?? {})}`))),
+                item(`SKILL CORES (${SKILL_CORES.length})`, () => info('SKILL CORES', ...SKILL_CORES.map((c) => `${c.name} (${c.school} T${c.tier}) ${c.skill ? 'SKILL' : describeMods(c.mods ?? {})}`))),
                 item('BUFFS & DEBUFFS', () => info('EFFECTS', ...Object.values(EFFECTS).map((e) => `${e.name} (${e.kind}): ${e.description}`))),
                 item('SUBSTATS', () => info('SUBSTATS', ...(Object.keys(SUBSTATS) as (keyof typeof SUBSTATS)[]).map((k) => `${SUBSTATS[k].name}: cap ${SUBSTATS[k].cap}${SUBSTATS[k].unit === '%' ? '%' : ''}`))),
-                item(`LEGENDARIES (${UNIQUES.length})`, () => info('LEGENDARIES', ...UNIQUES.map((x) => `${x.name} (${x.slot}, LV${x.level}): ${describeMods(x.mods)}. ${x.lore}`))),
-                item(`SPELLS (${BATTLE_SPELLS.length})`, () => info('SPELLS', ...BATTLE_SPELLS.map((sp) => `${sp.name} ${sp.mp}MP ${sp.school}`))),
-                item('BOSS TITLES', () => info('BOSS TITLES', ...Object.entries(BOSS_TITLES).map(([ rank, titles ]) => `${rank}: ${titles.join(', ')}`))),
-            ],
-        });
-    }
-
-    // ---- Story ----
-
-    private storyMenu(): MenuNodeFactory {
-        return () => {
-            const progress = this.ext.save.story;
-            const act = currentAct(progress);
-            const hero = this.game.hero;
-            const items: MenuItem[] = [];
-            if (act) {
-                const ready = hero.level >= act.level;
-                items.push(item(`ACT ${act.act}: ${act.title}`.substring(0, 30), () => info(`ACT ${act.act} - ${TIER_NAMES[act.tier]}`,
-                    act.title, act.hook, '',
-                    ...act.chapters.map((c, i) => `${i + 1}. ${c.title} [${c.pillar}] ${c.text}`), '',
-                    `Allies and foes: ${act.npcs.join(', ')}`,
-                    `Monsters: ${act.monsters.join(', ')}`,
-                    ready ? `Villain: ${act.villain}` : `Begins at level ${act.level}.`)));
-                if (ready && !(act.act in progress.checks)) {
-                    items.push(item(`${act.check.skill.toUpperCase()} CHECK DC${act.check.dc}`, () =>
-                        info(act.check.skill.toUpperCase(), act.check.prompt, ...this.ext.rollStoryCheck(hero).lines)));
-                }
-                if (ready) {
-                    items.push(item(`CONFRONT ${act.villain}`.substring(0, 30), () => {
-                        if (!this.game.getEnemy(act.bossEnemy)) {
-                            return info(undefined, 'The villain cannot be found.');
-                        }
-                        this.game.startEncounter(act.bossEnemy, { story: act.act });
-                        return 'close';
-                    }, 'red'));
-                }
-            } else {
-                items.push(item('THY LEGEND IS COMPLETE', () => info('THE END', STORY[STORY.length - 1].finale)));
-            }
-            items.push(item(`ACTS (${progress.completed}/${STORY.length})`, () => info('CAMPAIGN',
-                ...STORY.map((a) => `${a.act <= progress.completed ? '*' : ' '}${a.act}. ${a.title} (LV${a.level}, ${TIER_NAMES[a.tier]})`))));
-            items.push(item('CREDITS', () => info('CREDITS',
-                'Story, characters and places are original to this game.',
-                'Monster types from the System Reference Document 5.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0.')));
-            return { title: 'STORY', items };
-        };
-    }
-
-    // ---- Upgrades, armory and mastery ----
-
-    private upgradeMenu(): MenuNodeFactory {
-        return () => ({
-            title: `UPGRADE (${this.ext.save.shards} SHARDS)`,
-            items: ([ 'weapon', 'armor', 'shield' ] as UpgradeSlot[]).map((slot) => {
-                const gear = this.ext.save.enhancements[slot];
-                const level = gear?.upgrade ?? 0;
-                if (!gear) {
-                    return item(`${slot.toUpperCase()}: none`, () => undefined);
-                }
-                const cost = upgradeCost(level, gear.itemLevel);
-                const odds = Math.round(upgradeChance(level) * 100);
-                return item(`${slot.toUpperCase()} +${level} -> +${level + 1} ${odds}%`.substring(0, 30), () => {
-                    const r = this.ext.upgradeGear(slot, this.game.hero, this.game.party);
-                    this.game.audio.playSound(r.ok ? 'upgradeSuccess' : 'upgradeFail');
-                    return info(undefined, `Cost: ${cost.gold} gold, ${cost.shards} shards.`, r.message);
-                });
-            }),
-        });
-    }
-
-    private armoryMenu(): MenuNodeFactory {
-        return () => ({
-            title: `ARMORY (${this.game.party.gold}G)`,
-            items: armoryStock(Math.round(contentLevel(this.game.hero.level))).map((stock) => item(
-                `${pad(stock.name, 22)}${stock.price}G`,
-                () => info(stock.name, describeMods(stock.mods), this.ext.buyFromArmory(stock, this.game.hero, this.game.party).message))),
-        });
-    }
-
-    private masteryInfo(): MenuInfo {
-        const kills = this.ext.save.weaponKills;
-        const current = this.ext.currentWeaponType(this.game.hero);
-        const lines = [ `Equipped: ${current.toUpperCase()} rank ${this.ext.weaponMasteryRank(this.game.hero)}`,
-            `Bonus: ${describeMods(masteryMods(this.ext.weaponMasteryRank(this.game.hero))) || 'none yet'}`, '' ];
-        Object.keys(kills).sort().forEach((type) => {
-            const rank = masteryRank(kills[type]);
-            const next = MASTERY_THRESHOLDS[rank];
-            lines.push(`${type.toUpperCase()}: rank ${rank}, ${kills[type]} kills${next ? ` (next ${next})` : ' (MAX)'}`);
-        });
-        lines.push('Defeat foes to master the weapon in thy hand.');
-        return info('WEAPON MASTERY', ...lines);
-    }
-
-    // ---- Talents ----
-
-    private talentsMenu(): MenuNodeFactory {
-        return () => ({
-            title: `TALENTS ${this.ext.talentPointsLeft(this.game.hero)} LEFT`,
-            items: [
-                ...(Object.keys(TREE_NAMES) as TreeId[]).map((tree) => item(`${TREE_NAMES[tree]} (${pointsInTree(this.ext.save.talents, tree)})`, () => () => ({
-                    title: TREE_NAMES[tree],
-                    items: TALENTS.filter((tal) => tal.tree === tree).map((tal) => item(
-                        `T${tal.tier} ${pad(tal.name, 16)}${this.ext.save.talents[tal.id] ?? 0}/${tal.maxRank}`,
-                        () => info(tal.name, `Per rank: ${describeMods(tal.perRank)}`, this.ext.learn(tal.id, this.game.hero).message),
-                        (this.ext.save.talents[tal.id] ?? 0) > 0 ? 'blue' : undefined)),
-                }))),
-                item('RESET TALENTS', () => info(undefined, this.ext.respecTalents(this.game.hero, this.game.party).message)),
-            ],
-        });
-    }
-
-    // ---- Forge: aspects and forging potential ----
-
-    private forgeMenu(): MenuNodeFactory {
-        return () => ({
-            title: `FORGE ${this.ext.save.shards} SHARDS`,
-            items: [
-                item(`ASPECT CODEX (${this.ext.save.aspects.length})`, () => () => ({
-                    title: 'IMPRINT ASPECT',
-                    items: this.ext.save.aspects.map((aspect, ai) => item(aspect.name.substring(0, 30), () => () => ({
-                        title: 'IMPRINT ON',
-                        items: ([ 'weapon', 'armor', 'shield' ] as SocketSlot[]).map((slot) => item(slot.toUpperCase(),
-                            () => info(undefined, this.ext.imprint(ai, slot, this.game.hero).message))),
-                    }))),
-                })),
-                ...([ 'weapon', 'armor', 'shield' ] as SocketSlot[]).map((slot) => {
-                    const gear = this.ext.save.enhancements[slot];
-                    return item(`FORGE ${slot.toUpperCase()} (${gear?.potential ?? (gear ? initialPotential(gear) : 0)})`, () => () => ({
-                        title: `FORGE ${slot.toUpperCase()}`,
-                        items: FORGEABLE.map((key) => item(SUBSTATS[key].name,
-                            () => info(undefined, this.ext.forge(slot, key, this.game.hero).message))),
-                    }));
-                }),
-                item('HOW IT WORKS', () => info('FORGE',
-                    'SALVAGE gear in the BAG for shards.',
-                    'Salvaging Legendary or better gear adds its best affix to the ASPECT CODEX.',
-                    `IMPRINT an aspect onto gear for ${IMPRINT_COST} shards.`,
-                    `FORGE an affix for ${FORGE_SHARD_COST} shards; each forge spends 1-4 potential.`,
-                    'When potential runs out, the item is finished.')),
             ],
         });
     }
@@ -617,13 +827,48 @@ export class ExtMenus {
         });
     }
 
+    /** The eight capstone dungeons: status, affixes, boss and reward, and the way in. */
+    private capstoneMenu(): MenuNodeFactory {
+        return () => {
+            const save = this.ext.save;
+            return {
+                title: 'CAPSTONE DUNGEONS',
+                items: CAPSTONES.map((c) => {
+                    const cleared = save.capstones.includes(c.id);
+                    const lock = capstoneLock(c, this.game.hero.level, save.worldTier);
+                    const state = cleared ? '*' : lock ? '-' : '>';
+                    return item(`${state}${c.index} ${c.name}`.substring(0, 28), () => () => ({
+                        title: c.name,
+                        items: [
+                            item('ABOUT', () => info(c.name, c.blurb,
+                                `Opens world tier ${c.unlocksTier}: ${WORLD_TIER_NAMES[c.unlocksTier - 1]}.`,
+                                `Needs level ${c.minLevel} and world tier ${c.requiresTier}+.`,
+                                `${c.stages} guarded halls, then ${c.bossName}.`,
+                                `Foes x${capstoneScale(c, false)}, boss x${capstoneScale(c, true)}.`,
+                                cleared ? 'CLEARED.' : `First clear: ${capstoneChestGold(c)} gold and a Legendary piece.`)),
+                            item('AFFIXES', () => info('AFFIXES', ...c.affixes.map((a) => `${CAPSTONE_AFFIXES[a].name}: ${CAPSTONE_AFFIXES[a].blurb}`))),
+                            item(cleared ? 'ENTER AGAIN' : 'ENTER', () => {
+                                if (save.activeRun) {
+                                    return info(undefined, 'Finish or abandon thy current run first.');
+                                }
+                                const r = this.ext.startRun(c.id, this.game.hero);
+                                return r.ok ? this.startRunFight() : info(undefined, r.message);
+                            }, lock ? 'statDecrease' : 'blue'),
+                        ],
+                    }), cleared ? 'statIncrease' : lock ? undefined : 'blue');
+                }),
+            };
+        };
+    }
+
     private worldTierMenu(): MenuNodeFactory {
         return () => ({
             title: `WORLD TIER ${this.ext.save.worldTier}`,
             items: WORLD_TIER_NAMES.map((name, i) => {
                 const tier = i + 1;
                 const s = worldTierScaling(tier);
-                return item(`${tier} ${pad(name, 11)}LV${worldTierUnlockLevel(tier)}`, () => info(`TIER ${tier} ${name}`,
+                const open = tierUnlocked(this.ext.save.capstones, tier);
+                return item(`${tier} ${pad(name, 11)}${open ? `LV${worldTierUnlockLevel(tier)}` : 'CAPSTONE'}`, () => info(`TIER ${tier} ${name}`,
                     `Enemy HP x${s.hpMult.toFixed(2)}, power x${s.strMult.toFixed(2)}`,
                     `XP and gold x${s.rewardMult.toFixed(2)}, rarer loot`,
                     this.ext.setWorldTier(tier, this.game.hero).message), tier === this.ext.save.worldTier ? 'blue' : undefined);
@@ -642,28 +887,23 @@ export class ExtMenus {
                 items.push(item(`CONTINUE: ${enc?.label ?? ''}`.substring(0, 30), () => this.startRunFight()));
                 items.push(item('ABANDON RUN', () => info(undefined, this.ext.abandonRun())));
             }
-            const event = currentEvent();
-            const progress = this.ext.eventProgress();
-            items.push(item(`EVENT: ${event.def.name}`, () => info(event.def.name,
-                event.def.description,
-                `Where: ${event.zone.name} (${getCountry(event.zone.country)?.name ?? ''})`,
-                `Progress: ${progress.claimed ? 'COMPLETE' : `${progress.kills}/${event.def.goal}`}`,
-                `Reward: ${event.def.rewardGold} gold, ${event.def.rewardXp} XP`,
-                `Ends in ${minutesLeft(event)} minutes. A new event begins each hour.`)));
-            if (!run) {
-                items.push(item('GROUP FINDER', () => () => ({
-                    title: 'CHOOSE ROLE',
-                    items: ([ 'tank', 'healer', 'dps' ] as Role[]).map((role) => item(
-                        `${role.toUpperCase()} (wait ${queueTime(role)}s, +${groupFinderBonus(role)}G)`,
-                        () => {
-                            const r = this.ext.groupFinder(role, this.game.hero);
-                            if (!r.ok) {
-                                return info(undefined, r.message);
-                            }
-                            this.game.setStatusMessage(r.message);
-                            return this.startRunFight();
-                        })),
-                })));
+            items.push(item('DUNGEON FINDER', () => {
+                this.game.openDungeonFinder();
+                return 'close';
+            }, 'yellow'));
+            items.push(item(`CAPSTONE DUNGEONS ${this.ext.save.capstones.length}/${CAPSTONES.length}`, () => this.capstoneMenu()));
+            items.push(item(`DIFFICULTY: ${getDifficulty(this.ext.difficulty).name}`, () => this.difficultyMenu()));
+            items.push(item('RIFTS', () => this.workshopMenus.riftRoot()));
+            items.push(item('WORLD BOSSES', () => this.workshopMenus.bossesRoot()));
+            const zone = this.game.zoneActivities();
+            if (zone) {
+                items.push(item(`ZONE DUNGEON: ${zone.dungeon.name}`.substring(0, 30), () => this.zoneActivityMenu(zone.dungeon)));
+                items.push(item(`ZONE RAID: ${zone.raid.name}`.substring(0, 30), () => this.zoneActivityMenu(zone.raid)));
+            }
+            const region = this.game.currentRegion();
+            const here = region ? instancesInZone(region) : [];
+            if (here.length) {
+                items.push(item(`THIS ZONE'S INSTANCES (${here.length})`, () => this.zoneInstancesMenu(region ?? '')));
             }
             (Object.keys(INSTANCE_COUNTS) as InstanceKind[]).forEach((kind) => {
                 items.push(item(`${kind.toUpperCase()}S (${INSTANCE_COUNTS[kind]})`, () => this.instanceList(kind)));
@@ -672,12 +912,85 @@ export class ExtMenus {
         };
     }
 
+    private zoneActivityMenu(activity: ZoneActivityDef): MenuNodeFactory {
+        const sizes: (1 | 4 | 12)[] = activity.kind === 'dungeon' ? [ 1, 4 ] : [ 12 ];
+        return () => ({
+            title: activity.name.substring(0, 22),
+            items: sizes.map((size) => item(size === 1 ? 'ENTER SOLO' : size === 4 ? 'ENTER WITH PARTY OF 4' : 'ENTER WITH RAID OF 12', () => {
+                if (size === 1) {
+                    try {
+                        this.game.startZoneInstance(activity.id, 1);
+                    } catch (error) {
+                        return info(activity.name, error instanceof Error ? error.message : 'Could not enter.');
+                    }
+                } else {
+                    const started = this.game.groups.startZoneGroup(activity.id, size);
+                    if (!started.ok) {
+                        return info(activity.name, started.message);
+                    }
+                }
+                if (!activity.encounters.every((encounter) => this.game.getEnemy(encounter.enemy))) {
+                    this.game.leaveZoneInstance();
+                    return info(activity.name, 'One or more wing encounters could not be loaded.');
+                }
+                this.game.loadMapAtEntry(zoneActivityMapName(activity.id));
+                return 'close';
+            })),
+        });
+    }
+
+    /** Every dungeon, raid and trial whose entrance is in a zone, to walk into. */
+    private zoneInstancesMenu(zoneId: string): MenuNodeFactory {
+        return () => ({
+            title: (getCountry(zoneId)?.name ?? zoneId).toUpperCase().substring(0, 24),
+            items: instancesInZone(zoneId).map((inst) => {
+                const reach = heroContentLevel(this.game.hero.level) + 20 >= inst.level;
+                const locked = isLockedOutOn(this.ext.save.lockouts, inst, this.ext.difficulty);
+                const tag = inst.kind === 'dungeon' ? 'D' : inst.kind === 'raid' ? 'R' : 'T';
+                return item(`${tag} ${pad(inst.name, 21)}${inst.level}`, () => this.instanceDoor(inst), locked || !reach ? 'blue' : undefined);
+            }),
+        });
+    }
+
+    /** The menu at an instance's door: walk in alone or with a group, or read about it. */
+    private instanceDoor(inst: InstanceDef): MenuNodeFactory {
+        return () => ({
+            title: inst.name.substring(0, 22),
+            items: [
+                item('WALK IN', () => {
+                    if (this.ext.save.activeRun?.instanceId !== inst.id) {
+                        const r = this.ext.startRun(inst.id, this.game.hero);
+                        if (!r.ok) {
+                            return info(undefined, r.message);
+                        }
+                    }
+                    this.game.loadMapAtEntry(instanceMapName(inst.id));
+                    return 'close';
+                }, 'yellow'),
+                item('WALK IN WITH GROUP', () => this.groupMenus.sizeMenu(inst)),
+                item(`DIFFICULTY: ${getDifficulty(this.ext.difficulty).name}`, () => this.difficultyMenu(inst)),
+                item('QUICK RUN (MENU FIGHTS)', () => {
+                    const r = this.ext.startRun(inst.id, this.game.hero);
+                    return r.ok ? this.startRunFight() : info(undefined, r.message);
+                }),
+                item('DETAILS', () => {
+                    const boss = instanceBoss(inst);
+                    return info(inst.name, `${inst.kind.toUpperCase()} level ${inst.level}, ${getCountry(inst.country)?.name ?? ''}`,
+                        inst.stages ? `${inst.stages} guardians, then ${boss.name} (${bossRank(boss.level)})` : `One fight against ${boss.name} (${bossRank(boss.level)})`,
+                        `First clear chest: ${instanceClearGold(inst)} gold`,
+                        `Cleared ${this.ext.save.instances[inst.id]?.clears ?? 0} times, best ${getDifficulty(bestDifficulty(this.ext.save.instances[inst.id]) || 1).name}`,
+                        inst.kind === 'raid' ? 'Raids lock for the week after a clear.' : '');
+                }),
+            ],
+        });
+    }
+
     private instanceList(kind: InstanceKind): MenuNodeFactory {
         return () => ({
             title: `${kind.toUpperCase()}S`,
             items: availableInstances(kind, this.game.hero.level).map((inst) => {
                 const rec = this.ext.save.instances[inst.id];
-                const locked = isLockedOut(this.ext.save.lockouts, inst);
+                const locked = isLockedOutOn(this.ext.save.lockouts, inst, this.ext.difficulty);
                 return item(`${rec?.clears ? '*' : ' '}${pad(inst.name, 21)}${inst.level}`, () => {
                     const boss = instanceBoss(inst);
                     if (locked) {
@@ -686,15 +999,18 @@ export class ExtMenus {
                     return () => ({
                         title: inst.name.substring(0, 22),
                         items: [
+                            ...MAPPED_KINDS.includes(inst.kind) ? [ item('WALK IN (THE MAP)', () => this.instanceDoor(inst)().items[0].run()) ] : [],
                             item('ENTER', () => {
                                 const r = this.ext.startRun(inst.id, this.game.hero);
                                 return r.ok ? this.startRunFight() : info(undefined, r.message);
                             }),
+                            item('ENTER WITH GROUP', () => this.groupMenus.sizeMenu(inst)),
+                            item(`DIFFICULTY: ${getDifficulty(this.ext.difficulty).name}`, () => this.difficultyMenu(inst)),
                             item('DETAILS', () => info(inst.name,
                                 `${kind.toUpperCase()} level ${inst.level}, ${getCountry(inst.country)?.name ?? ''}`,
                                 `${inst.stages} fights, then ${boss.name} (${bossRank(boss.level)})`,
                                 `First clear chest: ${instanceClearGold(inst)} gold`,
-                                `Cleared ${rec?.clears ?? 0} times`,
+                                `Cleared ${rec?.clears ?? 0} times, best ${rec?.clears ? getDifficulty(bestDifficulty(rec)).name : 'none'}`,
                                 kind === 'raid' ? 'Raids lock for the week after a clear.' : '')),
                         ],
                     });
@@ -703,13 +1019,39 @@ export class ExtMenus {
         });
     }
 
+    /**
+     * Difficulty 1-5 for instances. With an instance, shows which are open there; choosing one
+     * sets the difficulty for every run that follows.
+     */
+    private difficultyMenu(inst?: InstanceDef): MenuNodeFactory {
+        return () => {
+            const record = inst ? this.ext.save.instances[inst.id] : undefined;
+            return {
+                title: inst ? `${inst.name} DIFFICULTY`.substring(0, 24) : 'INSTANCE DIFFICULTY',
+                items: DIFFICULTIES.map((d) => {
+                    const lock = inst ? difficultyLock(inst, record, d.level) : undefined;
+                    const label = `${d.level === this.ext.difficulty ? '*' : ' '}${d.level} ${pad(d.name, 10)} FOES x${d.scale}`;
+                    return item(label, () => {
+                        if (lock) {
+                            return info(d.name, lock, d.blurb);
+                        }
+                        return info(d.name, this.ext.setDifficulty(d.level),
+                            `Foes x${d.scale}, boss x${Math.round(d.scale * d.bossScale * 100) / 100}. First clear chest x${d.reward} gold.`,
+                            d.dropRarity ? 'Every clear drops a piece of gear.' : 'No gear drop on clear.',
+                            'Each difficulty opens after a clear on the one below. Raids lock per difficulty.');
+                    }, lock ? 'blue' : undefined);
+                }),
+            };
+        };
+    }
+
     private startRunFight(): MenuResult {
         const enc = this.ext.currentRunEncounter();
         if (!enc || !this.game.getEnemy(enc.enemy)) {
             this.ext.abandonRun();
             return info(undefined, 'The way is blocked.');
         }
-        this.game.startEncounter(enc.enemy, { bossId: enc.bossId, instance: true });
+        this.game.startEncounter(enc.enemy, { bossId: enc.bossId, instance: true, ...enc.scale ? { scale: enc.scale } : {} });
         return 'close';
     }
 
@@ -718,9 +1060,11 @@ export class ExtMenus {
     private journalMenu(): MenuNodeFactory {
         return () => {
             const items: MenuItem[] = [
+                item('CAMPAIGN & QUESTS', () => this.questMenus.root()),
                 item('HERO', () => this.heroInfo()),
                 item('BOSS JOURNAL', () => this.bossJournal()),
                 item('ACHIEVEMENTS', () => this.achievementsInfo()),
+                item('FACTION REPUTATION', () => this.factionMenu()),
             ];
             if (this.ext.save.discoveries.length) {
                 items.push(item('HIDDEN WORLD', () => this.hiddenWorldInfo()));
@@ -733,13 +1077,48 @@ export class ExtMenus {
         };
     }
 
+    /** Level 1-720: current tier and progress, then every tier. */
+    private levelMenu(): MenuNodeFactory {
+        return () => {
+            const hero = this.game.hero;
+            const tier = tierForLevel(hero.level);
+            const next = LEVEL_TIERS[tier.tier];
+            const overview = (): MenuInfo => info(`LEVEL ${hero.level}`,
+                `TIER ${tier.tier}/12 ${tier.name.toUpperCase()}`,
+                `LEVELS ${tier.from}-${tier.to}`,
+                tier.text,
+                `EXP ${hero.exp}`,
+                hero.level >= MAX_LEVEL ? 'The highest level in Aelmoor.' : `TO NEXT LEVEL ${xpToNextLevel(hero.level, hero.exp)}`,
+                progressBar(levelProgress(hero.level, hero.exp)),
+                next ? `NEXT TIER AT LV ${next.from}` : 'Every tier is thine.',
+                `GROWTH x${paragonGrowth(hero.level).toFixed(2)}  MASTERY ${masteryPointsForLevel(hero.level)}`);
+            return {
+                title: `LEVEL ${hero.level}/${MAX_LEVEL}`,
+                items: [
+                    item('PROGRESS', overview),
+                    ...LEVEL_TIERS.map((t) => {
+                        const s = statsForLevel(t.to);
+                        const name = t.tier === LEVEL_TIERS.length ? 'LEGEND' : t.name.toUpperCase();
+                        return item(`${hero.level >= t.from ? '*' : ' '}${t.tier} ${name}`,
+                            () => info(`TIER ${t.tier} ${t.name.toUpperCase()}`, `LEVELS ${t.from}-${t.to}`, t.text,
+                                `EXP TO REACH ${xpForLevel(t.from)}`,
+                                `BASE STATS AT LV ${t.to}:`, `STR ${s.strength} AGI ${s.agility}`, `HP ${s.maxHp} MP ${s.maxMp}`,
+                                'Reaching it earns its name as a title.'),
+                            tier.tier === t.tier ? 'blue' : hero.level >= t.from ? 'statIncrease' : undefined);
+                    }),
+                ],
+            };
+        };
+    }
+
     private heroInfo(): MenuInfo {
         const hero = this.game.hero;
         const s = this.ext.save;
         const lines = [
             `${hero.name}${s.title ? ` ${s.title}` : ''}`,
-            `LEVEL ${hero.level}${paragonRank(hero.level) ? ` (PARAGON ${paragonRank(hero.level)})` : ''}`,
+            `LEVEL ${hero.level}/${MAX_LEVEL} ${tierForLevel(hero.level).name.toUpperCase()}${paragonRank(hero.level) ? ` (PARAGON ${paragonRank(hero.level)})` : ''}`,
             `EXP ${hero.exp}  NEXT ${xpToNextLevel(hero.level, hero.exp)}`,
+            progressBar(levelProgress(hero.level, hero.exp)),
             `RACE ${getRace(s.race).name}: ${getRace(s.race).trait}`,
             `JOB ${getJob(s.job).name} LV ${this.ext.jobLevel(s.job)}`,
         ];
@@ -872,76 +1251,7 @@ export class ExtMenus {
 
     // ---- Professions ----
 
-    private professionsMenu(): MenuNodeFactory {
-        return () => ({
-            title: 'PROFESSIONS',
-            items: PROFESSIONS.map((p) => item(`${pad(p.name, 15)}${this.ext.profession(p.id).skill}`, () => this.professionMenu(p.id))),
-        });
-    }
-
-    private professionMenu(profId: string): MenuNodeFactory {
-        return () => {
-            const prof = PROFESSIONS.find((p) => p.id === profId)!;
-            const state = this.ext.profession(profId);
-            const items: MenuItem[] = [];
-            if (prof.kind === 'gathering') {
-                items.push(item('GATHER HERE', () => this.gather(profId)));
-            } else {
-                items.push(item('CRAFT', () => this.craftMenu(profId)));
-            }
-            items.push(item(`LESSON (${lessonCost(state.skill)}G)`, () => {
-                if (!isTown(this.mapName())) {
-                    return info(undefined, 'Trainers teach only in towns.');
-                }
-                return info(undefined, this.ext.buyLesson(profId, this.game.hero, this.game.party).message);
-            }));
-            items.push(item(`PERKS ${pointsSpent(state.perks)}/${perkPointsForSkill(state.skill)}`, () => this.perkMenu(profId)));
-            items.push(item('MATERIALS', () => this.materialsInfo()));
-            return { title: `${prof.name} ${state.skill}`, items };
-        };
-    }
-
-    private gather(profId: string): MenuInfo {
-        const map = this.mapName();
-        if (isTown(map)) {
-            return info(undefined, 'There is nothing to gather in town.');
-        }
-        if (this.ext.save.stepsSinceGather < GATHER_STEP_COOLDOWN) {
-            return info(undefined, `Thou hast picked this area clean. Walk ${GATHER_STEP_COOLDOWN - this.ext.save.stepsSinceGather} more steps.`);
-        }
-        this.ext.save.stepsSinceGather = 0;
-        return info(undefined, ...this.ext.gatherHere(profId, this.game.hero).lines);
-    }
-
-    private materialsInfo(): MenuInfo {
-        const mats = this.ext.save.materials;
-        const lines = Object.keys(mats).filter((id) => mats[id] > 0).sort().map((id) => {
-            const m = getMaterial(id);
-            return `${m ? m.name : id} x${mats[id]}${m ? ` (${m.family} T${m.tier})` : ''}`;
-        });
-        return info('MATERIALS', ...lines.length ? lines : [ 'Thou hast no materials.' ]);
-    }
-
-    private craftMenu(profId: string): MenuNodeFactory {
-        return () => {
-            const state = this.ext.profession(profId);
-            return {
-                title: 'CRAFT',
-                items: recipesFor(profId).filter((r) => r.skill <= Math.max(1, state.skill) + 60).map((recipe) => item(
-                    `${pad(recipe.name, 20)}${hasMaterials(this.ext.save.materials, recipe) ? 'OK' : '--'}`,
-                    () => {
-                        const mats = recipe.materials.map((m) => `${getMaterial(m.id)?.name ?? m.id} ${this.ext.save.materials[m.id] ?? 0}/${m.count}`);
-                        if (!hasMaterials(this.ext.save.materials, recipe) || state.skill < recipe.skill && recipe.skill > 1) {
-                            return info(recipe.name, `Skill ${recipe.skill}`, ...mats);
-                        }
-                        return info(undefined, ...this.ext.craftRecipe(recipe, this.game.hero).lines);
-                    },
-                    hasMaterials(this.ext.save.materials, recipe) ? 'blue' : undefined)),
-            };
-        };
-    }
-
-    private perkMenu(profId: string): MenuNodeFactory {
+    perkMenu(profId: string): MenuNodeFactory {
         return () => {
             const prof = PROFESSIONS.find((p) => p.id === profId)!;
             const state = this.ext.profession(profId);
@@ -1025,6 +1335,7 @@ export class ExtMenus {
                 }
                 return this.companionBoard();
             }));
+            items.push(item('SOCIAL TOOLS', () => this.game.socialTools.root()));
             return { title: active ? active.name : 'COMPANION', items };
         };
     }
@@ -1034,7 +1345,7 @@ export class ExtMenus {
             title: 'COMPANION BOARD',
             items: COMPANIONS.map((c) => {
                 const known = !!this.ext.save.companions[c.id];
-                return item(`${pad(c.name, 9)}${pad(getJob(c.job).name, 12)}${known ? 'OWN' : `${c.fee}G`}`, () => {
+                return item(`${pad(c.name, 9)}${pad(getJob(c.job).name, 13)}${known ? 'OWN' : `${c.fee}G`}`, () => {
                     const r = this.ext.recruitCompanion(c.id, this.game.hero, this.game.party);
                     return info(undefined, r.message, ...r.ok ? this.ext.achievementLines(this.game.hero) : []);
                 }, this.game.hero.level >= c.levelReq ? undefined : 'blue');
@@ -1053,6 +1364,10 @@ export class ExtMenus {
                 items: [
                     item(s.riding ? 'DISMOUNT' : `RIDE${active ? ` ${active.name}` : ''}`.substring(0, 28), () => {
                         const r = this.ext.toggleRide(this.mapName());
+                        if (r.ok) {
+                            playSfx(this.game, 'mount');
+                            this.game.director.music(this.game.musicForHere()); // the riding theme
+                        }
                         return info(undefined, r.message, ...r.ok ? this.ext.achievementLines(this.game.hero) : []);
                     }),
                     item(`COLLECTION ${s.mounts.length}/${MOUNTS.length}`, () => () => ({
@@ -1083,6 +1398,24 @@ export class ExtMenus {
 
     // ---- Season ----
 
+    private factionMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'FACTION REPUTATION',
+            items: FACTIONS.map((faction) => {
+                const reputation = this.ext.factionReputation(faction.id);
+                const standing = factionStanding(reputation);
+                const discount = factionVendorDiscount(reputation);
+                return item(`${faction.name.toUpperCase()} - ${standing}`.substring(0, 30), () => info(faction.name,
+                    faction.description,
+                    `Territory: ${faction.territory}`,
+                    `Reputation: ${reputation.toLocaleString()} / 42,000`,
+                    `Standing: ${standing}`,
+                    discount ? `Faction vendor discount: ${discount}%` : 'Faction vendor discount: none',
+                    'Earn reputation by completing campaign quests in this faction’s region.'));
+            }),
+        });
+    }
+
     private seasonMenu(): MenuNodeFactory {
         return () => {
             const now = new Date();
@@ -1099,13 +1432,35 @@ export class ExtMenus {
                         `Season pass tier ${passTier(st)}/${PASS_TIERS}`,
                         `This month: ${monthlyEvent(now)}`,
                         `Challenge affix: ${season.affix}`)),
+                    item('SEASON REALM', () => {
+                        const blessing = blessingFor(now);
+                        const seasonal = this.game.realms.seasonal(now);
+                        const rank = this.game.realms.blessingRank();
+                        const next = BLESSING_CHAPTERS.find((n) => n > st.claimedChapters.length);
+                        return info(`${seasonLabel(now)}: ${season.name}`,
+                            `${seasonDaysLeft(now)} days left in this season.`,
+                            seasonal ? `${blessing.name} rank ${rank}/3: ${describeMods(blessingMods(blessing, rank)) || 'none yet'}` :
+                                `Thou art on an eternal realm. Make a hero on ${REALMS.find((r) => r.type === 'SEASONAL')?.name ?? 'the seasonal realm'} to play the season.`,
+                            seasonal && next ? `Claim journey chapter ${next} for the next rank.` : blessing.blurb,
+                            'Seasonal heroes start fresh with a stash of their own, +25% XP and gold.',
+                            `When the season ends they move to ${REALMS[0].name} with all they carry; their stash joins the eternal stash.`);
+                    }),
                     item('JOURNEY', () => () => ({
                         title: 'JOURNEY',
                         items: JOURNEY.map((ch) => item(`${st.claimedChapters.includes(ch.chapter) ? '*' : chapterComplete(st, ch) ? '!' : ' '}${ch.chapter} ${ch.text}`.substring(0, 30), () => {
-                            const reward = claimChapter(st, ch.chapter);
-                            if (reward) {
-                                this.ext.addGold(this.game.party, reward.gold);
-                                return info(undefined, `Chapter ${ch.chapter} complete! +${reward.gold} gold, +${reward.currency} ${season.currency}, +${reward.renown} renown.`);
+                            const claimable = !st.claimedChapters.includes(ch.chapter) && chapterComplete(st, ch) &&
+                                (ch.chapter === 1 || st.claimedChapters.includes(ch.chapter - 1));
+                            if (claimable) {
+                                return this.realmClaim(`CHAPTER ${ch.chapter}`, 'chapter', String(ch.chapter), () => {
+                                    const reward = claimChapter(st, ch.chapter);
+                                    if (!reward) {
+                                        return [ 'That chapter is already claimed.' ];
+                                    }
+                                    this.ext.addGold(this.game.party, reward.gold);
+                                    return [ `Chapter ${ch.chapter} complete! +${reward.gold} gold, +${reward.currency} ${season.currency}, +${reward.renown} renown.` ];
+                                }, () => {
+                                    st.claimedChapters.push(ch.chapter);
+                                });
                             }
                             return info(`CHAPTER ${ch.chapter}`, ch.text, `Progress ${Math.min(ch.target, st.progress[ch.objective] ?? 0)}/${ch.target}`,
                                 st.claimedChapters.includes(ch.chapter) ? 'Claimed.' : 'Claim chapters in order.');
@@ -1114,37 +1469,161 @@ export class ExtMenus {
                     item('WEEKLY QUESTS', () => () => ({
                         title: 'WEEKLY',
                         items: weeklyQuests(now).map((q) => item(`${st.weekClaimed.includes(q.id) ? '*' : ' '}${q.text} ${Math.min(q.target, weeklyProgress(st, q))}/${q.target}`.substring(0, 30), () => {
-                            if (claimWeekly(st, q)) {
-                                this.ext.addGold(this.game.party, 300);
-                                return info(undefined, 'Weekly quest complete! +300 gold, +5 currency, +15 renown.');
+                            if (st.weekClaimed.includes(q.id)) {
+                                return info(undefined, 'Already claimed this week.');
                             }
-                            return info(undefined, st.weekClaimed.includes(q.id) ? 'Already claimed this week.' : 'Not finished yet.');
+                            if (weeklyProgress(st, q) < q.target) {
+                                return info(undefined, 'Not finished yet.');
+                            }
+                            return this.realmClaim('WEEKLY QUEST', 'weekly', q.id, () => {
+                                claimWeekly(st, q);
+                                this.ext.addGold(this.game.party, 300);
+                                return [ 'Weekly quest complete! +300 gold, +5 currency, +15 renown.' ];
+                            }, () => {
+                                st.weekClaimed.push(q.id);
+                            });
                         })),
                     })),
                     item('EVENT CACHE', () => {
-                        if (claimEventCache(st, now)) {
-                            this.ext.addGold(this.game.party, 1000);
-                            return info(undefined, `${monthlyEvent(now)} cache opened! +1000 gold, +15 ${season.currency}.`);
+                        const key = eventKey(now);
+                        if (st.eventClaims.includes(key) || !(st.eventBossKills[key] ?? 0)) {
+                            return info(undefined, 'Defeat a world boss this month to open the event cache (once a month).');
                         }
-                        return info(undefined, 'Defeat a world boss this month to open the event cache (once a month).');
+                        return this.realmClaim('EVENT CACHE', 'event', key, () => {
+                            claimEventCache(st, now);
+                            this.ext.addGold(this.game.party, 1000);
+                            return [ `${monthlyEvent(now)} cache opened! +1000 gold, +15 ${season.currency}.` ];
+                        }, () => {
+                            st.eventClaims.push(key);
+                        });
                     }),
                     item('SEASON PASS', () => {
                         const tier = passTier(st);
-                        const lines: string[] = [];
-                        for (let t = 1; t <= tier; t++) {
-                            if (!st.claimedPassTiers.includes(t)) {
-                                st.claimedPassTiers.push(t);
-                                const reward = passTierReward(t);
-                                this.ext.addGold(this.game.party, reward.gold);
-                                st.currency += reward.currency;
-                                lines.push(`Tier ${t}: +${reward.gold} gold, +${reward.currency} ${season.currency}`);
-                            }
+                        const open = Array.from({ length: tier }, (u, i) => i + 1).filter((t) => !st.claimedPassTiers.includes(t));
+                        if (!open.length) {
+                            return info('SEASON PASS', `Tier ${tier}/${PASS_TIERS}. Fight and craft to earn pass XP.`);
                         }
-                        return info('SEASON PASS', ...lines.length ? lines : [ `Tier ${tier}/${PASS_TIERS}. Fight and craft to earn pass XP.` ]);
+                        const grant = (t: number): string => {
+                            st.claimedPassTiers.push(t);
+                            const reward = passTierReward(t);
+                            this.ext.addGold(this.game.party, reward.gold);
+                            st.currency += reward.currency;
+                            return `Tier ${t}: +${reward.gold} gold, +${reward.currency} ${season.currency}`;
+                        };
+                        const realm = this.game.ui.realm;
+                        if (!realm.signedIn) {
+                            return info('SEASON PASS', ...open.map(grant));
+                        }
+                        const report = seasonReport(st, now);
+                        void Promise.all(open.map(async(t) => ({ t, r: await realm.claimSeason('pass', String(t), report) }))).then((results) => {
+                            const lines = results.map(({ t, r }) => {
+                                if (r.ok && r.value.duplicate) {
+                                    st.claimedPassTiers.push(t);
+                                    return `Tier ${t}: already claimed on this realm account.`;
+                                }
+                                if (!r.ok && realmRefused(r)) {
+                                    return `Tier ${t}: the realm says ${r.error}`.substring(0, 120);
+                                }
+                                return grant(t);
+                            });
+                            openPanel({ title: 'SEASON PASS', lines });
+                        });
+                        return info(undefined, 'Checking thy claims with the realm...');
+                    }),
+                    item('REALM RANKINGS', () => this.rankingsMenu()),
+                ],
+            };
+        };
+    }
+
+    /**
+     * Claims a seasonal reward. Signed in to a realm, the server records the claim first, so the
+     * same reward cannot be taken again from another device; offline the claim is local only.
+     */
+    private realmClaim(title: string, kind: SeasonClaimKind, id: string, grant: () => string[], markOnly: () => void): MenuResult {
+        const realm = this.game.ui.realm;
+        if (!realm.signedIn) {
+            return info(undefined, ...grant());
+        }
+        void realm.claimSeason(kind, id, seasonReport(this.ext.save.season)).then((r) => {
+            if (r.ok && r.value.duplicate) {
+                markOnly();
+                openPanel({ title, lines: [ 'Already claimed on this realm account (perhaps on another device).' ] });
+                return;
+            }
+            // the realm answered and said no (for instance, it has not seen enough progress yet):
+            // nothing is granted, so the reward can be claimed once the realm agrees
+            if (!r.ok && realmRefused(r)) {
+                openPanel({ title, lines: [ 'The realm did not accept this claim:', r.error ] });
+                return;
+            }
+            const lines = grant();
+            openPanel({ title, lines: r.ok ? lines : [ ...lines, '(The realm could not be reached; claimed on this device only.)' ] });
+        });
+        return info(undefined, 'Checking thy claim with the realm...');
+    }
+
+    private rankingsMenu(): MenuNodeFactory {
+        return () => {
+            const realm = this.game.ui.realm;
+            if (!realm.signedIn) {
+                return {
+                    title: 'REALM RANKINGS',
+                    items: [ item('Sign in to a realm first', () => info('REALM RANKINGS', 'Rankings live on a realm server.',
+                        'Sign in under INTERFACE & STORY > REALM SERVER.')) ],
+                };
+            }
+            const st = this.ext.save.season;
+            return {
+                title: 'REALM RANKINGS',
+                items: [
+                    item('SEND MY SCORES', () => {
+                        void realm.sendSeasonScores(seasonReport(st)).then((r) => {
+                            if (!r.ok) {
+                                openPanel({ title: 'REALM RANKINGS', lines: [ r.error ] });
+                                return;
+                            }
+                            const local = seasonScores(st);
+                            openPanel({ title: 'REALM RANKINGS', lines: [
+                                'The realm counted thy season:',
+                                ...RANKING_CATEGORIES.map((cat) => `${RANKING_LABEL[cat].padEnd(16)} ${r.value.scores[cat] ?? 0}${(r.value.scores[cat] ?? 0) < local[cat] ? ` (here ${local[cat]})` : ''}`),
+                                ...r.value.clamped.length ? [ 'Some counters rose faster than the realm allows.' ] : [],
+                                'Only claims made while signed in count on the realm.',
+                            ] });
+                        });
+                        return info(undefined, 'Sending...');
+                    }),
+                    ...RANKING_CATEGORIES.map((cat) => item(RANKING_LABEL[cat], () => this.showRanking(cat))),
+                    item('HIDE ME FROM RANKINGS', () => {
+                        void realm.setSeasonHidden(true).then((r) => {
+                            openPanel({ title: 'REALM RANKINGS', lines: [ r.ok ? 'Thou art hidden from the season rankings.' : r.error ] });
+                        });
+                        return info(undefined, 'Updating...');
+                    }),
+                    item('SHOW ME IN RANKINGS', () => {
+                        void realm.setSeasonHidden(false).then((r) => {
+                            openPanel({ title: 'REALM RANKINGS', lines: [ r.ok ? 'Thou art shown in the season rankings.' : r.error ] });
+                        });
+                        return info(undefined, 'Updating...');
                     }),
                 ],
             };
         };
+    }
+
+    private showRanking(cat: RankingCategory): MenuResult {
+        void this.game.ui.realm.seasonRankings(cat).then((r) => {
+            if (!r.ok) {
+                openPanel({ title: RANKING_LABEL[cat], lines: [ r.error ] });
+                return;
+            }
+            const v = r.value;
+            openPanel({ title: `${RANKING_LABEL[cat]} - ${v.season}`, lines: [
+                ...v.top.length ? v.top.slice(0, 10).map((row) => `${String(row.rank).padStart(2)}. ${row.name.padEnd(12)} ${row.score}`) : [ 'No scores yet this season.' ],
+                v.you ? `Thou art #${v.you.rank} with ${v.you.score}.` : v.hidden ? 'Thou art hidden from this board.' : 'Send thy scores to appear here.',
+            ] });
+        });
+        return info(undefined, 'Fetching the board...');
     }
 
     // ---- Title ----

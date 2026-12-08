@@ -1,5 +1,7 @@
 # Hub buildings
 
+> **In this repository** (TypeScript): `src/app/dw/aelmoor/regions.ts`, `aelmoor/maps.ts`, `systems/effects.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 Every wild region hub is a settlement with buildings you can use. Face any tile of a building and press A, or walk into its door from below.
 
 | Building | What it does | Where |

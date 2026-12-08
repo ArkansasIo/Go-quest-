@@ -2,6 +2,7 @@ import { Chest } from './Chest';
 import { RoamingState } from './RoamingState';
 import { Conversation } from './Conversation';
 import { LocationString, toLocationString } from '@/app/dw/LocationString';
+import { getItemByName } from '@/app/dw/Item';
 
 /**
  * Returns the text to display when the player opens a treasure chest.
@@ -23,8 +24,45 @@ export const getChestConversation = (state: RoamingState): Conversation => {
 
     switch (chest.contentType) {
 
+        case 'item': {
+            const item = getItemByName(String(chest.contents));
+            conversation.addSegment({
+                sound: 'openChest',
+                text: `Fortune smiles upon thee, \\w{hero.name}. Thou hast found ${item ? 'a ' + item.displayName : 'nothing'}.`,
+                action: () => {
+                    game.removeChest(chest);
+                    if (item) {
+                        game.party.addInventoryItem(item);
+                    }
+                },
+            });
+            break;
+        }
+
+        case 'gear': {
+            const key = String(chest.contents);
+            conversation.addSegment({
+                sound: 'openChest',
+                text: 'Fortune smiles upon thee, \\w{hero.name}.',
+                action: () => {
+                    game.removeChest(chest);
+                },
+            });
+            conversation.addSegment({
+                text: 'Thou hast found equipment! It waits in thy armory (EQUIP).',
+                action: () => {
+                    const name = game.grantGear(key);
+                    if (name) {
+                        game.setStatusMessage(`Found: ${name}`);
+                    }
+                },
+            });
+            break;
+        }
+
         case 'gold':
-            gold = typeof chest.contents === 'number' ? chest.contents : chest.contents();
+            gold = typeof chest.contents === 'number' ? chest.contents :
+                typeof chest.contents === 'string' ? parseInt(chest.contents, 10) || 0 : chest.contents();
             conversation.addSegment({
                 sound: 'openChest',
                 text: `Of GOLD thou hast gained ${gold}.`,
@@ -47,7 +85,7 @@ export const getChestConversation = (state: RoamingState): Conversation => {
             break;
 
         default:
-            // TODO: See if we can validate at map load time and print better errors, e.g. unsupported value
+            // map loading (DwGame.parseChestContents / parseHiddenItem) already reports bad values with the map name
             console.error(`Bad map data: unsupported chest contentType at ${chest.location}!`);
             conversation.addSegment('There is nothing to do here, \\w{hero.name}.');
             break;

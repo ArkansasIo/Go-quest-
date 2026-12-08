@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Utils } from 'gtp';
-import { getEnemyAi } from '@/app/dw/EnemyAI';
+import enemiesJson from '../../../public/res/enemies.json';
+import { getEnemyAi, hasEnemyAi } from '@/app/dw/EnemyAI';
 import { Hero } from '@/app/dw/Hero';
 import { Enemy } from '@/app/dw/Enemy';
 
@@ -32,6 +33,48 @@ const makeEnemy = (hp = 10, maxHp = 10) => {
 describe('getEnemyAi()', () => {
     afterEach(() => {
         vi.restoreAllMocks();
+    });
+
+    describe('new tactical profiles', () => {
+        it('riftWardenAi heals at critical health and otherwise silences before striking', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(10);
+            const hero = makeHero();
+            const { enemy } = makeEnemy(2, 10);
+            expect(getEnemyAi('riftWardenAi')(hero, enemy)).toEqual({ type: 'magic', spellName: 'HEALMORE', damage: 0 });
+
+            vi.restoreAllMocks();
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(10);
+            const full = makeEnemy(10, 10);
+            expect(getEnemyAi('riftWardenAi')(hero, full.enemy)).toEqual({ type: 'magic', spellName: 'STOPSPELL', damage: 0 });
+        });
+
+        it('stormDrakeAi uses fire breath on its fire roll', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(20);
+            const hero = makeHero();
+            const { enemy, computeFireBreathDamage } = makeEnemy();
+            expect(getEnemyAi('stormDrakeAi')(hero, enemy)).toEqual({ type: 'fire', damage: 20 });
+            expect(computeFireBreathDamage).toHaveBeenCalledWith(hero);
+        });
+
+        it('frostStalkerAi does not repeat sleep against an already sleeping hero', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(10);
+            const hero = makeHero({ isAsleep: () => true });
+            const { enemy, computeHurtSpellDamage } = makeEnemy();
+            expect(getEnemyAi('frostStalkerAi')(hero, enemy)).toEqual({ type: 'magic', spellName: 'HURT', damage: 12 });
+            expect(computeHurtSpellDamage).toHaveBeenCalledWith(hero);
+        });
+
+        it('voidLichAi and plagueCallerAi expose the intended high-level spell rotations', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(70);
+            const hero = makeHero();
+            const { enemy: lich } = makeEnemy();
+            expect(getEnemyAi('voidLichAi')(hero, lich)).toEqual({ type: 'magic', spellName: 'HURTMORE', damage: 37 });
+
+            vi.restoreAllMocks();
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(60);
+            const { enemy: caller } = makeEnemy();
+            expect(getEnemyAi('plagueCallerAi')(hero, caller)).toEqual({ type: 'magic', spellName: 'HURT', damage: 12 });
+        });
     });
 
     describe('attackOnly', () => {
@@ -554,5 +597,33 @@ describe('getEnemyAi()', () => {
             expect(result).toEqual({ type: 'physical', damage: 8 });
             expect(computePhysicalAttackDamage).toHaveBeenCalledWith(hero);
         });
+    });
+
+    describe('25Sleep50Hurt25Attack', () => {
+        it('casts SLEEP on a waking hero on a roll of 0', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(0);
+            const { enemy } = makeEnemy();
+            expect(getEnemyAi('25Sleep50Hurt25Attack')(makeHero(), enemy)).toEqual({ type: 'magic', spellName: 'SLEEP', damage: 0 });
+        });
+
+        it('casts HURT instead when the hero already sleeps, and on rolls 1-2', () => {
+            const { enemy } = makeEnemy();
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(0);
+            expect(getEnemyAi('25Sleep50Hurt25Attack')(makeHero({ isAsleep: () => true }), enemy)).toEqual({ type: 'magic', spellName: 'HURT', damage: 12 });
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(2);
+            expect(getEnemyAi('25Sleep50Hurt25Attack')(makeHero(), enemy)).toEqual({ type: 'magic', spellName: 'HURT', damage: 12 });
+        });
+
+        it('attacks on a roll of 3', () => {
+            vi.spyOn(Utils, 'randomInt').mockReturnValue(3);
+            const { enemy } = makeEnemy();
+            expect(getEnemyAi('25Sleep50Hurt25Attack')(makeHero(), enemy)).toEqual({ type: 'physical', damage: 8 });
+        });
+    });
+
+    it('has an AI for every enemy in res/enemies.json', () => {
+        const enemies = enemiesJson as Record<string, { ai?: string }>;
+        const missing = Object.entries(enemies).filter(([ , e ]) => e.ai && !hasEnemyAi(e.ai)).map(([ id, e ]) => `${id}: ${e.ai}`);
+        expect(missing).toEqual([]);
     });
 });

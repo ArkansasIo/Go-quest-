@@ -1,5 +1,7 @@
 # Systems design: Lost Kingdom of Shadowbane Chronicles
 
+> **Note (2026-12-04):** This page describes *Lost Kingdom of Shadowbane Chronicles*, a separate plain-JavaScript project. Paths it mentions, such as `backend/`, `client/`, `server/server.cjs`, `tools/build.py` and `npm run build:itch`, do not exist in this repository. This repo is a TypeScript game built with Vite: see the root `README.md` and `package.json` (`npm run dev`, `npm run build`, `npm test`). Treat this page as design reference, not as a description of the code here.
+
 This document describes how the game's systems work, how they connect, and where each one lives in the code. It reflects the repository as of November 2026. Older focused docs (for example [JOBS_AND_RACES.md](JOBS_AND_RACES.md), [LEVEL_1_TO_720.md](LEVEL_1_TO_720.md) and [ART_PACKS.md](ART_PACKS.md)) still apply; this one ties them together.
 
 In game, **MAIN MENU > GUIDE** explains the same systems to players. Its pages read the live data tables, so numbers there always match the rules.

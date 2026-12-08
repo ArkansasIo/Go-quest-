@@ -1,5 +1,7 @@
 # GB-Quest repository audit — 2026-11-11
 
+> **Note (2026-12-04):** This page describes *Lost Kingdom of Shadowbane Chronicles*, a separate plain-JavaScript project. Paths it mentions, such as `backend/`, `client/`, `server/server.cjs`, `tools/build.py` and `npm run build:itch`, do not exist in this repository. This repo is a TypeScript game built with Vite: see the root `README.md` and `package.json` (`npm run dev`, `npm run build`, `npm test`). Treat this page as design reference, not as a description of the code here.
+
 ## Scope and method
 
 Reviewed the `main` branch at `06b5c39df6e4e4f03ce90d77ab40e12e7294722c` (release v2.8.0), repository tree, package scripts, GitHub Actions workflow, browser boot tests, PostgreSQL integration tests, MMO security helpers, whisper routes, schema migrations, both backend entry points, and Docker Compose deployment files.

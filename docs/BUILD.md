@@ -1,71 +1,59 @@
-# Build, test and release
+# Build and tests
 
 ## Requirements
 
-- Python 3.10+ with Pillow and NumPy (asset and atlas tools)
-- Node.js 20+ (canonical runtime builder, atlas export, documentation and tests)
-- Optional: Playwright with Chromium (headless screenshots), CMake and a C++23 compiler with SDL2 (desktop port)
+- Node.js compatible with the versions specified by this project's dependencies
+- npm
 
-## Build everything
+## Install and run
 
-```sh
-python3 tools/build.py          # builds the live atlas, then delegates to tools/build.cjs
-                                # index.html                    development build
-                                # dist/gbquest.html             self-contained game
-                                # dist/gbquest-fullscreen.html  self-contained full-screen game
-                                # dist/atlas.html               interactive atlas
-node tools/gen_docs.cjs         # regenerate generated reference documentation
+From the repository root:
+
+```bash
+npm install
+npm run dev
 ```
 
-`tools/build.cjs` is the single canonical runtime bundler. It embeds the current shell, classic handheld UI theme, player HUD styles, PNG game assets, HD64 atlas pages/indexes, Citadel SVG artwork, and the live world atlas. The Python command is retained as a compatibility wrapper so older scripts use the same release implementation.
+Vite prints a local development URL. To create a production build and serve it locally:
 
-Regenerate generated artwork only when the source artwork or generator definitions change:
-
-```sh
-python3 tools/gen_gbtiles.py
-python3 tools/gen_newart.py
-python3 tools/gen_hd64.py
-node tools/build.cjs
+```bash
+npm run build
+npm run serve
 ```
 
-## Run
+The production output is written to `dist/`. `npm run build:itch` also packages the build
+for itch.io using `scripts/package-itch.mjs`.
 
-| Build | How |
+For a separately hosted realm server, set `VITE_REALM_URL` at build time (for example,
+`VITE_REALM_URL=https://realm.example.com npm run build`). Leave it unset when the game and
+realm API are served from the same origin.
+
+## Checks
+
+```bash
+npm run tsc          # TypeScript type check
+npm run lint         # ESLint for src/
+npm test             # Vitest frontend tests with coverage
+npm run test:server  # Node tests for the legacy and MySQL-backed server APIs
+```
+
+Run the check most relevant to a change, and run both frontend and server test suites when a
+change crosses that boundary.
+
+## Script reference
+
+The canonical scripts are declared in `package.json`:
+
+| Command | Purpose |
 |---|---|
-| Single file | open `dist/gbquest.html` or `dist/gbquest-fullscreen.html` in a browser |
-| Dev | `python3 -m http.server` in the repo, then open `http://localhost:8000` |
-| Atlas | open `dist/atlas.html` |
-| Desktop port | `cmake -S desktop -B build && cmake --build build` (see `desktop/README.md`) |
-
-## Full-screen window build
-
-`dist/gbquest-fullscreen.html` is the same game with `client/fullscreen.html` layered over `client/shell.html`:
-
-- The LCD fills the window with the aspect ratio locked. **1:1 PIXELS** switches to whole-number scaling.
-- **FULL SCREEN** (or the F key) uses the browser's full-screen API where it is allowed.
-- **PAD** shows or hides the touch d-pad and buttons. They are shown by default on touch devices and hidden on desktop.
-**ATLAS** (or the M key) opens the embedded atlas.
-
-## Tests
-
-```sh
-npm test                        # node --test: data integrity, rules, generators and UI/build contracts
-```
-
-Headless smoke tests use the `window.GBQ` debug hooks, for example:
-
-```js
-GBQ.newGame({ name: 'TEST', cls: 'warden', species: 'hearthkin', bg: 'soldier' });
-GBQ.enterWorld();
-GBQ.startBattle(GBQ.rollEncounter(GBQ.ZONES.find(z => z.id === GBQ.G.map)));
-GBQ.openAtlas();
-```
-
-## Release checklist
-
-1. `python3 tools/build.py` and `node tools/gen_docs.cjs`
-2. `npm test`
-3. Run `npm run build:itch` and verify the ZIP contains one root-level `index.html`
-4. Verify title, field, battle, map, atlas, HUD and full-screen layouts in a browser; check the console for asset-load errors
-5. Update `CHANGELOG.md` and the version metadata when making a release
-6. Commit and push; GitHub Actions runs the tests, asset pipeline and release packaging
+| `npm run dev` | Start Vite development server |
+| `npm run build` | Create the browser production build |
+| `npm run build:dev` | Create a development-mode build |
+| `npm run serve` | Preview the production build |
+| `npm run build:itch` | Build and package the itch.io release |
+| `npm run tsc` | Type-check without emitting files |
+| `npm run lint` | Lint TypeScript source |
+| `npm test` | Run frontend tests with coverage |
+| `npm run test:server` | Run server tests |
+| `npm run server` | Start the optional server |
+| `npm run server:admin` | Run the server administration CLI |

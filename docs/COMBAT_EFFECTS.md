@@ -1,5 +1,7 @@
 # Combat stats, buffs, debuffs and conditions
 
+> **In this repository** (TypeScript): `src/app/dw/systems/effects.ts`, `BattleState.ts`, `systems/stats.ts`. The `src/*.js` paths below come from an earlier plain-JavaScript design and do not exist here.
+
 Every number below is applied in combat. Buffs and debuffs go through one engine, `src/effect_engine.js`, which `src/combat.js` calls for attack rolls, AC, saves, crits, dodge, haste, damage dealt and taken, resistance, thorns and extra attacks, for heroes and monsters alike. Data lives in `src/data_world.js` (`ATTRS`, `SUBSTATS`, `BUFFS`) and `src/data_rules.js` (`CONDITIONS`).
 
 Check it: `npm test` (engine unit tests) and `python3 tests/effects_check.py` (79 checks against the built game).

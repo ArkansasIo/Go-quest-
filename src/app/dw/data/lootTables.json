@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "notes": "Loot tables for dungeons, raids, world bosses and arch-bosses. Read by the game (src/app/dw/systems/lootTables.ts) and the realm server (server/loot.cjs). See docs/LOOT_TABLES.md.",
+  "goldBase": { "flat": 10, "perLevelSquared": 3 },
+  "itemPools": {
+    "early": { "maxLevel": 7, "items": ["Herb", "Herb", "Torch", "Ward Oil", "Homeward Feather"] },
+    "mid": { "maxLevel": 17, "items": ["Greater Herb", "Ward Oil", "Homeward Feather", "Lantern Oil", "Magic Key"] },
+    "late": { "maxLevel": 999, "items": ["Elixir", "Greater Herb", "Lantern Oil", "Homeward Feather"] }
+  },
+  "rarityWeights": [12, 45, 25, 11, 5, 1.6, 0.3, 0.08, 0.02],
+  "gearTables": ["weapons", "shields", "helms", "armor", "gauntlets", "greaves", "cloaks", "belts", "amulets", "rings"],
+  "gemFamilies": ["ruby", "sapphire", "emerald", "amethyst", "topaz", "diamond", "onyx", "opal", "garnet"],
+  "runeFamilies": ["flame", "frost", "storm", "ward", "vigor", "might", "precision", "shadow", "leech"],
+  "sources": {
+    "dungeonMob": {
+      "label": "Dungeon trash",
+      "rarityBonus": 0,
+      "setBias": 0,
+      "tierBonus": 0,
+      "gold": [0.05, 0.15],
+      "guaranteed": [],
+      "rolls": 1,
+      "table": [
+        { "kind": "nothing", "weight": 70 },
+        { "kind": "gold", "weight": 18 },
+        { "kind": "item", "weight": 10 },
+        { "kind": "gear", "weight": 2 }
+      ]
+    },
+    "raidMob": {
+      "label": "Raid trash",
+      "rarityBonus": 0.5,
+      "setBias": 0.1,
+      "tierBonus": 0,
+      "gold": [0.1, 0.25],
+      "guaranteed": [],
+      "rolls": 1,
+      "table": [
+        { "kind": "nothing", "weight": 55 },
+        { "kind": "gold", "weight": 20 },
+        { "kind": "item", "weight": 15 },
+        { "kind": "gear", "weight": 8 },
+        { "kind": "gem", "weight": 2 }
+      ]
+    },
+    "elite": {
+      "label": "Elite (wing champions and patrols)",
+      "rarityBonus": 0.8,
+      "setBias": 0.2,
+      "tierBonus": 0,
+      "gold": [0.2, 0.4],
+      "guaranteed": ["gold"],
+      "rolls": 1,
+      "table": [
+        { "kind": "gear", "weight": 45 },
+        { "kind": "item", "weight": 35 },
+        { "kind": "gem", "weight": 10 },
+        { "kind": "rune", "weight": 10 }
+      ]
+    },
+    "dungeonBoss": {
+      "label": "Dungeon boss",
+      "rarityBonus": 1.2,
+      "setBias": 0.4,
+      "tierBonus": 0,
+      "gold": [0.6, 1.0],
+      "guaranteed": ["gear", "gold"],
+      "rolls": 2,
+      "table": [
+        { "kind": "gear", "weight": 40 },
+        { "kind": "item", "weight": 30 },
+        { "kind": "gem", "weight": 15 },
+        { "kind": "rune", "weight": 15 }
+      ]
+    },
+    "raidBoss": {
+      "label": "Raid wing boss",
+      "rarityBonus": 2.0,
+      "setBias": 0.7,
+      "tierBonus": 0,
+      "gold": [1.0, 1.6],
+      "guaranteed": ["gear", "gold"],
+      "rolls": 2,
+      "partyRollsPer": 5,
+      "table": [
+        { "kind": "gear", "weight": 50 },
+        { "kind": "gem", "weight": 20 },
+        { "kind": "rune", "weight": 20 },
+        { "kind": "item", "weight": 10 }
+      ]
+    },
+    "raidFinal": {
+      "label": "Raid final boss",
+      "rarityBonus": 2.6,
+      "setBias": 0.85,
+      "tierBonus": 1,
+      "gold": [2.0, 3.0],
+      "guaranteed": ["gear", "gear", "gold", "rune"],
+      "rolls": 3,
+      "partyRollsPer": 5,
+      "table": [
+        { "kind": "gear", "weight": 55 },
+        { "kind": "rune", "weight": 20 },
+        { "kind": "gem", "weight": 20 },
+        { "kind": "item", "weight": 5 }
+      ]
+    },
+    "worldBoss": {
+      "label": "World boss",
+      "rarityBonus": 1.5,
+      "setBias": 0.3,
+      "tierBonus": 0,
+      "gold": [0.8, 1.2],
+      "guaranteed": ["gear", "gold"],
+      "rolls": 1,
+      "table": [
+        { "kind": "gear", "weight": 40 },
+        { "kind": "gem", "weight": 25 },
+        { "kind": "rune", "weight": 20 },
+        { "kind": "item", "weight": 15 }
+      ]
+    },
+    "archBoss": {
+      "label": "Arch-boss",
+      "rarityBonus": 2.5,
+      "setBias": 0.6,
+      "tierBonus": 1,
+      "gold": [1.8, 2.6],
+      "guaranteed": ["gear", "gear", "gold", "gem"],
+      "rolls": 2,
+      "table": [
+        { "kind": "gear", "weight": 45 },
+        { "kind": "rune", "weight": 30 },
+        { "kind": "gem", "weight": 20 },
+        { "kind": "item", "weight": 5 }
+      ]
+    }
+  }
+}

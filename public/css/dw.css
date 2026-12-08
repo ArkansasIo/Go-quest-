@@ -1,101 +1,281 @@
-@font-face {
-   font-family: 'Souldcrest Pixel';
-   src: url('../res/dw-font.ttf');
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600&display=swap');
+
+:root {
+   color-scheme: dark;
+   font-family: Inter, system-ui, sans-serif;
+   background: #080c12;
+   color: #e8e2d5;
+   font-synthesis: none;
+   text-rendering: optimizeLegibility;
+   --gold: #d8b36b;
+   --gold-bright: #f4d99a;
+   --muted: #9aa3a8;
+   --line: rgba(216, 179, 107, 0.24);
 }
 
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body {
-   background: black;
-   color: white;
-   font-family: 'Souldcrest Pixel';
-   font-size: 20px;
-   font-style: normal;
    margin: 0;
-   padding: 0 16px 24px;
+   min-width: 320px;
+   min-height: 100vh;
+   background:
+      radial-gradient(ellipse at 75% -18%, rgba(42, 70, 82, 0.34), transparent 48%),
+      radial-gradient(ellipse at 18% 78%, rgba(68, 47, 29, 0.16), transparent 44%),
+      #080c12;
 }
 
-/* Title banner in the same grey-and-white frame style as the in-game title */
-.banner {
-   max-width: 760px;
-   margin: 16px auto;
-   padding: 8px;
-   background: #7c7c7c;
-   border: 3px solid #fcfcfc;
-   outline: 4px solid #7c7c7c;
-   text-align: center;
+.app-shell {
+   display: grid;
+   grid-template-columns: 224px minmax(0, 1fr);
+   min-height: 100vh;
 }
-.banner h1 {
-   margin: 0;
-   font-size: 40px;
-   letter-spacing: 4px;
-   text-shadow: 3px 3px 0 #000;
-}
-.byline {
-   margin: 4px 0 0;
-   font-size: 16px;
-}
-
-.layout {
+.realm-nav {
+   position: sticky;
+   top: 0;
    display: flex;
-   flex-wrap: wrap;
+   flex-direction: column;
+   min-height: 100vh;
+   padding: 32px 18px 24px;
+   border-right: 1px solid var(--line);
+   background: linear-gradient(180deg, rgba(14, 21, 29, 0.98), rgba(8, 12, 18, 0.97));
+}
+.brand-mark {
+   display: flex;
+   flex-direction: column;
+   gap: 5px;
+   padding: 12px 12px 26px;
+   border-bottom: 1px solid rgba(216, 179, 107, 0.16);
+   color: inherit;
+   text-decoration: none;
+}
+.brand-kicker, .eyebrow, .nav-footnote, .page-footer {
+   color: var(--gold);
+   font-size: 10px;
+   font-weight: 600;
+   letter-spacing: 0.2em;
+}
+.brand-title {
+   color: var(--gold-bright);
+   font-family: Cinzel, Georgia, serif;
+   font-size: 21px;
+   font-weight: 700;
+   letter-spacing: 0.12em;
+}
+.realm-nav nav { display: grid; gap: 8px; margin-top: 26px; }
+.nav-link {
+   display: flex;
+   align-items: center;
+   gap: 12px;
+   padding: 13px 12px;
+   border: 1px solid transparent;
+   color: #b9c0c2;
+   font-size: 13px;
+   text-decoration: none;
+   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.nav-link:hover, .nav-link:focus-visible, .nav-link.active {
+   border-color: rgba(216, 179, 107, 0.28);
+   background: rgba(216, 179, 107, 0.08);
+   color: #f1dba9;
+   outline: none;
+}
+.nav-index { color: #8c7350; font-size: 10px; letter-spacing: 0.08em; }
+.nav-footnote { margin: auto 12px 0; line-height: 1.8; color: #7d8587; }
+
+.game-main {
+   width: min(100%, 1360px);
+   margin: 0 auto;
+   padding: 36px clamp(20px, 5vw, 64px) 24px;
+}
+.page-heading { margin: 0 0 22px; text-align: center; }
+.eyebrow { margin: 0 0 8px; color: #b9975e; }
+h1, h2 { font-family: Cinzel, Georgia, serif; font-weight: 600; }
+h1 { margin: 0; color: #f0dfbd; font-size: clamp(27px, 4vw, 39px); letter-spacing: 0.045em; }
+.subtitle { margin: 8px 0 0; color: var(--muted); font-size: 13px; letter-spacing: 0.04em; }
+.game-frame {
+   padding: 12px;
+   border: 1px solid rgba(216, 179, 107, 0.42);
+   background: linear-gradient(145deg, rgba(26, 34, 42, 0.96), rgba(10, 15, 22, 0.98));
+   box-shadow: 0 22px 58px rgba(0, 0, 0, 0.46), inset 0 0 0 1px rgba(255, 255, 255, 0.025);
+}
+#parent {
+   display: flex;
    justify-content: center;
-   align-items: flex-start;
-   gap: 24px;
-}
-
-/* The game viewport: a black window with the classic white menu border */
-.frame {
-   padding: 8px;
-   border: 3px solid #fcfcfc;
-   border-radius: 6px;
-   background: #000;
-   max-width: 100%;
+   min-width: 0;
    overflow: hidden;
+   background: #05080d;
 }
-
-.panel {
-   min-width: 220px;
-   max-width: 300px;
-   padding: 8px 16px;
-   border: 3px solid #fcfcfc;
-   border-radius: 6px;
-}
-.panel ul {
-   list-style: none;
-   margin: 0 0 12px;
-   padding: 0;
-}
-.panel li {
-   margin: 6px 0;
-}
-
-h1 {
-   text-align: center;
-}
-h1, h2, h3 {
-   font-weight: normal;
-}
-h3 {
-   color: yellow;
-}
-b {
-   font-weight:normal;
-   color: rgb(180, 180, 255);
-}
-ol {
-   margin-left: 1em;
-}
-
 canvas {
    display: block;
-   margin: 0 auto;
-/*   width: 272px;/*544px;  /*16*17 * 2 */
-/*   height: 240px;/*480px; /* 16*15 * 2 */
-/*   width: 544px;  /*16*17 * 2 */
-/*   height: 480px; /* 16*15 * 2 */
-   image-rendering: -crisp-edges;
-   image-rendering: -moz-crisp-edges;          /* FF 6.0+ */
-   image-rendering: -webkit-optimize-contrast; /* Webkit */
-   image-rendering: -o-crisp-edges;            /* OS X & Windows Opera (12.02+) */
-   image-rendering: optimize-contrast;         /* Possible future browsers. */
-   -ms-interpolation-mode: nearest-neighbor;   /* IE */
+   width: min(100%, 1200px);
+   height: auto;
+   image-rendering: pixelated;
+   image-rendering: crisp-edges;
 }
+.story-panel, .controls-panel {
+   margin-top: 22px;
+   padding: 20px 22px;
+   border: 1px solid rgba(216, 179, 107, 0.17);
+   background: linear-gradient(125deg, rgba(19, 28, 37, 0.92), rgba(13, 18, 25, 0.9));
+}
+.section-heading { display: flex; align-items: center; gap: 11px; }
+.section-index { color: #bd9352; font-family: Cinzel, Georgia, serif; font-size: 13px; }
+h2 { margin: 0; color: #e7d1a2; font-size: 18px; letter-spacing: 0.035em; }
+.story-panel p { max-width: 72ch; margin: 12px 0 0 27px; color: #b9c1c2; font-size: 14px; line-height: 1.75; }
+.control-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.control-list > div { display: flex; flex-direction: column; gap: 9px; color: #adb6b8; font-size: 12px; }
+kbd {
+   width: fit-content;
+   min-width: 42px;
+   padding: 6px 9px;
+   border: 1px solid rgba(216, 179, 107, 0.32);
+   background: rgba(8, 12, 18, 0.8);
+   color: var(--gold-bright);
+   font: 600 12px Inter, system-ui, sans-serif;
+   text-align: center;
+}
+.page-footer { margin-top: 24px; padding: 14px 0 0; border-top: 1px solid rgba(216, 179, 107, 0.12); color: #687276; text-align: center; font-size: 9px; }
+
+@media (max-width: 760px) {
+   .app-shell { display: block; }
+   .realm-nav {
+      position: relative;
+      min-height: 0;
+      padding: 10px 16px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+   }
+   .brand-mark { padding: 5px 4px 9px; }
+   .brand-kicker { font-size: 8px; }
+   .brand-title { font-size: 16px; }
+   .realm-nav nav { display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; }
+   .nav-link { flex: 0 0 auto; padding: 8px 10px; font-size: 12px; }
+   .nav-footnote { display: none; }
+   .game-main { padding: 26px 14px 18px; }
+   .game-frame { padding: 5px; }
+   .story-panel, .controls-panel { padding: 16px; }
+   .story-panel p { margin-left: 0; font-size: 13px; }
+   .control-list { grid-template-columns: 1fr; gap: 13px; }
+   .control-list > div { flex-direction: row; align-items: center; }
+}
+
+/* ---------------------------------------------------------------- touch controls (phones and tablets) */
+.touch-controls {
+   display: flex;
+   flex-direction: column;
+   gap: 10px;
+   padding: 12px 6px 4px;
+   user-select: none;
+   -webkit-user-select: none;
+   -webkit-touch-callout: none;
+   touch-action: none;
+}
+.touch-controls[hidden] { display: none; }
+.touch-shortcuts { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.touch-main { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 6px; }
+.touch-btn {
+   border: 1px solid rgba(216, 179, 107, 0.45);
+   background: rgba(8, 12, 18, 0.82);
+   color: var(--gold-bright, #f0dfbd);
+   font: 600 13px Inter, system-ui, sans-serif;
+   touch-action: none;
+   -webkit-tap-highlight-color: transparent;
+   cursor: pointer;
+}
+.touch-btn.pressed { background: rgba(216, 179, 107, 0.35); transform: scale(0.94); }
+.touch-small { min-width: 54px; min-height: 36px; padding: 6px 10px; border-radius: 6px; font-size: 11px; letter-spacing: 0.04em; }
+.touch-dpad {
+   position: relative;
+   width: 148px;
+   height: 148px;
+   flex: 0 0 auto;
+   border-radius: 50%;
+   border: 1px solid rgba(216, 179, 107, 0.35);
+   background: radial-gradient(circle, rgba(26, 34, 42, 0.9) 0 28%, rgba(8, 12, 18, 0.82) 29%);
+   touch-action: none;
+}
+.touch-dpad span {
+   position: absolute;
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   width: 46px;
+   height: 46px;
+   color: rgba(240, 223, 189, 0.75);
+   font-size: 20px;
+   pointer-events: none;
+}
+.touch-dpad-up { top: 4px; left: 50%; transform: translateX(-50%); }
+.touch-dpad-down { bottom: 4px; left: 50%; transform: translateX(-50%); }
+.touch-dpad-left { left: 4px; top: 50%; transform: translateY(-50%); }
+.touch-dpad-right { right: 4px; top: 50%; transform: translateY(-50%); }
+.touch-dpad[data-dir="up"] .touch-dpad-up,
+.touch-dpad[data-dir="down"] .touch-dpad-down,
+.touch-dpad[data-dir="left"] .touch-dpad-left,
+.touch-dpad[data-dir="right"] .touch-dpad-right { color: #fff; text-shadow: 0 0 8px rgba(216, 179, 107, 0.9); }
+.touch-face { position: relative; width: 156px; height: 156px; flex: 0 0 auto; }
+.touch-face .touch-btn {
+   position: absolute;
+   width: 56px;
+   height: 56px;
+   border-radius: 50%;
+   font-size: 22px;
+   line-height: 1;
+}
+.touch-face-menu { top: 0; left: 50%; transform: translateX(-50%); color: #5ed3b0; }
+.touch-face-confirm { bottom: 0; left: 50%; transform: translateX(-50%); color: #8fb4ff; }
+.touch-face-talk { left: 0; top: 50%; transform: translateY(-50%); color: #f08bd0; }
+.touch-face-cancel { right: 0; top: 50%; transform: translateY(-50%); color: #ff7a7a; }
+.touch-face-menu.pressed, .touch-face-confirm.pressed { transform: translateX(-50%) scale(0.94); }
+.touch-face-talk.pressed, .touch-face-cancel.pressed { transform: translateY(-50%) scale(0.94); }
+
+/* Phones held sideways: put the pads on either side of the screen */
+@media (orientation: landscape) and (max-height: 560px) {
+   .touch-controls { position: fixed; inset: 0; z-index: 900; padding: 0; pointer-events: none; }
+   .touch-controls > * { pointer-events: auto; }
+   .touch-shortcuts { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); }
+   .touch-main { position: absolute; left: 0; right: 0; bottom: 12px; padding: 0 14px; pointer-events: none; }
+   .touch-main > * { pointer-events: auto; }
+   .touch-btn, .touch-dpad { opacity: 0.8; }
+   .touch-dpad { width: 124px; height: 124px; }
+   .touch-face { width: 132px; height: 132px; }
+   .touch-face .touch-btn { width: 48px; height: 48px; font-size: 19px; }
+}
+
+.controller-toast {
+   position: fixed;
+   left: 50%;
+   bottom: 24px;
+   z-index: 1100;
+   padding: 9px 16px;
+   border: 1px solid rgba(216, 179, 107, 0.45);
+   background: rgba(8, 12, 18, 0.94);
+   color: #f0dfbd;
+   font: 600 12px Inter, system-ui, sans-serif;
+   opacity: 0;
+   transform: translate(-50%, 12px);
+   transition: opacity 0.2s, transform 0.2s;
+   pointer-events: none;
+}
+.controller-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.controls-note { margin: 14px 0 0; color: #8e989b; font-size: 12px; line-height: 1.6; }
+
+/* ---------------------------------------------------------------- embedded (itch.io and other game portals)
+   The page runs inside the portal's frame: hide the site around the game and fit the canvas to the frame. */
+html.embedded, html.embedded body { height: 100%; margin: 0; overflow: hidden; background: #05080d; }
+html.embedded .app-shell { display: block; min-height: 0; height: 100%; }
+html.embedded .realm-nav, html.embedded .game-main > :not(.game-frame), html.embedded .app-shell > :not(.game-main) { display: none; }
+html.embedded .game-main { max-width: none; height: 100%; margin: 0; padding: 0; }
+html.embedded .game-frame { display: flex; flex-direction: column; height: 100%; padding: 0; border: 0; box-shadow: none; background: #05080d; }
+html.embedded #parent { flex: 1 1 auto; align-items: center; min-height: 0; }
+html.embedded canvas { width: auto; height: auto; max-width: 100%; max-height: 100%; aspect-ratio: 1200 / 800; }
+html.embedded body:not(.touch-controls-on) canvas { width: min(100vw, calc(100vh * 1200 / 800)); }
+html.embedded body.touch-controls-on canvas { width: min(100vw, calc((100vh - 190px) * 1200 / 800)); }
+html.embedded #parent { position: relative; }
+.focus-tip {
+   position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; z-index: 20;
+   padding: 14px 26px; border: 2px solid #b99a61; background: rgba(12, 10, 20, 0.88); color: #f3e3bf;
+   font: 600 16px/1.2 sans-serif; letter-spacing: 0.12em; cursor: pointer;
+}
+.focus-tip[hidden] { display: none; }

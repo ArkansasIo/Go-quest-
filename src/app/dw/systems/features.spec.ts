@@ -8,8 +8,6 @@ import { extractAspect, forgeAffix, salvageShards } from './forge';
 import { createEnhancement } from './gear';
 import { EVENT_PERIOD_MS, currentEvent, formGroup } from './events';
 import { knownSpells } from './spells';
-import { Extended } from './Extended';
-import { createExtSave } from './ExtSave';
 
 describe('story', () => {
     it('has 12 acts across 4 tiers with rising levels', () => {
@@ -33,15 +31,16 @@ describe('story', () => {
         expect(abilityCheck(() => 0, { ...check, dc: 1 }, scores, 1)).toMatchObject({ roll: 1, success: false, critical: 'nat1' });
     });
 
-    it('completes acts once and in order', () => {
-        const ext = new Extended(createExtSave(), seededRng(1));
-        const hero = { name: 'Hero', level: 1, exp: 0, strength: 4, agility: 4, hp: 15, maxHp: 15, mp: 0, maxMp: 0 };
-        const party = { gold: 0 };
-        expect(currentAct(ext.save.story)?.act).toBe(1);
-        expect(ext.completeAct(1, hero, party).length).toBeGreaterThan(0);
-        expect(ext.completeAct(1, hero, party)).toEqual([]);
-        expect(currentAct(ext.save.story)?.act).toBe(2);
-        expect(createStoryProgress().completed).toBe(0);
+    it('starts at act 1 and moves on act by act', () => {
+        // Act rewards were paid by Extended.completeAct on the Souldcrest branch; on main the
+        // story module is not wired into Extended, so only the progression itself is tested here.
+        const progress = createStoryProgress();
+        expect(progress.completed).toBe(0);
+        expect(currentAct(progress)?.act).toBe(1);
+        progress.completed = 1;
+        expect(currentAct(progress)?.act).toBe(2);
+        progress.completed = STORY.length;
+        expect(currentAct(progress)).toBeUndefined();
     });
 });
 

@@ -14,7 +14,7 @@ export class BattleTransitionState extends BaseState {
 
     private static readonly TICK_COUNT: number = 25;
 
-    constructor(game: DwGame, leavingState: BaseState, enteringState: BaseState) {
+    constructor(game: DwGame, leavingState: State<DwGame>, enteringState: BaseState) {
         super(game);
         this.enteringState = enteringState;
         this.enteringStateScreenshot = enteringState.createScreenshot();
@@ -31,7 +31,10 @@ export class BattleTransitionState extends BaseState {
 
         this.state = 0;
         this.tick = 0;
-        this.game.audio.playMusic('MUSIC_BATTLE');
+        // Tyrants, guardians and field bosses get the boss theme
+        const battle = this.enteringState as unknown as { isGuardianBattle?: () => boolean; musicId?: () => string };
+        const guardian = battle.isGuardianBattle?.() ?? false;
+        this.game.audio.playMusic(battle.musicId?.() ?? (guardian ? 'MUSIC_BOSS' : 'MUSIC_BATTLE'));
 
     }
 

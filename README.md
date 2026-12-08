@@ -1,145 +1,121 @@
+<div align="center">
 
-# Souldcrest Stormfire
+<img src="public/res/aelmoor/title_bg.png" alt="The world of Lanterns of Aelmoor" width="720">
 
-A retro, 8-bit style RPG in TypeScript by **ArkansasIo**, rendered on `canvas` and built with Vite.
+# Lanterns of Aelmoor
 
-A storm-touched hero bears the Souldcrest, the mark of the wardens who once sealed away the
-Stormfire, and must gather five soulglass shards before an ancient storm drake sets it free.
+### Twelve pages. Twelve tyrants. One light left.
 
-## Features
+An original fantasy adventure about a failing sun, a scattered codex, and the long road across
+Aelmoor.
 
-* **12-act story** in four tiers of play, structured on D&D 5e adventure guidance, with a d20
-  ability check against a DC in every act (MENU > STORY)
-* **Open world**: 3 continents, 9 countries, 90 zones with 270 sub-zones, 9 biomes, cities,
-  towns, villages and 27 underground zones, plus a full **world map** (press **M**)
-* **Characters**: 9 races, 18 classes with subclasses, 11 advanced jobs, 9 attributes,
-  talent trees, skill cores, class spells and levels 1-720 (classic 30 + Paragon)
-* **Gear**: rarity 1-9, gear tiers, affixes, gems and runes, legendary sets and uniques,
-  upgrades +1 to +15, weapon mastery, salvage, aspects and forging potential, a town armory
-* **Adventure**: dungeons, raids, trials and towers, a group finder, world events,
-  world tiers 1-9, a 355-boss journal, hidden discoveries and secret button codes
-* **Life**: 18 professions with perk trees, companions, 120 mounts, seasons and achievements
-* **Title menu** with continue, new game, load/delete saves and options (screen size,
-  sound, encounters), and hotkeys for every menu (press **H** in game)
+[**Play in your browser**](https://arkansasio.github.io/Go-quest-/) ·
+[Game Design](docs/GDD.md) ·
+[Documentation](docs/README.md)
 
-## Playing
+</div>
+
+---
+
+## The Ember Codex
+
+For three centuries, the Lantern Pact kept the dark beyond Aelmoor. Then the sun failed over
+Duskmoor, and the Ember Codex was torn into twelve pages. Begin in Elderwood, explore the
+regions beyond it, and face the tyrants who hold the pages.
+
+Lanterns of Aelmoor is a browser-based role-playing game powered by the **Arklight Engine**,
+an extensible TypeScript game engine. It combines overhead exploration and menu-driven
+adventure with an expanded world, story, and modern role-playing systems.
+
+## Your journey
+
+- **Explore Aelmoor:** travel through distinct regions, towns, caves, towers, and dungeons.
+- **Follow the campaign:** meet the people of the Lantern Pact, recover Codex pages, and
+  uncover the source of the darkness.
+- **Build your adventurer:** choose a name, race, starting class, and appearance; develop your
+  character through equipment, spells, skills, and progression systems.
+- **Store your gear:** use personal vaults and an account-and-realm shared stash at Bankers.
+  See [inventory and banking](docs/INVENTORY_BANK_VENDORS.md).
+- **Face the region tyrants:** prepare for dungeon guardians, claim their Codex pages, and
+  continue toward Duskmoor.
+- **Play your way:** use keyboard, gamepad, mouse, or touch controls; adjust bindings and
+  accessibility options in game.
+
+For the detailed world, campaign, maps, and progression guide, see
+[Aelmoor: world and content](docs/AELMOOR_WORLD.md).
+
+## Start playing locally
+
+You need Node.js and npm.
 
 ```bash
 npm install
 npm run dev
-# Open http://localhost:5173
 ```
 
-| Key | Action |
-|---|---|
-| Arrows | Move |
-| Z | Action / command menu / confirm |
-| X | Cancel / back |
-| Enter | Start |
-| M | World map |
-| Space | Main menu |
-| H | List every hotkey |
-
-## Development
+Open the local address printed by Vite. To build and preview the production version:
 
 ```bash
-npm run tsc     # typecheck
-npm run lint    # lint
-npm run test    # unit tests
-npm run build   # production build to dist/
+npm run build
+npm run serve
 ```
 
-The extended game systems are plain TypeScript modules in
-[src/app/dw/systems](src/app/dw/systems) with unit tests alongside them.
+## Controls
 
-## Credits
+| Action | Keyboard |
+|---|---|
+| Move / choose | Arrow keys or WASD |
+| Confirm / interact | Z, J, or Space |
+| Cancel / back | X, K, Escape, or Backspace |
+| Menu | Enter |
+| World map | M |
+| Codex journal | J |
+| Character / adventurer menus | C, E, I, Q, H |
 
-* Engine originally written by [bobbylight](https://github.com/bobbylight), using the
-  [gtp](https://github.com/bobbylight/gtp) game library.
-* Story, characters and places of Souldcrest Stormfire are original.
-* Monster types in the story come from the System Reference Document 5.1 by Wizards of the
-  Coast LLC, licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
+Bindings vary by screen and can be changed in the game. The complete reference is in
+[Controls](docs/CONTROLS.md).
 
-# Editing the Map Data
-The game is mostly data-driven. The maps are stored in [Tiled](https://www.mapeditor.org/)
-JSON files (currently generated in Tiled 1.11.1). These files
-all live in `public/res/maps`. Besides the tiles for the map, these JSON files also define
-objects such as NPCs, treasure chests, stairs, and warps (to other maps). They also all
-have a `logicFile` property that references a file in `src/app/dw/mapLogic`. This file
-contains the actual logic for the map (currently limited to just NPC conversations, but in
-the future could contain events, etc.).
+## Project map
 
-You can run `npm run doc` to generate documentation for the classes in the game, but it
-might be easier just to reverse engineer things, e.g. starting with the `logicFile` files.
+| Path | Contents |
+|---|---|
+| `src/app/dw/` | Game runtime, screens, entities, and gameplay systems |
+| `src/app/dw/aelmoor/` | Campaign data and Aelmoor-specific systems |
+| `src/app/dw/mapLogic/` | Conversations and events attached to maps |
+| `src/app/dw/engine/` | Engine adapters and the typed map-script API |
+| `public/res/` | Maps, graphics, and audio |
+| `tools/` | Asset and content generation utilities |
+| `server/` | Optional Node server and server tests |
+| `docs/` | Design and development documentation |
 
-All Tiled maps define the same layers:
+Maps are exported from Tiled to `public/res/maps/`. Their object and tile layers define the
+place; the map's `logicFile` property connects its conversations and events to TypeScript in
+`src/app/dw/mapLogic/`.
 
-* `tileLayer` - The actual map graphics.  Constitutes most of what you see.
-* `tileLayer2` (optional) - A second layer of tiles.  Used for the inside
-  of buildings with roofs in towns.  Where there are roofed buildings,
-  `tileLayer` will render the roof tile, and `tileLayer2` will render the
-  inside of the building.  This layer is omitted when it isn't needed.
-* `collisionLayer` - Dictates which tiles are solid and which aren't.
-  This layer is currently used for both `tileLayer` and `tileLayer2`.
-  Solid tiles can be rendered with the `collision` tileset by entering
-  a debug key combination in the game.
-* `warpLayer` - A layer containing objects of `type` `warp`.  `warp`s are
-  used to travel from map to map, and require the following custom
-  properties:
-  * `map` - The map to warp to
-  * `row` - The row at which to place the hero
-  * `col` - The column at which to place the hero
-  * `dir` (optional) - The direction the hero should face.  Should be one
-    of `north`, `east`, `south`, or `west`
-* `npcLayer` - A layer containing objects of `type`s `npc`, `talkAcross`
-  and `door`.
-  * `npc` objects should have the following custom properties:
-    * `type` - One of the values in [NpcType.ts](src/app/dw/NpcType.ts).
-    Case is ignored.  The `name` property of each `npc` is used as a lookup
-    for the NPCs conversation (see below).
-    * `wanders` - Either `true` or `false`, depending on whether you want the
-    NPC to move
-    * `dir` (optional) - The direction the NPC should initially face.  Should
-    be one of `north`, `east`, `south`, or `west`.  Note you don't usually
-    need to set this unless `wanders` is `false` and you want them to face a
-    direction other than `south`.
-  * `talkAcross` is an object type in `npcLayer` used to mark solid tiles the
-    hero should be able to talk over, such as tables to chat with a merchant.
-    Objects of type `talkAcross` currently have no custom properties.
-  * The `door` object type denotes a door that can be opened with a key.
-    They have the following custom properties:
-    * `replacementTileIndex` - The tile that should replace the door tile once
-      the door has been opened.
-* `enemyTerritoryLayer` (optional) - If defined, this layer describes enemy
-  groups.  A non-empty tile type denotes an enemy group that the hero may
-  randomly fight when stepping in it.  If this layer does not exist, no
-  random battles occur in the map (e.g. in towns).
+## Optional realm server
 
-The Tiled project lives in `public/res/maps`.
+The MySQL-backed realm server provides online accounts, cloud saves, and authenticated
+multiplayer-room message relay. It does not authoritatively simulate game state. See
+[Server setup](docs/SERVER.md) for local Docker Compose and hosted deployment instructions;
+the browser can connect to an external server when built with `VITE_REALM_URL`.
 
-# Editing NPC Conversations
-NPCs as defined in `npcLayer` above have their conversations defined in "map
-logic" files that live in
-[src/app/dw/mapLogic](src/app/dw/mapLogic).
-There is one map logic file per map.  They all follow the same pattern.  Essentially, an object maps
-each `npc`'s `name` property to a generator function that returns the
-[NpcText](src/app/dw/mapLogic/MapLogic.ts#L33)
-(i.e., the conversation that NPC will have with the hero) for that NPC. This function is passed the
-`game` instance so that it can dynamically return different values depending on how far along the
-player is.
+## Work on the game
 
-The `NpcText` itself can be simple or complex, depending on how complex the NPCs conversation
-with the hero should be. Essentially, it can be:
+```bash
+npm run tsc          # TypeScript type check
+npm run lint         # Lint game source
+npm test             # Frontend tests
+npm run test:server  # Server tests
+```
 
-* A string, in which case the NPC says just that. This is the simple case
-* An array of strings, in which case each string is rendered, but the user
-  has to press a key to advance the conversation between each string
-* An array containing a mixture of strings and
-  [ConversationSegmentArgs](src/app/dw/ConversationSegment.ts#L49), which allow for
-  logic in a conversation (question/answer, give/take money, etc.).  This type
-  of conversation data is complex, but should be pretty understandable by reading
-  the code what is possible and what each property does.
-* A `ConversationTemplate`, which is just shorthand for common conversation types.
-  It saves us from having to duplicate the purchasing/conversation logic in each
-  map. This is used for things like innkeepers and merchants.
+Read [Contributing](docs/CONTRIBUTING.md) before changing code or content. The
+[documentation index](docs/README.md) links the GDD, architecture notes, map guide, build
+instructions, and related system references.
 
+---
+
+<div align="center">
+
+Made by **ArkansasIo** · Built with TypeScript, Vite, and the Arklight Engine
+
+</div>

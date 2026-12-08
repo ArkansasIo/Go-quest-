@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DwGame } from '@/app/dw/DwGame';
+import { BattleState } from '@/app/dw/BattleState';
+import { EnemyData } from '@/app/dw/Enemy';
+import { ActionBattle, ActionHooks, skillsFromArts } from '@/app/dw/ActionBattle';
+import { NO_INPUT, WINDUP } from '@/app/dw/systems/actionCombat';
+import { createCombatSettings } from '@/app/dw/systems/combat';
+import { seededRng } from '@/app/dw/systems/rng';
+
+const slimeData: EnemyData = {
+    name: 'Slime', image: 'slime', damagedImage: 'slimedamaged', str: 3, agility: 2, hp: 30, resist: {}, dodge: 0, xp: 5, gp: 4, ai: 'attackOnly',
+};
+
+/** Hooks with simple numbers, recording what the battle was asked to do. */
+const fakeHooks = (over: Partial<ActionHooks> = {}) => {
+    const game = new DwGame();
+    vi.spyOn(game.audio, 'playSound').mockReturnValue(0);
+    let leaderHp = 50;
+    const calls = { victory: 0, death: 0, leaderHits: [] as number[] };
+    const hooks: ActionHooks = {
+        game, rng: seededRng(3), enemyName: 'Slime', agility: 10, boss: false, elite: false,
+        leaderMaxHp: () => 50, leaderHp: () => leaderHp,
+        foeImage: () => ({ width: 16, height: 16, drawScaled: () => {} }) as never,
+        backdrop: () => ({ width: 16, height: 16, drawScaled: () => {} }) as never,
+        strikeLeader: (mult) => {
+            calls.leaderHits.push(mult);
+            leaderHp = Math.max(0, leaderHp - 20);
+            return { damage: 20, dead: leaderHp <= 0 };
+        },
+        addDamage: () => ({ damage: 100, crit: false }),
+        foeStrikes: () => {
+            game.hero.takeDamage(5);
+            return { damage: 5, dodged: false };
+        },
+        healHero: () => 7,
+        drinkPotion: () => undefined,
+        victory: () => {
+            calls.victory++;
+        },
+        death: () => {
+            calls.death++;
+        },
+        ...over,
+    };
+    return { hooks, calls, game };
+};
+
+describe('ActionBattle', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('turns the equipped combat arts into skills with cooldowns in seconds', () => {
+        const skills = skillsFromArts([ 'cleave', 'warcry', 'nope' ]);
+        expect(skills.map((s) => s.name)).toEqual([ 'CLEAVE', 'WARCRY' ]);
+        expect(skills[0]).toMatchObject({ kind: 'physical', strike: 1.4, cooldown: 3 });
+        expect(skills[1].strike).toBe(0);
+    });
+
+    it('settles hits on the leader through the battle and wins once the whole pack is down', () => {
+        const { hooks, calls } = fakeHooks();
+        const battle = new ActionBattle(hooks, []);
+        const { arena } = battle;
+        for (const f of arena.foes) {
+            f.x = arena.hero.x + 1;
+            f.y = arena.hero.y;
+            f.timer = 99;
+        }
+        for (let i = 0; i < 6 && !battle.finished; i++) {
+            battle.update(500, { ...NO_INPUT, attack: true });
+        }
+        expect(calls.leaderHits.length).toBeGreaterThanOrEqual(3);
+        expect(arena.living()).toHaveLength(0);
+        expect(calls.victory).toBe(1);
+        expect(battle.finished).toBe(true);
+    });
+
+    it('lets foe strikes through the battle and ends in death when the hero falls', () => {
+        const { hooks, calls, game } = fakeHooks({ foeStrikes: () => {
+            game.hero.hp = 0;
+            return { damage: 99, dodged: false };
+        } });
+        game.hero.hp = 10;
+        const battle = new ActionBattle(hooks, []);
+        const foe = battle.arena.leader;
+        foe.x = battle.arena.hero.x + 1;
+        foe.y = battle.arena.hero.y;
+        foe.timer = 0;
+        battle.update(10, NO_INPUT);
+        for (let t = 0; t < (WINDUP + 0.2) * 1000 && !battle.finished; t += 50) {
+            battle.update(50, NO_INPUT);
+        }
+        expect(calls.death).toBe(1);
+        expect(calls.victory).toBe(0);
+    });
+});
+
+describe('BattleState in ACTION mode', () => {
+    let game: DwGame;
+
+    beforeEach(() => {
+        vi.spyOn(Math, 'random').mockReturnValue(0.5);
+        game = new DwGame();
+        game.assets.set('font', { cellW: 8, cellH: 9 });
+        game.assets.set('enemies', { slime: slimeData });
+        vi.spyOn(game.audio, 'playSound').mockReturnValue(0);
+        game.story.combat = { ...createCombatSettings(), mode: 'action' };
+        vi.spyOn(game, 'getMap').mockReturnValue({ name: 'overworld', getProperty: (name: string, fallback: unknown) => fallback } as never);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    const actionOf = (b: BattleState) => (b as unknown as { action?: ActionBattle }).action;
+
+    it('fights in the arena and pays out through the classic victory', () => {
+        const battle = new BattleState(game, 'slime');
+        battle.enter();
+        const action = actionOf(battle);
+        expect(action).toBeDefined();
+        const hp = battle.getEnemy().hp;
+        // put the pack in front of the hero and swing until it falls
+        for (const f of action!.arena.foes) {
+            f.x = action!.arena.hero.x + 1;
+            f.y = action!.arena.hero.y;
+            f.timer = 99;
+        }
+        const goldBefore = game.party.gold;
+        for (let i = 0; i < 200 && !action!.finished; i++) {
+            action!.update(500, { ...NO_INPUT, attack: true });
+        }
+        expect(battle.getEnemy().hp).toBeLessThan(hp);
+        expect(battle.getEnemy().isDead()).toBe(true);
+        expect(action!.finished).toBe(true);
+        expect(game.party.gold).toBeGreaterThan(goldBefore);
+    });
+
+    it('keeps duels classic', () => {
+        const battle = new BattleState(game, 'slime', { arena: { opponent: 'X' } as never });
+        expect(actionOf(battle)).toBeUndefined();
+    });
+
+    it('stays classic in the other modes', () => {
+        game.story.combat = { ...createCombatSettings(), mode: 'realtime' };
+        expect(actionOf(new BattleState(game, 'slime'))).toBeUndefined();
+    });
+});

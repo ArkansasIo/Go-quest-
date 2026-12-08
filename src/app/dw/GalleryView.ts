@@ -63,7 +63,7 @@ export class GalleryView {
     constructor(game: DwGame, mode: GalleryMode) {
         this.game = game;
         this.mode = mode;
-        const defeated = new Set(game.ext.save.bestiarySeen);
+        const defeated = new Set((game.ext.save as { bestiarySeen?: string[] }).bestiarySeen ?? []);
         this.entries = mode === 'bestiary' ?
             bestiaryEntries(game.scale, (m) => defeated.has(m.id)) :
             armoryEntries(game.scale);
@@ -117,7 +117,7 @@ export class GalleryView {
         const page = Math.floor(this.selected / this.perPage());
         const pages = Math.ceil(this.entries.length / this.perPage());
         const heading = this.mode === 'bestiary' ?
-            `BESTIARY ${game.ext.save.bestiarySeen.length}/${this.entries.length}` :
+            `BESTIARY ${((game.ext.save as { bestiarySeen?: string[] }).bestiarySeen ?? []).length}/${this.entries.length}` :
             `ARMORY ${this.entries.length} ITEMS`;
         game.drawString(heading, tile / 2, tile / 4);
         game.drawString(`${page + 1}/${pages}`, w - tile * 2.5, tile / 4);

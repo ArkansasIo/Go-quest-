@@ -1,4 +1,5 @@
 import { BitmapFont, Delay } from 'gtp';
+import { drawPanel } from './ui/wowTheme';
 import { DwGame } from './DwGame';
 
 export interface BreakApartDelay {
@@ -30,6 +31,8 @@ export class Bubble {
     y: number;
     w: number;
     h: number;
+    /** 'classic' black boxes, 'ff' rounded gradient windows (the battle screen), or 'wow' gold-framed navy windows. */
+    skin: BubbleSkin = 'classic';
 
     /**
      * The width of the game's font. Cached for performance.
@@ -313,16 +316,28 @@ export class Bubble {
             ctx.clip();
         }
 
-        ctx.fillStyle = 'rgb(0,0,0)';
-        ctx.fillRect(this.x, this.y, this.w, this.h);
-        this.paintBorder(ctx);
-
-        if (this.title) {
-            this.paintTitle(ctx);
+        if (this.skin === 'ff') {
+            drawFfWindow(ctx, this.x, this.y, this.w, this.h, this.game.scale);
+        } else if (this.skin === 'wow') {
+            drawPanel(ctx, { x: this.x, y: this.y, w: this.w, h: this.h }, this.game.scale);
+        } else {
+            ctx.fillStyle = 'rgb(0,0,0)';
+            ctx.fillRect(this.x, this.y, this.w, this.h);
+            this.paintBorder(ctx);
         }
 
-        if (!this.isAnimating()) {
-            this.paintContent(ctx, this.x + this.getXMargin(), this.y + this.getYMargin());
+        const paintText = () => {
+            if (this.title) {
+                this.paintTitle(ctx);
+            }
+            if (!this.isAnimating()) {
+                this.paintContent(ctx, this.x + this.getXMargin(), this.y + this.getYMargin());
+            }
+        };
+        if (this.skin !== 'classic' && typeof this.game.withClearText === 'function') {
+            this.game.withClearText(paintText);
+        } else {
+            paintText();
         }
 
         if (this.animator) {
@@ -383,10 +398,23 @@ export class Bubble {
         const scale: number = this.game.scale;
         const fontHeight: number = this.game.stringHeight();
 
-        ctx.fillStyle = 'rgb(0,0,0)';
         let stringW: number = this.game.stringWidth(this.title);
         stringW += 4 * scale;
         const x: number = this.x + Math.floor((this.w - stringW) / 2);
+        if (this.skin === 'ff') {
+            // a small tab on the top edge, in the window's own blue
+            drawFfWindow(ctx, x - 2 * scale, this.y - fontHeight / 2 - scale, stringW + 4 * scale, fontHeight + 4 * scale, scale);
+            ctx.fillStyle = this.getDefaultTextColor();
+            this.game.drawString(this.title!, x + 2 * scale, this.y - fontHeight / 2 + scale);
+            return;
+        }
+        if (this.skin === 'wow') {
+            // a gold-framed tab on the top edge
+            drawPanel(ctx, { x: x - 4 * scale, y: this.y - fontHeight / 2 - 3 * scale, w: stringW + 8 * scale, h: fontHeight + 8 * scale }, scale, { rivets: false });
+            this.game.drawString(this.title!, x + 2 * scale, this.y - fontHeight / 2 + scale, 'r8');
+            return;
+        }
+        ctx.fillStyle = 'rgb(0,0,0)';
         ctx.fillRect(x, this.y, stringW, fontHeight);
 
         ctx.fillStyle = this.getDefaultTextColor();
@@ -446,3 +474,71 @@ export class Bubble {
         // Should be overridden
     }
 }
+
+export type BubbleSkin = 'classic' | 'ff' | 'wow';
+
+/**
+ * A Final Fantasy style window: a black vertical gradient with rounded corners and a bright
+ * silver double border.
+ */
+export const drawFfWindow = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, scale: number): void => {
+    const r = 3 * scale;
+    const path = (inset: number) => {
+        const ix = x + inset, iy = y + inset, iw = w - 2 * inset, ih = h - 2 * inset, ir = Math.max(1, r - inset / 2);
+        ctx.beginPath();
+        ctx.moveTo(ix + ir, iy);
+        ctx.lineTo(ix + iw - ir, iy);
+        ctx.quadraticCurveTo(ix + iw, iy, ix + iw, iy + ir);
+        ctx.lineTo(ix + iw, iy + ih - ir);
+        ctx.quadraticCurveTo(ix + iw, iy + ih, ix + iw - ir, iy + ih);
+        ctx.lineTo(ix + ir, iy + ih);
+        ctx.quadraticCurveTo(ix, iy + ih, ix, iy + ih - ir);
+        ctx.lineTo(ix, iy + ir);
+        ctx.quadraticCurveTo(ix, iy, ix + ir, iy);
+        ctx.closePath();
+    };
+    ctx.save();
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, '#2b2b2f');
+    grad.addColorStop(0.55, '#111114');
+    grad.addColorStop(1, '#000000');
+    path(scale);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    // outer dark rim, bright silver border, faint inner line
+    ctx.lineWidth = scale;
+    path(scale / 2);
+    ctx.strokeStyle = '#000000';
+    ctx.stroke();
+    ctx.lineWidth = 1.5 * scale;
+    path(1.75 * scale);
+    ctx.strokeStyle = '#e8ecf8';
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1, scale / 2);
+    path(3.25 * scale);
+    ctx.strokeStyle = 'rgba(150,150,160,0.5)';
+    ctx.stroke();
+    ctx.restore();
+};
+
+/**
+ * The game's classic text-box frame: black inside, a white border inset by one scaled pixel,
+ * and a dot in each inner corner. The same look as every Bubble's default skin.
+ */
+export const drawClassicFrame = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, scale: number, fill = true): void => {
+    if (fill) {
+        ctx.fillStyle = 'rgb(0,0,0)';
+        ctx.fillRect(x, y, w, h);
+    }
+    ctx.fillStyle = 'rgb(255,255,255)';
+    const inset = scale;
+    const line = 2 * scale;
+    ctx.fillRect(x + inset + line / 2, y + inset, w - 2 * line, line);
+    ctx.fillRect(x + inset + line / 2, y + h - inset - line, w - 2 * line, line);
+    ctx.fillRect(x + w - inset - line, y + line, line, h - 2 * line);
+    ctx.fillRect(x + inset, y + line, line, h - 2 * line);
+    ctx.fillRect(x + inset + line, y + inset + line, scale, scale);
+    ctx.fillRect(x + w - inset - line - scale, y + inset + line, scale, scale);
+    ctx.fillRect(x + w - inset - line - scale, y + h - inset - line - scale, scale, scale);
+    ctx.fillRect(x + inset + line, y + h - inset - line - scale, scale, scale);
+};
