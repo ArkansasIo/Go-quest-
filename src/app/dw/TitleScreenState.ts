@@ -42,9 +42,6 @@ export class TitleScreenState extends BaseState {
             } else if (event.key === 'ArrowDown' || event.key === 's' || event.key === 'S') {
                 event.preventDefault();
                 this.moveSelection(1);
-            } else if (event.key === 'Enter' || event.key === ' ' || event.key === 'z' || event.key === 'Z') {
-                event.preventDefault();
-                this.activateSelection();
             } else if (event.key === 'Escape' || event.key === 'Backspace') {
                 if (this.panel) {
                     event.preventDefault();
