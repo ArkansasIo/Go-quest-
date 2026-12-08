@@ -2,7 +2,7 @@
 Generates original character sprites and battle backdrops:
 
   public/res/hero.png                  the lantern-bearer, 8 frames (S0 S1 W0 W1 N0 N1 E0 E1)
-  public/res/npcs.png                  one row per NPC type, 8 frames (S0 S1 E0 E1 N0 N1 W0 W1)
+  (public/res/npcs.png now comes from tools/art/gen_npcs.py; the TYPES table below is the old look)
   public/res/backdrops/<biome>.png     112x81 battle backdrops, one per biome
 
 Run:  python3 tools/art/gen_sprites.py
@@ -270,10 +270,9 @@ def build_characters():
     full = Image.new('RGBA', (256, 256), KEY)
     full.paste(hero, (0, 0))
     full.convert('RGB').save(os.path.join(ROOT, 'public', 'res', 'hero.png'))
+    # the NPC sheet is drawn by gen_npcs.py in the dark-fantasy look; this one is only previewed
     rows = [(lambda f, fr, s=spec: figure(s, f, fr)) for _, spec in TYPES]
     npcs = sheet(rows, npc_order)
-    npcs.convert('RGB').save(os.path.join(ROOT, 'public', 'res', 'npcs.png'))
-    print('npc rows:', [t for t, _ in TYPES])
     big = npcs.resize((npcs.width * 3, npcs.height * 3), Image.NEAREST)
     big.save('/home/claude/scratch/npcs_new.png') if os.path.isdir('/home/claude/scratch') else None
     hero.resize((hero.width * 4, hero.height * 4), Image.NEAREST).save('/home/claude/scratch/hero_new.png') if os.path.isdir('/home/claude/scratch') else None

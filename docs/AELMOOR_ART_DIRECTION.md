@@ -43,6 +43,14 @@ turns them into:
 
 The open world's terrain (`tools/art/gen_world_tiles.py`) uses the same palette.
 
+The NPC walking sprites (`public/res/npcs.png`) follow it too: `python3 tools/art/gen_npcs.py` draws all
+20 types (16 x 16, front, side and back, two steps each) in the sheets' armour sets: soldiers in
+blackened iron with gold trim (the red guard in a crimson tabard), the gatekeeper in arcane-purple plate
+with a glowing visor, the king in crimson and ermine, the elder's lantern and the priest's gold sun
+glowing, the smith's hammer still hot, the Shade with violet eyes and a smoking hem, the abyssal hound
+with gold horns, and the Dusk King with a crown, red eyes and a void blade. Every sprite has a void-black
+outline, warm light from the upper left and a cold rim light on its right edge.
+
 ## Art pack (enemies, items, weapons, buildings, heroes, classes)
 
 The 16-bit art pack in `art_source/artpack/` holds 193 named sprites cut from five source sheets
@@ -59,7 +67,7 @@ The 16-bit art pack in `art_source/artpack/` holds 193 named sprites cut from fi
 | `public/res/aelmoor/classes/` | A painted figure for each of the 16 starting classes, shown as a card beside hero creation. The six figures are shared by archetype, their light recoloured per class (Hero: blue, Warrior: steel, Barbarian: red, Paladin/Priest/Cleric: the Templar in gold, silver and sun, Ranger/Bard/Druid: the Ranger in violet, rose and green, Rogue/Monk: the Assassin in violet and amber, Mage/Sorcerer/Warlock: the Sorceress in blue, violet and green, Necromancer/Summoner: red and teal). |
 
 Mappings (which sprite and colour each enemy, icon, tile, look and class uses) are tables at the top
-of each section of the script. Overworld hero sprites, NPCs and town interiors are unchanged: the pack's
+of each section of the script. Overworld hero sprites and town interiors are unchanged (NPCs are redrawn, see above): the pack's
 heroes face forward only.
 
 ## First asset set
