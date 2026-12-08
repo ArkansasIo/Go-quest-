@@ -16,8 +16,8 @@ Writes  public/res/monsters.png + public/res/enemyAtlas.json   every enemy and b
                                                                 from art_source/classes/ (six figures,
                                                                 their glow recoloured per class)
 
-Run tools/art/gen_tiles.py or tools/items/gen_item_icons.py first if you regenerate those, then
-this script again. Needs Pillow and numpy. Deterministic.
+tiles.png is rebuilt from tools/art/gen_tiles.py's tileset every run. Run
+tools/items/gen_item_icons.py first if you regenerate the item icons, then this script again. Needs Pillow and numpy. Deterministic.
 """
 import json
 import os
@@ -333,10 +333,10 @@ def small(img, size):
 
 def build_tiles():
     path = os.path.join(RES, 'tiles.png')
-    tiles = Image.open(path).convert('RGBA')
-    # the open world's terrain, repainted in the pack's style (tools/art/gen_world_tiles.py)
+    # start from gen_tiles.py's tileset, then repaint the open world (tools/art/gen_world_tiles.py)
     sys.path.insert(0, os.path.dirname(__file__))
     import gen_world_tiles
+    tiles = gen_world_tiles.base_sheet()
     terrain = gen_world_tiles.paint(tiles)
 
     def ground(t):

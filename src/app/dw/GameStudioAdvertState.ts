@@ -1,7 +1,7 @@
 import { Delay, FadeOutInState, Image } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
-import { TitleScreenState } from './TitleScreenState';
+import { PrologueState } from './PrologueState';
 import { DEVELOPER, ENGINE_NAME, ENGINE_VERSION, versionLabel } from './version';
 
 /** Milliseconds each splash card shows. */
@@ -72,6 +72,7 @@ export class GameStudioAdvertState extends BaseState {
     }
 
     private startGame() {
-        this.game.setState(new FadeOutInState(this, new TitleScreenState(this.game)));
+        // the story's prologue plays before the title screen
+        this.game.setState(new FadeOutInState(this, new PrologueState(this.game)));
     }
 }

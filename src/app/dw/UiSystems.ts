@@ -4,6 +4,7 @@
  * dialogue choices, cutscenes, the appearance editor, photo mode, the lore codex and menu
  * languages. See aelmoor/interfaceKit.ts.
  */
+import { SCENE_FOR_SHOT, drawScene, preloadScenes, sceneImage } from './sceneArt';
 import { FieldHud } from './FieldHud';
 import {
     COLOR_MODES, ColorMode, DISPLAY_SIZES, DisplaySize, canvasFilterCss, displayWidthCss, ensureColorFilters, isColorMode, isDisplaySize,
@@ -25,7 +26,7 @@ import { keyCodeFromCode } from './aelmoor/keybinds';
 import { controllers } from './engine/systems/input/Controllers';
 import { PAD_ACTIONS, PAD_LAYOUT, REMAPPABLE_BUTTONS, RIGHT_STICK, buttonName, padAction, swapConfirmCancel } from './engine/systems/input/controllerMaps';
 import {
-    AURAS, BIOME_COLORS, BLOCKED_COLOR, CORE_CONTROLS, CORE_KEYCODE, CUTSCENES, CoreControl, Cutscene, DIALOGUES, HERO_LOOKS, LANGUAGES, LOOT_FILTERS,
+    AURAS, BIOME_COLORS, BLOCKED_COLOR, CORE_CONTROLS, CORE_KEYCODE, CUTSCENES, CoreControl, Cutscene, CutsceneShot, DIALOGUES, HERO_LOOKS, LANGUAGES, LOOT_FILTERS,
     LORE, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
     keyName, loreUnlocked, modsDiff, remapTable, setUiLanguage,
 } from './aelmoor/interfaceKit';
@@ -485,25 +486,49 @@ export class UiSystems {
         box.setAttribute('role', 'dialog');
         box.style.cssText = 'position:fixed;inset:0;z-index:1001;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:pointer;';
         const canvas = document.createElement('canvas');
-        canvas.width = 640;
-        canvas.height = 360;
-        canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+        canvas.width = 1280;
+        canvas.height = 720;
+        canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05040a;';
         const text = document.createElement('div');
-        text.style.cssText = 'position:relative;margin:0 0 8vh;max-width:min(90vw,720px);color:#fff;font:bold 20px monospace;text-align:center;text-shadow:0 2px 4px #000;';
+        text.style.cssText = 'position:relative;margin:0 0 8vh;max-width:min(90vw,820px);color:#f6e6c0;font:italic 26px Georgia,"Palatino Linotype",serif;'
+            + 'text-align:center;text-shadow:0 2px 6px #000,0 0 14px rgba(255,180,80,0.35);';
         const hint = document.createElement('div');
-        hint.style.cssText = 'position:relative;margin-bottom:3vh;color:#ccc;font:12px monospace;';
+        hint.style.cssText = 'position:relative;margin-bottom:3vh;color:rgba(240,222,182,0.75);font:13px Georgia,serif;letter-spacing:1px;';
         hint.textContent = `${c.title}  -  click or press any key`;
         box.append(canvas, text, hint);
         document.body.appendChild(box);
         let i = 0;
         let typer = 0;
-        const draw = () => {
-            const shot = c.shots[i];
-            const voiceLine = cutsceneVoiceLine(c.id, i);
-            if (voiceLine) this.game.voiceOver.speak(voiceLine);
-            else this.game.voiceOver.stop();
+        let shownAt = 0;
+        let frame = 0;
+        preloadScenes(c.shots.map((sh) => SCENE_FOR_SHOT[sh.scene]));
+        // each shot: its painted scene drifting slowly, tinted by the shot's sky; silhouettes until it loads
+        const paint = () => {
+            const shot = c.shots[i] as CutsceneShot | undefined;
             const ctx = canvas.getContext('2d');
-            if (ctx) {
+            if (!shot || !ctx) {
+                return;
+            }
+            const img = sceneImage(SCENE_FOR_SHOT[shot.scene]);
+            if (img) {
+                const t = Math.min(1, (performance.now() - shownAt) / 7000);
+                drawScene(ctx, img, 0, 0, 1280, 720, t, i);
+                ctx.save();
+                ctx.globalCompositeOperation = 'soft-light';
+                const tint = ctx.createLinearGradient(0, 0, 0, 720);
+                tint.addColorStop(0, shot.sky[0]);
+                tint.addColorStop(1, shot.sky[1]);
+                ctx.fillStyle = tint;
+                ctx.fillRect(0, 0, 1280, 720);
+                ctx.restore();
+                const shade = ctx.createLinearGradient(0, 430, 0, 720);
+                shade.addColorStop(0, 'rgba(5, 4, 10, 0)');
+                shade.addColorStop(1, 'rgba(5, 4, 10, 0.85)');
+                ctx.fillStyle = shade;
+                ctx.fillRect(0, 430, 1280, 290);
+            } else {
+                ctx.save();
+                ctx.scale(2, 2);
                 const g = ctx.createLinearGradient(0, 0, 0, 360);
                 g.addColorStop(0, shot.sky[0]);
                 g.addColorStop(1, shot.sky[1]);
@@ -511,7 +536,18 @@ export class UiSystems {
                 ctx.fillRect(0, 0, 640, 360);
                 ctx.fillStyle = '#000';
                 paintSilhouette(ctx, shot.scene);
+                ctx.restore();
             }
+            frame = requestAnimationFrame(paint);
+        };
+        const draw = () => {
+            const shot = c.shots[i];
+            const voiceLine = cutsceneVoiceLine(c.id, i);
+            if (voiceLine) this.game.voiceOver.speak(voiceLine);
+            else this.game.voiceOver.stop();
+            shownAt = performance.now();
+            cancelAnimationFrame(frame);
+            paint();
             let n = 0;
             clearInterval(typer);
             typer = window.setInterval(() => {
@@ -528,6 +564,7 @@ export class UiSystems {
             i++;
             if (i >= c.shots.length) {
                 clearInterval(typer);
+                cancelAnimationFrame(frame);
                 this.game.voiceOver.stop();
                 box.remove();
                 window.removeEventListener('keydown', next, true);

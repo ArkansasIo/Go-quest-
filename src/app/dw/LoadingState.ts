@@ -2,6 +2,10 @@ import { BitmapFont, FadeOutInState, Game, Image, ImageAtlas, ImageAtlasInfo, Im
 import { ITEM_ICON_IDS, iconAsset } from './aelmoor/itemIcons';
 import { HERO_LOOKS, STARTING_CLASSES, classArtAsset, portraitAsset } from './aelmoor/creation';
 import { loadSoundInto } from './AudioDirector';
+import { applyHdFoes, loadHdFoes } from './hdFoes';
+import { drawScene } from './sceneArt';
+import { RARITY_FRAME_TIERS, rarityFrameAsset } from './bagView';
+import { AEL, AEL_CREST_ASSET, AEL_FRAME_ASSET, drawAelCaption, drawAelHeading, usePaintedFrame } from './ui/aelmoorTheme';
 import { JINGLES, SFX_IDS, TRACKS } from './aelmoor/soundtrack';
 import { BaseState } from './BaseState';
 import { RARITY_TINT } from './aelmoor/rarity';
@@ -27,7 +31,6 @@ const STALL_REPORT_MS = 10000;
 export class LoadingState extends BaseState {
 
     assetsLoaded: boolean;
-    private textX?: number;
     private textY?: number;
 
     constructor(game: DwGame) {
@@ -192,6 +195,8 @@ export class LoadingState extends BaseState {
         }
         this.finished = true;
         const game = this.game;
+        // the painted foes replace the pixel-art ones (if they loaded)
+        applyHdFoes(game);
         // the 65 non-core music tracks stream in from here on
         game.director.startStreaming();
         try {
@@ -230,6 +235,24 @@ export class LoadingState extends BaseState {
             game.assets.addImage('title', 'res/title.png');
             game.assets.addImage('aelmoorTitleScreen', 'res/aelmoor/title_screen.png');
             game.assets.addImage('aelmoorMenuBg', 'res/aelmoor/menu_bg.png');
+            // the painted window frame and crest
+            game.assets.addImage(AEL_FRAME_ASSET, 'res/aelmoor/ui/window_frame.png');
+            game.assets.addImage(AEL_CREST_ASSET, 'res/aelmoor/ui/window_crest.png');
+            usePaintedFrame(game);
+            // the painted rarity frames around bag items
+            for (const tier of RARITY_FRAME_TIERS) {
+                game.assets.addImage(rarityFrameAsset(tier), `res/aelmoor/ui/rarity_${tier}.png`);
+            }
+            // the painted foes load at full size, outside the engine's pixel scaling (see hdFoes.ts)
+            this.pendingSounds++;
+            void loadHdFoes().finally(() => {
+                this.pendingSounds--;
+                if (this.finished) {
+                    // loading moved on without them (slow connection): swap them in now
+                    applyHdFoes(this.game);
+                }
+                this.finishWhenReady();
+            });
             // portraits of the eight hero looks (tools/art/apply_art_pack.py)
             for (let i = 0; i < HERO_LOOKS.length; i++) {
                 game.assets.addImage(portraitAsset(i), `res/aelmoor/portraits/look_${i}.png`);
@@ -345,31 +368,67 @@ export class LoadingState extends BaseState {
 
     }
 
+    /** The painted loading picture, loaded first and outside the engine's scaling. */
+    private background?: HTMLImageElement;
+    /** The most assets seen waiting at once, for the progress bar. */
+    private mostPending = 1;
+
+    private loadingBackground(): HTMLImageElement | undefined {
+        if (!this.background && typeof document !== 'undefined') {
+            this.background = document.createElement('img');
+            this.background.src = 'res/aelmoor/loading_bg.jpg';
+        }
+        return this.background?.complete && this.background.naturalWidth ? this.background : undefined;
+    }
+
     override render(ctx: CanvasRenderingContext2D) {
 
         const game: Game = this.game;
-        game.clearScreen('rgb(0,0,255)');
-
-        const str = 'Loading...';
-        ctx.font = 'bold 30px Sans Serif';
-
-        if (!this.textX || !this.textY) { // appease tsc
-            const textMetrics: TextMetrics = ctx.measureText(str);
-            this.textX = (game.getWidth() - textMetrics.width) / 2;
-            const fontDescentGuess = 4;
-            this.textY = (game.getHeight() - fontDescentGuess) / 2;
+        const w = game.getWidth();
+        const h = game.getHeight();
+        ctx.fillStyle = '#06050a';
+        ctx.fillRect(0, 0, w, h);
+        // the six heroes, painted (art_source/dark/classes.jpg), drifting slowly into view
+        const bg = this.loadingBackground();
+        if (bg) {
+            drawScene(ctx, bg, 0, 0, w, h, Math.min(1, this.elapsed / 12000), 1);
         }
-
-        ctx.fillStyle = 'rgb(0, 0, 0)';
-        ctx.fillText(str, this.textX, this.textY);
+        const shade = ctx.createLinearGradient(0, h * 0.55, 0, h);
+        shade.addColorStop(0, 'rgba(6, 5, 10, 0)');
+        shade.addColorStop(1, 'rgba(6, 5, 10, 0.92)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, h * 0.55, w, h * 0.45);
+        drawAelHeading(ctx, 'Lanterns of Aelmoor', w / 2, h - 190, 46, 'Six paths of darkness. One last light.');
+        // progress: how much of what has been asked for has arrived
+        const pending = this.stillLoading().length + this.pendingSounds;
+        this.mostPending = Math.max(this.mostPending, pending);
+        const done = this.assetsDone && pending === 0 ? 1 : this.assetsLoaded ? 1 - pending / this.mostPending : 0;
+        const barW = Math.min(560, w * 0.6);
+        const bx = (w - barW) / 2;
+        const by = h - 92;
+        ctx.save();
+        ctx.fillStyle = 'rgba(8, 6, 12, 0.85)';
+        ctx.fillRect(bx - 3, by - 3, barW + 6, 14);
+        const fill = ctx.createLinearGradient(bx, 0, bx + barW, 0);
+        fill.addColorStop(0, '#8c6424');
+        fill.addColorStop(1, AEL.goldLight);
+        ctx.fillStyle = fill;
+        ctx.fillRect(bx, by, Math.max(2, barW * done), 8);
+        ctx.strokeStyle = AEL.gold;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx - 3.5, by - 3.5, barW + 7, 15);
+        ctx.restore();
+        drawAelCaption(ctx, done >= 1 ? 'The lantern is lit' : `Kindling the lanterns...  ${Math.round(done * 100)}%`, w / 2, by + 34, 16);
+        this.textY ??= by + 40;
+        ctx.font = '12px sans-serif';
 
         // if loading stalls, say what it is waiting for (and any error) instead of hanging silently
         if (this.loadError || this.elapsed > STALL_REPORT_MS) {
             ctx.font = '12px sans-serif';
             ctx.fillStyle = 'rgb(255, 255, 255)';
-            const pending = this.stillLoading();
+            const waiting = this.stillLoading();
             const lines = this.loadError ? [ 'Something went wrong starting the game:', this.loadError, 'Try a hard refresh (Ctrl+Shift+R).' ] :
-                [ `Still waiting for: ${pending.slice(0, 4).join(', ') || (this.pendingSounds ? `${this.pendingSounds} sound(s)` : 'nothing')}`,
+                [ `Still waiting for: ${waiting.slice(0, 4).join(', ') || (this.pendingSounds ? `${this.pendingSounds} sound(s)` : 'nothing')}`,
                     'If this does not finish, try a hard refresh (Ctrl+Shift+R).' ];
             lines.forEach((line, i) => {
                 ctx.fillText(line.substring(0, 60), 10, this.textY! + 30 + i * 16);

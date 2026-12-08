@@ -1,7 +1,8 @@
 """
-Repaints the open world's terrain in the style of the 16-bit art pack (art_source/artpack/):
-six-step colour ramps instead of three, dark outlines, warm top-left light, tufted grass,
-round shaded tree crowns with their own shadows, lit stone crags and sparkling water.
+Repaints the open world's terrain in the dark-fantasy style of art_source/dark/ (palette from
+style.jpg: deep void shadows, moss and emerald glow, frost steel, antique gold, arcane purple),
+drawn the 16-bit way of the art pack: six-step colour ramps, dark outlines, top-left rim light,
+tufted grass with stray arcane motes, shaded tree crowns with shadows, lit crags, dark water.
 
 Used by tools/art/apply_art_pack.py, which paints these tiles into public/res/tiles.png
 (after tools/art/gen_tiles.py) before placing the pack's towns and castles on the new grass.
@@ -22,20 +23,23 @@ from pixel import (canvas, darker, fill, hline, line, mask_ellipse, mask_poly, o
 
 # ------------------------------------------------------------------ the art pack's palette
 R = {
-    'grass': [rgb(c) for c in ('24461a', '33621f', '467f29', '5e9c33', '80bb45', 'b6dc6a')],
-    'leaf': [rgb(c) for c in ('10291a', '1a4024', '275a2f', '3a7a3a', '58a046', '92cc62')],
-    'trunk': [rgb(c) for c in ('2e1c10', '4e3018', '754a26')],
-    'stone': [rgb(c) for c in ('1c1f28', '343947', '535b6d', '7b8599', 'a9b3c6', 'e4eaf4')],
-    'water': [rgb(c) for c in ('0c2350', '143a74', '1d5299', '2a6ebe', '4f97dc', 'bfe6ff')],
-    'deep': [rgb(c) for c in ('081a3c', '0e2a5a', '153a74', '1d4c8e', '2c66b0', '8ec8f4')],
-    'sand': [rgb(c) for c in ('7a5a30', 'a47e46', 'c9a462', 'e2c37e', 'f4dfa4', 'fff4d0')],
-    'snow': [rgb(c) for c in ('6f7f9e', '93a3c2', 'b9c7de', 'd8e2f0', 'eef4fb', 'ffffff')],
-    'swamp': [rgb(c) for c in ('15201a', '22321f', '33462a', '4a5f37', '647a46', '8c9a5a')],
-    'murk': [rgb(c) for c in ('132a2c', '1d3c3c', '2a5250', '3e6c66')],
-    'jungle': [rgb(c) for c in ('0c2814', '154020', '1f5c2a', '2e7c34', '4aa040', '86cc58')],
-    'clay': [rgb(c) for c in ('4a2418', '6e3622', '944c2e', 'b8683c', 'd48a52', 'eeb478')],
+    # the dark-fantasy palette (art_source/dark/style.jpg): deep void shadows, moss and emerald
+    # glow, frost steel, antique gold and arcane purple
+    'grass': [rgb(c) for c in ('0f1a14', '1a2a1c', '263b25', '34502e', '4c6c3a', '86a65a')],
+    'leaf': [rgb(c) for c in ('080f0e', '0f1d18', '182c22', '22402c', '345c38', '62905a')],
+    'trunk': [rgb(c) for c in ('140c0a', '2a1a12', '46301e')],
+    'stone': [rgb(c) for c in ('0c0d14', '1c2030', '30384c', '4c5670', '76829c', 'b8c4d8')],
+    'water': [rgb(c) for c in ('070c22', '0e1838', '162452', '20346e', '3a5498', '9cb6ec')],
+    'deep': [rgb(c) for c in ('04061a', '080e2a', '0e163c', '161f52', '263274', '7488cc')],
+    'sand': [rgb(c) for c in ('2c2214', '4a3a22', '6c5630', '8c7442', 'b0965a', 'dcc386')],
+    'snow': [rgb(c) for c in ('4a5470', '66718e', '8a95b0', 'aab4cc', 'cfd7e8', 'f2f5fb')],
+    'swamp': [rgb(c) for c in ('0a100e', '141e18', '1e2c20', '2c3c28', '3e5032', '627048')],
+    'murk': [rgb(c) for c in ('0c1418', '142026', '1e3036', '2e4a4c')],
+    'jungle': [rgb(c) for c in ('061410', '0c2218', '143422', '1e4a2c', '30683a', '5a9850')],
+    'clay': [rgb(c) for c in ('220e0c', '3a1814', '56241c', '783426', '9a4c32', 'c47a52')],
 }
-FLOWERS = [rgb(c) for c in ('f6d24a', 'f4f0e6', 'e46a8c', '8cb8f0', 'c86ae0', 'f08a3a')]
+# arcane motes and night blooms instead of meadow flowers
+FLOWERS = [rgb(c) for c in ('d8b04a', 'b07ae0', '7ad0c8', 'c83a4a', '9cb6ec', 'e8d6a0')]
 
 
 def t16():
@@ -73,6 +77,8 @@ def grass(seed='grass', flowers=0):
     r = rng(seed + 'tufts')
     for _ in range(5):
         tuft(a, r.randrange(2, 14), r.randrange(3, 15), R['grass'])
+    if r.random() < 0.35:
+        put(a, r.randrange(1, 15), r.randrange(1, 15), rgb('9a6ad8'))
     for _ in range(flowers):
         x, y = r.randrange(1, 15), r.randrange(1, 15)
         c = r.choice(FLOWERS)
@@ -342,7 +348,8 @@ def terrain():
 
 # landmark tiles painted over the old grass, snow or swamp: the new ground goes under them
 LANDMARK_GROUNDS = {
-    'grass': ([24, 25, 31, 35, 36, 37, 43, 47, 95, 96, 97, 98, 99, 101, 102, 103], 26),
+    'grass': ([24, 25, 31, 35, 47, 95, 96, 97, 98, 99, 101, 102, 103], 26),
+    'grass_alt': ([36, 37, 43], 38),
     'snow': ([100, 108], 72),
     'swamp': ([111], 33),
 }
@@ -360,6 +367,17 @@ def regrounded(tile, old_ground, new_ground):
     return Image.fromarray(t, 'RGBA')
 
 
+def base_sheet() -> Image.Image:
+    """tools/art/gen_tiles.py's tileset, rendered fresh (the starting point for every repaint)."""
+    cols, rows = 24, 15
+    sheet = Image.new('RGBA', (cols * 17 - 1, rows * 17 - 1), (8, 8, 16, 255))
+    filler = G.void_tile()
+    for i in range(cols * rows):
+        _, fn = G.T.get(i, ('unused', lambda: filler))
+        sheet.paste(to_image(fn()).convert('RGBA'), ((i % cols) * 17, (i // cols) * 17))
+    return sheet
+
+
 def paint(tiles: Image.Image) -> list[int]:
     """Repaints the terrain (and the ground under landmarks) in a tiles.png image, in place."""
     def box(i):
@@ -370,7 +388,6 @@ def paint(tiles: Image.Image) -> list[int]:
         x, y = box(src)
         olds[name] = tiles.crop((x, y, x + 16, y + 16)).convert('RGBA')
     new = {i: to_image(a).convert('RGBA') for i, a in terrain().items()}
-    # only reground once: a landmark already on the new ground has none of the old colours left
     for name, (idxs, src) in LANDMARK_GROUNDS.items():
         for i in idxs:
             x, y = box(i)
