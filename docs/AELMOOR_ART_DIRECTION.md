@@ -25,6 +25,25 @@ Rebuild both runtime images from the source with `python3 scripts/make-title-scr
 buttons, embers and lantern glow drawn over them live in `src/app/dw/ui/aelmoorTheme.ts`; bubbles use them with
 `skin = 'aelmoor'`, and HTML panels with `openPanel({ theme: 'aelmoor', ... })`.
 
+## Art pack (enemies, items, weapons, buildings, heroes, classes)
+
+The 16-bit art pack in `art_source/artpack/` holds 193 named sprites cut from five source sheets
+(enemies, items, weapons, buildings, characters; the rebuilt sheets are in `art_source/artpack/sheets/`).
+`art_source/classes/` holds six painted class figures cut from the "Shadows of the Abyss" character sheet.
+`python3 tools/art/apply_art_pack.py` puts them into the game:
+
+| Output | What changes |
+|---|---|
+| `public/res/monsters.png`, `enemyAtlas.json` | All 105 enemies and bosses. The 26 new monsters are recoloured into families (e.g. the slime is the Teal, Ember, Glimmer, Bog, Tide, Magma, Rime, Crystal and Dusk Oozes), each with a white-hot hit frame. Foes are at most 72 px tall so bosses fit under the battle window. |
+| `public/res/items/` | Bag pictures for 19 weapon classes (stood upright for their tall squares) and gem, ring, amulet, material, rune, boonstone and supply. Helms, gauntlets, greaves, body armour, shields, cloaks and belts keep their old pictures (the pack's armour and shields were cut off in the source). |
+| `public/res/tiles.png` | The open world's terrain repainted in the pack's style by `tools/art/gen_world_tiles.py` (grass, meadows, forests, hills, mountains, caves, desert, dunes, beach, badlands, swamp, bridges, water, deep water, every shoreline piece, snow, snowy forests, hills and peaks, jungle), with the new ground under the older landmark tiles; then the pack's towns, castles, dark keeps and treasure chests. |
+| `public/res/aelmoor/portraits/` | A portrait for each of the eight hero looks, shown in hero creation with the walking sprite in its corner. |
+| `public/res/aelmoor/classes/` | A painted figure for each of the 16 starting classes, shown as a card beside hero creation. The six figures are shared by archetype, their light recoloured per class (Hero: blue, Warrior: steel, Barbarian: red, Paladin/Priest/Cleric: the Templar in gold, silver and sun, Ranger/Bard/Druid: the Ranger in violet, rose and green, Rogue/Monk: the Assassin in violet and amber, Mage/Sorcerer/Warlock: the Sorceress in blue, violet and green, Necromancer/Summoner: red and teal). |
+
+Mappings (which sprite and colour each enemy, icon, tile, look and class uses) are tables at the top
+of each section of the script. Overworld hero sprites, NPCs and town interiors are unchanged: the pack's
+heroes face forward only.
+
 ## First asset set
 
 | Asset | Narrative role | Runtime use |

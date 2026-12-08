@@ -1,9 +1,9 @@
-import { SpriteSheet } from 'gtp';
+import { Image, SpriteSheet } from 'gtp';
 import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { NameEntryState } from './NameEntryState';
-import { HERO_LOOKS, STARTING_CLASSES, STARTING_RACES, classSummary, raceSummary } from './aelmoor/creation';
-import { AEL, AEL_TEXT, aelNow, clearText, drawAelBackdrop, drawAelCaption, drawAelHeading, drawAelPanel, drawAelSelection } from './ui/aelmoorTheme';
+import { HERO_LOOKS, STARTING_CLASSES, STARTING_RACES, classArtAsset, classSummary, portraitAsset, raceSummary } from './aelmoor/creation';
+import { AEL, AEL_SERIF, AEL_TEXT, aelNow, clearText, drawAelBackdrop, drawAelCaption, drawAelHeading, drawAelPanel, drawAelSelection } from './ui/aelmoorTheme';
 
 type Row = 'name' | 'race' | 'class' | 'look' | 'begin';
 const ROWS: Row[] = [ 'name', 'race', 'class', 'look', 'begin' ];
@@ -100,6 +100,7 @@ export class CharacterCreationState extends BaseState {
         const panel = { x: 300, y: 128, w: w - 300 - 36, h: h - 128 - 50 };
         drawAelHeading(ctx, 'Create Thy Hero', panel.x + panel.w / 2, 58, 40, `Save slot ${this.slot}`);
         drawAelPanel(ctx, panel, sc);
+        this.paintClassCard(ctx, { x: 30, y: panel.y, w: panel.x - 30 - 14, h: panel.h });
 
         // preview: the hero turning and walking, drawn large in a lantern-lit alcove
         const px = panel.x + 12 * sc;
@@ -118,14 +119,31 @@ export class CharacterCreationState extends BaseState {
         ctx.lineWidth = sc / 1.5;
         ctx.strokeRect(px + 0.5, py + 0.5, size - 1, size - 1);
         ctx.restore();
+        // the look's portrait fills the alcove; the walking map sprite turns in its corner
+        let portrait: Image | undefined;
+        try {
+            portrait = game.assets.get(portraitAsset(this.look));
+        } catch {
+            portrait = undefined;
+        }
         const sheet: SpriteSheet = game.assets.get('hero');
         const facing = PREVIEW_COLS[Math.floor(this.time / 1200) % 4];
         const step = Math.floor(this.time / 300) % 2;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.translate(px + size / 2 - 32 * sc, py + size / 2 - 32 * sc);
-        ctx.scale(4, 4);
-        sheet.drawSprite(ctx, 0, 0, this.look, facing + step);
+        if (portrait?.width) {
+            const bob = Math.round(Math.sin(this.time / 450) * sc);
+            const s = Math.min((size - 8 * sc) / portrait.width, (size - 8 * sc) / portrait.height);
+            const pw = portrait.width * s;
+            const ph = portrait.height * s;
+            portrait.drawScaled(ctx, px + (size - pw) / 2, py + size - ph - 4 * sc + bob, pw, ph);
+            ctx.translate(px + size - 18 * sc, py + size - 18 * sc);
+            sheet.drawSprite(ctx, 0, 0, this.look, facing + step);
+        } else {
+            ctx.translate(px + size / 2 - 32 * sc, py + size / 2 - 32 * sc);
+            ctx.scale(4, 4);
+            sheet.drawSprite(ctx, 0, 0, this.look, facing + step);
+        }
         ctx.restore();
 
         const race = STARTING_RACES[this.race];
@@ -198,6 +216,49 @@ export class CharacterCreationState extends BaseState {
             });
         });
         drawAelCaption(ctx, 'Arrows: choose     Z: OK     X: back', w / 2, h - 18, 15);
+    }
+
+    /** The chosen class's painted figure in a gilded frame, its name beneath. */
+    private paintClassCard(ctx: CanvasRenderingContext2D, box: { x: number; y: number; w: number; h: number }) {
+        const game = this.game;
+        const sc = game.scale;
+        const job = STARTING_CLASSES[this.job];
+        let art: Image | undefined;
+        try {
+            art = game.assets.get(classArtAsset(job.id));
+        } catch {
+            art = undefined;
+        }
+        if (!art?.width) {
+            return;
+        }
+        drawAelPanel(ctx, box, sc, { glow: ROWS[this.row] === 'class' });
+        const inner = { x: box.x + 4 * sc, y: box.y + 4 * sc, w: box.w - 8 * sc, h: box.h - 8 * sc };
+        // cover the frame: fill its height, crop the sides evenly
+        const s = Math.max(inner.w / art.width, inner.h / art.height);
+        const dw = art.width * s;
+        const dh = art.height * s;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(inner.x, inner.y, inner.w, inner.h);
+        ctx.clip();
+        ctx.imageSmoothingEnabled = true;
+        art.drawScaled(ctx, inner.x + (inner.w - dw) / 2, inner.y + (inner.h - dh) / 2, dw, dh);
+        const shade = ctx.createLinearGradient(0, inner.y + inner.h - 90, 0, inner.y + inner.h);
+        shade.addColorStop(0, 'rgba(8, 5, 10, 0)');
+        shade.addColorStop(1, 'rgba(8, 5, 10, 0.92)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(inner.x, inner.y + inner.h - 90, inner.w, 90);
+        ctx.font = `600 26px ${AEL_SERIF}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.letterSpacing = '2px';
+        ctx.fillStyle = AEL.goldLight;
+        ctx.shadowColor = 'rgba(255, 176, 70, 0.6)';
+        ctx.shadowBlur = 10;
+        const name = job.name.charAt(0) + job.name.slice(1).toLowerCase();
+        ctx.fillText(name, inner.x + inner.w / 2, inner.y + inner.h - 30);
+        ctx.restore();
     }
 
     private wrap(text: string, width: number): string[] {
