@@ -3,799 +3,855 @@
  "images": [
   {
    "id": "Slime",
-   "dim": "6,0,16,17"
+   "dim": "262,685,42,32"
   },
   {
    "id": "Slime_damaged",
-   "dim": "69,0,19,18"
+   "dim": "306,685,42,32"
   },
   {
    "id": "RedSlime",
-   "dim": "27,0,16,17"
+   "dim": "350,685,42,32"
+  },
+  {
+   "id": "RedSlime_damaged",
+   "dim": "394,685,42,32"
   },
   {
    "id": "Drakee",
-   "dim": "92,1,20,21"
+   "dim": "586,645,63,34"
   },
   {
    "id": "Drakee_damaged",
-   "dim": "170,0,21,22"
+   "dim": "651,645,63,34"
   },
   {
    "id": "Ghost",
-   "dim": "3,38,23,30"
+   "dim": "782,553,36,43"
   },
   {
    "id": "Ghost_damaged",
-   "dim": "80,43,24,37"
+   "dim": "820,553,36,43"
   },
   {
    "id": "Magician",
-   "dim": "5,104,36,36"
+   "dim": "934,553,28,42"
   },
   {
    "id": "Magician_damaged",
-   "dim": "130,106,32,34"
+   "dim": "964,553,28,42"
   },
   {
    "id": "Magidrakee",
-   "dim": "118,0,20,22"
+   "dim": "716,645,63,34"
+  },
+  {
+   "id": "Magidrakee_damaged",
+   "dim": "781,645,63,34"
   },
   {
    "id": "Scorpion",
-   "dim": "6,145,39,32"
+   "dim": "563,350,59,48"
   },
   {
    "id": "Scorpion_damaged",
-   "dim": "135,145,38,32"
+   "dim": "624,350,59,48"
   },
   {
    "id": "Druin",
-   "dim": "149,40,37,32"
+   "dim": "88,553,54,44"
   },
   {
    "id": "Druin_damaged",
-   "dim": "225,40,36,31"
+   "dim": "144,553,54,44"
   },
   {
    "id": "Poltergeist",
-   "dim": "28,43,24,24"
+   "dim": "478,288,39,57"
+  },
+  {
+   "id": "Poltergeist_damaged",
+   "dim": "519,288,39,57"
   },
   {
    "id": "Droll",
-   "dim": "203,2,32,33"
+   "dim": "724,288,33,51"
   },
   {
    "id": "Droll_damaged",
-   "dim": "271,1,32,34"
+   "dim": "759,288,33,51"
   },
   {
    "id": "Drakeema",
-   "dim": "144,0,21,22"
+   "dim": "846,645,63,34"
+  },
+  {
+   "id": "Drakeema_damaged",
+   "dim": "911,645,63,34"
   },
   {
    "id": "Skeleton",
-   "dim": "7,182,32,44"
+   "dim": "994,553,28,42"
   },
   {
    "id": "Skeleton_damaged",
-   "dim": "146,182,32,44"
+   "dim": "2,601,28,42"
   },
   {
    "id": "Warlock",
-   "dim": "43,105,38,35"
+   "dim": "146,224,36,61"
   },
   {
    "id": "Warlock_damaged",
-   "dim": "134,106,66,34"
+   "dim": "184,224,36,61"
   },
   {
    "id": "MetalScorpion",
-   "dim": "51,145,39,32"
+   "dim": "685,350,59,48"
   },
   {
    "id": "MetalScorpion_damaged",
-   "dim": "180,145,39,32"
+   "dim": "746,350,59,48"
   },
   {
    "id": "Wolf",
-   "dim": "5,235,45,34"
+   "dim": "424,601,51,38"
   },
   {
    "id": "Wolf_damaged",
-   "dim": "146,235,40,35"
+   "dim": "477,601,51,38"
   },
   {
    "id": "Wraith",
-   "dim": "41,182,30,44"
+   "dim": "713,150,70,62"
   },
   {
    "id": "Wraith_damaged",
-   "dim": "180,182,32,44"
+   "dim": "785,150,70,62"
   },
   {
    "id": "MetalSlime",
-   "dim": "48,0,16,17"
+   "dim": "438,685,42,32"
+  },
+  {
+   "id": "MetalSlime_damaged",
+   "dim": "482,685,42,32"
   },
   {
    "id": "Specter",
-   "dim": "55,43,22,24"
+   "dim": "32,601,47,40"
   },
   {
    "id": "Specter_damaged",
-   "dim": "106,43,24,37"
+   "dim": "81,601,47,40"
   },
   {
    "id": "Wolflord",
-   "dim": "52,234,43,35"
+   "dim": "530,601,51,38"
   },
   {
    "id": "Wolflord_damaged",
-   "dim": "188,235,45,35"
+   "dim": "583,601,51,38"
   },
   {
    "id": "Druinlord",
-   "dim": "187,40,36,32"
+   "dim": "200,553,54,44"
   },
   {
    "id": "Druinlord_damaged",
-   "dim": "263,40,37,31"
+   "dim": "256,553,54,44"
   },
   {
    "id": "Drollmagi",
-   "dim": "237,1,32,34"
+   "dim": "230,503,41,47"
+  },
+  {
+   "id": "Drollmagi_damaged",
+   "dim": "273,503,41,47"
   },
   {
    "id": "Wyvern",
-   "dim": "5,276,36,35"
+   "dim": "807,350,112,48"
   },
   {
-   "id": "Wyvern_left_damaged",
-   "dim": "123,275,36,50"
+   "id": "Wyvern_damaged",
+   "dim": "2,403,112,48"
   },
   {
    "id": "RogueScorpion",
-   "dim": "91,145,40,32"
+   "dim": "116,403,59,48"
+  },
+  {
+   "id": "RogueScorpion_damaged",
+   "dim": "177,403,59,48"
   },
   {
    "id": "WraithKnight",
-   "dim": "75,182,34,44"
+   "dim": "222,224,36,61"
   },
   {
-   "id": "SkeletonWithSword_damaged",
-   "dim": "213,182,34,44"
+   "id": "WraithKnight_damaged",
+   "dim": "260,224,36,61"
   },
   {
    "id": "Golem",
-   "dim": "54,384,47,47"
+   "dim": "636,601,52,38"
   },
   {
    "id": "Golem_damaged",
-   "dim": "201,384,47,47"
+   "dim": "690,601,52,38"
   },
   {
    "id": "Goldman",
-   "dim": "5,383,48,48"
+   "dim": "858,224,66,60"
   },
   {
-   "id": "Golem_lefthand_damaged",
-   "dim": "152,384,47,47"
+   "id": "Goldman_damaged",
+   "dim": "926,224,66,60"
   },
   {
    "id": "Knight",
-   "dim": "3,331,49,48"
+   "dim": "316,503,60,47"
   },
   {
    "id": "Knight_damaged",
-   "dim": "159,335,46,44"
+   "dim": "378,503,60,47"
   },
   {
    "id": "Magiwyvern",
-   "dim": "45,276,35,39"
+   "dim": "238,403,112,48"
+  },
+  {
+   "id": "Magiwyvern_damaged",
+   "dim": "352,403,112,48"
   },
   {
    "id": "DemonKnight",
-   "dim": "111,182,32,44"
+   "dim": "794,288,37,51"
+  },
+  {
+   "id": "DemonKnight_damaged",
+   "dim": "833,288,37,51"
   },
   {
    "id": "Werewolf",
-   "dim": "98,234,44,35"
+   "dim": "744,601,51,38"
   },
   {
    "id": "Werewolf_damaged",
-   "dim": "146,235,40,35"
+   "dim": "797,601,51,38"
   },
   {
    "id": "GreenDragon",
-   "dim": "5,437,47,37"
+   "dim": "2,2,115,72"
   },
   {
    "id": "GreenDragon_damaged",
-   "dim": "178,437,47,38"
+   "dim": "119,2,115,72"
   },
   {
    "id": "Starwyvern",
-   "dim": "85,277,35,38"
+   "dim": "466,403,112,48"
   },
   {
    "id": "Starwyvern_damaged",
-   "dim": "162,280,36,45"
+   "dim": "580,403,112,48"
   },
   {
    "id": "Wizard",
-   "dim": "83,105,31,35"
+   "dim": "298,224,35,61"
   },
   {
    "id": "Wizard_damaged",
-   "dim": "171,106,29,34"
+   "dim": "335,224,35,61"
   },
   {
    "id": "AxeKnight",
-   "dim": "58,329,47,50"
+   "dim": "872,288,37,51"
   },
   {
    "id": "AxeKnight_damaged",
-   "dim": "212,329,47,50"
+   "dim": "911,288,37,51"
   },
   {
    "id": "BlueDragon",
-   "dim": "55,435,59,56"
+   "dim": "236,2,115,72"
   },
   {
-   "id": "FireBreathingDragon_damaged",
-   "dim": "228,435,59,40"
+   "id": "BlueDragon_damaged",
+   "dim": "353,2,115,72"
   },
   {
    "id": "Stoneman",
-   "dim": "103,384,48,47"
+   "dim": "440,503,60,47"
+  },
+  {
+   "id": "Stoneman_damaged",
+   "dim": "502,503,60,47"
   },
   {
    "id": "ArmoredKnight",
-   "dim": "107,329,49,50"
+   "dim": "950,288,37,51"
   },
   {
    "id": "ArmoredKnight_damaged",
-   "dim": "261,329,52,50"
+   "dim": "2,350,37,51"
   },
   {
    "id": "RedDragon",
-   "dim": "91,435,85,74"
+   "dim": "470,2,115,72"
+  },
+  {
+   "id": "RedDragon_damaged",
+   "dim": "587,2,115,72"
   },
   {
    "id": "Dragonlord",
-   "dim": "244,106,28,38"
+   "dim": "704,2,88,72"
   },
   {
    "id": "Dragonlord_damaged",
-   "dim": "274,107,27,35"
+   "dim": "794,2,88,72"
   },
   {
    "id": "DragonlordForm2",
-   "dim": "5,477,75,91"
+   "dim": "884,2,88,72"
   },
   {
    "id": "DragonlordForm2_damaged",
-   "dim": "81,476,76,92"
+   "dim": "2,76,88,72"
   },
   {
    "id": "ShadeKnight",
-   "dim": "2,579,49,48"
+   "dim": "41,350,37,51"
   },
   {
    "id": "ShadeKnight_damaged",
-   "dim": "53,579,49,48"
+   "dim": "80,350,37,51"
   },
   {
    "id": "BogOoze",
-   "dim": "104,579,16,17"
+   "dim": "526,685,42,32"
   },
   {
    "id": "BogOoze_damaged",
-   "dim": "122,579,16,17"
+   "dim": "570,685,42,32"
   },
   {
    "id": "MireWisp",
-   "dim": "140,579,20,21"
+   "dim": "2,685,63,34"
   },
   {
    "id": "MireWisp_damaged",
-   "dim": "162,579,20,21"
+   "dim": "67,685,63,34"
   },
   {
    "id": "FenHag",
-   "dim": "184,579,28,38"
+   "dim": "372,224,35,61"
   },
   {
    "id": "FenHag_damaged",
-   "dim": "214,579,28,38"
+   "dim": "409,224,35,61"
   },
   {
    "id": "BriarHound",
-   "dim": "244,579,45,34"
+   "dim": "850,601,51,38"
   },
   {
    "id": "BriarHound_damaged",
-   "dim": "291,579,45,34"
+   "dim": "903,601,51,38"
   },
   {
    "id": "ThornSprite",
-   "dim": "338,579,21,22"
+   "dim": "415,350,35,50"
   },
   {
    "id": "ThornSprite_damaged",
-   "dim": "361,579,21,22"
+   "dim": "452,350,35,50"
   },
   {
    "id": "CragGoblin",
-   "dim": "384,579,23,30"
+   "dim": "858,553,36,43"
   },
   {
    "id": "CragGoblin_damaged",
-   "dim": "409,579,23,30"
+   "dim": "896,553,36,43"
   },
   {
    "id": "SnowSerpent",
-   "dim": "434,579,36,35"
+   "dim": "694,403,112,48"
   },
   {
    "id": "SnowSerpent_damaged",
-   "dim": "472,579,36,35"
+   "dim": "808,403,112,48"
   },
   {
    "id": "DuneStinger",
-   "dim": "510,579,39,32"
+   "dim": "922,403,59,48"
   },
   {
    "id": "DuneStinger_damaged",
-   "dim": "551,579,39,32"
+   "dim": "2,453,59,48"
   },
   {
    "id": "Mummy",
-   "dim": "592,579,32,44"
+   "dim": "898,503,41,46"
   },
   {
    "id": "Mummy_damaged",
-   "dim": "2,629,32,44"
+   "dim": "941,503,41,46"
   },
   {
    "id": "TideOoze",
-   "dim": "36,629,16,17"
+   "dim": "614,685,42,32"
   },
   {
    "id": "TideOoze_damaged",
-   "dim": "54,629,16,17"
+   "dim": "658,685,42,32"
   },
   {
    "id": "Wrecker",
-   "dim": "72,629,49,48"
+   "dim": "130,601,47,40"
   },
   {
    "id": "Wrecker_damaged",
-   "dim": "123,629,49,48"
+   "dim": "179,601,47,40"
   },
   {
    "id": "Deckhand",
-   "dim": "174,629,34,44"
+   "dim": "2,553,41,46"
   },
   {
    "id": "Deckhand_damaged",
-   "dim": "210,629,34,44"
+   "dim": "45,553,41,46"
   },
   {
    "id": "CoralSerpent",
-   "dim": "246,629,36,35"
+   "dim": "63,453,112,48"
   },
   {
    "id": "CoralSerpent_damaged",
-   "dim": "284,629,36,35"
+   "dim": "177,453,112,48"
   },
   {
    "id": "StormWisp",
-   "dim": "322,629,20,21"
+   "dim": "132,685,63,34"
   },
   {
    "id": "StormWisp_damaged",
-   "dim": "344,629,20,21"
+   "dim": "197,685,63,34"
   },
   {
    "id": "SaltShade",
-   "dim": "366,629,32,33"
+   "dim": "119,350,33,51"
   },
   {
    "id": "SaltShade_damaged",
-   "dim": "400,629,32,33"
+   "dim": "154,350,33,51"
   },
   {
    "id": "MagmaOoze",
-   "dim": "434,629,16,17"
+   "dim": "702,685,42,32"
   },
   {
    "id": "MagmaOoze_damaged",
-   "dim": "452,629,16,17"
+   "dim": "746,685,42,32"
   },
   {
    "id": "Salamander",
-   "dim": "470,629,47,37"
+   "dim": "489,350,35,50"
   },
   {
    "id": "Salamander_damaged",
-   "dim": "519,629,47,37"
+   "dim": "526,350,35,50"
   },
   {
    "id": "ForgeGolem",
-   "dim": "568,629,48,47"
+   "dim": "956,601,52,38"
   },
   {
    "id": "ForgeGolem_damaged",
-   "dim": "2,679,48,47"
+   "dim": "2,645,52,38"
   },
   {
    "id": "AshHound",
-   "dim": "52,679,43,35"
+   "dim": "56,645,51,38"
   },
   {
    "id": "AshHound_damaged",
-   "dim": "97,679,43,35"
+   "dim": "109,645,51,38"
   },
   {
    "id": "FlameStinger",
-   "dim": "142,679,39,32"
+   "dim": "291,453,59,48"
   },
   {
    "id": "FlameStinger_damaged",
-   "dim": "183,679,39,32"
+   "dim": "352,453,59,48"
   },
   {
    "id": "EmberSmith",
-   "dim": "224,679,47,50"
+   "dim": "560,288,39,57"
   },
   {
    "id": "EmberSmith_damaged",
-   "dim": "273,679,47,50"
+   "dim": "601,288,39,57"
   },
   {
    "id": "RimeOoze",
-   "dim": "322,679,16,17"
+   "dim": "790,685,42,32"
   },
   {
    "id": "RimeOoze_damaged",
-   "dim": "340,679,16,17"
+   "dim": "834,685,42,32"
   },
   {
    "id": "FrostTroll",
-   "dim": "358,679,47,47"
+   "dim": "2,288,66,60"
   },
   {
    "id": "FrostTroll_damaged",
-   "dim": "407,679,47,47"
+   "dim": "70,288,66,60"
   },
   {
    "id": "IceWarden",
-   "dim": "456,679,49,50"
+   "dim": "189,350,37,51"
   },
   {
    "id": "IceWarden_damaged",
-   "dim": "507,679,49,50"
+   "dim": "228,350,37,51"
   },
   {
    "id": "WinterWyrm",
-   "dim": "558,679,59,56"
+   "dim": "92,76,115,72"
   },
   {
    "id": "WinterWyrm_damaged",
-   "dim": "2,737,59,56"
+   "dim": "209,76,115,72"
   },
   {
    "id": "SnowWraith",
-   "dim": "63,737,32,34"
+   "dim": "857,150,70,62"
   },
   {
    "id": "SnowWraith_damaged",
-   "dim": "97,737,32,34"
+   "dim": "929,150,70,62"
   },
   {
    "id": "FrostWolf",
-   "dim": "131,737,44,35"
+   "dim": "162,645,51,38"
   },
   {
    "id": "FrostWolf_damaged",
-   "dim": "177,737,44,35"
+   "dim": "215,645,51,38"
   },
   {
    "id": "JungleOoze",
-   "dim": "223,737,16,17"
+   "dim": "878,685,42,32"
   },
   {
    "id": "JungleOoze_damaged",
-   "dim": "241,737,16,17"
+   "dim": "922,685,42,32"
   },
   {
    "id": "VineHorror",
-   "dim": "259,737,36,32"
+   "dim": "312,553,54,44"
   },
   {
    "id": "VineHorror_damaged",
-   "dim": "297,737,36,32"
+   "dim": "368,553,54,44"
   },
   {
    "id": "IdolGuard",
-   "dim": "335,737,48,48"
+   "dim": "138,288,66,60"
   },
   {
    "id": "IdolGuard_damaged",
-   "dim": "385,737,48,48"
+   "dim": "206,288,66,60"
   },
   {
    "id": "Raptor",
-   "dim": "435,737,47,37"
+   "dim": "424,553,39,44"
   },
   {
    "id": "Raptor_damaged",
-   "dim": "484,737,47,37"
+   "dim": "465,553,39,44"
   },
   {
    "id": "TempleStinger",
-   "dim": "533,737,40,32"
+   "dim": "413,453,59,48"
   },
   {
    "id": "TempleStinger_damaged",
-   "dim": "575,737,40,32"
+   "dim": "474,453,59,48"
   },
   {
    "id": "Shaman",
-   "dim": "2,795,22,24"
+   "dim": "642,288,39,57"
   },
   {
    "id": "Shaman_damaged",
-   "dim": "26,795,22,24"
+   "dim": "683,288,39,57"
   },
   {
    "id": "BarrowWight",
-   "dim": "50,795,34,44"
+   "dim": "564,503,41,47"
   },
   {
    "id": "BarrowWight_damaged",
-   "dim": "86,795,34,44"
+   "dim": "607,503,41,47"
   },
   {
    "id": "BoneColossus",
-   "dim": "122,795,48,47"
+   "dim": "446,224,36,61"
   },
   {
    "id": "BoneColossus_damaged",
-   "dim": "172,795,48,47"
+   "dim": "484,224,36,61"
   },
   {
    "id": "GraveHound",
-   "dim": "222,795,45,34"
+   "dim": "268,645,51,38"
   },
   {
    "id": "GraveHound_damaged",
-   "dim": "269,795,45,34"
+   "dim": "321,645,51,38"
   },
   {
    "id": "LichAcolyte",
-   "dim": "316,795,31,35"
+   "dim": "522,224,35,61"
   },
   {
    "id": "LichAcolyte_damaged",
-   "dim": "349,795,31,35"
+   "dim": "559,224,35,61"
   },
   {
    "id": "Mourner",
-   "dim": "382,795,32,33"
+   "dim": "267,350,33,51"
   },
   {
    "id": "Mourner_damaged",
-   "dim": "416,795,32,33"
+   "dim": "302,350,33,51"
   },
   {
    "id": "CryptKnight",
-   "dim": "450,795,36,36"
+   "dim": "596,224,36,61"
   },
   {
    "id": "CryptKnight_damaged",
-   "dim": "488,795,36,36"
+   "dim": "634,224,36,61"
   },
   {
    "id": "CrystalOoze",
-   "dim": "526,795,16,17"
+   "dim": "966,685,42,32"
   },
   {
    "id": "CrystalOoze_damaged",
-   "dim": "544,795,16,17"
+   "dim": "2,721,42,32"
   },
   {
    "id": "Sentinel",
-   "dim": "562,795,48,47"
+   "dim": "650,503,60,47"
   },
   {
    "id": "Sentinel_damaged",
-   "dim": "2,844,48,47"
+   "dim": "712,503,60,47"
   },
   {
    "id": "Courtier",
-   "dim": "52,844,28,38"
+   "dim": "506,553,39,44"
   },
   {
    "id": "Courtier_damaged",
-   "dim": "82,844,28,38"
+   "dim": "547,553,39,44"
   },
   {
    "id": "PrismWyrm",
-   "dim": "112,844,35,38"
+   "dim": "326,76,115,72"
   },
   {
    "id": "PrismWyrm_damaged",
-   "dim": "149,844,35,38"
+   "dim": "443,76,115,72"
   },
   {
    "id": "MirrorKnight",
-   "dim": "186,844,49,50"
+   "dim": "337,350,37,51"
   },
   {
    "id": "MirrorKnight_damaged",
-   "dim": "237,844,49,50"
+   "dim": "376,350,37,51"
   },
   {
    "id": "Glassfang",
-   "dim": "288,844,44,35"
+   "dim": "374,645,51,38"
   },
   {
    "id": "Glassfang_damaged",
-   "dim": "334,844,44,35"
+   "dim": "427,645,51,38"
   },
   {
    "id": "DuskOoze",
-   "dim": "380,844,16,17"
+   "dim": "46,721,42,32"
   },
   {
    "id": "DuskOoze_damaged",
-   "dim": "398,844,16,17"
+   "dim": "90,721,42,32"
   },
   {
    "id": "NightKnight",
-   "dim": "416,844,49,48"
+   "dim": "560,76,88,72"
   },
   {
    "id": "NightKnight_damaged",
-   "dim": "467,844,49,48"
+   "dim": "650,76,88,72"
   },
   {
    "id": "Shadowwyrm",
-   "dim": "518,844,85,74"
+   "dim": "740,76,115,72"
   },
   {
    "id": "Shadowwyrm_damaged",
-   "dim": "2,920,85,74"
+   "dim": "857,76,115,72"
   },
   {
    "id": "Gloomlord",
-   "dim": "89,920,31,35"
+   "dim": "535,453,112,48"
   },
   {
    "id": "Gloomlord_damaged",
-   "dim": "122,920,31,35"
+   "dim": "649,453,112,48"
   },
   {
    "id": "DuskHound",
-   "dim": "155,920,43,35"
+   "dim": "480,645,51,38"
   },
   {
    "id": "DuskHound_damaged",
-   "dim": "200,920,43,35"
+   "dim": "533,645,51,38"
   },
   {
    "id": "Eclipse",
-   "dim": "245,920,47,47"
+   "dim": "774,503,60,47"
   },
   {
    "id": "Eclipse_damaged",
-   "dim": "294,920,47,47"
+   "dim": "836,503,60,47"
   },
   {
    "id": "KingGruk",
-   "dim": "343,920,35,38"
+   "dim": "228,601,47,40"
   },
   {
    "id": "KingGruk_damaged",
-   "dim": "380,920,35,38"
+   "dim": "277,601,47,40"
   },
   {
    "id": "GrandmaSilt",
-   "dim": "417,920,47,64"
+   "dim": "672,224,35,61"
   },
   {
    "id": "GrandmaSilt_damaged",
-   "dim": "466,920,47,64"
+   "dim": "709,224,35,61"
   },
   {
    "id": "Briarqueen",
-   "dim": "515,920,79,70"
+   "dim": "588,553,54,44"
   },
   {
    "id": "Briarqueen_damaged",
-   "dim": "2,996,79,70"
+   "dim": "644,553,54,44"
   },
   {
    "id": "Khalvorn",
-   "dim": "83,996,66,72"
+   "dim": "2,150,115,72"
   },
   {
    "id": "Khalvorn_damaged",
-   "dim": "151,996,66,72"
+   "dim": "119,150,115,72"
   },
   {
    "id": "DuneDevourer",
-   "dim": "219,996,70,78"
+   "dim": "763,453,112,48"
   },
   {
    "id": "DuneDevourer_damaged",
-   "dim": "291,996,70,78"
+   "dim": "877,453,112,48"
   },
   {
    "id": "CaptainVerra",
-   "dim": "363,996,79,85"
+   "dim": "326,601,47,40"
   },
   {
    "id": "CaptainVerra_damaged",
-   "dim": "444,996,79,85"
+   "dim": "375,601,47,40"
   },
   {
    "id": "Pyrrhax",
-   "dim": "525,996,75,91"
+   "dim": "2,503,112,48"
   },
   {
    "id": "Pyrrhax_damaged",
-   "dim": "2,1089,75,91"
+   "dim": "116,503,112,48"
   },
   {
    "id": "Isvara",
-   "dim": "79,1089,50,68"
+   "dim": "746,224,35,61"
   },
   {
    "id": "Isvara_damaged",
-   "dim": "131,1089,50,68"
+   "dim": "783,224,35,61"
   },
   {
    "id": "OldIdol",
-   "dim": "183,1089,86,86"
+   "dim": "274,288,66,60"
   },
   {
    "id": "OldIdol_damaged",
-   "dim": "271,1089,86,86"
+   "dim": "342,288,66,60"
   },
   {
    "id": "VaelMorrow",
-   "dim": "359,1089,55,63"
+   "dim": "2,224,70,62"
   },
   {
    "id": "VaelMorrow_damaged",
-   "dim": "416,1089,55,63"
+   "dim": "74,224,70,62"
   },
   {
    "id": "Serrin",
-   "dim": "473,1089,50,68"
+   "dim": "700,553,39,44"
   },
   {
    "id": "Serrin_damaged",
-   "dim": "525,1089,50,68"
+   "dim": "741,553,39,44"
   },
   {
    "id": "DuskKing",
-   "dim": "577,1089,53,72"
+   "dim": "236,150,88,72"
   },
   {
    "id": "DuskKing_damaged",
-   "dim": "2,1182,53,72"
+   "dim": "326,150,88,72"
   },
   {
    "id": "DuskKingUnbound",
-   "dim": "57,1182,88,92"
+   "dim": "416,150,88,72"
   },
   {
    "id": "DuskKingUnbound_damaged",
-   "dim": "147,1182,88,92"
+   "dim": "506,150,88,72"
+  },
+  {
+   "id": "SkeletonWithSword_damaged",
+   "dim": "820,224,36,61"
+  },
+  {
+   "id": "Golem_lefthand_damaged",
+   "dim": "410,288,66,60"
+  },
+  {
+   "id": "FireBreathingDragon_damaged",
+   "dim": "596,150,115,72"
   }
  ]
 }

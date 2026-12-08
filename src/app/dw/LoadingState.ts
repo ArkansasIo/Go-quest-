@@ -1,5 +1,6 @@
 import { BitmapFont, FadeOutInState, Game, Image, ImageAtlas, ImageAtlasInfo, ImageMap, Utils } from 'gtp';
 import { ITEM_ICON_IDS, iconAsset } from './aelmoor/itemIcons';
+import { HERO_LOOKS, STARTING_CLASSES, classArtAsset, portraitAsset } from './aelmoor/creation';
 import { loadSoundInto } from './AudioDirector';
 import { JINGLES, SFX_IDS, TRACKS } from './aelmoor/soundtrack';
 import { BaseState } from './BaseState';
@@ -229,6 +230,14 @@ export class LoadingState extends BaseState {
             game.assets.addImage('title', 'res/title.png');
             game.assets.addImage('aelmoorTitleScreen', 'res/aelmoor/title_screen.png');
             game.assets.addImage('aelmoorMenuBg', 'res/aelmoor/menu_bg.png');
+            // portraits of the eight hero looks (tools/art/apply_art_pack.py)
+            for (let i = 0; i < HERO_LOOKS.length; i++) {
+                game.assets.addImage(portraitAsset(i), `res/aelmoor/portraits/look_${i}.png`);
+            }
+            // a painted figure for each starting class, shown in hero creation
+            for (const job of STARTING_CLASSES) {
+                game.assets.addImage(classArtAsset(job.id), `res/aelmoor/classes/${job.id}.jpg`);
+            }
             game.assets.addImage('aelmoorCodex', 'res/aelmoor/codex.png');
             game.assets.addSpriteSheet('hero', 'res/hero.png', 16, 16, 1, 1, true);
             game.assets.addSpriteSheet('npcs', 'res/npcs.png', 16, 16, 1, 1, true);
