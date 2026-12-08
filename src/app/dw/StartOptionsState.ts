@@ -5,20 +5,24 @@ import { InitialMenuState } from './InitialMenuState';
 import { controllers } from './engine/systems/input/Controllers';
 import { COLOR_MODES, DISPLAY_SIZES } from './aelmoor/accessibility';
 import { PAD_LAYOUT, buttonName } from './engine/systems/input/controllerMaps';
+import { clearText, drawAelBackdrop, drawAelCaption, drawAelHeading } from './ui/aelmoorTheme';
 
 /** Settings available before a character is loaded. Choices are persisted by their owning systems. */
 export class StartOptionsState extends BaseState {
     private bubble: ChoiceBubble<string>;
+    /** The screen BACK returns to: the start menu, or the title screen when opened from there. */
+    private readonly back: () => BaseState;
 
-    constructor(game: DwGame) {
+    constructor(game: DwGame, back?: () => BaseState) {
         super(game);
+        this.back = back ?? (() => new InitialMenuState(this.game));
         this.bubble = this.makeBubble();
     }
 
     private makeBubble(): ChoiceBubble<string> {
         const g = this.game;
         const ts = g.getTileSize();
-        const w = g.getWidth() - 2 * ts;
+        const w = 14 * ts;
         const labels = [
             `GAMEPAD: ${controllers.current.gamepad ? 'ON' : 'OFF'}`,
             `TOUCH CONTROLS: ${controllers.current.touch.toUpperCase()}`,
@@ -30,7 +34,9 @@ export class StartOptionsState extends BaseState {
             'FULL SCREEN',
             'BACK',
         ];
-        return new ChoiceBubble(g, ts, 3 * ts, w, 9 * 18 * g.scale, labels, undefined, true, 'OPTIONS & SETTINGS');
+        const bubble = new ChoiceBubble(g, g.getWidth() - w - ts / 2, 4 * ts, w, 10 * 18 * g.scale, labels, undefined, true, 'OPTIONS & SETTINGS');
+        bubble.skin = 'aelmoor';
+        return bubble;
     }
 
     override enter() {
@@ -46,7 +52,8 @@ export class StartOptionsState extends BaseState {
         switch (selected) {
             case -1:
             case 8:
-                this.game.setState(new InitialMenuState(this.game));
+                this.game.audio.playSound('menu');
+                this.game.setState(this.back());
                 return;
             case 0:
                 controllers.set('gamepad', !controllers.current.gamepad);
@@ -97,14 +104,18 @@ export class StartOptionsState extends BaseState {
                 break;
         }
         this.bubble = this.makeBubble();
+        this.bubble.setSelectedIndex(selected);
     }
 
     override render(ctx: CanvasRenderingContext2D) {
-        this.game.clearScreen();
-        const heading = 'OPTIONS';
-        this.game.drawString(heading, (this.game.getWidth() - this.game.stringWidth(heading)) / 2, 2 * this.game.scale * 16);
-        this.bubble.paint(ctx);
-        this.game.drawString('D-PAD / STICK: MOVE   CROSS/A: SELECT   CIRCLE/B: BACK',
-            2 * this.game.scale, this.game.getHeight() - 8 * this.game.scale);
+        const game = this.game;
+        drawAelBackdrop(ctx, game);
+        const b = this.bubble;
+        drawAelHeading(ctx, 'Options', b.x + b.w / 2, 70, 40, 'Controls, display and comfort');
+        clearText(game, () => {
+            b.paint(ctx);
+        });
+        drawAelCaption(ctx, 'Arrows / D-pad: move     Z / Cross / A: change     X / Circle / B: back',
+            game.getWidth() / 2, game.getHeight() - 18, 15);
     }
 }

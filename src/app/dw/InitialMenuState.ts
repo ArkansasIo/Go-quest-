@@ -12,6 +12,8 @@ import { accountStore } from './AccountState';
 import { StartOptionsState } from './StartOptionsState';
 import { openSharedStashRestore } from './SharedStashBackup';
 import { panelOpen } from './multiplayer/overlay';
+import { takeTitleIntent } from './titleIntent';
+import { AEL_TEXT, clearText, drawAelBackdrop, drawAelCaption, drawAelHeading, drawAelPanel } from './ui/aelmoorTheme';
 
 /** The account and realm whose characters this menu shows. */
 const currentScope = (): { account: string; realm: string } => {
@@ -47,12 +49,13 @@ export class InitialMenuState extends BaseState {
     private createMenuBubble(): ChoiceBubble<string> {
         const game: DwGame = this.game;
         const tileSize: number = game.getTileSize();
-        const w: number = game.getWidth() - 4 * tileSize;
-        const h: number = 7 * tileSize;
-        const x: number = (game.getWidth() - w) / 2;
-        const y: number = 2 * tileSize;
-        const bubble = new ChoiceBubble<string>(this.game, x, y, w, h, [ ...MENU ]);
+        const w: number = 13 * tileSize;
+        const h: number = 8 * tileSize;
+        const x: number = game.getWidth() - w - tileSize;
+        const y = 160;
+        const bubble = new ChoiceBubble<string>(this.game, x, y, w, h, [ ...MENU ], undefined, false, 'ADVENTURE');
         bubble.setYInc(14);
+        bubble.skin = 'aelmoor';
         return bubble;
     }
 
@@ -75,11 +78,12 @@ export class InitialMenuState extends BaseState {
         this.slots = getSaveSlots(SAVE_SLOTS, currentScope());
         const game = this.game;
         const ts = game.getTileSize();
-        const w = game.getWidth() - 2 * ts;
+        const w = 31 * ts / 2;
         const h = (SAVE_SLOTS + 2) * 18 * game.scale;
         const titles: Record<SlotMode, string> = { new: 'NEW GAME', load: 'LOAD GAME', delete: 'DELETE GAME' };
-        this.slotBubble = new ChoiceBubble(game, ts, 7 * ts, w, h, this.slots.map((unused, i) => this.slotLabel(i)), undefined, true,
+        this.slotBubble = new ChoiceBubble(game, game.getWidth() - w - ts / 2, 220, w, h, this.slots.map((unused, i) => this.slotLabel(i)), undefined, true,
             titles[mode]);
+        this.slotBubble.skin = 'aelmoor';
         this.menuBubble.setActive(false);
         this.substate = 'slots';
         this.message = '';
@@ -88,8 +92,13 @@ export class InitialMenuState extends BaseState {
     private openConfirm(question: string) {
         const game = this.game;
         const ts = game.getTileSize();
-        this.confirmBubble = new ChoiceBubble(game, ts * 4, ts * 9, game.getWidth() - ts * 8, 4 * 18 * game.scale,
+        const w = 12 * ts;
+        const slots = this.slotBubble;
+        const cx = slots ? slots.x + slots.w / 2 : game.getWidth() / 2;
+        this.confirmBubble = new ChoiceBubble(game, cx - w / 2, slots ? slots.y + slots.h - ts : ts * 9, w, 4 * 18 * game.scale,
             [ 'YES', 'NO' ], undefined, true, question);
+        this.confirmBubble.skin = 'aelmoor';
+        slots?.setActive(false);
         this.substate = 'confirm';
     }
 
@@ -104,6 +113,31 @@ export class InitialMenuState extends BaseState {
         super.enter();
         this.backToMenu();
         this.game.audio.playMusic('MUSIC_TOWN');
+        // straight on to what was picked on the title screen
+        const intent = takeTitleIntent();
+        if (intent === 'new') {
+            this.openSlots('new');
+        } else if (intent === 'continue') {
+            this.menuBubble.setSelectedIndex(MENU.indexOf('CONTINUE'));
+            this.continueLatest();
+        }
+    }
+
+    /** Loads the latest quest on this realm, or says there is none. */
+    private continueLatest() {
+        const latest = getLatestSave(currentScope());
+        if (latest) {
+            this.game.audio.playSound('confirmation');
+            try {
+                this.game.continueGame(latest.id);
+            } catch (error) {
+                this.game.audio.playSound('bump');
+                this.message = error instanceof Error ? error.message : 'Unable to load this save.';
+            }
+        } else {
+            this.game.audio.playSound('bump');
+            this.message = 'No quest has been recorded yet.';
+        }
     }
 
     override update(delta: number) {
@@ -128,22 +162,9 @@ export class InitialMenuState extends BaseState {
             return;
         }
         switch (MENU[this.menuBubble.getSelectedIndex()]) {
-            case 'CONTINUE': {
-                const latest = getLatestSave(currentScope());
-                if (latest) {
-                    this.game.audio.playSound('confirmation');
-                    try {
-                        this.game.continueGame(latest.id);
-                    } catch (error) {
-                        this.game.audio.playSound('bump');
-                        this.message = error instanceof Error ? error.message : 'Unable to load this save.';
-                    }
-                } else {
-                    this.game.audio.playSound('bump');
-                    this.message = 'No quest has been recorded yet.';
-                }
+            case 'CONTINUE':
+                this.continueLatest();
                 break;
-            }
             case 'NEW GAME':
                 this.game.audio.playSound('menu');
                 this.openSlots('new');
@@ -248,25 +269,37 @@ export class InitialMenuState extends BaseState {
 
     override render(ctx: CanvasRenderingContext2D) {
         const game: DwGame = this.game;
-        game.clearScreen();
+        drawAelBackdrop(ctx, game, this.substate === 'mainMenu' ? 0 : 0.25);
         const sc = game.scale;
         const scope = currentScope();
         const acc = loadAccounts(accountStore())[scope.account];
-        const title = `${getRealm(scope.realm).name} - ${acc?.display.toUpperCase() ?? 'GUEST'}`.substring(0, 34);
-        game.drawString(title, (game.getWidth() - game.stringWidth(title)) / 2, 10 * sc);
-        this.menuBubble.paint(ctx);
+        const menu = this.menuBubble;
+        drawAelHeading(ctx, getRealm(scope.realm).name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()), menu.x + menu.w / 2, 70, 40,
+            `Realm of ${acc?.display ?? 'a guest'}`);
+        menu.paint(ctx);
         const latest = getLatestSave(scope);
         if (this.substate === 'mainMenu') {
+            // the hero last played here, under the menu
             const lines = latest ? [ `LAST: ${latest.heroName} LV ${latest.level}`,
-                latest.map ? describeLocation(latest.map).label.substring(0, 30) : '' ] : [ 'NO HEROES ON THIS REALM.' ];
-            lines.filter(Boolean).forEach((line, i) => {
-                game.drawString(line, 24 * sc, 136 * sc + i * (game.stringHeight() + 4 * sc));
+                latest.map ? describeLocation(latest.map).label.substring(0, 22) : '' ] : [ 'NO HEROES ON THIS REALM.' ];
+            const shown = lines.filter(Boolean);
+            const lh = game.stringHeight() + 4 * sc;
+            const box = { x: menu.x, y: menu.y + menu.h + 6 * sc, w: menu.w, h: shown.length * lh + 12 * sc };
+            drawAelPanel(ctx, box, sc, { studs: false });
+            clearText(game, () => {
+                shown.forEach((line, i) => {
+                    game.drawString(line, box.x + 9 * sc, box.y + 7 * sc + i * lh, i === 0 ? AEL_TEXT.gold : AEL_TEXT.dim);
+                });
             });
         }
         this.slotBubble?.paint(ctx);
         this.confirmBubble?.paint(ctx);
         if (this.message) {
-            game.drawString(this.message.substring(0, 33), 10 * sc, game.getHeight() - 18 * sc);
+            clearText(game, () => {
+                game.drawString(this.message.substring(0, 33), game.getWidth() - 34 * game.stringWidth('M'), game.getHeight() - 52, AEL_TEXT.gold);
+            });
         }
+        drawAelCaption(ctx, this.substate === 'mainMenu' ? 'Z / Enter: select     Arrows: move' : 'Z / Enter: select     X: back',
+            game.getWidth() / 2, game.getHeight() - 14, 15);
     }
 }

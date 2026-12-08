@@ -3,6 +3,7 @@ import { BaseState } from './BaseState';
 import { DwGame } from './DwGame';
 import { NameEntryState } from './NameEntryState';
 import { HERO_LOOKS, STARTING_CLASSES, STARTING_RACES, classSummary, raceSummary } from './aelmoor/creation';
+import { AEL, AEL_TEXT, aelNow, clearText, drawAelBackdrop, drawAelCaption, drawAelHeading, drawAelPanel, drawAelSelection } from './ui/aelmoorTheme';
 
 type Row = 'name' | 'race' | 'class' | 'look' | 'begin';
 const ROWS: Row[] = [ 'name', 'race', 'class', 'look', 'begin' ];
@@ -95,20 +96,28 @@ export class CharacterCreationState extends BaseState {
         const sc = game.scale;
         const w = game.getWidth();
         const h = game.getHeight();
-        game.clearScreen('#080c12');
-        ctx.strokeStyle = '#d8b048';
-        ctx.lineWidth = sc;
-        ctx.strokeRect(4 * sc, 4 * sc, w - 8 * sc, h - 8 * sc);
-        game.drawString(`CREATE THY HERO  (SLOT ${this.slot})`, 10 * sc, 10 * sc);
+        drawAelBackdrop(ctx, game);
+        const panel = { x: 300, y: 128, w: w - 300 - 36, h: h - 128 - 50 };
+        drawAelHeading(ctx, 'Create Thy Hero', panel.x + panel.w / 2, 58, 40, `Save slot ${this.slot}`);
+        drawAelPanel(ctx, panel, sc);
 
-        // preview: the hero turning and walking, drawn large
-        const px = 18 * sc;
-        const py = 28 * sc;
+        // preview: the hero turning and walking, drawn large in a lantern-lit alcove
+        const px = panel.x + 12 * sc;
+        const py = panel.y + 12 * sc;
         const size = 64 * sc;
-        ctx.fillStyle = 'rgba(30, 90, 92, 0.25)';
+        ctx.save();
+        ctx.fillStyle = 'rgba(6, 4, 8, 0.65)';
         ctx.fillRect(px, py, size, size);
-        ctx.strokeStyle = 'rgba(216, 176, 72, 0.6)';
-        ctx.strokeRect(px, py, size, size);
+        const flicker = 0.85 + 0.15 * Math.sin(aelNow() / 140);
+        const glow = ctx.createRadialGradient(px + size / 2, py + size * 0.6, 4, px + size / 2, py + size * 0.6, size * 0.6);
+        glow.addColorStop(0, `rgba(255, 190, 100, ${0.28 * flicker})`);
+        glow.addColorStop(1, 'rgba(255, 190, 100, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(px, py, size, size);
+        ctx.strokeStyle = AEL.gold;
+        ctx.lineWidth = sc / 1.5;
+        ctx.strokeRect(px + 0.5, py + 0.5, size - 1, size - 1);
+        ctx.restore();
         const sheet: SpriteSheet = game.assets.get('hero');
         const facing = PREVIEW_COLS[Math.floor(this.time / 1200) % 4];
         const step = Math.floor(this.time / 300) % 2;
@@ -130,26 +139,36 @@ export class CharacterCreationState extends BaseState {
         };
         const lh = game.stringHeight() + 9 * sc;
         const x0 = px + size + 12 * sc;
+        const right = panel.x + panel.w - 6 * sc;
         ROWS.forEach((row, i) => {
-            const y = py + 2 * sc + i * lh;
             if (i === this.row) {
-                ctx.fillStyle = 'rgba(216, 176, 72, 0.2)';
-                ctx.fillRect(x0 - 4 * sc, y - 3 * sc, w - x0 - 6 * sc, lh - 2 * sc);
-                game.drawArrow(x0 - 3 * sc, y);
+                drawAelSelection(ctx, { x: x0 - 4 * sc, y: py + 2 * sc + i * lh - 3 * sc, w: right - x0 + 4 * sc, h: lh - 2 * sc }, sc);
             }
-            if (row === 'begin') {
-                game.drawString('BEGIN THE QUEST', x0 + 8 * sc, y, 'statIncrease');
-                return;
-            }
-            game.drawString(row.toUpperCase(), x0 + 8 * sc, y, 'blue');
-            const value = row === 'name' ? values[row] : `< ${values[row]} >`;
-            game.drawString(value.substring(0, 18), x0 + 8 * sc + game.stringWidth('CLASS '), y);
+        });
+        clearText(game, () => {
+            ROWS.forEach((row, i) => {
+                const y = py + 2 * sc + i * lh;
+                if (i === this.row) {
+                    game.drawArrow(x0 - 3 * sc, y);
+                }
+                if (row === 'begin') {
+                    game.drawString('BEGIN THE QUEST', x0 + 8 * sc, y, 'statIncrease');
+                    return;
+                }
+                game.drawString(row.toUpperCase(), x0 + 8 * sc, y, AEL_TEXT.gold);
+                const value = row === 'name' ? values[row] : `< ${values[row]} >`;
+                game.drawString(value.substring(0, 16), x0 + 8 * sc + game.stringWidth('CLASS '), y);
+            });
         });
 
         // description of the current choice, below both the preview and the last row
-        const dy = Math.max(py + size, py + 2 * sc + ROWS.length * lh) + 14 * sc;
-        ctx.fillStyle = 'rgba(216, 176, 72, 0.5)';
-        ctx.fillRect(10 * sc, dy - 6 * sc, w - 20 * sc, sc);
+        const dy = Math.max(py + size, py + 2 * sc + ROWS.length * lh) + 12 * sc;
+        const rule = ctx.createLinearGradient(panel.x, 0, panel.x + panel.w, 0);
+        rule.addColorStop(0, 'rgba(199, 154, 72, 0)');
+        rule.addColorStop(0.5, 'rgba(243, 212, 145, 0.75)');
+        rule.addColorStop(1, 'rgba(199, 154, 72, 0)');
+        ctx.fillStyle = rule;
+        ctx.fillRect(panel.x + 10 * sc, dy - 6 * sc, panel.w - 20 * sc, Math.max(1, sc / 1.5));
         const dlh = game.stringHeight() + 4 * sc;
         const lines: string[] = [];
         switch (ROWS[this.row]) {
@@ -171,12 +190,14 @@ export class CharacterCreationState extends BaseState {
                 lines.push(`${this.name}, ${race.name} ${job.name}.`, 'Press Z to begin. X returns.');
                 break;
         }
-        lines.filter(Boolean).forEach((line, i) => {
-            this.wrap(line, 32).forEach((part, j) => {
-                game.drawString(part, 14 * sc, dy + (i * 2 + j) * dlh);
+        clearText(game, () => {
+            lines.filter(Boolean).forEach((line, i) => {
+                this.wrap(line, 32).forEach((part, j) => {
+                    game.drawString(part, panel.x + 12 * sc, dy + (i * 2 + j) * dlh, i === 0 && j === 0 ? AEL_TEXT.gold : undefined);
+                });
             });
         });
-        game.drawString('ARROWS: CHOOSE   Z: OK   X: BACK', 10 * sc, h - 18 * sc);
+        drawAelCaption(ctx, 'Arrows: choose     Z: OK     X: back', w / 2, h - 18, 15);
     }
 
     private wrap(text: string, width: number): string[] {

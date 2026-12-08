@@ -6,6 +6,7 @@ import { TitleScreenState } from './TitleScreenState';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { GUEST, KeyStore, canHashPasswords, createAccount, getSession, loadAccounts, login, memoryStore, setSession } from './aelmoor/accounts';
 import { gameSessionLock } from './sessionLock';
+import { AEL_TEXT, clearText, drawAelBackdrop, drawAelCaption, drawAelHeading, drawAelPanel } from './ui/aelmoorTheme';
 
 /** localStorage, or a throwaway store where storage is blocked. */
 export const accountStore = (): KeyStore => {
@@ -50,7 +51,9 @@ export class AccountState extends BaseState {
         ];
         const g = this.game;
         const ts = g.getTileSize();
-        this.bubble = new ChoiceBubble<string>(g, 2 * ts, 4 * ts, g.getWidth() - 4 * ts, (this.options.length + 2) * 18 * g.scale, this.options, undefined, true, 'ACCOUNT');
+        const w = 14 * ts;
+        this.bubble = new ChoiceBubble<string>(g, g.getWidth() - w - ts, 4 * ts, w, (this.options.length + 2) * 18 * g.scale, this.options, undefined, true, 'ACCOUNT');
+        this.bubble.skin = 'aelmoor';
     }
 
     override enter() {
@@ -69,7 +72,7 @@ export class AccountState extends BaseState {
                 status === 'error' ? 'LOCK FAILED; SELECT TO RETRY' :
                     status === 'unsupported' ? 'SHARED STASH UNAVAILABLE' : '';
             if (status === 'unsupported') {
-                openPanel({ title: 'SHARED STASH UNAVAILABLE', lines: [
+                openPanel({ theme: 'aelmoor', title: 'SHARED STASH UNAVAILABLE', lines: [
                     'This browser cannot lock game tabs. Play is available, but the shared stash and its backups are disabled.',
                     'Use a browser with Web Locks support to access the stash.',
                 ] });
@@ -83,10 +86,10 @@ export class AccountState extends BaseState {
     }
 
     private askLogin(create: boolean) {
-        openPanel({
+        openPanel({ theme: 'aelmoor',
             title: create ? 'CREATE ACCOUNT' : 'LOG IN', lines: [ create ? 'Pick an account name (3-16 letters, digits or _).' : 'Thy account name:' ],
             input: { label: 'Account:', submit: 'NEXT', onSubmit: (user) => {
-                openPanel({
+                openPanel({ theme: 'aelmoor',
                     title: create ? 'CREATE ACCOUNT' : 'LOG IN',
                     lines: [ create ? 'Pick a password (6+ characters). It is kept hashed in this browser only.' : `Password for ${user}:` ],
                     input: { label: 'Password:', secret: true, submit: create ? 'CREATE' : 'LOG IN', onSubmit: (pw) => {
@@ -144,19 +147,24 @@ export class AccountState extends BaseState {
 
     override render(ctx: CanvasRenderingContext2D) {
         const game = this.game;
-        game.clearScreen();
+        drawAelBackdrop(ctx, game);
         const sc = game.scale;
-        const title = 'LANTERNS OF AELMOOR';
-        game.drawString(title, (game.getWidth() - game.stringWidth(title)) / 2, 10 * sc);
-        const sub = 'SIGN IN TO THY ACCOUNT';
-        game.drawString(sub, (game.getWidth() - game.stringWidth(sub)) / 2, 30 * sc);
-        this.bubble.paint(ctx);
+        const b = this.bubble;
+        drawAelHeading(ctx, 'Sign In', b.x + b.w / 2, 82, 44, 'Thy heroes wait beyond the fog');
+        b.paint(ctx);
+        // what an account is for, in a small window under the list
         const lines = [ 'Accounts keep thy heroes', 'and unlocks in this', 'browser. Guests need none.' ];
-        lines.forEach((l, i) => {
-            game.drawString(l, 16 * sc, game.getHeight() - 60 * sc + i * (game.stringHeight() + 3 * sc));
+        const lh = game.stringHeight() + 4 * sc;
+        const info = { x: b.x, y: b.y + b.h + 8 * sc, w: b.w, h: lines.length * lh + 14 * sc };
+        drawAelPanel(ctx, info, sc, { studs: false });
+        clearText(game, () => {
+            lines.forEach((l, i) => {
+                game.drawString(l, info.x + 9 * sc, info.y + 8 * sc + i * lh, AEL_TEXT.dim);
+            });
+            if (this.message) {
+                game.drawString(this.message.substring(0, 27), info.x + 2 * sc, info.y + info.h + 8 * sc, AEL_TEXT.gold);
+            }
         });
-        if (this.message) {
-            game.drawString(this.message.substring(0, 30), 10 * sc, game.getHeight() - 14 * sc);
-        }
+        drawAelCaption(ctx, 'Z / Enter: select     X: back to the title', game.getWidth() / 2, game.getHeight() - 18, 15);
     }
 }
