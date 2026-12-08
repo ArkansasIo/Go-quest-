@@ -42,7 +42,7 @@ describe('chiptune', () => {
         expect(peaks.every((p) => p > 0.05 && p <= 1)).toBe(true);
         expect(renderSound(SOUNDS[0]).byteLength).toBeGreaterThan(44);
         expect(Date.now() - start).toBeLessThan(15000);
-    });
+    }, 20000); // the test's own budget is 15 s; vitest's default 5 s timeout is too short under coverage on CI
 
     it('composes the same track every time', () => {
         const track = SOUNDS.find((s) => s.id === 'MUSIC_OVERWORLD')!;
