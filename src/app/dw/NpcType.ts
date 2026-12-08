@@ -34,7 +34,7 @@ const npcSpriteRows: Record<NpcType, number> = {
     MERCHANT_GREEN: 4,
     OLD_MAN_GRAY: 5,
     KING: 6,
-    // Aelmoor characters (rows 7+ of npcs.png, see tools/art/gen_sprites.py)
+    // Aelmoor characters (rows 7+ of npcs.png, drawn by tools/art/gen_npcs.py)
     ELDER: 7,
     PRIEST: 8,
     CHILD: 9,
