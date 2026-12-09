@@ -4,6 +4,8 @@ The world server (`server/world/`) hosts live worlds. It sits after the realm se
 owns accounts, saves and the world directory, and hands signed-in players to the world server
 that hosts the world they pick.
 
+The same heartbeat and join-ticket protocol is supported by both the JSON realm server and the MySQL realm API. For the MySQL backend, the default realm ID is `local`, so use world IDs such as `local-world-01` (not `ardenhold-world-01`). Configure `GBQ_WORLD_SECRET` on the MySQL backend and the world process; the API only advertises worlds that have a fresh authenticated heartbeat.
+
 ```
 browser ──login──▶ realm server ──ticket──▶ browser ──WebSocket──▶ world server
                         ▲                                              │
