@@ -1019,9 +1019,63 @@ export class UiSystems {
                     item('SETTINGS & SYSTEM', () => () => ({
                         title: 'SETTINGS & SYSTEM',
                         items: [
+                            item('GAMEPLAY & HUD', () => () => ({
+                                title: 'GAMEPLAY & HUD',
+                                items: [
+                                    item(`QUEST TRACKER: ${s.tracker ? 'ON' : 'OFF'}`, () => {
+                                        s.tracker = !s.tracker;
+                                        return info(undefined, `Quest tracker ${s.tracker ? 'enabled' : 'hidden'}.`);
+                                    }),
+                                    item(`MINIMAP: ${s.minimap ? 'ON' : 'OFF'}`, () => {
+                                        s.minimap = !s.minimap;
+                                        return info(undefined, `Minimap ${s.minimap ? 'enabled' : 'hidden'}.`);
+                                    }),
+                                    item('HUD LAYOUT', () => () => ({
+                                        title: 'HUD LAYOUT',
+                                        items: HUD_SECTIONS.map((sec) => item(`${sec.toUpperCase()}: ${this.hudShows(sec) ? 'ON' : 'OFF'}`, () => {
+                                            s.hudLayout = { ...s.hudLayout, [sec]: !this.hudShows(sec) };
+                                            return info(undefined, `${sec.toUpperCase()} ${this.hudShows(sec) ? 'shown' : 'hidden'}.`);
+                                        })),
+                                    })),
+                                    item(`MODERN HUD: ${this.game.hud.enabled ? 'ON' : 'OFF'}`, () => {
+                                        this.device.hud = !this.game.hud.enabled;
+                                        this.game.hud.setEnabled(this.device.hud);
+                                        this.saveDevice();
+                                        return info(undefined, `Modern HUD ${this.device.hud ? 'enabled' : 'disabled'}.`);
+                                    }),
+                                ],
+                            })),
+                            item('AUDIO & SOUND', () => () => ({
+                                title: 'AUDIO & SOUND',
+                                items: [
+                                    item(`MASTER VOLUME: ${Math.round(this.game.director.settings.master * 100)}%`, () => {
+                                        const next = (Math.round(this.game.director.settings.master * 10) + 1) % 11 / 10;
+                                        this.game.director.setVolume('master', next);
+                                        return info(undefined, `Master volume: ${Math.round(next * 100)}%.`);
+                                    }),
+                                    item(`MUSIC VOLUME: ${Math.round(this.game.director.settings.music * 100)}%`, () => {
+                                        const next = (Math.round(this.game.director.settings.music * 10) + 1) % 11 / 10;
+                                        this.game.director.setVolume('music', next);
+                                        return info(undefined, `Music volume: ${Math.round(next * 100)}%.`);
+                                    }),
+                                    item(`SOUND EFFECTS: ${Math.round(this.game.director.settings.sfx * 100)}%`, () => {
+                                        const next = (Math.round(this.game.director.settings.sfx * 10) + 1) % 11 / 10;
+                                        this.game.director.setVolume('sfx', next);
+                                        return info(undefined, `Sound effects volume: ${Math.round(next * 100)}%.`);
+                                    }),
+                                    item(`MUTE ALL: ${this.game.director.settings.muted ? 'ON' : 'OFF'}`, () => {
+                                        const muted = !this.game.director.settings.muted;
+                                        this.game.director.syncMuted(muted);
+                                        return info(undefined, muted ? 'All game audio muted.' : 'Game audio restored.');
+                                    }),
+                                ],
+                            })),
+                            item('ACCESSIBILITY & DISPLAY', () => this.accessibilityMenu()),
                             item('SYSTEM', () => () => ({
                                 title: 'SYSTEM',
                                 items: [
+                                    item('SAVE & BACKUP', () => this.saveMenu()),
+                                    item('REALM & ACCOUNT', () => this.realmMenu()),
                                     item('LOG OUT TO ACCOUNT', () => {
                                         openPanel({
                                             title: 'LOG OUT',
