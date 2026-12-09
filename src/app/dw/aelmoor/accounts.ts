@@ -17,6 +17,8 @@ export interface AccountRecord {
     /** Private realms this account made. */
     customRealms: string[];
     lastRealm?: string;
+    /** Profile metadata only; authentication is handled by the realm server. */
+    online?: boolean;
 }
 
 export interface Session {
@@ -170,6 +172,25 @@ export const changePassword = async(store: KeyStore, username: string, oldPw: st
     saveAccounts(store, accounts);
     return { ok: true };
 });
+
+/** Links a server-authenticated account to local character/save ownership without copying its password. */
+export const linkOnlineAccount = (store: KeyStore, username: string, created: number): void => {
+    const key = normalizeUser(username);
+    const accounts = loadAccounts(store);
+    const previous = accounts[key];
+    accounts[key] = {
+        username: key,
+        display: username.trim().substring(0, 16),
+        salt: previous?.salt ?? '',
+        hash: previous?.hash ?? '',
+        created: previous?.created ?? new Date(created).toISOString(),
+        customRealms: previous?.customRealms ?? [],
+        ...(previous?.lastRealm ? { lastRealm: previous.lastRealm } : {}),
+        online: true,
+    };
+    saveAccounts(store, accounts);
+    setSession(store, { account: key, ...(previous?.lastRealm ? { realm: previous.lastRealm } : {}) });
+};
 
 export const updateAccount = (store: KeyStore, username: string, change: (a: AccountRecord) => void): void => {
     const accounts = loadAccounts(store);
