@@ -183,6 +183,12 @@ describe('RealmClient', () => {
         expect(calls[0].url).toBe('https://realm.example/api/health');
     });
 
+    it('normalizes a trailing slash on the configured realm origin', async() => {
+        const { fetchFn, calls } = fakeFetch();
+        await new RealmClient({ fetch: fetchFn, store: memoryStore(), baseUrl: 'https://realm.example/' }).checkHealth();
+        expect(calls[0].url).toBe('https://realm.example/api/health');
+    });
+
     it('reads cloud states defensively', () => {
         expect(logFromCloudState(null)).toBeUndefined();
         expect(logFromCloudState({ log: { hero: { name: 'A' } } })).toBeUndefined();
