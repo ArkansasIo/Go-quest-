@@ -1393,8 +1393,9 @@ export class UiSystems {
                 return {
                     title: 'REALM SERVER',
                     items: [
-                        item('NO SERVER: ABOUT', () => info('REALM SERVER', 'This copy of the game is not running from a realm server, so it plays offline.',
-                            'To play online, run npm run build and npm run server, then open http://127.0.0.1:8787.')),
+                        item('NO SERVER: ABOUT', () => info('REALM SERVER', 'The configured realm API did not answer. Offline play remains available.',
+                            'For a hosted game, set VITE_REALM_URL to the public HTTPS realm API and allow this site in ALLOWED_ORIGINS.',
+                            'For local testing, run npm run server and open http://127.0.0.1:8787.')),
                         item('CHECK AGAIN', () => {
                             void this.checkRealm();
                             return undefined;
