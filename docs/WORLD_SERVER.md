@@ -4,7 +4,7 @@ The world server (`server/world/`) hosts live worlds. It sits after the realm se
 owns accounts, saves and the world directory, and hands signed-in players to the world server
 that hosts the world they pick.
 
-The same heartbeat and join-ticket protocol is supported by both the JSON realm server and the MySQL realm API. For the MySQL backend, the default realm ID is `local`, so use world IDs such as `local-world-01` (not `ardenhold-world-01`). Configure `GBQ_WORLD_SECRET` on the MySQL backend and the world process; the API only advertises worlds that have a fresh authenticated heartbeat.
+The same heartbeat and join-ticket protocol is supported by both the JSON realm server and the MySQL realm API. For the MySQL backend, the default realm ID is `local`, so use world IDs such as `local-world-01` (not `local-world-01`). Configure `GBQ_WORLD_SECRET` on the MySQL backend and the world process; the API only advertises worlds that have a fresh authenticated heartbeat.
 
 ```
 browser ──login──▶ realm server ──ticket──▶ browser ──WebSocket──▶ world server
@@ -19,7 +19,7 @@ Both servers need the same secret of at least 32 characters:
 ```sh
 export GBQ_WORLD_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
 npm run build && npm run server                                  # realm on :8787
-GBQ_WORLDS=ardenhold-world-01..05 npm run server:world           # world server on :8790
+GBQ_WORLDS=local-world-01..05 npm run server:world           # world server on :8790
 ```
 
 In game: sign in under **ONLINE**, then **MULTIPLAYER > JOIN A WORLD**. The realm picks the
@@ -28,7 +28,7 @@ emptiest online world of the realm.
 | Variable | Default | Meaning |
 |---|---|---|
 | `GBQ_WORLD_SECRET` | none | Shared with the realm. Without it (or under 32 characters) the realm has no world servers. |
-| `GBQ_WORLDS` | `ardenhold-world-01` | Worlds to host: a list (`a-world-01,b-world-02`) or a range (`ardenhold-world-01..05`). Each must be a world of the realm. |
+| `GBQ_WORLDS` | `ardenhold-world-01` | Worlds to host: a list (`a-world-01,b-world-02`) or a range (`local-world-01..05`). Each must be a world of the realm. |
 | `GBQ_REALM_URL` | `http://127.0.0.1:8787` | Where to send heartbeats |
 | `GBQ_WORLD_PUBLIC_URL` | `ws://<host>:<port>/ws` | The address players connect to; behind a proxy, a `wss://` URL |
 | `GBQ_WORLD_SERVER_ID` | random | A stable name for logs and the realm's registry |
@@ -45,7 +45,7 @@ internet play, as with the realm.
 2. The realm checks that the world is hosted and has room, and answers with a **ticket**, the
    world server's address and the world. A ticket is HMAC-signed with the shared secret, names
    the account, realm and world, lasts 60 seconds and works once.
-3. The game opens a WebSocket to the world server and sends `{ type: 'join', ticket }`. The
+3. The game opens a WebSocket to the world server and sends `{ type: 'join', ticket }`. If the connection drops, the client requests a new one-use ticket and retries with bounded backoff; a consumed ticket is never reused. The
    world server checks the signature, expiry, world and that the ticket is unused, then answers
    `{ type: 'ready', world, worldName, players, maxPlayers }`.
 4. From then on it is the same envelope as a realm room: `broadcast` / `direct` frames out,
