@@ -79,6 +79,7 @@ export class RtcLink implements Link {
 
     private finish() {
         if (!this.closed) {
+            clearTimeout(this.connectTimer);
             this.closed = true;
             this.onClose?.();
         }
@@ -174,6 +175,8 @@ interface RelayEnvelope {
  * A WebSocket relay: the first frame authenticates, a `ready` frame opens the link, then
  * `broadcast` / `direct` frames go out and `message` frames come in.
  */
+const RELAY_CONNECT_TIMEOUT_MS = 15_000;
+
 abstract class RelayLink implements Link {
     abstract readonly kind: 'realm' | 'world';
     onMessage?: (data: string, from?: string) => void;
@@ -183,9 +186,15 @@ abstract class RelayLink implements Link {
     private readonly socket: WebSocket;
     private ready = false;
     private closed = false;
+    private readonly connectTimer: ReturnType<typeof setTimeout>;
 
     protected constructor(url: string, authFrame: object, private readonly place: string) {
         this.socket = new WebSocket(url);
+        this.connectTimer = setTimeout(() => {
+            if (!this.ready && !this.closed) {
+                this.fail(`The ${this.place} connection timed out. Check the server address and try again.`);
+            }
+        }, RELAY_CONNECT_TIMEOUT_MS);
         this.socket.onopen = () => {
             this.socket.send(JSON.stringify(authFrame));
         };
@@ -207,6 +216,7 @@ abstract class RelayLink implements Link {
                     this.fail(mismatch);
                 } else if (!this.ready) {
                     this.ready = true;
+                    clearTimeout(this.connectTimer);
                     this.onOpen?.();
                 }
             } else if (envelope.type === 'message' && typeof envelope.data === 'string') {
@@ -231,7 +241,11 @@ abstract class RelayLink implements Link {
     send(data: string, to?: string) {
         if (!this.ready || this.socket.readyState !== WebSocket.OPEN) return;
         const frame = to ? { type: 'direct', to, data } : { type: 'broadcast', data };
-        this.socket.send(JSON.stringify(frame));
+        try {
+            this.socket.send(JSON.stringify(frame));
+        } catch {
+            this.fail(`The ${this.place} connection could not send data.`);
+        }
     }
 
     close() {
