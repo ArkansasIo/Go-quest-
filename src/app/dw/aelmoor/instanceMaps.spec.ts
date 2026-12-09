@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import equipmentJson from '../../../../public/res/equipment.json';
 import territoriesJson from '../../../../public/res/enemyTerritories.json';
 import { INSTANCES, InstanceDef } from '../systems/instances';
+import { CAPSTONES } from '../systems/capstones';
 import { REGIONS } from '../systems/world';
 import type { DwGame } from '../DwGame';
 import { allGeneratedMapNames, buildGeneratedMap, isGeneratedMap } from './maps';
@@ -67,6 +68,22 @@ describe('instance maps', () => {
         expect(parseInstanceMap(instanceMapName(tower.id))).toBeUndefined();
         expect(parseInstanceMap('instance_nope')).toBeUndefined();
         expect(allGeneratedMapNames()).toContain(instanceMapName(MAPPED[0].id));
+    });
+
+    it('registers all eight capstone dungeons as walkable generated maps', () => {
+        expect(CAPSTONES).toHaveLength(8);
+        for (const capstone of CAPSTONES) {
+            const name = instanceMapName(capstone.id);
+            expect(parseInstanceMap(name)).toBe(capstone);
+            expect(isGeneratedMap(name)).toBe(true);
+            expect(allGeneratedMapNames()).toContain(name);
+            const gen = buildGeneratedMap(fakeGame({ instanceId: capstone.id, stage: 0 }), name)!;
+            expect(gen).toBeDefined();
+            expect(gen.talks.instance_warden).toBeDefined();
+            expect(gen.talks.instance_stage_0).toBeDefined();
+            expect(gen.talks.instance_boss).toBeDefined();
+            expect(objectsOf(gen.data as unknown as MapData).some((n) => n.name === 'instance_boss')).toBe(true);
+        }
     });
 
     it('takes its look from the instance name', () => {
