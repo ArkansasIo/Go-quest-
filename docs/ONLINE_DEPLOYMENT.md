@@ -51,7 +51,7 @@ Deploy the generated itch.io package or GitHub Pages build using the repository 
 
 ## Security and operational notes
 
-- World join tickets are short-lived and one-use. A reconnect must request a fresh ticket from the authenticated realm API; never reuse a consumed ticket.
+- World join tickets are short-lived and one-use. The client now retries a dropped world connection with a newly issued ticket, using bounded exponential backoff (1, 2, 4, 8, then 15 seconds). Manual disconnect cancels retries; repeated failures stop after five attempts. A reconnect never reuses a consumed ticket.
 - Use separate strong database credentials and a strong world HMAC secret. Rotate them if exposed.
 - Configure backups for the MySQL data volume and test restores.
 - Add monitoring and alerting for backend health, world heartbeats, CPU, memory, disk, and database availability.
