@@ -7,6 +7,8 @@
  * existing monster's sprite with boosted stats, so they can be met in rare encounters.
  */
 import { Rng, chance, hashString, pick, seededRng } from './rng';
+import { rankMonster } from './entityRanks';
+import type { EntityRank, MonsterKind } from './entityRanks';
 import { GEM_FAMILIES, RUNE_FAMILIES, socketableId, tierForItemLevel } from './sockets';
 
 export const BOSS_CATEGORIES = [ 'world', 'dungeon', 'trial', 'tower', 'arc', 'raid' ] as const;
@@ -25,6 +27,11 @@ export interface BossDef {
     strMult: number;
     /** Fixed bosses from the original game are fought normally, not via rare encounters. */
     fixed?: boolean;
+    /** Shared threat rank metadata for journal, encounter UI and boss nameplates. */
+    entityRank?: EntityRank;
+    rankStars?: number;
+    rankTitle?: string;
+    threatScore?: number;
 }
 
 export const FIRST_CLEAR_SIGILS: Record<BossCategory, number> = {
@@ -111,7 +118,16 @@ const generateBosses = (): BossDef[] => {
     return bosses;
 };
 
-export const BOSSES: BossDef[] = [ ...FIXED_BOSSES, ...generateBosses() ];
+export const BOSSES: BossDef[] = [ ...FIXED_BOSSES, ...generateBosses() ].map((boss) => {
+    const kind: MonsterKind = boss.category === 'raid' ? 'raidBoss' : 'boss';
+    const ranked = rankMonster({
+        name: boss.name, level: boss.level, hp: Math.round(1200 * boss.hpMult),
+        damage: Math.round(boss.level * boss.strMult), defence: Math.round(boss.level * 0.8),
+        kind, rank: bossRank(boss.level) as EntityRank,
+    });
+    return { ...boss, entityRank: ranked.rank, rankStars: ranked.stars,
+        rankTitle: ranked.title, threatScore: ranked.threatScore };
+});
 
 export const getBoss = (id: string): BossDef | undefined => BOSSES.find((b) => b.id === id);
 
