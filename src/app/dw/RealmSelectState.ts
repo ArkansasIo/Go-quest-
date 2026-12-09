@@ -125,7 +125,7 @@ export class RealmSelectState extends BaseState {
         const acc = loadAccounts(accountStore())[this.account];
         this.settingsOptions = this.account === GUEST ? [ 'ACCOUNT INFO', 'CREATE AN ACCOUNT' ] : acc?.online ?
             [ 'ACCOUNT INFO', 'CHANGE PASSWORD', `CLAIM GUEST SAVES (${unclaimed})` ] :
-                [ 'ACCOUNT INFO', 'CHANGE DISPLAY NAME', 'CHANGE PASSWORD', `CLAIM GUEST SAVES (${unclaimed})`, 'DELETE ACCOUNT' ];
+            [ 'ACCOUNT INFO', 'CHANGE DISPLAY NAME', 'CHANGE PASSWORD', `CLAIM GUEST SAVES (${unclaimed})`, 'DELETE ACCOUNT' ];
         const b = this.bubble;
         this.settings = new ChoiceBubble<string>(g, b.x + ts / 2, b.y + ts, b.w - ts, (this.settingsOptions.length + 2) * 18 * g.scale,
             this.settingsOptions, undefined, true, 'ACCOUNT');
