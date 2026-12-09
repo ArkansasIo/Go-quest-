@@ -1016,29 +1016,40 @@ export class UiSystems {
                         s.lootFilter = (s.lootFilter + 1) % LOOT_FILTERS.length;
                         return undefined;
                     }),
+                    item('SETTINGS & SYSTEM', () => () => ({
+                        title: 'SETTINGS & SYSTEM',
+                        items: [
+                            item('SYSTEM', () => () => ({
+                                title: 'SYSTEM',
+                                items: [
+                                    item('LOG OUT TO ACCOUNT', () => {
+                                                            openPanel({
+                                                                title: 'LOG OUT',
+                                                                lines: [ 'Save thy current adventure and return to the account screen?', 'Your character save will be kept. Online sessions will be signed out on this device.' ],
+                                                                actions: [
+                                                                    { label: 'CANCEL', run: () => undefined },
+                                                                    { label: 'LOG OUT', run: () => {
+                                                                        this.game.saveAdventureLog();
+                                                                        void (async() => {
+                                                                            await this.realm.logout();
+                                                                            clearLocalAccountSession(accountStore());
+                                                                            this.cloudSlots = undefined;
+                                                                            closePanel();
+                                                                            this.game.setState(new AccountState(this.game));
+                                                                        })();
+                                                                    } },
+                                                                ],
+                                                            });
+                                                            return 'close';
+                                                        }),
+                                ],
+                            })),
+                        ],
+                    })),
                     item('CONTROLS & GAMEPAD', () => this.controlsMenu()),
                     item('SAVE EXPORT & IMPORT', () => this.saveMenu()),
                     item(`REALM SERVER: ${this.realmLabel()}`, () => this.realmMenu()),
-                    item('LOG OUT TO ACCOUNT', () => {
-                        openPanel({
-                            title: 'LOG OUT',
-                            lines: [ 'Save thy current adventure and return to the account screen?', 'Your character save will be kept. Online sessions will be signed out on this device.' ],
-                            actions: [
-                                { label: 'CANCEL', run: () => undefined },
-                                { label: 'LOG OUT', run: () => {
-                                    this.game.saveAdventureLog();
-                                    void (async() => {
-                                        await this.realm.logout();
-                                        clearLocalAccountSession(accountStore());
-                                        this.cloudSlots = undefined;
-                                        closePanel();
-                                        this.game.setState(new AccountState(this.game));
-                                    })();
-                                } },
-                            ],
-                        });
-                        return 'close';
-                    }),
+
                     item(`TUTORIAL TIPS: ${s.tutorial.includes('off') ? 'OFF' : 'ON'}`, () => this.tutorialMenu()),
                     item(`STORIES & CHOICES (${alignmentName(s.alignment)})`.substring(0, 28), () => this.dialogueMenu()),
                     item('CUTSCENES', () => () => ({
