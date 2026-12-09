@@ -29,6 +29,29 @@ The local Compose network enables MySQL public-key retrieval for its unencrypted
 connection. For a hosted database, configure TLS with `DB_SSL=1` and a trusted server
 certificate; the retrieval option is disabled whenever TLS is enabled.
 
+The MySQL realm also supports the dedicated live-world process. Set a random shared secret
+(at least 32 characters) in `GBQ_WORLD_SECRET`, then configure the public WebSocket URL
+that players can reach through your TLS reverse proxy:
+
+```sh
+# Put these in .env; use the same GBQ_WORLD_SECRET on the realm and world server.
+GBQ_WORLD_SECRET=<random-secret-of-at-least-32-characters>
+GBQ_WORLD_PUBLIC_URL=wss://world.example.com/ws
+GBQ_WORLDS=local-world-01..10
+```
+
+Start the realm and its world server with:
+
+```sh
+docker compose --profile worlds up --build
+```
+
+The world server sends authenticated heartbeats to the MySQL realm over the private Compose
+network. The realm only marks worlds online while a valid heartbeat is fresh, and issues
+short-lived, single-use join tickets to authenticated accounts. Put the realm API behind HTTPS
+and the world server behind a WebSocket-capable TLS proxy. Open the public world WebSocket
+endpoint on the proxy, not the database or internal container port.
+
 For Vite development against this local backend, set the API origin before starting Vite:
 
 ```sh
@@ -42,7 +65,7 @@ volume. Set `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` to different strong secrets.
 `ALLOWED_ORIGINS` to the exact browser origins that should access the API, comma-separated.
 The WebSocket endpoint uses the same origin allowlist.
 
-When serving the browser game from another host, build it with the realm's public origin:
+When serving the browser game from another host, set `VITE_REALM_URL` to the realm's public HTTPS origin before building (for example in the GitHub Actions repository variable of the same name):
 
 ```sh
 VITE_REALM_URL=https://realm.example.com npm run build
