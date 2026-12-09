@@ -989,6 +989,62 @@ export class DwGame extends Game {
         return last;
     }
 
+    /**
+     * Persistent visible field monsters. Their spawn tiles are selected from the overworld's
+     * region layer, so each region owns its own enemy pool and roaming patrol locations.
+     */
+    private worldMonsterNpcs(map: DwMap) {
+        if (map.name !== 'overworld') return [];
+        const zones = map.getLayerIfExists('zoneLayer');
+        const collision = map.getLayerIfExists('collisionLayer');
+        const warps = map.getLayerIfExists('warpLayer');
+        if (!zones || !collision) return [];
+        const territories = this.assets.get('enemyTerritories') as string[][];
+        const out = [];
+        const regionNames = [ 'elderwood', 'hollowmere', 'thornwood', 'greypeak', 'sandspire', 'saltreach',
+            'emberwaste', 'frostmarch', 'verdantdeep', 'ashenbarrows', 'silverhaven', 'duskmoor' ];
+        const tileSize = this.getTileSize();
+        for (let index = 0; index < regionNames.length; index++) {
+            const regionId = regionNames[index];
+            const region = REGIONS.find((r) => r.id === regionId);
+            const pool = [ ...(territories[index * 2] ?? []), ...(territories[index * 2 + 1] ?? []) ]
+                .filter((enemy) => !!this.getEnemy(enemy));
+            if (!region || !pool.length) continue;
+            const candidates: { row: number; col: number }[] = [];
+            for (let row = 3; row < map.height - 3; row += 2) {
+                for (let col = 3; col < map.width - 3; col += 2) {
+                    if (zones.getData(row, col) !== 434 + index || collision.getData(row, col) !== 0) continue;
+                    if (warps?.getObjectIntersecting(col * tileSize, row * tileSize, tileSize, tileSize)) continue;
+                    candidates.push({ row, col });
+                }
+            }
+            if (!candidates.length) continue;
+            // Two patrols per region, spread across the region's walkable territory.
+            for (let patrol = 0; patrol < 2; patrol++) {
+                const point = candidates[Math.floor((patrol + 1) * candidates.length / 3)];
+                if (!point) continue;
+                const enemy = pool[(index * 7 + patrol * 11) % pool.length];
+                const data = this.getEnemy(enemy);
+                const name = data?.displayName ?? data?.name ?? enemy;
+                const npcName = `field_monster_${regionId}_${patrol}`;
+                out.push({
+                    spec: {
+                        name, type: 'boss_beast', wanders: true, behavior: 'patrol' as const, detectionRadius: 4,
+                        range: `${Math.max(1, point.col - 5)}, ${Math.max(1, point.row - 5)}, ${Math.min(map.width - 2, point.col + 5)}, ${Math.min(map.height - 2, point.row + 5)}`,
+                    },
+                    place: { kind: 'near' as const, row: point.row, col: point.col },
+                    talk: (game: DwGame) => [
+                        { text: `${name} stalks the wilds of ${region.name}. It has noticed thee!` },
+                        { text: 'The creature lunges from its patrol!', action: () => {
+                            game.queueAfterTalk(() => game.startEncounter(enemy, { bossName: name }));
+                        } },
+                    ],
+                });
+            }
+        }
+        return out;
+    }
+
     /** Adds story NPCs to hand-made maps (once per map). */
     private addExtraNpcs(map: DwMap) {
         if (this.extraTalks.has(map.name)) {
@@ -997,7 +1053,7 @@ export class DwGame extends Game {
         const talks: Record<string, NpcTextGenerator> = {};
         const conditions: Record<string, (game: DwGame) => boolean> = {};
         const town = TOWN_MAPS.includes(map.name) && map.name !== 'tantegelCastleUpstairs';
-        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.workshop.overworldNpcs(), ...this.skyreach.overworldNpcs(),
+        const extras = [ ...extraNpcsFor(map.name), ...map.name === 'overworld' ? [ ...this.fieldBossNpcs(), ...this.worldMonsterNpcs(map), ...this.workshop.overworldNpcs(), ...this.skyreach.overworldNpcs(),
             ...overworldServiceNpcs(this) ] : [],
         ...town ? [ this.bankerNpc(map), ...this.serviceNpcs(map) ] : [] ];
         for (const extra of extras) {
@@ -1010,6 +1066,7 @@ export class DwGame extends Game {
                 wanders: !!extra.spec.wanders, mapRow: spot.row, mapCol: spot.col,
                 behavior: 'behavior' in extra.spec ? extra.spec.behavior : undefined,
                 detectionRadius: 'detectionRadius' in extra.spec ? extra.spec.detectionRadius : undefined,
+                range: 'range' in extra.spec && extra.spec.range ? this.parseRange(extra.spec.range) : undefined,
             });
             map.npcs.push(npc);
             map.getLayer('collisionLayer').setData(spot.row, spot.col, 1);
