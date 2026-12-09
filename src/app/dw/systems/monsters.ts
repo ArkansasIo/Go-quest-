@@ -5,6 +5,8 @@
  * Document 5.1 (CC-BY-4.0); every name here is original to this game.
  */
 import { hashString } from './rng';
+import { rankMonster } from './entityRanks';
+import type { EntityRank } from './entityRanks';
 
 export type Element = 'fire' | 'ice' | 'storm' | 'poison' | 'shadow' | 'holy' | 'earth' | 'water' | 'arcane';
 
@@ -78,6 +80,11 @@ export interface MonsterDef {
     gp: number;
     /** Seed for sprite variation. */
     seed: number;
+    /** Shared F–SSS threat classification used by nameplates, bestiary and encounter UI. */
+    entityRank: EntityRank;
+    rankStars: number;
+    rankTitle: string;
+    threatScore: number;
 }
 
 const clampLevel = (level: number) => Math.max(1, Math.min(720, Math.round(level)));
@@ -88,6 +95,10 @@ const buildMonsters = (): MonsterDef[] => {
         RANKS.forEach(([ prefix, element ], rank) => {
             // Ranks spread over 1-720 on a curve; families shift by their bias at low ranks
             const level = clampLevel(1 + 719 * (rank / (RANKS.length - 1)) ** 1.6 + family.levelBias * (1 - rank / RANKS.length));
+            const ranked = rankMonster({ name: `${prefix} ${family.noun}`, level,
+                hp: Math.max(3, Math.round((3 + level * 1.6) * family.hp)),
+                damage: Math.max(3, Math.round((5 + level) * family.str)),
+                defence: Math.max(2, Math.round((3 + level * 0.7) * family.agility)), kind: 'normal' });
             list.push({
                 id: `gen_${family.id}_${rank}`,
                 name: `${prefix} ${family.noun}`,
@@ -101,6 +112,10 @@ const buildMonsters = (): MonsterDef[] => {
                 xp: Math.max(1, Math.round(1 + level ** 1.35 * 0.5)),
                 gp: Math.max(1, Math.round(2 + level * 1.2)),
                 seed: hashString(`${family.id}:${rank}`),
+                entityRank: ranked.rank,
+                rankStars: ranked.stars,
+                rankTitle: ranked.title,
+                threatScore: ranked.threatScore,
             });
         });
     }
@@ -130,6 +145,11 @@ export const monstersNear = (level: number, band = 25): MonsterDef[] => {
 /** Enemy data in the format the battle engine reads. */
 export const toEnemyData = (m: MonsterDef) => ({
     name: m.name,
+    displayName: `${m.name}, ${m.rankTitle}`,
+    entityRank: m.entityRank,
+    rankStars: m.rankStars,
+    rankTitle: m.rankTitle,
+    threatScore: m.threatScore,
     image: m.id,
     damagedImage: `${m.id}_damaged`,
     str: m.str,
