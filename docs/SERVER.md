@@ -60,8 +60,8 @@ The MySQL API currently exposes:
 |---|---|---|
 | GET | `/api/health` | Backend identity, account count, and connected player count |
 | GET | `/api/realms` | The single configured realm |
-| POST | `/api/register`, `/api/login` | Create an account or start a session |
-| POST | `/api/logout` | End the authenticated session |
+| POST | `/api/register`, `/api/login` | Create an online account or start a session |
+| POST | `/api/logout` | Revoke the current authenticated session |\n| POST | `/api/password` | Verify the current password, update the password hash, revoke all sessions and return a replacement session token |
 | GET | `/api/me` | Account details and filled save-slot summaries |
 | GET | `/api/saves` | List the three cloud-save slots |
 | GET / PUT / DELETE | `/api/saves/0..2` | Read, write, or delete an authenticated cloud save |
