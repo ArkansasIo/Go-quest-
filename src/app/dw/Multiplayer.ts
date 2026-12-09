@@ -685,7 +685,7 @@ export class Multiplayer {
             let result = await realm.joinWorld(undefined, this.worldTarget);
             if (generation !== this.worldJoinGeneration) return;
             // If the selected world went offline or filled up, ask matchmaking for another live world.
-            if (!result.ok && reconnect && this.worldTarget && (result.status === 404 || result.status === 409)) {
+            if (!result.ok && reconnect && this.worldTarget && (result.status === 404 || result.status === 409 || result.status === 503)) {
                 result = await realm.joinWorld();
                 if (generation !== this.worldJoinGeneration) return;
             }
