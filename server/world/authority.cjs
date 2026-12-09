@@ -44,7 +44,7 @@ function createMemoryStore() {
   };
 }
 
-function createWorldAuthority({ store = createMemoryStore(), items = DEFAULT_ITEMS, enemies = DEFAULT_ENEMIES, now = () => Date.now(), random = Math.random } = {}) {
+function createWorldAuthority({ store = createMemoryStore(), items = DEFAULT_ITEMS, enemies = DEFAULT_ENEMIES, getPlayerStats = async () => ({ attack: 5, level: 1 }), now = () => Date.now(), random = Math.random } = {}) {
   const cooldowns = new Map();
   const enemyState = new Map();
   const trades = new Map();
