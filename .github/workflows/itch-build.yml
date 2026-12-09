@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   validate-and-package:
+    env:
+      VITE_REALM_URL: ${{ vars.VITE_REALM_URL }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source
