@@ -78,6 +78,18 @@ test('shows players on the same map to each other, with their position', () => {
   assert.equal(far.c.messages().length, 0);
 });
 
+test('accepts valid map identifiers with letters, digits, underscores and hyphens', () => {
+  const { world, join } = setup();
+  const a = join('mapcheck', 'overworld_zone-01', 17, 23);
+  assert.deepEqual(
+    { map: a.player.pos?.map, row: a.player.pos?.row, col: a.player.pos?.col },
+    { map: 'overworld_zone-01', row: 17, col: 23 },
+  );
+  const before = a.player.pos;
+  world.receive(a.player, pos('invalid/map', 17, 24));
+  assert.equal(a.player.pos, before);
+});
+
 test('limits each view to the nearest players and swaps them as people move', () => {
   const { world, join, advance } = setup();
   const me = join('me', 'overworld', 50, 50);
