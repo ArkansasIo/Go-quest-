@@ -317,6 +317,15 @@ export class RealmClient {
         this.forget();
     }
 
+    /** Changes the authenticated account password and rotates every active session token. */
+    async changePassword(currentPassword: string, newPassword: string): Promise<RealmResult<RealmAccount>> {
+        const r = await this.request<{ token: string; account: RealmAccount }>('POST', '/api/password', { currentPassword, newPassword });
+        if (!r.ok) return r;
+        this.store.setItem(REALM_TOKEN_KEY, r.value.token);
+        this.store.setItem(REALM_ACCOUNT_KEY, JSON.stringify(r.value.account));
+        return { ok: true, value: r.value.account };
+    }
+
     /** Confirms the stored session is still valid; forgets it if the server says it is not. */
     async refresh(): Promise<RealmResult<RealmAccount>> {
         if (!this.token) {
