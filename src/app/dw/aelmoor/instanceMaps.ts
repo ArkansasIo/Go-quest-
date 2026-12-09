@@ -6,6 +6,7 @@
  * run, lockouts, Valor, clear chests and loot rolls work exactly as from the menus.
  */
 import { INSTANCES, InstanceDef, InstanceKind } from '../systems/instances';
+import { CAPSTONES } from '../systems/capstones';
 import { DUNGEONS } from './regions';
 
 /** Kinds that get a walkable map (towers already climb floor by floor). */
@@ -20,8 +21,8 @@ export const parseInstanceMap = (mapName: string): InstanceDef | undefined => {
         return undefined;
     }
     const id = mapName.substring(INSTANCE_MAP_PREFIX.length);
-    const inst = INSTANCES.find((i) => i.id === id);
-    return inst && MAPPED_KINDS.includes(inst.kind) ? inst : undefined;
+    const inst = INSTANCES.find((i) => i.id === id) ?? CAPSTONES.find((i) => i.id === id);
+    return inst && (MAPPED_KINDS.includes(inst.kind) || CAPSTONES.includes(inst as typeof CAPSTONES[number])) ? inst : undefined;
 };
 
 /** The instances whose entrances are in a zone, dungeons first, weakest first. */
@@ -56,7 +57,7 @@ export const instanceTheme = (inst: InstanceDef): string => {
             return NOUN_THEMES[w];
         }
     }
-    return DUNGEONS.find((d) => d.region === inst.country)?.theme ?? 'stone';
+    return DUNGEONS.find((d) => d.region === inst.country)?.theme ?? (inst.id.startsWith('capstone_') ? 'crypt' : 'stone');
 };
 
 /** Map size and number of chambers per kind (the stages, plus the entry, the boss and side rooms). */
