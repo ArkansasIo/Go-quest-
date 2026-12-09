@@ -700,6 +700,27 @@ const server = http.createServer(async (req, res) => {
       A({ ...actx, action: 'loot.roll', details: { source, level: +level, drops: drops.length } });
       return json(res, 200, { source, level: Math.floor(+level), drops });
     }
+    if (p === '/api/password' && req.method === 'POST') {
+      const { currentPassword, newPassword } = await body(req);
+      if (!validPw(newPassword)) return json(res, 400, { error: 'Password: 8-72 characters.' });
+      const currentHash = await scrypt(String(currentPassword || ''), sess.acct.salt);
+      const expectedHash = Buffer.from(sess.acct.hash, 'hex');
+      if (currentHash.length !== expectedHash.length || !crypto.timingSafeEqual(currentHash, expectedHash)) {
+        A({ ...actx, action: 'auth.password', outcome: 'denied', details: { reason: 'wrong_current_password' } });
+        return json(res, 401, { error: 'Current password is incorrect.' });
+      }
+      const salt = crypto.randomBytes(16).toString('hex');
+      sess.acct.salt = salt;
+      sess.acct.hash = (await scrypt(newPassword, salt)).toString('hex');
+      for (const [oldToken, session] of Object.entries(db.sessions)) {
+        if (session.uid === uid) delete db.sessions[oldToken];
+      }
+      const token = newToken();
+      db.sessions[token] = { uid, exp: Date.now() + TOKEN_DAYS * 864e5 };
+      save();
+      A({ ...actx, action: 'auth.password', details: { sessionsRevoked: true } });
+      return json(res, 200, { token, account: publicAcct(sess.acct) });
+    }
     if (p === '/api/logout' && req.method === 'POST') { delete db.sessions[sess.token]; save(); A({ ...actx, action: 'auth.logout' }); return json(res, 200, { ok: true }); }
     // the caller's own economy ledger entries, newest first
     if (p === '/api/ledger' && req.method === 'GET') {
