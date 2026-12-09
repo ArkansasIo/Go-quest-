@@ -131,7 +131,8 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
     }
     return undefined;
   };
-  const withWorldHosts = worlds => !worldServersEnabled ? worlds : worlds.map(world => {
+  const withWorldHosts = worlds => worlds.map(world => {
+    if (!worldServersEnabled) return { ...world, hosted: false, endpoint: null, status: 'offline' };
     const host = worldHost(world.id);
     if (!host) return { ...world, hosted: false, endpoint: null, status: 'offline' };
     const players = world.players + host.players;
@@ -242,9 +243,9 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         if (preferredRealm && !realms.some(realm => realm.id === preferredRealm)) return json(res, 400, { error: 'Choose a valid realm.' });
         // this backend hosts one region; pick the emptiest world there, preferring the asked-for region
         const candidates = withWorldHosts(listWorlds(realms, worldSettings))
-          .filter(world => world.players < world.maxPlayers && world.regionId === activeRegion && (!preferredRealm || world.realmId === preferredRealm) && (!preferredRegion || world.regionId === preferredRegion) && (!worldServersEnabled || world.hosted))
+          .filter(world => world.status === 'online' && world.regionId === activeRegion && (!preferredRealm || world.realmId === preferredRealm) && (!preferredRegion || world.regionId === preferredRegion))
           .sort((a, b) => a.players / a.maxPlayers - b.players / b.maxPlayers || a.index - b.index);
-        if (!candidates.length) return json(res, 200, { status: 'full', reason: 'all-worlds-full' });
+        if (!candidates.length) return json(res, 200, { status: 'full', reason: worldServersEnabled ? 'no-hosted-worlds-or-capacity' : 'world-servers-not-configured' });
         return json(res, 200, { status: 'available', selected: { ...candidates[0], endpoint: null },
           reason: !preferredRegion || preferredRegion === activeRegion ? 'preferred-realm-available' : 'overflow-realm-or-world',
           alternativesChecked: candidates.length });
