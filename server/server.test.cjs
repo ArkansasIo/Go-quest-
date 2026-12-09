@@ -187,6 +187,20 @@ test('registers, logs in, and keeps cloud saves per account', async () => {
   assert.equal((await api('GET', '/api/me', { token })).status, 401);
 });
 
+test('changes an online account password and revokes all previous sessions', async () => {
+  const registered = await api('POST', '/api/register', { body: { username: 'password_one', password: 'correct horse' } });
+  const oldToken = registered.json.token;
+  const changed = await api('POST', '/api/password', { token: oldToken, body: { currentPassword: 'correct horse', newPassword: 'new secure password' } });
+  assert.equal(changed.status, 200);
+  assert.match(changed.json.token, /^[0-9a-f]{64}$/);
+  assert.notEqual(changed.json.token, oldToken);
+  assert.equal((await api('GET', '/api/me', { token: oldToken })).status, 401);
+  assert.equal((await api('GET', '/api/me', { token: changed.json.token })).status, 200);
+  assert.equal((await api('POST', '/api/login', { body: { username: 'password_one', password: 'correct horse' } })).status, 401);
+  assert.equal((await api('POST', '/api/login', { body: { username: 'password_one', password: 'new secure password' } })).status, 200);
+  assert.equal((await api('POST', '/api/password', { token: changed.json.token, body: { currentPassword: 'incorrect password', newPassword: 'another secure password' } })).status, 401);
+});
+
 test('publishes the loot tables', async () => {
   const r = await api('GET', '/api/loot/tables');
   assert.equal(r.status, 200);
