@@ -1,5 +1,4 @@
-# This workflow will do a clean install of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-nodejs/building-and-testing-nodejs
+# This workflow will do a clean install of node dependencies, cache/restore them, build the source code and run tests across different versions of Node.js.
 
 name: Build
 
@@ -11,13 +10,10 @@ on:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
     strategy:
       matrix:
         node-version: [ 24.x, 25.x ]
-        # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
     steps:
       - uses: actions/checkout@v6
@@ -42,6 +38,12 @@ jobs:
         run: npm run build
       - name: Verify MySQL backend Docker image and runtime imports
         run: docker build --file server/mysql/Dockerfile --tag aelmoor-mysql-backend:test .
+      - name: Validate online server Compose configuration
+        env:
+          DB_PASSWORD: ci-test-password
+          MYSQL_ROOT_PASSWORD: ci-test-root-password
+          GBQ_WORLD_SECRET: ci-test-world-secret-which-is-longer-than-thirty-two-characters
+        run: docker compose --profile worlds config --quiet
       - name: Run tests
         run: npm run test
       - name: Run realm server tests
