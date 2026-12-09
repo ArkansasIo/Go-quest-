@@ -323,9 +323,9 @@ export class LoadingState extends BaseState {
                             game.assets.set(id, images[ id ]);
                         }
                     }
-    
+
                     setWorldData(game.assets.get<WorldData>('world'));
-    
+
                     const equipment: EquipmentData = game.assets.get('equipment');
                     const weaponsMap: EquipmentMap<Weapon> = LoadingState.createWeaponsMap(equipment.weapons);
                     game.assets.set('weapons', weaponsMap);
@@ -336,7 +336,7 @@ export class LoadingState extends BaseState {
                     const shieldMap: EquipmentMap<Shield> = LoadingState.createShieldMap(equipment.shields);
                     game.assets.set('shields', shieldMap);
                     game.assets.set('shieldArray', LoadingState.createShieldArray(shieldMap));
-    
+
                     const font: Image = game.assets.get('font');
                     const bitmapFont = new BitmapFont(font, 8, 9, 1, 1, game.scale);
                     LoadingState.addFontVariants(bitmapFont);
@@ -356,7 +356,7 @@ export class LoadingState extends BaseState {
                     uiFont.addVariant('uiDim', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x98, toG: 0xa8, toB: 0xc8 });
                     game.uiFont = uiFont;
                     game.assets.set('font', bitmapFont);
-    
+
                     game.assets.addTmxMap(game.initLoadedMap('overworld.json'));
                     game.assets.addTmxMap(game.initLoadedMap('brecconary.json'));
                     game.assets.addTmxMap(game.initLoadedMap('tantegelCastle.json'));
