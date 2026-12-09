@@ -5,7 +5,7 @@
  *
  * Writes itch/lanterns-of-aelmoor-web.zip. Uses only Node's own zlib, so it needs no packages.
  */
-import { readdirSync, readFileSync, statSync, mkdirSync, writeFileSync } from 'fs';
+import { readdirSync, readFileSync, statSync, mkdirSync, writeFileSync, existsSync } from 'fs';
 import { join, relative, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
 import { deflateRawSync } from 'zlib';
@@ -49,6 +49,30 @@ try {
 }
 if (!files.some((f) => relative(dist, f) === 'index.html')) {
     console.error('dist/index.html is missing: the build did not finish.');
+    process.exit(1);
+}
+
+// A ZIP can be structurally valid and still show a white screen if its HTML entry point
+// points at missing JS/CSS files. Validate every local entry-point reference before packaging.
+const html = readFileSync(join(dist, 'index.html'), 'utf8');
+const entryReferences = [
+    ...[ ...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi) ].map((match) => match[1]),
+    ...[ ...html.matchAll(/<link\b[^>]*\bhref=["']([^"']+)["']/gi) ].map((match) => match[1]),
+];
+const missingEntryFiles = entryReferences.filter((reference) => {
+    if (/^(?:[a-z]+:|\/\/|#|data:)/i.test(reference)) {
+        return false;
+    }
+    const clean = decodeURIComponent(reference.split(/[?#]/, 1)[0]);
+    const target = resolve(dist, clean);
+    return (!target.startsWith(dist + sep) && target !== join(dist, 'index.html')) || !existsSync(target);
+});
+if (missingEntryFiles.length) {
+    console.error('The itch.io entry page references missing files:\n  ' + missingEntryFiles.join('\n  '));
+    process.exit(1);
+}
+if (!entryReferences.some((reference) => /\.js(?:[?#]|$)/i.test(reference))) {
+    console.error('The itch.io entry page has no JavaScript module. Refusing to package a blank game.');
     process.exit(1);
 }
 
