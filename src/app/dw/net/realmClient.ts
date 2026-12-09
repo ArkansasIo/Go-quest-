@@ -28,7 +28,7 @@ export interface RealmWorld {
     endpoint?: string | null;
     players: number;
     maxPlayers: number;
-    status: 'online' | 'full';
+    status: 'online' | 'full' | 'offline';
 }
 
 export interface RealmWorldDirectory {
