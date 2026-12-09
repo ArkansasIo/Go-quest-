@@ -3,12 +3,13 @@ import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
 import { TitleScreenState } from './TitleScreenState';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
-import { GUEST, KeyStore, canHashPasswords, createAccount, getSession, linkOnlineAccount, loadAccounts, login, memoryStore, setSession } from './aelmoor/accounts';
+import { GUEST, KeyStore, canHashPasswords, createAccount, getSession, linkOnlineAccount, loadAccounts, login, logout, memoryStore, setSession } from './aelmoor/accounts';
 import { realmClient } from './net/realm';
 import { gameSessionLock } from './sessionLock';
 import { AEL_TEXT, clearText, drawAelBackdrop, drawAelCaption, drawAelHeading, drawAelPanel } from './ui/aelmoorTheme';
 
-/** localStorage, or a throwaway store where storage is blocked. */
+/** localStorage, or one persistent in-memory store where storage is blocked. */
+const fallbackAccountStore = memoryStore();
 export const accountStore = (): KeyStore => {
     try {
         if (typeof localStorage !== 'undefined') {
@@ -17,7 +18,7 @@ export const accountStore = (): KeyStore => {
     } catch {
         // blocked
     }
-    return memoryStore();
+    return fallbackAccountStore;
 };
 
 /**
@@ -79,6 +80,7 @@ export class AccountState extends BaseState {
                 linkOnlineAccount(accountStore(), refreshed.value.name, refreshed.value.created);
                 this.message = `ONLINE: ${refreshed.value.name.toUpperCase()}`;
             } else {
+                if (refreshed.status === 401) logout(accountStore());
                 this.message = refreshed.error;
             }
         } else if (!online && realmClient.account) {
