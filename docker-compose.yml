@@ -66,6 +66,7 @@ services:
       GBQ_WORLD_PUBLIC_URL: ${GBQ_WORLD_PUBLIC_URL:-ws://127.0.0.1:8790/ws}
       GBQ_WORLDS: ${GBQ_WORLDS:-local-world-01..10}
       GBQ_WORLD_CAPACITY: ${GBQ_WORLD_CAPACITY:-100}
+      GBQ_WORLD_SERVER_ID: ${GBQ_WORLD_SERVER_ID:-world-01}
     ports:
       - "127.0.0.1:8790:8790"
     healthcheck:
