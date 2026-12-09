@@ -53,9 +53,9 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 8790
-      GBQ_WORLD_SECRET: ${GBQ_WORLD_SECRET:?Set GBQ_WORLD_SECRET in .env}
+      GBQ_WORLD_SECRET: ${GBQ_WORLD_SECRET:-}
       GBQ_REALM_URL: http://backend:8787
-      GBQ_WORLD_PUBLIC_URL: ${GBQ_WORLD_PUBLIC_URL:?Set GBQ_WORLD_PUBLIC_URL to the public wss:// address}
+      GBQ_WORLD_PUBLIC_URL: ${GBQ_WORLD_PUBLIC_URL:-ws://127.0.0.1:8790/ws}
       GBQ_WORLDS: ${GBQ_WORLDS:-local-world-01..10}
       GBQ_WORLD_CAPACITY: ${GBQ_WORLD_CAPACITY:-100}
     ports:
