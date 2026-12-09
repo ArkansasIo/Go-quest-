@@ -311,10 +311,18 @@ export class RealmClient {
 
     /** Ends the session on the server (when reachable) and forgets it here either way. */
     async logout(): Promise<void> {
-        if (this.token) {
-            await this.request('POST', '/api/logout', {});
-        }
+        const token = this.token;
+        // Clear the local credential immediately so a screen transition cannot reuse it.
         this.forget();
+        if (!token || !this.fetchFn) return;
+        try {
+            await this.fetchFn(this.baseUrl + '/api/logout', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+        } catch {
+            // The server session expires naturally if the network is unavailable.
+        }
     }
 
     /** Changes the authenticated account password and rotates every active session token. */
