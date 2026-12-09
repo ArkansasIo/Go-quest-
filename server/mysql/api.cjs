@@ -9,7 +9,8 @@ const { RoomHub, roomIdIsValid } = require('./rooms.cjs');
 const season = require('../season.cjs');
 const authority = require('../authority.cjs');
 const { createScheduler } = require('../cron.cjs');
-const { listWorlds } = require('../worlds.cjs');
+const { listWorlds, resolveWorld } = require('../worlds.cjs');
+const { issueTicket, secretIsValid, MIN_SECRET_LENGTH } = require('../world/tickets.cjs');
 const { REGIONS, listRegions } = require('../regions.cjs');
 
 /** Same rule as the Node realm server: 10 failures in 10 minutes locks an IP or a name out. */
@@ -115,11 +116,32 @@ const resolveClientFile = (clientDir, pathname) => {
 
 function createApiServer({ repository, clientDir = path.resolve(__dirname, '../../dist'), realmName = 'LOCAL REALM',
   allowedOrigins = [], roomHub = new RoomHub(), throttle = createThrottle(), trustProxy = false,
-  worldSettings = {}, regionId = 'north-america', now = () => new Date() }) {
+  worldSettings = {}, regionId = 'north-america', worldSecret = '', now = () => new Date() }) {
   const realms = [{ id: 'local', name: realmName, type: 'PvE', status: 'online' }];
   const activeRegion = REGION_IDS.has(regionId) ? regionId : 'north-america';
+  const worldServersEnabled = secretIsValid(worldSecret);
+  const worldServerTtlMs = 30 * 1000;
+  const worldServers = new Map();
+  const worldHost = worldId => {
+    const time = Date.now();
+    for (const [id, server] of worldServers) {
+      if (time - server.seen > worldServerTtlMs) { worldServers.delete(id); continue; }
+      const hosted = server.worlds.get(worldId);
+      if (hosted) return { endpoint: server.endpoint, players: hosted.players, maxPlayers: hosted.maxPlayers };
+    }
+    return undefined;
+  };
+  const withWorldHosts = worlds => !worldServersEnabled ? worlds : worlds.map(world => {
+    const host = worldHost(world.id);
+    if (!host) return { ...world, hosted: false, endpoint: null, status: 'offline' };
+    const players = world.players + host.players;
+    const maxPlayers = Math.min(world.maxPlayers, host.maxPlayers);
+    return { ...world, hosted: true, endpoint: host.endpoint, players, maxPlayers, status: players >= maxPlayers ? 'full' : 'online' };
+  });
+  const worldServerCount = () => { const time = Date.now(); for (const [id, server] of worldServers) if (time - server.seen > worldServerTtlMs) worldServers.delete(id); return worldServers.size; };
+  const constantTimeEqual = (a, b) => { const left = Buffer.from(String(a)), right = Buffer.from(String(b)); return left.length === right.length && require('node:crypto').timingSafeEqual(left, right); };
   const scoreSentAt = new Map();
-  const sweeper = setInterval(() => throttle.sweep(), THROTTLE_MS);
+  const sweeper = setInterval(() => { throttle.sweep(); worldServerCount(); }, THROTTLE_MS);
   sweeper.unref?.();
   const clientIp = req => (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '';
   const hasSeasons = typeof repository.seasonTransaction === 'function';
@@ -159,7 +181,38 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         return json(res, 200, {
           ok: true, game: GAME_NAME, realm: realmName,
           players: roomHub.playerCount, accounts: await repository.countAccounts(),
+          worldServers: worldServersEnabled ? worldServerCount() : null,
         });
+      }
+      if (url.pathname === '/api/internal/world-servers/heartbeat' && req.method === 'POST') {
+        if (!worldServersEnabled) return json(res, 404, { error: 'World servers are not enabled on this realm.' });
+        const authorization = String(req.headers.authorization || '');
+        if (!authorization.startsWith('Bearer ') || !constantTimeEqual(authorization.slice(7), worldSecret)) {
+          return json(res, 401, { error: 'Bad world secret.' });
+        }
+        const body = await readJson(req);
+        const serverId = typeof body.serverId === 'string' && /^[\\w.-]{1,64}$/.test(body.serverId) ? body.serverId : null;
+        if (!serverId) return json(res, 400, { error: 'serverId: 1-64 letters, digits, . _ or -.' });
+        if (body.leaving === true) { worldServers.delete(serverId); return json(res, 200, { ok: true, worlds: [] }); }
+        let endpoint;
+        try { endpoint = new URL(String(body.endpoint || '')); } catch { endpoint = null; }
+        if (!endpoint || !['ws:', 'wss:'].includes(endpoint.protocol)) return json(res, 400, { error: 'endpoint must be a ws:// or wss:// URL.' });
+        const hosted = new Map(), accepted = [];
+        for (const world of Array.isArray(body.worlds) ? body.worlds.slice(0, 500) : []) {
+          const id = world && typeof world.id === 'string' ? world.id : '';
+          const realmId = id.replace(/-world-\\d{2,3}$/, '');
+          const definition = resolveWorld(realms, worldSettings, realmId, id);
+          if (!definition) continue;
+          const other = [...worldServers].find(([otherId, current]) => otherId !== serverId && Date.now() - current.seen <= worldServerTtlMs && current.worlds.has(id));
+          if (other) continue;
+          hosted.set(id, {
+            players: Math.max(0, Math.floor(Number(world.players) || 0)),
+            maxPlayers: Math.max(1, Math.min(definition.maxPlayers, Math.floor(Number(world.maxPlayers) || definition.maxPlayers))),
+          });
+          accepted.push({ id, name: definition.name });
+        }
+        worldServers.set(serverId, { endpoint: endpoint.toString(), worlds: hosted, seen: Date.now() });
+        return json(res, 200, { ok: true, worlds: accepted });
       }
       if (url.pathname === '/api/realms' && req.method === 'GET') {
         return json(res, 200, { realms });
@@ -178,7 +231,7 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         if (!realms.some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
         const region = url.searchParams.get('region');
         if (region && !REGION_IDS.has(region)) return json(res, 400, { error: 'Choose a valid region.' });
-        const worlds = listWorlds(realms, worldSettings).filter(world => world.realmId === realmId && (!region || world.regionId === region));
+        const worlds = withWorldHosts(listWorlds(realms, worldSettings)).filter(world => world.realmId === realmId && (!region || world.regionId === region));
         return json(res, 200, { realmId, regionId: region || null, worlds, worldCount: worlds.length,
           totalWorldsPerRealm: worlds.length, maxPlayersPerWorld: worlds[0]?.maxPlayers ?? 0 });
       }
@@ -188,8 +241,8 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         if (preferredRegion && !REGION_IDS.has(preferredRegion)) return json(res, 400, { error: 'Choose a valid region.' });
         if (preferredRealm && !realms.some(realm => realm.id === preferredRealm)) return json(res, 400, { error: 'Choose a valid realm.' });
         // this backend hosts one region; pick the emptiest world there, preferring the asked-for region
-        const candidates = listWorlds(realms, worldSettings)
-          .filter(world => world.players < world.maxPlayers && world.regionId === activeRegion)
+        const candidates = withWorldHosts(listWorlds(realms, worldSettings))
+          .filter(world => world.players < world.maxPlayers && world.regionId === activeRegion && (!preferredRealm || world.realmId === preferredRealm) && (!preferredRegion || world.regionId === preferredRegion) && (!worldServersEnabled || world.hosted))
           .sort((a, b) => a.players / a.maxPlayers - b.players / b.maxPlayers || a.index - b.index);
         if (!candidates.length) return json(res, 200, { status: 'full', reason: 'all-worlds-full' });
         return json(res, 200, { status: 'available', selected: { ...candidates[0], endpoint: null },
@@ -227,6 +280,26 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
       const token = tokenFrom(req);
       const session = await repository.resolveSession(token);
       if (!session) return json(res, 401, { error: 'Log in first.' });
+      if (url.pathname === '/api/worlds/join' && req.method === 'POST') {
+        if (!worldServersEnabled) return json(res, 501, { error: `This realm has no world servers. Configure GBQ_WORLD_SECRET (at least ${MIN_SECRET_LENGTH} characters) and start a world server.` });
+        const body = await readJson(req);
+        const realmId = String(body.realm || realms[0].id);
+        if (!realms.some(realm => realm.id === realmId)) return json(res, 400, { error: 'Choose a valid realm.' });
+        const worlds = withWorldHosts(listWorlds(realms, worldSettings)).filter(world => world.realmId === realmId);
+        let world;
+        if (body.world !== undefined) {
+          world = worlds.find(item => item.id === String(body.world));
+          if (!world) return json(res, 400, { error: 'That world is not part of this realm.' });
+          if (world.status === 'offline') return json(res, 503, { error: 'That world is offline. Choose another world.' });
+          if (world.status === 'full') return json(res, 409, { error: 'That world is full. Choose another world.' });
+        } else {
+          world = worlds.filter(item => item.status === 'online').sort((a, b) => a.players / a.maxPlayers - b.players / b.maxPlayers || a.index - b.index)[0];
+          if (!world) return json(res, 503, { error: 'No world of this realm is online with room to spare. Try again shortly.', retryAfterSeconds: 15 });
+        }
+        const issued = issueTicket(worldSecret, { uid: session.account.id, name: session.account.name, realmId, worldId: world.id });
+        return json(res, 200, { ticket: issued.ticket, expiresAt: issued.expiresAt, endpoint: world.endpoint,
+          world: { id: world.id, name: world.name, players: world.players, maxPlayers: world.maxPlayers, regionId: world.regionId } });
+      }
       if (url.pathname === '/api/logout' && req.method === 'POST') {
         await repository.logout(session.token);
         return json(res, 200, { ok: true });
