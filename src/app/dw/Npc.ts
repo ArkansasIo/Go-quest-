@@ -6,6 +6,8 @@ import { NpcType, getNpcSpriteRow } from './NpcType';
 import { DwGame } from './DwGame';
 import { chooseNpcDirection, defaultBehaviorFor, nextPatrolIndex, patrolRoute, wrappedDistance } from './systems/npcTactics';
 import type { NpcBehavior, NpcPosition } from './systems/npcTactics';
+import { entityNameplate, rankNpc } from './systems/entityRanks';
+import type { NpcFaction, NpcRole, EntityRank } from './systems/entityRanks';
 
 type DirFunctionType = () => boolean;
 
@@ -14,12 +16,21 @@ export interface NpcArgs extends RoamingEntityArgs {
     wanders: boolean;
     behavior?: NpcBehavior;
     detectionRadius?: number;
+    /** Optional authored social standing for named story NPCs. */
+    role?: NpcRole;
+    faction?: NpcFaction;
+    title?: string;
+    rank?: EntityRank;
+    authority?: number;
+    renown?: number;
 }
 
 export class Npc extends RoamingEntity {
 
     type: NpcType;
     wanders: boolean;
+    private readonly nameplate: string;
+    private readonly nameplateColour: string;
     readonly behavior: NpcBehavior;
     private readonly detectionRadius: number;
     private readonly origMapRow: number;
@@ -41,6 +52,21 @@ export class Npc extends RoamingEntity {
         super(game, args);
         this.type = args.type ?? 'MERCHANT_GREEN';
         this.wanders = args.wanders;
+        const inferredRole: NpcRole = args.role ?? ({
+            SOLDIER_GRAY: 'guard', SOLDIER_RED: 'guard', GATEKEEPER: 'guard',
+            MAN_BLUE: 'citizen', WOMAN_BLUE: 'citizen', CHILD: 'citizen', NOMAD: 'scout',
+            MERCHANT_GREEN: 'merchant', OLD_MAN_GRAY: 'scholar', ELDER: 'scholar',
+            KING: 'royal', NOBLE: 'noble', PRIEST: 'highPriest', SMITH: 'craftsman',
+            SAILOR: 'scout', STONEKIN: 'citizen', FENFOLK: 'citizen',
+            BOSS_SHADE: 'legend', BOSS_BEAST: 'legend', BOSS_ROYAL: 'royal',
+        } as Record<NpcType, NpcRole>)[this.type];
+        const ranked = rankNpc({
+            name: args.name, role: inferredRole, faction: args.faction,
+            title: args.title, rank: args.rank, authority: args.authority, renown: args.renown,
+        });
+        this.nameplate = entityNameplate(ranked);
+        this.nameplateColour = ({ F: '#c7c7c7', E: '#78c878', D: '#78bce8', C: '#a995ed',
+            B: '#e5a45d', A: '#e87870', S: '#ead36b', SS: '#e9a5dc', SSS: '#fff2c4' })[ranked.rank];
         this.behavior = args.behavior ?? defaultBehaviorFor(this.type, args.wanders);
         this.detectionRadius = Math.max(1, args.detectionRadius ?? 5);
 
@@ -100,6 +126,27 @@ export class Npc extends RoamingEntity {
         y += this.yOffs;
         ssCol += Hero.stepInc;
         ss.drawSprite(ctx, x, y, ssRow, ssCol);
+        // Keep ordinary villagers unobtrusive; named/role NPCs receive a compact rank plate.
+        if (this.type !== 'MAN_BLUE' && this.type !== 'WOMAN_BLUE' && this.type !== 'CHILD' &&
+            this.type !== 'STONEKIN' && this.type !== 'FENFOLK') {
+            const tile = this.game.getTileSize();
+            const label = this.nameplate.length > 34 ? `${this.nameplate.slice(0, 31)}…` : this.nameplate;
+            ctx.save();
+            ctx.font = '7px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            const labelWidth = Math.min(tile * 4, ctx.measureText(label).width + 6);
+            const labelX = x + tile / 2;
+            const labelY = y - 1;
+            ctx.fillStyle = 'rgba(8, 10, 18, 0.82)';
+            ctx.fillRect(labelX - labelWidth / 2, labelY - 9, labelWidth, 9);
+            ctx.strokeStyle = this.nameplateColour;
+            ctx.lineWidth = 0.7;
+            ctx.strokeRect(labelX - labelWidth / 2, labelY - 9, labelWidth, 9);
+            ctx.fillStyle = this.nameplateColour;
+            ctx.fillText(label, labelX, labelY - 1, labelWidth - 4);
+            ctx.restore();
+        }
     }
 
     reset() {
