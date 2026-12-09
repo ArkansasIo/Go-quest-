@@ -5,6 +5,7 @@ import {
 } from './sockets';
 import { CLASSIC_XP, checkLevelUp, levelForXp, masteryPointsForLevel, milestonesAt, xpForLevel } from './progression';
 import { BOSSES, GENERATED_BOSS_COUNT, bossRank, createBossProgress, firstClearGold, recordBossVictory, rollBossRunes } from './bosses';
+import { MONSTERS, toEnemyData } from './monsters';
 import { EASTER_EGGS, SequenceRecognizer, WORLD_DISCOVERIES, discover, discoverEgg, placeDiscoveries } from './discoveries';
 import { aggregateEquipmentStats, createSetPiece, setBonuses, calculateGearValue, createEnhancement } from './gear';
 import type { EasterEgg } from './discoveries';
@@ -135,10 +136,12 @@ describe('bosses', () => {
         expect(new Set(BOSSES.map((b) => b.id)).size).toBe(BOSSES.length);
     });
 
-    it('ranks by level', () => {
+    it('ranks by level and exposes shared rank metadata on every boss', () => {
         expect(bossRank(1)).toBe('F');
         expect(bossRank(200)).toBe('C');
         expect(bossRank(700)).toBe('SSS');
+        expect(BOSSES.every((boss) => !!boss.entityRank && !!boss.rankTitle && (boss.rankStars ?? 0) > 0)).toBe(true);
+        expect(BOSSES.find((boss) => boss.category === 'raid')?.rankStars).toBeGreaterThan(0);
     });
 
     it('awards first-clear rewards exactly once', () => {
@@ -154,6 +157,16 @@ describe('bosses', () => {
         const raid = BOSSES.find((b) => b.category === 'raid' && !b.fixed)!;
         expect(rollBossRunes(() => 0, raid)).toHaveLength(2);
         expect(rollBossRunes(() => 0.99, raid)).toEqual([]);
+    });
+});
+
+describe('monster bestiary ranks', () => {
+    it('assigns a valid F–SSS rank and title to all 420 generated monsters', () => {
+        expect(MONSTERS).toHaveLength(420);
+        expect(MONSTERS.every((monster) => !!monster.entityRank && !!monster.rankTitle && monster.rankStars > 0)).toBe(true);
+        const enemy = toEnemyData(MONSTERS[0]);
+        expect(enemy.displayName).toContain(MONSTERS[0].rankTitle);
+        expect(enemy.entityRank).toBe(MONSTERS[0].entityRank);
     });
 });
 
