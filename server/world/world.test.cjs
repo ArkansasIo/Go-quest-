@@ -69,12 +69,12 @@ test('shows players on the same map to each other, with their position', () => {
   const { world, join } = setup();
   const a = join('a'), b = join('b');
   world.tick();
-  assert.deepEqual(a.c.messages().map((m) => [m.from, m.t]), [['b', 'hello'], ['b', 'pos']]);
-  assert.ok(b.c.messages().some((m) => m.from === 'a' && m.t === 'hello'));
+  assert.deepEqual(a.c.messages().map((m) => [m.from, m.t]), [['acct-b', 'hello'], ['acct-b', 'pos']]);
+  assert.ok(b.c.messages().some((m) => m.from === 'acct-a' && m.t === 'hello'));
   // someone on another map is not shown
   const far = join('c', 'garinham');
   world.tick();
-  assert.equal(a.c.messages().filter((m) => m.from === 'c').length, 0);
+  assert.equal(a.c.messages().filter((m) => m.from === 'acct-c').length, 0);
   assert.equal(far.c.messages().length, 0);
 });
 
@@ -85,13 +85,13 @@ test('limits each view to the nearest players and swaps them as people move', ()
   world.tick();
   const seen = new Set(me.c.messages().filter((m) => m.t === 'hello').map((m) => m.from));
   assert.equal(seen.size, VIEW_SIZE);
-  assert.ok(!seen.has('p8') && !seen.has('p7'));
+  assert.ok(!seen.has('acct-p8') && !seen.has('acct-p7'));
   // walk over towards p8: it comes into view and the farthest one leaves
   me.c.clear();
   for (let col = 51; col <= 58; col++) { advance(200); world.receive(me.player, pos('overworld', 50, col)); }
   world.tick();
   const msgs = me.c.messages();
-  assert.ok(msgs.some((m) => m.from === 'p8' && m.t === 'hello'));
+  assert.ok(msgs.some((m) => m.from === 'acct-p8' && m.t === 'hello'));
   assert.ok(msgs.some((m) => m.t === 'bye'));
 });
 
@@ -131,9 +131,9 @@ test('delivers direct messages across maps and keeps the pair in view as contact
   const a = join('a', 'overworld', 1, 1), b = join('b', 'garinham', 1, 1);
   world.tick();
   a.c.clear(); b.c.clear();
-  world.receive(a.player, JSON.stringify({ type: 'direct', to: 'b', data: JSON.stringify({ t: 'party', op: 'invite' }) }));
+  world.receive(a.player, JSON.stringify({ type: 'direct', to: 'acct-b', data: JSON.stringify({ t: 'party', op: 'invite' }) }));
   // b now knows a (hello first) and gets the invite
-  assert.deepEqual(b.c.messages().map((m) => [m.from, m.t]).filter((x) => x[1] !== 'pos'), [['a', 'hello'], ['a', 'party']]);
+  assert.deepEqual(b.c.messages().map((m) => [m.from, m.t]).filter((x) => x[1] !== 'pos'), [['acct-a', 'hello'], ['acct-a', 'party']]);
   world.tick();
   assert.ok(a.player.view.has(b.player) && b.player.view.has(a.player));
 });
@@ -163,7 +163,7 @@ test('says bye to everyone who saw a player leave', () => {
   world.tick();
   b.c.clear();
   world.leave(a.player);
-  assert.deepEqual(b.c.messages(), [{ from: 'a', t: 'bye' }]);
+  assert.deepEqual(b.c.messages(), [{ from: 'acct-a', t: 'bye' }]);
   assert.equal(world.playerCount, 1);
 });
 
