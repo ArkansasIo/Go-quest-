@@ -134,7 +134,7 @@ same account routes, so the game works the same against either:
 | Idempotency-Key, economy ledger, auction house | yes | no (season claims are idempotent by their key) |
 | crash-safe storage with backups | yes (`realm.json`, `backups/`) | MySQL's own (back up the volume) |
 | regions, worlds, matchmaking | yes (many realms, overflow realms) | yes (one realm, its own region) |
-| world servers and join tickets ([World server](WORLD_SERVER.md)) | yes | no |
+| world servers and join tickets ([World server](WORLD_SERVER.md)) | yes | yes (one configured realm and region) |
 | login throttling (10 failures in 10 minutes per IP and per name) | yes | yes |
 
 To test the MySQL repository against a real database, point `GBQ_TEST_MYSQL` at an empty
