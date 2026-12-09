@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { test } = require('node:test');
 const { createApiServer, THROTTLE_LIMIT } = require('./api.cjs');
+const { verifyTicket } = require('../world/tickets.cjs');
 
 const memoryRepository = () => {
   const accounts = new Map(); const sessions = new Map(); const claims = new Map(); const scores = new Map(); const hidden = new Set();
@@ -72,8 +73,8 @@ const start = async (t, options = {}) => {
   const address = await app.listen(0, '127.0.0.1');
   t.after(() => app.close());
   const base = `http://127.0.0.1:${address.port}`;
-  return async (method, path, { token, body } = {}) => {
-    const res = await fetch(base + path, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return async (method, path, { token, body, headers = {} } = {}) => {
+    const res = await fetch(base + path, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
     return { status: res.status, json: await res.json().catch(() => undefined), headers: res.headers };
   };
 };
@@ -188,4 +189,54 @@ test('lists regions and worlds and picks a world for matchmaking', async t => {
   const match = await api('GET', '/api/matchmaking?realm=local');
   assert.equal(match.json.status, 'available');
   assert.equal(match.json.selected.regionId, 'north-america');
+});
+
+
+test('registers live world servers and issues authenticated one-use world tickets', async t => {
+  const secret = 'aelmoor-world-secret-for-tests-123456';
+  const api = await start(t, { worldSecret: secret, worldSettings: { worldCount: 2, worldPlayerCapacity: 10 } });
+  const registered = await api('POST', '/api/register', { body: { username: 'worldhero', password: 'correct horse' } });
+  assert.equal(registered.status, 201);
+  const token = registered.json.token;
+
+  const denied = await api('POST', '/api/internal/world-servers/heartbeat', {
+    headers: { Authorization: 'Bearer invalid-secret' },
+    body: { serverId: 'test-world', endpoint: 'wss://world.example.com/ws', worlds: [{ id: 'local-world-01', players: 0, maxPlayers: 10 }] },
+  });
+  assert.equal(denied.status, 401);
+
+  const heartbeat = await api('POST', '/api/internal/world-servers/heartbeat', {
+    headers: { Authorization: `Bearer ${secret}` },
+    body: { serverId: 'test-world', endpoint: 'wss://world.example.com/ws', worlds: [{ id: 'local-world-01', players: 3, maxPlayers: 10 }] },
+  });
+  assert.equal(heartbeat.status, 200);
+  assert.deepEqual(heartbeat.json.worlds, [{ id: 'local-world-01', name: 'LOCAL REALM 1' }]);
+
+  const health = await api('GET', '/api/health');
+  assert.equal(health.json.worldServers, 1);
+  const directory = await api('GET', '/api/worlds?realm=local');
+  const first = directory.json.worlds.find(world => world.id === 'local-world-01');
+  const second = directory.json.worlds.find(world => world.id === 'local-world-02');
+  assert.equal(first.status, 'online');
+  assert.equal(first.players, 3);
+  assert.equal(first.endpoint, 'wss://world.example.com/ws');
+  assert.equal(second.status, 'offline');
+
+  assert.equal((await api('POST', '/api/worlds/join', { body: { realm: 'local' } })).status, 401);
+  const joined = await api('POST', '/api/worlds/join', { token, body: { realm: 'local', world: 'local-world-01' } });
+  assert.equal(joined.status, 200);
+  assert.equal(joined.json.endpoint, 'wss://world.example.com/ws');
+  assert.equal(joined.json.world.players, 3);
+  const verified = verifyTicket(secret, joined.json.ticket);
+  assert.equal(verified.ok, true);
+  assert.equal(verified.payload.uid, registered.json.account.id);
+  assert.equal(verified.payload.worldId, 'local-world-01');
+
+  const left = await api('POST', '/api/internal/world-servers/heartbeat', {
+    headers: { Authorization: `Bearer ${secret}` },
+    body: { serverId: 'test-world', leaving: true },
+  });
+  assert.equal(left.status, 200);
+  assert.equal((await api('GET', '/api/health')).json.worldServers, 0);
+  assert.equal((await api('POST', '/api/worlds/join', { token, body: { realm: 'local' } })).status, 503);
 });
