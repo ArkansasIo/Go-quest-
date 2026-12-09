@@ -39,7 +39,7 @@ function validGameMessage(msg) {
   if (!isObj(msg) || typeof msg.t !== 'string' || !GAME_TYPES.has(msg.t)) return false;
   switch (msg.t) {
     case 'hello': return isObj(msg.profile) && typeof msg.profile.id === 'string' && /^[\x20-\x7e]{1,64}$/.test(msg.profile.id);
-    case 'pos': return typeof msg.map === 'string' && /^[\\w-]{1,40}$/.test(msg.map) && Number.isInteger(msg.row) && msg.row >= 0 && msg.row <= 4095 && Number.isInteger(msg.col) && msg.col >= 0 && msg.col <= 4095 && ['north', 'south', 'east', 'west'].includes(msg.dir);
+    case 'pos': return typeof msg.map === 'string' && /^[\w-]{1,40}$/.test(msg.map) && Number.isInteger(msg.row) && msg.row >= 0 && msg.row <= 4095 && Number.isInteger(msg.col) && msg.col >= 0 && msg.col <= 4095 && ['north', 'south', 'east', 'west'].includes(msg.dir);
     case 'chat': return typeof msg.text === 'string' && msg.text.trim().length > 0 && msg.text.length <= 80 && (msg.ch === undefined || ['say', 'party', 'trade', 'lfg', 'guild'].includes(msg.ch));
     case 'whisper': return typeof msg.text === 'string' && msg.text.trim().length > 0 && msg.text.length <= 80;
     case 'war': return typeof msg.on === 'boolean';
