@@ -195,10 +195,17 @@ export class LoadingState extends BaseState {
         }
         this.finished = true;
         const game = this.game;
-        // the painted foes replace the pixel-art ones (if they loaded)
-        applyHdFoes(game);
-        // the 65 non-core music tracks stream in from here on
-        game.director.startStreaming();
+        // Optional high-definition art and streamed music must never block the playable game.
+        try {
+            applyHdFoes(game);
+        } catch (e) {
+            console.warn('Optional high-definition foes could not be applied:', e);
+        }
+        try {
+            game.director.startStreaming();
+        } catch (e) {
+            console.warn('Optional streamed music could not be started:', e);
+        }
         try {
             const skipTitle: string | null = Utils.getRequestParam('skipTitle');
             if (skipTitle !== null) { // Allow empty strings
@@ -305,7 +312,7 @@ export class LoadingState extends BaseState {
                 this.loadSound(id, `res/audio/sfx_${id}`);
             });
             game.assets.onLoad(() => {
-
+                try {
                 // TODO: This could be done much, much more cleanly
                 const enemyJson: ImageAtlasInfo = game.assets.get('enemyAtlas');
                 const atlas: ImageAtlas = new ImageAtlas(game.assets.get('enemiesImage'), enemyJson);
@@ -362,6 +369,10 @@ export class LoadingState extends BaseState {
                     this.assetsDone = true;
                     this.finishWhenReady();
                 });
+                } catch (e) {
+                    this.loadError = e instanceof Error ? e.message : String(e);
+                    console.error('Preparing game assets failed:', e);
+                }
             });
 
         }
