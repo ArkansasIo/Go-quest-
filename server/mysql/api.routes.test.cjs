@@ -30,6 +30,17 @@ const memoryRepository = () => {
       return { account: row.account, token };
     },
     async resolveSession(token) { return sessions.has(token) ? { token, account: sessions.get(token) } : undefined; },
+    async changePassword(uid, currentPassword, newPassword) {
+      const row = [ ...accounts.values() ].find(item => item.account.id === uid);
+      if (!row) throw fail('Account not found.', 404);
+      if (row.password !== currentPassword) throw fail('Current password is incorrect.', 401);
+      if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 72) throw fail('Password: 8-72 characters.', 400);
+      row.password = newPassword;
+      for (const [token, account] of sessions) if (account.id === uid) sessions.delete(token);
+      const token = crypto.randomBytes(32).toString('hex');
+      sessions.set(token, row.account);
+      return { token };
+    },
     async logout(token) { sessions.delete(token); },
     async listSaves(uid) { return [ 0, 1, 2 ].map((slot) => saves.get(`${uid}|${slot}`)?.meta ?? null); },
     async getSave(uid, slot) { return saves.get(`${uid}|${slot}`)?.state; },
@@ -88,6 +99,21 @@ test('limits registrations from one address', async t => {
   const api = await start(t);
   for (let i = 0; i < THROTTLE_LIMIT; i++) await api('POST', '/api/register', { body: { username: `hero_${i}`, password: 'correct horse' } });
   assert.equal((await api('POST', '/api/register', { body: { username: 'one_more', password: 'correct horse' } })).status, 429);
+});
+
+test('changes a password atomically and revokes previous sessions', async t => {
+  const api = await start(t);
+  const registered = await api('POST', '/api/register', { body: { username: 'passwordhero', password: 'correct horse' } });
+  const oldToken = registered.json.token;
+  const changed = await api('POST', '/api/password', { token: oldToken, body: { currentPassword: 'correct horse', newPassword: 'new secure password' } });
+  assert.equal(changed.status, 200);
+  assert.ok(changed.json.token);
+  assert.notEqual(changed.json.token, oldToken);
+  assert.equal((await api('GET', '/api/me', { token: oldToken })).status, 401);
+  assert.equal((await api('GET', '/api/me', { token: changed.json.token })).status, 200);
+  assert.equal((await api('POST', '/api/login', { body: { username: 'passwordhero', password: 'correct horse' } })).status, 401);
+  assert.equal((await api('POST', '/api/login', { body: { username: 'passwordhero', password: 'new secure password' } })).status, 200);
+  assert.equal((await api('POST', '/api/password', { token: changed.json.token, body: { currentPassword: 'bad password', newPassword: 'another secure password' } })).status, 401);
 });
 
 test('serves the season calendar, checks claims against progress, ranks server scores and hides on request', async t => {
