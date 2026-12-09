@@ -122,6 +122,7 @@ export class RealmSelectState extends BaseState {
         const g = this.game;
         const ts = g.getTileSize();
         const unclaimed = unclaimedSaves().length;
+        const acc = loadAccounts(accountStore())[this.account];
         this.settingsOptions = this.account === GUEST ? [ 'ACCOUNT INFO', 'CREATE AN ACCOUNT' ] : acc?.online ?
             [ 'ACCOUNT INFO', `CLAIM GUEST SAVES (${unclaimed})` ] :
                 [ 'ACCOUNT INFO', 'CHANGE DISPLAY NAME', 'CHANGE PASSWORD', `CLAIM GUEST SAVES (${unclaimed})`, 'DELETE ACCOUNT' ];
