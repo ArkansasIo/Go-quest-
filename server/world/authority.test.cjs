@@ -6,7 +6,7 @@ const { createWorldAuthority, createMemoryStore } = require('./authority.cjs');
 function setup() {
   let time = 10000;
   const store = createMemoryStore();
-  const authority = createWorldAuthority({ store, now: () => time, random: () => 0 });
+  const authority = createWorldAuthority({ store, getPlayerStats: async () => ({ attack: 100, level: 10 }), now: () => time, random: () => 0 });
   return { authority, store, advance: ms => { time += ms; } };
 }
 
@@ -38,7 +38,7 @@ test('inventory and gold caps are enforced', async () => {
 
 test('combat computes damage and loot from server definitions, with cooldown', async () => {
   const { authority, advance } = setup();
-  const hit = await authority.attack('player-a', 'ashen-wolf', { attack: 100, level: 10 }, 1);
+  const hit = await authority.attack('player-a', 'ashen-wolf', 1);
   assert.equal(hit.damage, 108);
   assert.equal(hit.defeated, true);
   assert.equal(hit.reward.xp, 18);
@@ -46,14 +46,14 @@ test('combat computes damage and loot from server definitions, with cooldown', a
   assert.deepEqual((await authority.snapshot('player-a')).inventory, [{ itemId: 'wolf-pelt', quantity: 1 }]);
   await assert.rejects(authority.attack('player-a', 'ashen-wolf', { attack: 100, level: 10 }, 1), /cooldown/);
   advance(700);
-  const next = await authority.attack('player-a', 'ruin-sentinel', { attack: 100, level: 10 }, 1);
+  const next = await authority.attack('player-a', 'ruin-sentinel', 1);
   assert.equal(next.enemyId, 'ruin-sentinel');
 });
 
 test('out-of-range and unknown targets cannot be attacked', async () => {
   const { authority } = setup();
-  await assert.rejects(authority.attack('player-a', 'ashen-wolf', { attack: 10, level: 1 }, 9), /range/);
-  await assert.rejects(authority.attack('player-a', 'admin-boss', { attack: 10, level: 1 }, 1), /Unknown enemy/);
+  await assert.rejects(authority.attack('player-a', 'ashen-wolf', 9), /range/);
+  await assert.rejects(authority.attack('player-a', 'admin-boss', 1), /Unknown enemy/);
 });
 
 test('trade cannot complete without an atomic persistent store adapter', async () => {
@@ -63,4 +63,10 @@ test('trade cannot complete without an atomic persistent store adapter', async (
   await authority.offerTrade(trade.tradeId, 'player-b', { gold: 0, items: [] });
   assert.equal((await authority.acceptTrade(trade.tradeId, 'player-a')).complete, false);
   await assert.rejects(authority.acceptTrade(trade.tradeId, 'player-b'), /atomic trading is not configured/);
+});
+
+test('combat never accepts attack or level values from the client', async () => {
+  const { authority } = setup();
+  const hit = await authority.attack('player-a', 'ashen-wolf', 1);
+  assert.equal(hit.damage, 3); // default server stats are attack 5 / level 1
 });
