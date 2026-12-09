@@ -61,6 +61,11 @@ export class Multiplayer {
     private lastPos = '';
     private lastPosAt = 0;
     private lastHelloAt = 0;
+    private worldTarget?: string;
+    private worldJoinPending = false;
+    private worldJoinGeneration = 0;
+    private worldReconnectAttempts = 0;
+    private worldReconnectTimer?: ReturnType<typeof setTimeout>;
     /** The duel in progress, if any (player id). */
     duelWith?: string;
 
@@ -219,6 +224,9 @@ export class Multiplayer {
                 if (p.link === link) {
                     this.dropPeer(id, `${p.profile.name} has left.`);
                 }
+            }
+            if (link.kind === 'world' && this.worldTarget) {
+                this.scheduleWorldReconnect();
             }
         };
         link.onError = (error) => {
@@ -632,8 +640,9 @@ export class Multiplayer {
     }
 
     /**
-     * Enters a live world on a world server: the realm hands out a one-use ticket, then the world
-     * server shows thee the nearest players there (docs/WORLD_SERVER.md).
+     * Enters a live world. Reconnects with a fresh one-use ticket after a dropped connection;
+     * the previous ticket is never reused. Retries are bounded and back off to avoid hammering
+     * an unavailable realm or world host.
      */
     joinWorld(worldId?: string) {
         const realm = this.game.ui.realm;
@@ -641,21 +650,81 @@ export class Multiplayer {
             openPanel({ title: 'SIGN IN FIRST', lines: [ 'Sign in under ONLINE before entering a world.' ] });
             return;
         }
-        if ([ ...this.links ].some((l) => l.kind === 'world')) {
-            openPanel({ title: 'ALREADY IN A WORLD', lines: [ 'Disconnect first to change worlds.' ] });
+        if ([ ...this.links ].some((l) => l.kind === 'world') || this.worldJoinPending || this.worldReconnectTimer) {
+            openPanel({ title: 'ALREADY CONNECTED', lines: [ 'A world connection is already active or reconnecting.' ] });
             return;
         }
+        this.worldTarget = worldId;
+        this.worldReconnectAttempts = 0;
+        this.worldJoinGeneration++;
         openPanel({ title: 'CONNECTING', lines: [ 'Asking the realm for a place in a world...' ] });
-        void realm.joinWorld(undefined, worldId).then((r) => {
-            if (!r.ok) {
-                openPanel({ title: 'NO WORLD', lines: [ r.status === 501 ? 'This realm has no world servers yet. Try a realm room instead.' : r.error ] });
+        void this.requestWorldConnection(this.worldJoinGeneration, false);
+    }
+
+    private async requestWorldConnection(generation: number, reconnect: boolean): Promise<void> {
+        if (generation !== this.worldJoinGeneration || this.worldJoinPending) return;
+        const realm = this.game.ui.realm;
+        if (!realm.signedIn) {
+            this.stopWorldReconnect();
+            openPanel({ title: 'SIGN IN FIRST', lines: [ 'Sign in again before reconnecting to the world.' ] });
+            return;
+        }
+        this.worldJoinPending = true;
+        try {
+            const result = await realm.joinWorld(undefined, this.worldTarget);
+            if (generation !== this.worldJoinGeneration) return;
+            if (!result.ok) {
+                if (reconnect && (result.status === undefined || result.status >= 500)) {
+                    this.scheduleWorldReconnect();
+                } else {
+                    this.stopWorldReconnect();
+                    openPanel({ title: 'NO WORLD', lines: [ result.status === 501 ? 'This realm has no world servers yet. Try a realm room instead.' : result.error ] });
+                }
                 return;
             }
-            this.addLink(new WorldLink(r.value.endpoint, r.value.ticket, r.value.world.id), r.value.world.name);
-        });
+            this.worldTarget = result.value.world.id;
+            this.worldReconnectAttempts = 0;
+            this.addLink(new WorldLink(result.value.endpoint, result.value.ticket, result.value.world.id), result.value.world.name);
+        } catch (error) {
+            if (generation === this.worldJoinGeneration) {
+                if (reconnect) this.scheduleWorldReconnect();
+                else {
+                    this.stopWorldReconnect();
+                    openPanel({ title: 'WORLD CONNECTION FAILED', lines: [ error instanceof Error ? error.message : 'Could not create the world connection.' ] });
+                }
+            }
+        } finally {
+            if (generation === this.worldJoinGeneration) this.worldJoinPending = false;
+        }
+    }
+
+    private scheduleWorldReconnect(): void {
+        if (!this.worldTarget || this.worldJoinPending || this.worldReconnectTimer) return;
+        const delays = [ 1000, 2000, 4000, 8000, 15000 ];
+        if (this.worldReconnectAttempts >= delays.length) {
+            this.stopWorldReconnect();
+            openPanel({ title: 'WORLD OFFLINE', lines: [ 'Could not reconnect after several attempts. Check the server and try JOIN A WORLD again.' ] });
+            return;
+        }
+        const delay = delays[this.worldReconnectAttempts++];
+        this.game.setStatusMessage('World connection lost; reconnecting...');
+        this.worldReconnectTimer = setTimeout(() => {
+            this.worldReconnectTimer = undefined;
+            void this.requestWorldConnection(this.worldJoinGeneration, true);
+        }, delay);
+    }
+
+    private stopWorldReconnect(): void {
+        if (this.worldReconnectTimer) clearTimeout(this.worldReconnectTimer);
+        this.worldReconnectTimer = undefined;
+        this.worldTarget = undefined;
+        this.worldJoinPending = false;
+        this.worldReconnectAttempts = 0;
+        this.worldJoinGeneration++;
     }
 
     disconnect() {
+        this.stopWorldReconnect();
         this.send({ t: 'bye' });
         for (const link of [ ...this.links ]) {
             link.close();
