@@ -98,7 +98,7 @@ const parseProfile = (x: unknown): PeerProfile | undefined => {
     if (!isObj(x)) {
         return undefined;
     }
-    const id = cleanText(x.id, 24);
+    const id = cleanText(x.id, 64);
     const name = cleanText(x.name, 12);
     const level = num(x.level, 1, 720);
     const role = oneOf(x.role, ROLES);
