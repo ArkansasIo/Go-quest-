@@ -240,7 +240,7 @@ export class BagsState extends BaseState {
             ctx.strokeRect(gx + (p?.x ?? this.cx) * cell + sc, gy + (p?.y ?? this.cy) * cell + sc, (p?.w ?? 1) * cell - 2 * sc, (p?.h ?? 1) * cell - 2 * sc);
         }
 
-        this.paintDetails(f.details);
+        this.paintDetails(ctx, f.details);
 
         // controls box (a message or a warning takes the second line)
         const hx = f.hints.x + 10 * sc;
@@ -273,7 +273,7 @@ export class BagsState extends BaseState {
     }
 
     /** Name, grade, stats and size of the item under the cursor (or held), in the pixel font. */
-    private paintDetails(box: { x: number; y: number; w: number; h: number }) {
+    private paintDetails(ctx: CanvasRenderingContext2D, box: { x: number; y: number; w: number; h: number }) {
         const game = this.game;
         const sc = game.scale;
         const layout = this.layout();
@@ -296,7 +296,8 @@ export class BagsState extends BaseState {
         };
         const rule = (color: string) => {
             if (y + 3 * sc > maxY) return false;
-            ctxLine(box.x + pad, y + sc, box.w - 2 * pad, color);
+            ctx.fillStyle = color;
+            ctx.fillRect(box.x + pad, y + sc, box.w - 2 * pad, Math.max(1, sc));
             y += 5 * sc;
             return true;
         };
@@ -338,14 +339,4 @@ export class BagsState extends BaseState {
         line('Q/E SWITCH BAG   S SORT');
     }
 
-    /** Draw a thin separator in the item-inspection panel. */
-    private ctxLine(x: number, y: number, width: number, color: string) {
-        const ctx = this.game.ctx;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = Math.max(1, this.game.scale);
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + width, y);
-        ctx.stroke();
-    }
 }
