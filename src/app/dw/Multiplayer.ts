@@ -67,6 +67,7 @@ export class Multiplayer {
     private worldJoinGeneration = 0;
     private worldReconnectAttempts = 0;
     private worldReconnectTimer?: ReturnType<typeof setTimeout>;
+    private worldStableTimer?: ReturnType<typeof setTimeout>;
     /** The duel in progress, if any (player id). */
     duelWith?: string;
 
@@ -202,7 +203,13 @@ export class Multiplayer {
     private addLink(link: Link, worldName?: string) {
         this.links.add(link);
         link.onOpen = () => {
-            if (link.kind === 'world') this.worldReconnectAttempts = 0;
+            if (link.kind === 'world') {
+                if (this.worldStableTimer) clearTimeout(this.worldStableTimer);
+                this.worldStableTimer = setTimeout(() => {
+                    this.worldReconnectAttempts = 0;
+                    this.worldStableTimer = undefined;
+                }, 30_000);
+            }
             this.send({ t: 'hello', v: PROTOCOL_VERSION, profile: this.profile() });
             this.lastPos = '';
             if (link.kind === 'realm') {
@@ -227,8 +234,10 @@ export class Multiplayer {
                     this.dropPeer(id, `${p.profile.name} has left.`);
                 }
             }
-            if (link.kind === 'world' && this.worldTarget) {
-                this.scheduleWorldReconnect();
+            if (link.kind === 'world') {
+                if (this.worldStableTimer) clearTimeout(this.worldStableTimer);
+                this.worldStableTimer = undefined;
+                if (this.worldTarget) this.scheduleWorldReconnect();
             }
         };
         link.onError = (error) => {
@@ -673,8 +682,13 @@ export class Multiplayer {
         }
         this.worldJoinPending = true;
         try {
-            const result = await realm.joinWorld(undefined, this.worldTarget);
+            let result = await realm.joinWorld(undefined, this.worldTarget);
             if (generation !== this.worldJoinGeneration) return;
+            // If the selected world went offline or filled up, ask matchmaking for another live world.
+            if (!result.ok && reconnect && this.worldTarget && (result.status === 404 || result.status === 409)) {
+                result = await realm.joinWorld();
+                if (generation !== this.worldJoinGeneration) return;
+            }
             if (!result.ok) {
                 if (reconnect && (result.status === undefined || result.status >= 500)) {
                     this.scheduleWorldReconnect();
@@ -717,7 +731,9 @@ export class Multiplayer {
 
     private stopWorldReconnect(): void {
         if (this.worldReconnectTimer) clearTimeout(this.worldReconnectTimer);
+        if (this.worldStableTimer) clearTimeout(this.worldStableTimer);
         this.worldReconnectTimer = undefined;
+        this.worldStableTimer = undefined;
         this.worldTarget = undefined;
         this.worldJoinPending = false;
         this.worldReconnectAttempts = 0;
