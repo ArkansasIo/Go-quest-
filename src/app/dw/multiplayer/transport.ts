@@ -79,7 +79,6 @@ export class RtcLink implements Link {
 
     private finish() {
         if (!this.closed) {
-            clearTimeout(this.connectTimer);
             this.closed = true;
             this.onClose?.();
         }
@@ -262,6 +261,7 @@ abstract class RelayLink implements Link {
 
     private finish() {
         if (!this.closed) {
+            clearTimeout(this.connectTimer);
             this.closed = true;
             this.onClose?.();
         }
