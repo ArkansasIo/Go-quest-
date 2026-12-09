@@ -139,7 +139,7 @@ class World {
           typeof profile.name !== 'string' || profile.name.length < 1 || profile.name.length > 20) {
         return player.conn.close(1008, 'Send a valid hello before other messages');
       }
-      if ([...this.players].some((p) => p !== player && p.peerId === profile.id)) return player.conn.close(1008, 'That player is already in this world');
+      if ([...this.players].some((p) => p !== player && p.peerId === String(player.account.uid))) return player.conn.close(1008, 'That player is already in this world');
       player.clientPeerId = profile.id;
       player.peerId = String(player.account.uid);
       player.hello = JSON.stringify({ ...msg, profile: trustedProfile(profile, player.account) });
