@@ -29,7 +29,7 @@ const MAX_STRIKES = 20;
 
 const parseJson = (s) => { try { return JSON.parse(s); } catch (e) { return undefined; } };
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-const GAME_TYPES = new Set(['hello', 'pos', 'chat', 'whisper', 'trade', 'coop', 'war', 'lfg', 'ready', 'auction', 'emote', 'party', 'gift', 'duel', 'inspect', 'bye']);
+const GAME_TYPES = new Set(['hello', 'pos', 'chat', 'whisper', 'war', 'lfg', 'ready', 'emote', 'party', 'inspect', 'bye']);
 const cleanName = (value, fallback) => {
   const name = typeof value === 'string' ? value.replace(/[^\x20-\x7e]/g, '').trim().slice(0, 20) : '';
   return name || fallback || 'ADVENTURER';
@@ -42,16 +42,11 @@ function validGameMessage(msg) {
     case 'pos': return typeof msg.map === 'string' && /^[\\w-]{1,40}$/.test(msg.map) && Number.isInteger(msg.row) && msg.row >= 0 && msg.row <= 4095 && Number.isInteger(msg.col) && msg.col >= 0 && msg.col <= 4095 && ['north', 'south', 'east', 'west'].includes(msg.dir);
     case 'chat': return typeof msg.text === 'string' && msg.text.trim().length > 0 && msg.text.length <= 80 && (msg.ch === undefined || ['say', 'party', 'trade', 'lfg', 'guild'].includes(msg.ch));
     case 'whisper': return typeof msg.text === 'string' && msg.text.trim().length > 0 && msg.text.length <= 80;
-    case 'trade': return ['open', 'offer', 'lock', 'cancel', 'done'].includes(msg.op);
-    case 'coop': return ['start', 'join', 'dmg', 'end'].includes(msg.op);
     case 'war': return typeof msg.on === 'boolean';
     case 'lfg': return ['list', 'unlist'].includes(msg.op);
     case 'ready': return ['check', 'yes', 'no', 'fail', 'go'].includes(msg.op) && typeof msg.check === 'string' && msg.check.length <= 40;
-    case 'auction': return ['list', 'unlist', 'buy', 'sold'].includes(msg.op) && typeof msg.id === 'string' && msg.id.length <= 40;
     case 'emote': return ['WAVE', 'CHEER', 'BOW', 'LAUGH', 'DANCE', 'SALUTE', 'CRY', 'THUMBS UP'].includes(msg.emote);
     case 'party': return ['invite', 'accept', 'leave'].includes(msg.op);
-    case 'gift': return Number.isInteger(msg.gold) && msg.gold >= 1 && msg.gold <= 9999;
-    case 'duel': return ['challenge', 'accept', 'decline', 'result', 'attack'].includes(msg.op);
     case 'inspect': return msg.op === 'request' || (msg.op === 'reply' && Array.isArray(msg.pieces) && msg.pieces.length <= 12);
     case 'bye': return true;
     default: return false;
