@@ -86,8 +86,9 @@ The world server never sees passwords or session tokens.
 
 The world server checks movement and routes messages; it does not run combat, loot or quests.
 Those stay in each player's own game, as with realm rooms. World state is held in memory: when a
-world server restarts, its players reconnect with a new ticket. The MySQL backend does not issue
-world tickets yet.
+world server restarts, its players reconnect with a new ticket. Both the JSON realm backend and
+the MySQL backend issue world tickets when `GBQ_WORLD_SECRET` is configured. The MySQL backend
+hosts one configured realm and region; it does not create overflow realms.
 
 ## Code and tests
 
