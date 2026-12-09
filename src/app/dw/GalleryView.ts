@@ -41,8 +41,8 @@ const armoryEntries = (scale: number): GalleryEntry[] => {
 
 const bestiaryEntries = (scale: number, seen: (m: MonsterDef) => boolean): GalleryEntry[] =>
     MONSTERS.map((m) => ({
-        name: seen(m) ? m.name : '??? (not yet defeated)',
-        detail: `LV${m.level} ${m.family.type.toUpperCase()} ${m.element.toUpperCase()} HP${m.hp} STR${m.str}`,
+        name: seen(m) ? `${m.name} · ${m.rankTitle}` : '??? (not yet defeated)',
+        detail: seen(m) ? `${m.entityRank} ★${m.rankStars} LV${m.level} ${m.element.toUpperCase()} HP${m.hp}` : 'DEFEAT THIS CREATURE TO REVEAL ITS RANK',
         draw: () => renderMonster(m, scale),
     }));
 
