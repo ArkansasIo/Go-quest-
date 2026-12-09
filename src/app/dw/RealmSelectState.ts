@@ -124,7 +124,7 @@ export class RealmSelectState extends BaseState {
         const unclaimed = unclaimedSaves().length;
         const acc = loadAccounts(accountStore())[this.account];
         this.settingsOptions = this.account === GUEST ? [ 'ACCOUNT INFO', 'CREATE AN ACCOUNT' ] : acc?.online ?
-            [ 'ACCOUNT INFO', `CLAIM GUEST SAVES (${unclaimed})` ] :
+            [ 'ACCOUNT INFO', 'CHANGE PASSWORD', `CLAIM GUEST SAVES (${unclaimed})` ] :
                 [ 'ACCOUNT INFO', 'CHANGE DISPLAY NAME', 'CHANGE PASSWORD', `CLAIM GUEST SAVES (${unclaimed})`, 'DELETE ACCOUNT' ];
         const b = this.bubble;
         this.settings = new ChoiceBubble<string>(g, b.x + ts / 2, b.y + ts, b.w - ts, (this.settingsOptions.length + 2) * 18 * g.scale,
@@ -157,13 +157,24 @@ export class RealmSelectState extends BaseState {
                 }
             } } });
         } else if (choice === 'CHANGE PASSWORD') {
-            openPanel({ theme: 'aelmoor', title: 'CHANGE PASSWORD', lines: [ 'Current password:' ], input: { label: 'Password:', secret: true, submit: 'NEXT', onSubmit: (old) => {
-                openPanel({ theme: 'aelmoor', title: 'CHANGE PASSWORD', lines: [ 'New password (6+ characters):' ], input: { label: 'Password:', secret: true, submit: 'CHANGE', onSubmit: (pw) => {
-                    void changePassword(store, this.account, old, pw).then((r) => {
-                        this.message = r.ok ? 'Password changed.' : r.error;
-                    });
+            if (acc?.online) {
+                openPanel({ theme: 'aelmoor', title: 'ONLINE PASSWORD', lines: [ 'Confirm the current realm password.' ], input: { label: 'Current password:', secret: true, submit: 'NEXT', onSubmit: (old) => {
+                    openPanel({ theme: 'aelmoor', title: 'ONLINE PASSWORD', lines: [ 'New password (8-72 characters). All other sessions will be signed out.' ], input: { label: 'New password:', secret: true, submit: 'CHANGE', onSubmit: (pw) => {
+                        void realmClient.changePassword(old, pw).then((r) => {
+                            this.message = r.ok ? 'Password changed. Other sessions revoked.' : r.error;
+                            if (!r.ok) openPanel({ theme: 'aelmoor', title: 'PASSWORD NOT CHANGED', lines: [ r.error ] });
+                        });
+                    } } });
                 } } });
-            } } });
+            } else {
+                openPanel({ theme: 'aelmoor', title: 'CHANGE PASSWORD', lines: [ 'Current password:' ], input: { label: 'Password:', secret: true, submit: 'NEXT', onSubmit: (old) => {
+                    openPanel({ theme: 'aelmoor', title: 'CHANGE PASSWORD', lines: [ 'New password (6+ characters):' ], input: { label: 'Password:', secret: true, submit: 'CHANGE', onSubmit: (pw) => {
+                        void changePassword(store, this.account, old, pw).then((r) => {
+                            this.message = r.ok ? 'Password changed.' : r.error;
+                        });
+                    } } });
+                } } });
+            }
         } else if (choice.startsWith('CLAIM GUEST SAVES')) {
             const n = claimSaves(this.account, unclaimedSaves().map((s) => s.id));
             this.message = n ? `${n} guest character(s) now belong to thy account.` : 'No guest characters to claim.';
