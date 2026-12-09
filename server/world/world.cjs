@@ -95,7 +95,7 @@ class World {
     if (existing) { this.leave(existing); existing.conn.close(4000, 'Joined this world from somewhere else'); }
     if (this.players.size >= this.maxPlayers) return { ok: false, error: 'That world is full. Choose another world.' };
     const player = {
-      conn, account, peerId: undefined, hello: undefined, pos: undefined, lastPosRaw: undefined,
+      conn, account, peerId: undefined, clientPeerId: undefined, hello: undefined, pos: undefined, lastPosRaw: undefined,
       view: new Set(), contacts: new Map(), window: [], strikes: 0, joinedAt: this.now(),
     };
     this.players.add(player);
@@ -140,6 +140,7 @@ class World {
         return player.conn.close(1008, 'Send a valid hello before other messages');
       }
       if ([...this.players].some((p) => p !== player && p.peerId === profile.id)) return player.conn.close(1008, 'That player is already in this world');
+      player.clientPeerId = profile.id;
       player.peerId = String(player.account.uid);
       player.hello = JSON.stringify({ ...msg, profile: trustedProfile(profile, player.account) });
       this.refreshView(player);
@@ -147,7 +148,7 @@ class World {
     }
 
     if (msg.t === 'hello') {
-      if (!isObj(msg.profile) || msg.profile.id !== player.peerId) return player.conn.close(1008, 'Player identity cannot change');
+      if (!isObj(msg.profile) || msg.profile.id !== player.clientPeerId) return player.conn.close(1008, 'Player identity cannot change');
       player.hello = JSON.stringify({ ...msg, profile: trustedProfile(msg.profile, player.account) });
     }
     if (msg.t === 'bye') { this.leave(player); return player.conn.close(1000, 'Bye'); }
