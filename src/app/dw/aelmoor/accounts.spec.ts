@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    GUEST, NEEDS_SECURE_PAGE, REALMS, STORAGE_FAILED, changePassword, createAccount, customRealm, deleteAccount, getRealm, getSession, inScope, loadAccounts, login, logout,
+    GUEST, NEEDS_SECURE_PAGE, REALMS, STORAGE_FAILED, changePassword, createAccount, customRealm, deleteAccount, getRealm, getSession, inScope, linkOnlineAccount, loadAccounts, login, logout,
     memoryStore, populationLabel, realmMods, realmRoom, validatePassword, validateUsername,
 } from './accounts';
 
@@ -40,6 +40,17 @@ describe('accounts', () => {
         expect((await deleteAccount(store, 'mira', 'second', IT)).ok).toBe(true);
         expect(loadAccounts(store).mira).toBeUndefined();
         expect(getSession(store)).toBeUndefined();
+    });
+
+    it('links an online account to local character ownership without storing its password', () => {
+        const store = memoryStore();
+        linkOnlineAccount(store, 'Lantern', 1234);
+        const account = loadAccounts(store).lantern;
+        expect(account?.online).toBe(true);
+        expect(account?.display).toBe('Lantern');
+        expect(account?.salt).toBe('');
+        expect(account?.hash).toBe('');
+        expect(getSession(store)?.account).toBe('lantern');
     });
 
     it('describes realms and their rules', () => {
