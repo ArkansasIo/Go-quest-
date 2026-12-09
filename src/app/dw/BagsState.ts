@@ -196,7 +196,12 @@ export class BagsState extends BaseState {
 
         // grid box: the bag's name, then its squares
         const gx = f.grid.x + f.pad;
-        game.drawString(`${c.kind === 'bag' ? 'BAG' : 'PACK'} ${this.container + 1}/${list.length}`, gx + 2 * sc, f.grid.y + 5 * sc);
+        const currentUsed = layout.placed.filter((p) => p.container === this.container).reduce((sum, p) => sum + p.w * p.h, 0);
+        const capacity = c.cols * c.rows;
+        game.drawString(`${c.kind === 'bag' ? 'BAG' : 'BACKPACK'} ${this.container + 1}/${list.length}`, gx + 2 * sc, f.grid.y + 5 * sc, c.kind === 'bag' ? 'blue' : 'r1');
+        const capacityLabel = `${currentUsed}/${capacity} SQ`;
+        const labelX = f.grid.x + f.grid.w - f.pad - game.stringWidth(capacityLabel);
+        game.drawString(capacityLabel, labelX, f.grid.y + 5 * sc, 'yellow');
         const gy = f.grid.y + 5 * sc + f.lh + 3 * sc;
         const cell = f.cell;
         ctx.strokeStyle = c.kind === 'bag' ? 'rgba(65, 157, 177, 0.55)' : 'rgba(151, 116, 196, 0.55)';
@@ -272,19 +277,75 @@ export class BagsState extends BaseState {
         const game = this.game;
         const sc = game.scale;
         const layout = this.layout();
-        const i = this.held ?? itemAt(layout, this.container, this.cx, this.cy);
-        const p = i >= 0 ? layout.placed[i] as Placement | undefined : undefined;
-        const cols = Math.max(4, Math.floor((box.w - 16 * sc) / game.stringWidth('M')));
+        const list = containers(layout);
+        const container = list[this.container];
+        const index = this.held ?? itemAt(layout, this.container, this.cx, this.cy);
+        const p = index >= 0 ? layout.placed[index] as Placement | undefined : undefined;
+        const pad = 8 * sc;
+        const cols = Math.max(4, Math.floor((box.w - 2 * pad) / game.stringWidth('M')));
         const lh = game.stringHeight() + 4 * sc;
+        const maxY = box.y + box.h - 5 * sc;
         let y = box.y + 7 * sc;
-        for (const line of p ? gridItemLines(game, p) : [ { text: 'EMPTY' } ]) {
-            for (const part of wrapText(line.text.toUpperCase(), cols)) {
-                if (y + lh > box.y + box.h - 4 * sc) {
-                    return;
-                }
-                game.drawString(part, box.x + 8 * sc, y, line.color);
+        const line = (value: string, color?: string) => {
+            for (const part of wrapText(value.toUpperCase(), cols)) {
+                if (y + lh > maxY) return false;
+                game.drawString(part, box.x + pad, y, color);
                 y += lh;
             }
+            return true;
+        };
+        const rule = (color: string) => {
+            if (y + 3 * sc > maxY) return false;
+            ctxLine(box.x + pad, y + sc, box.w - 2 * pad, color);
+            y += 5 * sc;
+            return true;
+        };
+        const used = container ? layout.placed.filter((item) => item.container === this.container)
+            .reduce((sum, item) => sum + item.w * item.h, 0) : 0;
+        const capacity = container ? container.cols * container.rows : 0;
+        line(this.store === 'vault' ? 'STORAGE DETAILS' : 'PACK DETAILS', 'yellow');
+        if (capacity > 0) {
+            line(`${container?.kind === 'bag' ? 'BAG' : 'BACKPACK'} CAPACITY  ${used}/${capacity} SQUARES`, 'blue');
+            if (y + 7 * sc <= maxY) {
+                ctx.fillStyle = '#202b40';
+                ctx.fillRect(box.x + pad, y, box.w - 2 * pad, 4 * sc);
+                ctx.fillStyle = used / capacity >= 0.9 ? '#d66a55' : '#45a6a7';
+                ctx.fillRect(box.x + pad, y, (box.w - 2 * pad) * Math.min(1, used / capacity), 4 * sc);
+                y += 9 * sc;
+            }
+            line(`FREE SPACE  ${capacity - used} SQ`, capacity - used <= 5 ? 'statDecrease' : 'statIncrease');
         }
+        rule('#46536a');
+        if (!p) {
+            line('NO ITEM SELECTED', 'blue');
+            line('MOVE THE CURSOR OVER AN ITEM TO INSPECT IT.');
+            line('Z PICK UP / PLACE');
+            line('Q / E CHANGE CONTAINER');
+            line('S SORT ITEMS');
+            return;
+        }
+        const details = gridItemLines(game, p);
+        const name = details[0]?.text ?? gridItemName(game, p);
+        line(name, details[0]?.color ?? 'yellow');
+        line(`ITEM TYPE  ${p.id.split(':')[0]}`, 'blue');
+        line(`FOOTPRINT  ${p.w} X ${p.h}  (${p.w * p.h} SQ)`);
+        for (const detail of details.slice(1)) {
+            if (!line(detail.text, detail.color)) return;
+        }
+        rule('#46536a');
+        line(this.held === index ? 'ITEM IN HAND' : 'ITEM READY', this.held === index ? 'yellow' : 'statIncrease');
+        line('Z MOVE   W EQUIP GEAR');
+        line('Q/E SWITCH BAG   S SORT');
+    }
+
+    /** Draw a thin separator in the item-inspection panel. */
+    private ctxLine(x: number, y: number, width: number, color: string) {
+        const ctx = this.game.ctx;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(1, this.game.scale);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + width, y);
+        ctx.stroke();
     }
 }
