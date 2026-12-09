@@ -166,3 +166,34 @@ test('says bye to everyone who saw a player leave', () => {
   assert.deepEqual(b.c.messages(), [{ from: 'a', t: 'bye' }]);
   assert.equal(world.playerCount, 1);
 });
+
+test('rejects unknown and malformed game messages without relaying them', () => {
+  const { world, join } = setup();
+  const a = join('a'), b = join('b');
+  world.tick();
+  b.c.clear();
+  const send = (message) => world.receive(a.player, JSON.stringify({ type: 'broadcast', data: JSON.stringify(message) }));
+  send({ t: 'admin', command: 'grant-items' });
+  send({ t: 'chat', text: 'x'.repeat(81), ch: 'say' });
+  send({ t: 'gift', gold: 999999999 });
+  assert.equal(b.c.messages().length, 0);
+});
+
+test('uses the ticket account name and clamps untrusted profile combat values', () => {
+  const { world, join } = setup();
+  const a = join('a');
+  const frame = JSON.stringify({ type: 'broadcast', data: JSON.stringify({
+    t: 'hello', v: 1, profile: { id: 'client-a', name: 'IMPOSTOR', level: 999999, attack: 999999999, defense: -5, maxHp: 999999999, agility: 999999999 }
+  }) });
+  const c = conn();
+  const { player } = world.admit(c, { uid: 'ticket-user', name: 'Verified Name' });
+  world.receive(player, frame);
+  assert.equal(player.hello && JSON.parse(player.hello).profile.name, 'VERIFIED NAME');
+  const profile = JSON.parse(player.hello).profile;
+  assert.equal(profile.level, 720);
+  assert.equal(profile.attack, 100000);
+  assert.equal(profile.defense, 0);
+  assert.equal(profile.maxHp, 1000000);
+  assert.equal(profile.agility, 100000);
+  assert.ok(a.player);
+});
