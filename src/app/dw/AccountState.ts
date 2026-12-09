@@ -48,7 +48,7 @@ export class AccountState extends BaseState {
         const onlineAccount = realmClient.account;
         const remembered = acc?.display ?? onlineAccount?.name ?? '';
         this.options = [
-            ...(remembered ? [ `CONTINUE ${remembered.toUpperCase().substring(0, 10)}` ] : []),
+            ...remembered ? [ `CONTINUE ${remembered.toUpperCase().substring(0, 10)}` ] : [],
             'ONLINE SIGN IN',
             'REGISTER ONLINE',
             'LOCAL SIGN IN',
@@ -146,7 +146,9 @@ export class AccountState extends BaseState {
                                 this.message = result.error.toUpperCase().substring(0, 38);
                                 this.game.audio.playSound('bump');
                                 openPanel({ theme: 'aelmoor', title: 'ACCOUNT NOT READY', lines: [ result.error, 'Check the account details and realm connection, then try again.' ],
-                                    actions: [ { label: 'TRY AGAIN', run: () => { this.askOnline(create); } } ] });
+                                    actions: [ { label: 'TRY AGAIN', run: () => {
+                                        this.askOnline(create);
+                                    } } ] });
                             }
                         })();
                     } },
