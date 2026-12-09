@@ -201,6 +201,7 @@ export class Multiplayer {
     private addLink(link: Link, worldName?: string) {
         this.links.add(link);
         link.onOpen = () => {
+            if (link.kind === 'world') this.worldReconnectAttempts = 0;
             this.send({ t: 'hello', v: PROTOCOL_VERSION, profile: this.profile() });
             this.lastPos = '';
             if (link.kind === 'realm') {
@@ -683,7 +684,6 @@ export class Multiplayer {
                 return;
             }
             this.worldTarget = result.value.world.id;
-            this.worldReconnectAttempts = 0;
             this.addLink(new WorldLink(result.value.endpoint, result.value.ticket, result.value.world.id), result.value.world.name);
         } catch (error) {
             if (generation === this.worldJoinGeneration) {
@@ -699,7 +699,7 @@ export class Multiplayer {
     }
 
     private scheduleWorldReconnect(): void {
-        if (!this.worldTarget || this.worldJoinPending || this.worldReconnectTimer) return;
+        if (!this.worldTarget || this.worldReconnectTimer) return;
         const delays = [ 1000, 2000, 4000, 8000, 15000 ];
         if (this.worldReconnectAttempts >= delays.length) {
             this.stopWorldReconnect();
