@@ -7,8 +7,13 @@ TITLE → **ACCOUNT** → **REALMS** → characters (CONTINUE / NEW / LOAD / DEL
 ## Accounts (`aelmoor/accounts.ts`, `AccountState.ts`)
 
 * **Create an account, log in, or play as a guest.** The last account is remembered (ENTER AS ...).
-* **Passwords:** each has a random salt and is hashed with PBKDF2-SHA256 (120,000 rounds). The
-  password itself is never stored.
+* **Online accounts:** register and sign in through the configured realm API. The server hashes
+  passwords with scrypt and stores only a digest of each session token. The browser stores the
+  bearer token and a local profile link, never the online password.
+* **Local accounts:** available for offline play; passwords are salted and hashed with
+  PBKDF2-SHA256 (120,000 rounds) in the browser. The password itself is never stored.
+* **Password changes:** online changes verify the current password, rotate the session token and
+  revoke other active sessions. Local account passwords remain device-only.
 * **Account settings** (on the realm screen):
   * account info (created, last login, characters per realm)
   * change the display name or password
@@ -16,8 +21,7 @@ TITLE → **ACCOUNT** → **REALMS** → characters (CONTINUE / NEW / LOAD / DEL
   * delete the account, which needs the password and also deletes its characters
 * **Account-wide progress** (titles, pets, shapeshift forms and the XP and gold bonus for
   veteran heroes) is now kept per account.
-* There is no game server. Accounts live in this browser's storage, so a password keeps
-  characters apart on a shared computer. It is not online security.
+* Online account identity is verified by the realm backend; local-only accounts and guest saves remain device-specific. Static deployments need the HTTPS realm API configured with `VITE_REALM_URL` to enable online sign-in.
 
 ## Realms (`RealmSelectState.ts`, `Realms.ts`)
 
