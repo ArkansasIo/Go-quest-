@@ -44,7 +44,7 @@ function createMemoryStore() {
   };
 }
 
-function createWorldAuthority({ store = createMemoryStore(), items = DEFAULT_ITEMS, enemies = DEFAULT_ENEMIES, getPlayerStats = async () => ({ attack: 5, level: 1 }), now = () => Date.now(), random = Math.random } = {}) {
+function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_ENEMIES, getPlayerStats = async () => ({ attack: 5, level: 1 }), now = () => Date.now(), random = Math.random } = {}) {\n  if (!store || typeof store.transaction !== 'function' || typeof store.read !== 'function') {\n    throw new Error('A player-state store adapter is required; do not use process-local state in a live world.');\n  }
   const cooldowns = new Map();
   const enemyState = new Map();
   const trades = new Map();
@@ -219,7 +219,7 @@ function createWorldAuthority({ store = createMemoryStore(), items = DEFAULT_ITE
     const damage = Math.max(1, Math.min(100_000, Math.floor(stats.attack * (1 + Math.min(720, Math.max(1, stats.level)) * 0.01) - def.defense)));
     current.hp = Math.max(0, current.hp - damage);
     if (current.hp > 0) return { enemyId, damage, hp: current.hp, defeated: false };
-    const rewardGold = def.goldMin + Math.floor(random() * (def.goldMax - def.goldMin + 1));
+    current.respawnAt = now() + 30_000;\n    const rewardGold = def.goldMin + Math.floor(random() * (def.goldMax - def.goldMin + 1));
     const reward = await transact(uid, state => {
       state.xp += def.xp;
       if (state.gold + rewardGold > MAX_GOLD) fail('Gold limit reached.', 409);
