@@ -3,7 +3,7 @@ import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
 import { TitleScreenState } from './TitleScreenState';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
-import { GUEST, KeyStore, canHashPasswords, createAccount, getSession, linkOnlineAccount, loadAccounts, login, logout, memoryStore, setSession } from './aelmoor/accounts';
+import { GUEST, KeyStore, createAccount, getSession, linkOnlineAccount, loadAccounts, login, logout, memoryStore, setSession } from './aelmoor/accounts';
 import { realmClient } from './net/realm';
 import { gameSessionLock } from './sessionLock';
 import { AEL_TEXT, clearText, drawAelBackdrop, drawAelCaption, drawAelHeading, drawAelPanel } from './ui/aelmoorTheme';
