@@ -161,6 +161,22 @@ describe('RealmClient', () => {
         expect(store.getItem(REALM_ACCOUNT_KEY)).toBeNull();
     });
 
+    it('rotates the online session after changing a password', async() => {
+        const store = memoryStore();
+        store.setItem(REALM_TOKEN_KEY, TOKEN);
+        store.setItem(REALM_ACCOUNT_KEY, JSON.stringify(ACCOUNT));
+        const nextToken = 'b'.repeat(64);
+        const { fetchFn, calls } = fakeFetch([
+            [ 'POST /api/password', () => respond(200, { token: nextToken, account: ACCOUNT }) ],
+        ]);
+        const realm = new RealmClient({ fetch: fetchFn, store });
+        expect(await realm.changePassword('old password', 'new secure password')).toEqual({ ok: true, value: ACCOUNT });
+        expect(calls[0].auth).toBe(`Bearer ${TOKEN}`);
+        expect(calls[0].body).toEqual({ currentPassword: 'old password', newPassword: 'new secure password' });
+        expect(store.getItem(REALM_TOKEN_KEY)).toBe(nextToken);
+        expect(realm.signedIn).toBe(true);
+    });
+
     it('uses a base URL when one is given', async() => {
         const { fetchFn, calls } = fakeFetch();
         await new RealmClient({ fetch: fetchFn, store: memoryStore(), baseUrl: 'https://realm.example' }).checkHealth();
