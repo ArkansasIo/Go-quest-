@@ -221,7 +221,7 @@ export class RealmClient {
     constructor(options: RealmClientOptions = {}) {
         this.fetchFn = options.fetch ?? defaultFetch();
         this.store = options.store ?? defaultStore();
-        this.baseUrl = options.baseUrl ?? '';
+        this.baseUrl = (options.baseUrl ?? '').replace(/\\/+$/, '');
     }
 
     get token(): string | undefined {
