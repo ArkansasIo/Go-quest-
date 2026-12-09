@@ -3,6 +3,7 @@ import { DwGame } from './DwGame';
 import { ChoiceBubble } from './ChoiceBubble';
 import { InitialMenuState } from './InitialMenuState';
 import { AccountState, accountStore } from './AccountState';
+import { realmClient } from './net/realm';
 import { TitleScreenState } from './TitleScreenState';
 import { RealmWatcher } from './Realms';
 import { charactersByRealm, claimSaves, deleteAccountSaves, migrateEndedSeasons, unclaimedSaves } from './AdventureLog';
@@ -121,8 +122,9 @@ export class RealmSelectState extends BaseState {
         const g = this.game;
         const ts = g.getTileSize();
         const unclaimed = unclaimedSaves().length;
-        this.settingsOptions = this.account === GUEST ? [ 'ACCOUNT INFO', 'CREATE AN ACCOUNT' ] :
-            [ 'ACCOUNT INFO', 'CHANGE DISPLAY NAME', 'CHANGE PASSWORD', `CLAIM GUEST SAVES (${unclaimed})`, 'DELETE ACCOUNT' ];
+        this.settingsOptions = this.account === GUEST ? [ 'ACCOUNT INFO', 'CREATE AN ACCOUNT' ] : acc?.online ?
+            [ 'ACCOUNT INFO', `CLAIM GUEST SAVES (${unclaimed})` ] :
+                [ 'ACCOUNT INFO', 'CHANGE DISPLAY NAME', 'CHANGE PASSWORD', `CLAIM GUEST SAVES (${unclaimed})`, 'DELETE ACCOUNT' ];
         const b = this.bubble;
         this.settings = new ChoiceBubble<string>(g, b.x + ts / 2, b.y + ts, b.w - ts, (this.settingsOptions.length + 2) * 18 * g.scale,
             this.settingsOptions, undefined, true, 'ACCOUNT');
@@ -139,7 +141,7 @@ export class RealmSelectState extends BaseState {
                 ...acc ? [ `Created ${acc.created.substring(0, 10)}${acc.lastLogin ? `, last login ${acc.lastLogin.substring(0, 10)}` : ''}.` ] : [ 'Guest characters are not protected by a password.' ],
                 ...this.realms().filter((r) => chars[r.id]).map((r) => `${r.name}: ${chars[r.id]} character(s)`),
                 'Account-wide progress (titles, pets, forms and the XP bonus for veteran heroes) is shared by every character of this account.',
-                'Accounts are stored in this browser only; there is no game server.',
+                acc?.online ? 'This is a server-authenticated account. Your realm session is stored separately from your local password data.' : 'This local account is stored in this browser only; use an online account to sync across devices.',
             ] });
         } else if (choice === 'CREATE AN ACCOUNT') {
             this.game.setState(new AccountState(this.game));
@@ -224,6 +226,7 @@ export class RealmSelectState extends BaseState {
             this.openSettings();
         } else {
             if (this.account !== GUEST) {
+                void realmClient.logout();
                 logout(accountStore());
             }
             this.game.setState(new AccountState(this.game));
