@@ -29,6 +29,48 @@ const MAX_STRIKES = 20;
 
 const parseJson = (s) => { try { return JSON.parse(s); } catch (e) { return undefined; } };
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const GAME_TYPES = new Set(['hello', 'pos', 'chat', 'whisper', 'trade', 'coop', 'war', 'lfg', 'ready', 'auction', 'emote', 'party', 'gift', 'duel', 'inspect', 'bye']);
+const cleanName = (value, fallback) => {
+  const name = typeof value === 'string' ? value.replace(/[^\\x20-\\x7e]/g, '').trim().slice(0, 20) : '';
+  return name || fallback || 'ADVENTURER';
+};
+const boundedNumber = (value, fallback, max) => Number.isFinite(value) ? Math.max(0, Math.min(max, Math.round(value))) : fallback;
+function validGameMessage(msg) {
+  if (!isObj(msg) || typeof msg.t !== 'string' || !GAME_TYPES.has(msg.t)) return false;
+  switch (msg.t) {
+    case 'hello': return isObj(msg.profile) && typeof msg.profile.id === 'string' && /^[\\x20-\\x7e]{1,64}$/.test(msg.profile.id);
+    case 'pos': return typeof msg.map === 'string' && /^[\\w-]{1,40}$/.test(msg.map) && Number.isInteger(msg.row) && msg.row >= 0 && msg.row <= 4095 && Number.isInteger(msg.col) && msg.col >= 0 && msg.col <= 4095 && ['north', 'south', 'east', 'west'].includes(msg.dir);
+    case 'chat': return typeof msg.text === 'string' && msg.text.trim().length > 0 && msg.text.length <= 80 && (msg.ch === undefined || ['say', 'party', 'trade', 'lfg', 'guild'].includes(msg.ch));
+    case 'whisper': return typeof msg.text === 'string' && msg.text.trim().length > 0 && msg.text.length <= 80;
+    case 'trade': return ['open', 'offer', 'lock', 'cancel', 'done'].includes(msg.op);
+    case 'coop': return ['start', 'join', 'dmg', 'end'].includes(msg.op);
+    case 'war': return typeof msg.on === 'boolean';
+    case 'lfg': return ['list', 'unlist'].includes(msg.op);
+    case 'ready': return ['check', 'yes', 'no', 'fail', 'go'].includes(msg.op) && typeof msg.check === 'string' && msg.check.length <= 40;
+    case 'auction': return ['list', 'unlist', 'buy', 'sold'].includes(msg.op) && typeof msg.id === 'string' && msg.id.length <= 40;
+    case 'emote': return ['WAVE', 'CHEER', 'BOW', 'LAUGH', 'DANCE', 'SALUTE', 'CRY', 'THUMBS UP'].includes(msg.emote);
+    case 'party': return ['invite', 'accept', 'leave'].includes(msg.op);
+    case 'gift': return Number.isInteger(msg.gold) && msg.gold >= 1 && msg.gold <= 9999;
+    case 'duel': return ['challenge', 'accept', 'decline', 'result', 'attack'].includes(msg.op);
+    case 'inspect': return msg.op === 'request' || (msg.op === 'reply' && Array.isArray(msg.pieces) && msg.pieces.length <= 12);
+    case 'bye': return true;
+    default: return false;
+  }
+}
+function trustedProfile(profile, account) {
+  return {
+    ...profile,
+    name: cleanName(account.name, 'ADVENTURER').toUpperCase(),
+    level: boundedNumber(profile.level, 1, 720) || 1,
+    look: boundedNumber(profile.look, 0, 7),
+    itemLevel: boundedNumber(profile.itemLevel, 1, 800) || 1,
+    power: boundedNumber(profile.power, 0, 10000000),
+    attack: boundedNumber(profile.attack, 1, 100000) || 1,
+    defense: boundedNumber(profile.defense, 0, 100000),
+    maxHp: boundedNumber(profile.maxHp, 1, 1000000) || 1,
+    agility: boundedNumber(profile.agility, 0, 100000),
+  };
+}
 
 class World {
   /** @param {{ id: string, name?: string, maxPlayers?: number, now?: () => number, log?: object }} options */
@@ -88,7 +130,7 @@ class World {
     player.window.push(t);
 
     const msg = parseJson(frame.data);
-    if (!isObj(msg) || typeof msg.t !== 'string') return; // not a game message: dropped
+    if (!validGameMessage(msg)) return; // malformed or unsupported game messages never reach other players
 
     if (!player.peerId) {
       const profile = msg.t === 'hello' && isObj(msg.profile) ? msg.profile : undefined;
@@ -98,14 +140,14 @@ class World {
       }
       if ([...this.players].some((p) => p !== player && p.peerId === profile.id)) return player.conn.close(1008, 'That player is already in this world');
       player.peerId = profile.id;
-      player.hello = frame.data;
+      player.hello = JSON.stringify({ ...msg, profile: trustedProfile(profile, player.account) });
       this.refreshView(player);
       return;
     }
 
     if (msg.t === 'hello') {
       if (!isObj(msg.profile) || msg.profile.id !== player.peerId) return player.conn.close(1008, 'Player identity cannot change');
-      player.hello = frame.data;
+      player.hello = JSON.stringify({ ...msg, profile: trustedProfile(msg.profile, player.account) });
     }
     if (msg.t === 'bye') { this.leave(player); return player.conn.close(1000, 'Bye'); }
     if (msg.t === 'pos' && !this.move(player, msg, frame.data)) return;
