@@ -59,6 +59,19 @@ test('registers, logs in, stores saves with hero progress, and purges expired se
   assert.equal(await repo.purgeExpiredSessions(), 1);
 });
 
+test('changes account passwords and rotates all active sessions', { skip }, async () => {
+  const { account, token } = await repo.register('password_db', 'correct horse');
+  const changed = await repo.changePassword(account.id, 'correct horse', 'new secure password');
+  assert.match(changed.token, /^[0-9a-f]{64}$/);
+  assert.notEqual(changed.token, token);
+  assert.equal(await repo.resolveSession(token), undefined);
+  assert.equal((await repo.resolveSession(changed.token)).account.id, account.id);
+  await assert.rejects(repo.changePassword(account.id, 'wrong password', 'another secure password'), { status: 401 });
+  await assert.rejects(repo.changePassword(account.id, 'new secure password', 'short'), { status: 400 });
+  await assert.rejects(repo.login('password_db', 'correct horse'), { status: 401 });
+  assert.equal((await repo.login('password_db', 'new secure password')).account.id, account.id);
+});
+
 test('keeps season progress and claims in one transaction per account', { skip }, async () => {
   const { account } = await repo.login('db_hero', 'correct horse');
   const uid = account.id, now = new Date('2026-12-06T10:00:00Z'), key = season.seasonOf(now).key;
