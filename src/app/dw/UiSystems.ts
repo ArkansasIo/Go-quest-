@@ -1083,8 +1083,14 @@ export class UiSystems {
                                                 const audio = this.game.director.streamedCount();
                                                 const padName = controllers.connectedPad?.id.split('(')[0].trim() ?? 'NONE';
                                                 const online = typeof navigator !== 'undefined' ? navigator.onLine : undefined;
+                                                let mapName = 'NOT LOADED';
+                                                try {
+                                                    mapName = this.game.getMap().name;
+                                                } catch {
+                                                    // The diagnostics page is also available before a world is loaded.
+                                                }
                                                 return info('RUNTIME STATUS',
-                                                    `MAP: ${this.game.getMap()?.name ?? 'NOT LOADED'}`,
+                                                    `MAP: ${mapName}`,
                                                     `REALM: ${this.realm.status.toUpperCase()} (${this.realmLabel()})`,
                                                     `NETWORK: ${online === undefined ? 'UNKNOWN' : online ? 'ONLINE' : 'OFFLINE'}`,
                                                     `GAMEPAD: ${padName}`,
