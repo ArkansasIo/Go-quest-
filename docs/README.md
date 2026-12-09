@@ -25,3 +25,7 @@ The repository contains additional notes about gameplay and content, including
 [music](MUSIC_AND_AUDIO.md). Some are proposals, design explorations, or notes carried over
 from earlier iterations. Treat the current source, tests, and [world guide](AELMOOR_WORLD.md)
 as authoritative for what is implemented.
+
+## Online services
+
+- [Online deployment checklist](ONLINE_DEPLOYMENT.md): environment setup, Docker Compose, reverse proxy, TLS, and production smoke tests.
