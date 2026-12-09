@@ -16,6 +16,7 @@ import { companionMember, GroupMember, memberMaxHp, OPEN_WORLD_MAX } from './ael
 import { Channel, EMOTES, Emote, Facing, Message, PROTOCOL_VERSION, PeerProfile, parseMessage, randomId } from './multiplayer/protocol';
 import { Link, LocalRoom, RealmRoomLink, RtcLink, WorldLink } from './multiplayer/transport';
 import { closePanel, openPanel } from './multiplayer/overlay';
+import { worldReconnectDelay } from './multiplayer/worldReconnect';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -700,13 +701,13 @@ export class Multiplayer {
 
     private scheduleWorldReconnect(): void {
         if (!this.worldTarget || this.worldReconnectTimer) return;
-        const delays = [ 1000, 2000, 4000, 8000, 15000 ];
-        if (this.worldReconnectAttempts >= delays.length) {
+        const delay = worldReconnectDelay(this.worldReconnectAttempts);
+        if (delay === undefined) {
             this.stopWorldReconnect();
             openPanel({ title: 'WORLD OFFLINE', lines: [ 'Could not reconnect after several attempts. Check the server and try JOIN A WORLD again.' ] });
             return;
         }
-        const delay = delays[this.worldReconnectAttempts++];
+        this.worldReconnectAttempts++;
         this.game.setStatusMessage('World connection lost; reconnecting...');
         this.worldReconnectTimer = setTimeout(() => {
             this.worldReconnectTimer = undefined;
