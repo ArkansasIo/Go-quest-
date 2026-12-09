@@ -92,7 +92,7 @@ export const minimapHit = (rect: { x: number; y: number; size: number; span: num
 };
 
 export const createUiState = (): UiState => ({
-    tracker: true, minimap: true, lootFilter: 0, alignment: 0, dialogues: [], cutscenes: [], tutorial: [], aura: 'none', kills: [], tracked: [],
+    tracker: true, minimap: true, lootFilter: 0, alignment: 0, dialogues: [], cutscenes: [], tutorial: [ 'off' ], aura: 'none', kills: [], tracked: [],
 });
 
 interface DeviceSettings {
