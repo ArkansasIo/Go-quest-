@@ -1,5 +1,5 @@
 # This workflow will do a clean install of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-nodejs-with-github-actions
+# For more information see: https://help.github.com/actions/language-and-framework-guides/using-nodejs/building-and-testing-nodejs
 
 name: Build
 
@@ -40,6 +40,8 @@ jobs:
         run: python3 tools/audio/gen_audio.py --missing
       - name: Build
         run: npm run build
+      - name: Verify MySQL backend Docker image and runtime imports
+        run: docker build --file server/mysql/Dockerfile --tag aelmoor-mysql-backend:test .
       - name: Run tests
         run: npm run test
       - name: Run realm server tests
