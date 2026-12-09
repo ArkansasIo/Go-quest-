@@ -6,3 +6,6 @@ export const worldReconnectDelay = (attempt: number): number | undefined => {
     if (!Number.isInteger(attempt) || attempt < 0) return undefined;
     return WORLD_RECONNECT_DELAYS_MS[attempt];
 };
+
+/** A stale, full, or offline selected world should fall back to matchmaking. */
+export const shouldFailoverWorld = (status: number | undefined): boolean => status === 404 || status === 409 || status === 503;
