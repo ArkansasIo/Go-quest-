@@ -189,6 +189,9 @@ test('uses the ticket account name and clamps untrusted profile combat values', 
   const { player } = world.admit(c, { uid: 'ticket-user', name: 'Verified Name' });
   world.receive(player, frame);
   assert.equal(player.hello && JSON.parse(player.hello).profile.name, 'VERIFIED NAME');
+  assert.equal(JSON.parse(player.hello).profile.id, 'ticket-user');
+  world.receive(player, frame); // periodic client hello keeps its original local id without changing server identity
+  assert.equal(c.closed, null);
   const profile = JSON.parse(player.hello).profile;
   assert.equal(profile.level, 720);
   assert.equal(profile.attack, 100000);
