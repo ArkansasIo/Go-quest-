@@ -231,6 +231,12 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         await repository.logout(session.token);
         return json(res, 200, { ok: true });
       }
+      if (url.pathname === '/api/password' && req.method === 'POST') {
+        if (typeof repository.changePassword !== 'function') return json(res, 501, { error: 'Password changes are not available on this realm.' });
+        const { currentPassword, newPassword } = await readJson(req);
+        const changed = await repository.changePassword(session.account.id, currentPassword, newPassword);
+        return json(res, 200, { ...changed, account: session.account });
+      }
       if (url.pathname === '/api/me' && req.method === 'GET') {
         const slots = await repository.listSaves(session.account.id);
         return json(res, 200, { account: session.account, slots: slots.filter(Boolean).map(save => save.slot), role: 'player' });
