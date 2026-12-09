@@ -1076,6 +1076,27 @@ export class UiSystems {
                                 items: [
                                     item('SAVE & BACKUP', () => this.saveMenu()),
                                     item('REALM & ACCOUNT', () => this.realmMenu()),
+                                    item('SYSTEM DIAGNOSTICS', () => () => ({
+                                        title: 'SYSTEM DIAGNOSTICS',
+                                        items: [
+                                            item('VIEW RUNTIME STATUS', () => {
+                                                const audio = this.game.director.streamedCount();
+                                                const padName = controllers.connectedPad?.id.split('(')[0].trim() ?? 'NONE';
+                                                const online = typeof navigator !== 'undefined' ? navigator.onLine : undefined;
+                                                return info('RUNTIME STATUS',
+                                                    `MAP: ${this.game.getMap()?.name ?? 'NOT LOADED'}`,
+                                                    `REALM: ${this.realm.status.toUpperCase()} (${this.realmLabel()})`,
+                                                    `NETWORK: ${online === undefined ? 'UNKNOWN' : online ? 'ONLINE' : 'OFFLINE'}`,
+                                                    `GAMEPAD: ${padName}`,
+                                                    `MUSIC STREAMS: ${audio.loaded}/${audio.total}`,
+                                                    `AUDIO: ${this.game.director.settings.muted ? 'MUTED' : 'ENABLED'}`);
+                                            }),
+                                            item('CHECK REALM CONNECTION', () => {
+                                                void this.checkRealm();
+                                                return info('REALM CHECK', 'Connection check started. Reopen this page to view the updated server status.');
+                                            }),
+                                        ],
+                                    })),
                                     item('LOG OUT TO ACCOUNT', () => {
                                         openPanel({
                                             title: 'LOG OUT',
