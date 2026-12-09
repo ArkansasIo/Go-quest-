@@ -16,7 +16,7 @@ import { companionMember, GroupMember, memberMaxHp, OPEN_WORLD_MAX } from './ael
 import { Channel, EMOTES, Emote, Facing, Message, PROTOCOL_VERSION, PeerProfile, parseMessage, randomId } from './multiplayer/protocol';
 import { Link, LocalRoom, RealmRoomLink, RtcLink, WorldLink } from './multiplayer/transport';
 import { closePanel, openPanel } from './multiplayer/overlay';
-import { worldReconnectDelay } from './multiplayer/worldReconnect';
+import { shouldFailoverWorld, worldReconnectDelay } from './multiplayer/worldReconnect';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -685,7 +685,7 @@ export class Multiplayer {
             let result = await realm.joinWorld(undefined, this.worldTarget);
             if (generation !== this.worldJoinGeneration) return;
             // If the selected world went offline or filled up, ask matchmaking for another live world.
-            if (!result.ok && reconnect && this.worldTarget && (result.status === 404 || result.status === 409 || result.status === 503)) {
+            if (!result.ok && reconnect && this.worldTarget && shouldFailoverWorld(result.status)) {
                 result = await realm.joinWorld();
                 if (generation !== this.worldJoinGeneration) return;
             }
