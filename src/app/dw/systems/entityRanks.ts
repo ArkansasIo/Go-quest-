@@ -6,7 +6,7 @@
  * Titles are presentation metadata and never change stats by themselves.
  */
 
-export const ENTITY_RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'] as const;
+export const ENTITY_RANKS = [ 'F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS' ] as const;
 export type EntityRank = typeof ENTITY_RANKS[number];
 
 export interface RankBand {
@@ -58,12 +58,12 @@ const KIND_BONUS: Record<MonsterKind, number> = {
 const clampLevel = (level: number): number => Math.max(1, Math.min(720, Math.floor(Number.isFinite(level) ? level : 1)));
 
 export const monsterThreatScore = (input: MonsterRankInput): number => {
-    if (Number.isFinite(input.threatScore)) return Math.max(0, input.threatScore as number);
+    if (Number.isFinite(input.threatScore)) return Math.max(0, input.threatScore!);
     const level = clampLevel(input.level);
     const hp = Math.max(0, input.hp ?? 0);
     const damage = Math.max(0, input.damage ?? 0);
     const defence = Math.max(0, input.defence ?? 0);
-    return Math.round((level * 0.55) + (Math.log2(hp + 1) * 2.2) + (damage * 0.22) + (defence * 0.12) + KIND_BONUS[input.kind ?? 'normal']);
+    return Math.round(level * 0.55 + Math.log2(hp + 1) * 2.2 + damage * 0.22 + defence * 0.12 + KIND_BONUS[input.kind ?? 'normal']);
 };
 
 export const rankForScore = (score: number): RankBand => {
@@ -84,9 +84,11 @@ const MONSTER_KIND_TITLES: Record<MonsterKind, string> = {
 export const rankMonster = (input: MonsterRankInput): RankedMonster => {
     const kind = input.kind ?? 'normal';
     const threatScore = monsterThreatScore(input);
-    const band = input.rank ? ENTITY_RANK_BANDS.find(item => item.rank === input.rank) ?? rankForScore(threatScore) : rankForScore(threatScore);
-    const title = input.title?.trim() || (kind === 'normal' ? band.title : MONSTER_KIND_TITLES[kind]);
-    const name = input.name?.trim() || 'Unknown Creature';
+    const band = input.rank ? ENTITY_RANK_BANDS.find((item) => item.rank === input.rank) ?? rankForScore(threatScore) : rankForScore(threatScore);
+    const customTitle = input.title?.trim();
+    const title = customTitle ? customTitle : kind === 'normal' ? band.title : MONSTER_KIND_TITLES[kind];
+    const customName = input.name?.trim();
+    const name = customName ? customName : 'Unknown Creature';
     return { rank: band.rank, stars: band.stars, title, displayName: `${name}, ${title}`, threatScore, kind };
 };
 
@@ -131,7 +133,8 @@ export const rankNpc = (input: NpcRankInput): RankedNpc => {
     const authorityScore = npcAuthorityScore(input);
     const band = input.rank ? ENTITY_RANK_BANDS.find(item => item.rank === input.rank) ?? rankForScore(authorityScore) : rankForScore(authorityScore);
     const faction = input.faction ?? 'none';
-    const title = input.title?.trim() || ROLE_TITLES[input.role];
+    const customTitle = input.title?.trim();
+    const title = customTitle ? customTitle : ROLE_TITLES[input.role];
     const factionSuffix = faction === 'none' ? '' : ` of the ${faction}`;
     return { rank: band.rank, title, faction, displayName: `${title} ${input.name.trim()}${factionSuffix}`, authorityScore };
 };
