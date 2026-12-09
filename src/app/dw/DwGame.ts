@@ -99,7 +99,7 @@ import { ZoneActivityDef, ZoneInstanceRun, defeatZoneEncounter, getZoneInstances
 import { AbstractMapLogic, NpcTextGenerator } from '@/app/dw/engine/systems/scripting/AbstractMapLogic';
 import { deleteAdventureLog, getMapState } from '@/app/dw/AdventureLog';
 import { StoryState, createStoryState, duskmoorOpen, migrateStoryState, MapPoint } from '@/app/dw/aelmoor/story';
-import { GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@/app/dw/aelmoor/maps';
+import { ExtraNpc, GeneratedMap, buildGeneratedMap, extraNpcsFor, isGeneratedMap } from '@/app/dw/aelmoor/maps';
 import { ascensionCheck, parseGateMap, parseTowerMap, towerLevel } from '@/app/dw/aelmoor/gates';
 import { parseRiftMap } from '@/app/dw/aelmoor/rifts';
 import { Workshop } from '@/app/dw/Workshop';
@@ -993,14 +993,14 @@ export class DwGame extends Game {
      * Persistent visible field monsters. Their spawn tiles are selected from the overworld's
      * region layer, so each region owns its own enemy pool and roaming patrol locations.
      */
-    private worldMonsterNpcs(map: DwMap) {
+    private worldMonsterNpcs(map: DwMap): ExtraNpc[] {
         if (map.name !== 'overworld') return [];
         const zones = map.getLayerIfExists('zoneLayer');
         const collision = map.getLayerIfExists('collisionLayer');
         const warps = map.getLayerIfExists('warpLayer');
         if (!zones || !collision) return [];
-        const territories = this.assets.get('enemyTerritories') as string[][];
-        const out = [];
+        const territories = this.assets.get<string[][]>('enemyTerritories');
+        const out: ExtraNpc[] = [];
         const regionNames = [ 'elderwood', 'hollowmere', 'thornwood', 'greypeak', 'sandspire', 'saltreach',
             'emberwaste', 'frostmarch', 'verdantdeep', 'ashenbarrows', 'silverhaven', 'duskmoor' ];
         const tileSize = this.getTileSize();
@@ -1025,18 +1025,18 @@ export class DwGame extends Game {
                 if (!point) continue;
                 const enemy = pool[(index * 7 + patrol * 11) % pool.length];
                 const data = this.getEnemy(enemy);
-                const name = data?.displayName ?? data?.name ?? enemy;
-                const npcName = `field_monster_${regionId}_${patrol}`;
+                const name = data?.name ?? enemy;
                 out.push({
                     spec: {
                         name, type: 'boss_beast', wanders: true, behavior: 'patrol' as const, detectionRadius: 4,
                         range: `${Math.max(1, point.col - 5)}, ${Math.max(1, point.row - 5)}, ${Math.min(map.width - 2, point.col + 5)}, ${Math.min(map.height - 2, point.row + 5)}`,
                     },
                     place: { kind: 'near' as const, row: point.row, col: point.col },
+                    visible: () => true,
                     talk: (game: DwGame) => [
                         { text: `${name} stalks the wilds of ${region.name}. It has noticed thee!` },
                         { text: 'The creature lunges from its patrol!', action: () => {
-                            game.queueAfterTalk(() => game.startEncounter(enemy, { bossName: name }));
+                            game.queueAfterTalk(() => { game.startEncounter(enemy, { bossName: name }); });
                         } },
                     ],
                 });
