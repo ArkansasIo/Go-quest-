@@ -83,6 +83,7 @@ The MySQL API currently exposes:
 |---|---|---|
 | GET | `/api/health` | Backend identity, account count, and connected player count |
 | GET | `/api/realms` | The single configured realm |
+| GET | `/api/regions`, `/api/worlds`, `/api/matchmaking` | Region directory, hosted-world status and least-populated hosted world |
 | POST | `/api/internal/world-servers/heartbeat` | Register/update a world server (shared secret required) |
 | POST | `/api/worlds/join` | Issue a one-use world join ticket to a signed-in account |
 | POST | `/api/register`, `/api/login` | Create an online account or start a session |
