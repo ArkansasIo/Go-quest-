@@ -185,11 +185,11 @@ export const linkOnlineAccount = (store: KeyStore, username: string, created: nu
         hash: previous?.hash ?? '',
         created: previous?.created ?? new Date(created).toISOString(),
         customRealms: previous?.customRealms ?? [],
-        ...(previous?.lastRealm ? { lastRealm: previous.lastRealm } : {}),
+        ...previous?.lastRealm ? { lastRealm: previous.lastRealm } : {},
         online: true,
     };
     saveAccounts(store, accounts);
-    setSession(store, { account: key, ...(previous?.lastRealm ? { realm: previous.lastRealm } : {}) });
+    setSession(store, { account: key, ...previous?.lastRealm ? { realm: previous.lastRealm } : {} });
 };
 
 export const updateAccount = (store: KeyStore, username: string, change: (a: AccountRecord) => void): void => {
