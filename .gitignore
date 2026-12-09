@@ -10,3 +10,8 @@ Thumbs.db
 __pycache__/
 server/data/
 itch/
+
+# Local deployment secrets; keep the committed example template visible.
+.env
+.env.*
+!.env.online.example
