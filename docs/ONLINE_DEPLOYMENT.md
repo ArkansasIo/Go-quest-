@@ -30,7 +30,11 @@ Check the backend health endpoint at `/api/health` and the world process health 
 - Set each world server's `GBQ_WORLD_PUBLIC_URL` to its own public WSS endpoint, not its Docker-only hostname.
 - Use a stable world-server ID and distinct world IDs for each process. Do not let multiple processes claim the same world.
 
-## 4. Frontend deployment
+## 4. TLS reverse proxy
+
+An example Nginx configuration for the realm API and world WebSocket endpoint is provided at [`deploy/nginx/lanterns.conf.example`](../deploy/nginx/lanterns.conf.example). Replace both hostnames and certificate paths, obtain valid certificates, install the file under `/etc/nginx/conf.d/`, then validate with `nginx -t` and reload Nginx. The example assumes Compose publishes backend and world ports only on loopback on the same host. Keep the MySQL port private.
+
+## 5. Frontend deployment
 
 Build the game with the public realm API origin configured:
 
@@ -40,7 +44,7 @@ VITE_REALM_URL=https://<your-realm-api-host> npm run build:itch
 
 Deploy the generated itch.io package or GitHub Pages build using the repository workflows. A successful static-site deployment does not prove that the realm API or world servers are publicly reachable.
 
-## 5. Production smoke test
+## 6. Production smoke test
 
 1. Open the deployed game and confirm the realm health indicator reports online.
 2. Register or sign in with a test account.
