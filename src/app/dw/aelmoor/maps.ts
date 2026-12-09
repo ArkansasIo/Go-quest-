@@ -15,6 +15,7 @@ import { NpcTextGenerator } from '../engine/systems/scripting/AbstractMapLogic';
 import { REGIONS, SITES, SiteDef, ZONES, getBiome, getRegion, kingdomForRegion, landmarkForMap, siteForMap } from '../systems/world';
 import { hashString, seededRng } from '../systems/rng';
 import { INSTANCES, InstanceDef, instanceBoss } from '../systems/instances';
+import { CAPSTONES } from '../systems/capstones';
 import { getZoneActivityForMapName, zoneActivityMapName } from '../systems/zoneInstances';
 import { serviceTalk, servicesFor } from '../WorldServices';
 import { MAPPED_KINDS, instanceLayout, instanceMapName, instanceTheme, parseInstanceMap } from './instanceMaps';
@@ -1491,6 +1492,7 @@ export const allGeneratedMapNames = (): string[] => [
     ...Array.from({ length: SKY_FLOORS }, (u, i) => skyMapName(i + 1)),
     ...worldTowers().flatMap((t) => Array.from({ length: t.floors }, (u, i) => towerMapNameFor(t.index, i + 1))),
     ...INSTANCES.filter((i) => MAPPED_KINDS.includes(i.kind)).map((i) => instanceMapName(i.id)),
+    ...CAPSTONES.map((i) => instanceMapName(i.id)),
 ];
 
 export { GATES, gateUnlockLevel, getRegion };
