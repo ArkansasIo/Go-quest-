@@ -148,13 +148,17 @@ export class BagsState extends BaseState {
         const layout = this.layout();
         const list = containers(layout);
         const f = this.frames();
-        ctx.fillStyle = '#000';
+        // Deep midnight-blue canvas with restrained fantasy-metal accents.
+        ctx.fillStyle = '#080d19';
         ctx.fillRect(0, 0, W, H);
 
         // title box: what this is, and squares used
         drawClassicFrame(ctx, f.title.x, f.title.y, f.title.w, f.title.h, sc);
         const textY = f.title.y + (f.title.h - f.lh) / 2;
-        game.drawString(this.store === 'vault' ? 'VAULT' : 'BAGS & BACKPACKS', f.title.x + 10 * sc, textY);
+        game.drawString(this.store === 'vault' ? 'VAULT' : 'BAGS & BACKPACKS', f.title.x + 10 * sc, textY, 'yellow');
+        // A slim teal/gold rule makes the inventory header easier to scan.
+        ctx.fillStyle = this.store === 'vault' ? '#b58a42' : '#3e9caa';
+        ctx.fillRect(f.title.x + 7 * sc, f.title.y + f.title.h - 3 * sc, f.title.w - 14 * sc, 2 * sc);
         const sq = `${usedSquares(layout)}/${totalSquares(layout)}`;
         game.drawString(sq, f.title.x + f.title.w - 10 * sc - game.stringWidth(sq), textY);
 
@@ -170,13 +174,14 @@ export class BagsState extends BaseState {
             const index = isBag ? i : layout.bags + (i - BAG_SLOTS);
             const bx = f.bar.x + 8 * sc + i * slot + (isBag ? 0 : slot * 0.6);
             const selected = equipped && index === this.container;
-            ctx.fillStyle = selected ? '#fff' : '#000';
+            const accent = selected ? '#f2c45c' : isBag ? '#3c9eb0' : '#9874c8';
+            ctx.fillStyle = selected ? 'rgba(242, 196, 92, 0.22)' : equipped ? (isBag ? 'rgba(60, 158, 176, 0.16)' : 'rgba(152, 116, 200, 0.16)') : 'rgba(30, 39, 57, 0.72)';
             ctx.fillRect(bx, by, box, box);
-            ctx.strokeStyle = equipped ? '#fff' : '#555';
-            ctx.lineWidth = sc;
+            ctx.strokeStyle = equipped ? accent : '#46536a';
+            ctx.lineWidth = selected ? 2 * sc : sc;
             ctx.strokeRect(bx + sc / 2, by + sc / 2, box - sc, box - sc);
             if (equipped) {
-                this.paintBagIcon(ctx, bx, by, box, isBag, selected ? '#000' : '#fff');
+                this.paintBagIcon(ctx, bx, by, box, isBag, accent);
             }
         }
 
@@ -194,8 +199,8 @@ export class BagsState extends BaseState {
         game.drawString(`${c.kind === 'bag' ? 'BAG' : 'PACK'} ${this.container + 1}/${list.length}`, gx + 2 * sc, f.grid.y + 5 * sc);
         const gy = f.grid.y + 5 * sc + f.lh + 3 * sc;
         const cell = f.cell;
-        ctx.strokeStyle = '#333';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = c.kind === 'bag' ? 'rgba(65, 157, 177, 0.55)' : 'rgba(151, 116, 196, 0.55)';
+        ctx.lineWidth = Math.max(1, sc * 0.55);
         for (let x = 0; x <= c.cols; x++) {
             ctx.beginPath();
             ctx.moveTo(gx + x * cell + 0.5, gy);
@@ -221,12 +226,12 @@ export class BagsState extends BaseState {
         if (held) {
             const ok = moveItemPreview(layout, this.held!, this.container, this.cx, this.cy);
             paintGridItem(game, ctx, held, gx + this.cx * cell, gy + this.cy * cell, cell, 0.9);
-            ctx.strokeStyle = ok ? '#fff' : '#ff6060';
+            ctx.strokeStyle = ok ? '#f2c45c' : '#ff6060';
             ctx.strokeRect(gx + this.cx * cell + sc, gy + this.cy * cell + sc, held.w * cell - 2 * sc, held.h * cell - 2 * sc);
         } else {
             const i = itemAt(layout, this.container, this.cx, this.cy);
             const p = i >= 0 ? layout.placed[i] : undefined;
-            ctx.strokeStyle = '#fff';
+            ctx.strokeStyle = '#f2c45c';
             ctx.strokeRect(gx + (p?.x ?? this.cx) * cell + sc, gy + (p?.y ?? this.cy) * cell + sc, (p?.w ?? 1) * cell - 2 * sc, (p?.h ?? 1) * cell - 2 * sc);
         }
 
