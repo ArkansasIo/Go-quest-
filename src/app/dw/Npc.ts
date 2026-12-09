@@ -52,14 +52,15 @@ export class Npc extends RoamingEntity {
         super(game, args);
         this.type = args.type ?? 'MERCHANT_GREEN';
         this.wanders = args.wanders;
-        const inferredRole: NpcRole = args.role ?? ({
+        const roleByType: Record<NpcType, NpcRole> = {
             SOLDIER_GRAY: 'guard', SOLDIER_RED: 'guard', GATEKEEPER: 'guard',
             MAN_BLUE: 'citizen', WOMAN_BLUE: 'citizen', CHILD: 'citizen', NOMAD: 'scout',
             MERCHANT_GREEN: 'merchant', OLD_MAN_GRAY: 'scholar', ELDER: 'scholar',
             KING: 'royal', NOBLE: 'noble', PRIEST: 'highPriest', SMITH: 'craftsman',
             SAILOR: 'scout', STONEKIN: 'citizen', FENFOLK: 'citizen',
             BOSS_SHADE: 'legend', BOSS_BEAST: 'legend', BOSS_ROYAL: 'royal',
-        } as Record<NpcType, NpcRole>)[this.type];
+        };
+        const inferredRole: NpcRole = args.role ?? roleByType[this.type];
         const ranked = rankNpc({
             name: args.name, role: inferredRole, faction: args.faction,
             title: args.title, rank: args.rank, authority: args.authority, renown: args.renown,
