@@ -72,6 +72,20 @@ test('changes account passwords and rotates all active sessions', { skip }, asyn
   assert.equal((await repo.login('password_db', 'new secure password')).account.id, account.id);
 });
 
+test('serializes concurrent password changes so only one old-password request succeeds', { skip }, async () => {
+  const { account, token } = await repo.register('password_race', 'correct horse');
+  const results = await Promise.allSettled([
+    repo.changePassword(account.id, 'correct horse', 'first new password'),
+    repo.changePassword(account.id, 'correct horse', 'second new password'),
+  ]);
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+  assert.equal(results.filter(result => result.status === 'rejected').length, 1);
+  assert.equal(await repo.resolveSession(token), undefined);
+  const first = await repo.login('password_race', 'first new password').then(() => true, () => false);
+  const second = await repo.login('password_race', 'second new password').then(() => true, () => false);
+  assert.equal(Number(first) + Number(second), 1);
+});
+
 test('keeps season progress and claims in one transaction per account', { skip }, async () => {
   const { account } = await repo.login('db_hero', 'correct horse');
   const uid = account.id, now = new Date('2026-12-06T10:00:00Z'), key = season.seasonOf(now).key;
