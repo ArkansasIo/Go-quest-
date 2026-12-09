@@ -30,6 +30,7 @@ async function start() {
     // same switches as the Node realm server: trust X-Forwarded-For behind a proxy, and the hosted region
     trustProxy: process.env.GBQ_TRUST_PROXY === '1',
     regionId: process.env.GBQ_REGION_ID || 'north-america',
+    worldSecret: process.env.GBQ_WORLD_SECRET || '',
   });
   const port = Number(process.env.PORT || 8787);
   const host = process.env.HOST || '0.0.0.0';
