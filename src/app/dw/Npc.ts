@@ -66,8 +66,8 @@ export class Npc extends RoamingEntity {
             title: args.title, rank: args.rank, authority: args.authority, renown: args.renown,
         });
         this.nameplate = entityNameplate(ranked);
-        this.nameplateColour = ({ F: '#c7c7c7', E: '#78c878', D: '#78bce8', C: '#a995ed',
-            B: '#e5a45d', A: '#e87870', S: '#ead36b', SS: '#e9a5dc', SSS: '#fff2c4' })[ranked.rank];
+        this.nameplateColour = { F: '#c7c7c7', E: '#78c878', D: '#78bce8', C: '#a995ed',
+            B: '#e5a45d', A: '#e87870', S: '#ead36b', SS: '#e9a5dc', SSS: '#fff2c4' }[ranked.rank];
         this.behavior = args.behavior ?? defaultBehaviorFor(this.type, args.wanders);
         this.detectionRadius = Math.max(1, args.detectionRadius ?? 5);
 
