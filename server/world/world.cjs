@@ -60,6 +60,7 @@ function validGameMessage(msg) {
 function trustedProfile(profile, account) {
   return {
     ...profile,
+    id: String(account.uid), // peer identity comes from the signed join ticket, never the browser
     name: cleanName(account.name, 'ADVENTURER').toUpperCase(),
     level: boundedNumber(profile.level, 1, 720) || 1,
     look: boundedNumber(profile.look, 0, 7),
@@ -139,7 +140,7 @@ class World {
         return player.conn.close(1008, 'Send a valid hello before other messages');
       }
       if ([...this.players].some((p) => p !== player && p.peerId === profile.id)) return player.conn.close(1008, 'That player is already in this world');
-      player.peerId = profile.id;
+      player.peerId = String(player.account.uid);
       player.hello = JSON.stringify({ ...msg, profile: trustedProfile(profile, player.account) });
       this.refreshView(player);
       return;
