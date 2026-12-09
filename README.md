@@ -96,7 +96,7 @@ place; the map's `logicFile` property connects its conversations and events to T
 
 The MySQL-backed realm server provides online accounts, cloud saves, and authenticated
 multiplayer-room message relay. It does not authoritatively simulate game state. See
-[Server setup](docs/SERVER.md) for local Docker Compose and hosted deployment instructions;
+[Server setup](docs/SERVER.md) for local Docker Compose and [online deployment](docs/ONLINE_DEPLOYMENT.md) instructions;
 the browser can connect to an external server when built with `VITE_REALM_URL`.
 
 ## Work on the game
