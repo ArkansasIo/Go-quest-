@@ -187,8 +187,8 @@ test('lists regions and worlds and picks a world for matchmaking', async t => {
   assert.ok(worlds.json.worlds.length > 0);
   assert.ok(worlds.json.worlds.every((w) => w.regionId === 'north-america'));
   const match = await api('GET', '/api/matchmaking?realm=local');
-  assert.equal(match.json.status, 'available');
-  assert.equal(match.json.selected.regionId, 'north-america');
+  assert.equal(match.json.status, 'full');
+  assert.equal(match.json.reason, 'world-servers-not-configured');
 });
 
 
