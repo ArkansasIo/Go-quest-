@@ -46,7 +46,7 @@ export class AccountState extends BaseState {
         const session = getSession(store);
         const acc = session && session.account !== GUEST ? loadAccounts(store)[session.account] : undefined;
         const onlineAccount = realmClient.account;
-        const remembered = acc?.display ?? (onlineAccount?.name ?? '');
+        const remembered = acc?.display ?? onlineAccount?.name ?? '';
         this.options = [
             ...(remembered ? [ `CONTINUE ${remembered.toUpperCase().substring(0, 10)}` ] : []),
             'ONLINE SIGN IN',
@@ -66,7 +66,7 @@ export class AccountState extends BaseState {
         super.enter();
         this.build();
         this.checkSessionLock();
-        this.checkOnlineAccount();
+        void this.checkOnlineAccount();
     }
 
     private async checkOnlineAccount() {
@@ -146,7 +146,7 @@ export class AccountState extends BaseState {
                                 this.message = result.error.toUpperCase().substring(0, 38);
                                 this.game.audio.playSound('bump');
                                 openPanel({ theme: 'aelmoor', title: 'ACCOUNT NOT READY', lines: [ result.error, 'Check the account details and realm connection, then try again.' ],
-                                    actions: [ { label: 'TRY AGAIN', run: () => this.askOnline(create) } ] });
+                                    actions: [ { label: 'TRY AGAIN', run: () => { this.askOnline(create); } } ] });
                             }
                         })();
                     } },
@@ -235,7 +235,7 @@ export class AccountState extends BaseState {
         drawAelPanel(ctx, info, sc, { studs: false });
         clearText(game, () => {
             lines.forEach((line, i) => {
-                game.drawString(line, info.x + 9 * sc, info.y + 8 * sc + i * lh, i === 0 ? (this.serverOnline ? AEL_TEXT.gold : AEL_TEXT.dim) : AEL_TEXT.dim);
+                game.drawString(line, info.x + 9 * sc, info.y + 8 * sc + i * lh, i === 0 ? this.serverOnline ? AEL_TEXT.gold : AEL_TEXT.dim : AEL_TEXT.dim);
             });
             if (this.message) {
                 game.drawString(this.message.toUpperCase().substring(0, 36), info.x + 2 * sc, info.y + info.h + 8 * sc, AEL_TEXT.gold);
