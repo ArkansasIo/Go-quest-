@@ -1007,7 +1007,7 @@ export class DwGame extends Game {
         for (let index = 0; index < regionNames.length; index++) {
             const regionId = regionNames[index];
             const region = REGIONS.find((r) => r.id === regionId);
-            const pool = [ ...(territories[index * 2] ?? []), ...(territories[index * 2 + 1] ?? []) ]
+            const pool = [ ...territories[index * 2] ?? [], ...territories[index * 2 + 1] ?? [] ]
                 .filter((enemy) => !!this.getEnemy(enemy));
             if (!region || !pool.length) continue;
             const candidates: { row: number; col: number }[] = [];
@@ -1036,7 +1036,9 @@ export class DwGame extends Game {
                     talk: (game: DwGame) => [
                         { text: `${name} stalks the wilds of ${region.name}. It has noticed thee!` },
                         { text: 'The creature lunges from its patrol!', action: () => {
-                            game.queueAfterTalk(() => { game.startEncounter(enemy, { bossName: name }); });
+                            game.queueAfterTalk(() => {
+                                game.startEncounter(enemy, { bossName: name });
+                            });
                         } },
                     ],
                 });
