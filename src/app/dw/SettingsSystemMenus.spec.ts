@@ -7,7 +7,7 @@ const childMenu = (game: DwGame, parent: MenuNodeFactory, label: string): MenuNo
     if (!entry) throw new Error(`Missing menu entry: ${label}`);
     const result = entry.run();
     if (typeof result !== 'function') throw new Error(`Menu entry did not open a page: ${label}`);
-    return result as MenuNodeFactory;
+    return result;
 };
 
 const action = (menu: MenuNodeFactory, label: string): MenuResult => {
