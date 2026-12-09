@@ -10,6 +10,8 @@ import {
     COLOR_MODES, ColorMode, DISPLAY_SIZES, DisplaySize, canvasFilterCss, displayWidthCss, ensureColorFilters, isColorMode, isDisplaySize,
 } from './aelmoor/accessibility';
 import type { DwGame } from './DwGame';
+import { AccountState, accountStore } from './AccountState';
+import { logout as clearLocalAccountSession } from './aelmoor/accounts';
 import { CLOUD_SLOTS, CloudSlot, RealmClient } from './net/realmClient';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
 import { playSfx } from './AudioDirector';
@@ -1017,6 +1019,26 @@ export class UiSystems {
                     item('CONTROLS & GAMEPAD', () => this.controlsMenu()),
                     item('SAVE EXPORT & IMPORT', () => this.saveMenu()),
                     item(`REALM SERVER: ${this.realmLabel()}`, () => this.realmMenu()),
+                    item('LOG OUT TO ACCOUNT', () => {
+                        openPanel({
+                            title: 'LOG OUT',
+                            lines: [ 'Save thy current adventure and return to the account screen?', 'Your character save will be kept. Online sessions will be signed out on this device.' ],
+                            actions: [
+                                { label: 'CANCEL', run: () => undefined },
+                                { label: 'LOG OUT', run: () => {
+                                    this.game.saveAdventureLog();
+                                    void (async() => {
+                                        await this.realm.logout();
+                                        clearLocalAccountSession(accountStore());
+                                        this.cloudSlots = undefined;
+                                        closePanel();
+                                        this.game.setState(new AccountState(this.game));
+                                    })();
+                                } },
+                            ],
+                        });
+                        return 'close';
+                    }),
                     item(`TUTORIAL TIPS: ${s.tutorial.includes('off') ? 'OFF' : 'ON'}`, () => this.tutorialMenu()),
                     item(`STORIES & CHOICES (${alignmentName(s.alignment)})`.substring(0, 28), () => this.dialogueMenu()),
                     item('CUTSCENES', () => () => ({
