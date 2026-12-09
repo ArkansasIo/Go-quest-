@@ -44,7 +44,7 @@ test('combat computes damage and loot from server definitions, with cooldown', a
   assert.equal(hit.reward.xp, 18);
   assert.equal(hit.reward.gold, 4);
   assert.deepEqual((await authority.snapshot('player-a')).inventory, [{ itemId: 'wolf-pelt', quantity: 1 }]);
-  await assert.rejects(authority.attack('player-a', 'ashen-wolf', { attack: 100, level: 10 }, 1), /cooldown/);
+  await assert.rejects(authority.attack('player-a', 'ashen-wolf', 1), /cooldown/);
   advance(700);
   const next = await authority.attack('player-a', 'ruin-sentinel', 1);
   assert.equal(next.enemyId, 'ruin-sentinel');
