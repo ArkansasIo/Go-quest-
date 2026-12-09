@@ -191,7 +191,7 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
           return json(res, 401, { error: 'Bad world secret.' });
         }
         const body = await readJson(req);
-        const serverId = typeof body.serverId === 'string' && /^[\\w.-]{1,64}$/.test(body.serverId) ? body.serverId : null;
+        const serverId = typeof body.serverId === 'string' && /^[\w.-]{1,64}$/.test(body.serverId) ? body.serverId : null;
         if (!serverId) return json(res, 400, { error: 'serverId: 1-64 letters, digits, . _ or -.' });
         if (body.leaving === true) { worldServers.delete(serverId); return json(res, 200, { ok: true, worlds: [] }); }
         let endpoint;
@@ -200,7 +200,7 @@ function createApiServer({ repository, clientDir = path.resolve(__dirname, '../.
         const hosted = new Map(), accepted = [];
         for (const world of Array.isArray(body.worlds) ? body.worlds.slice(0, 500) : []) {
           const id = world && typeof world.id === 'string' ? world.id : '';
-          const realmId = id.replace(/-world-\\d{2,3}$/, '');
+          const realmId = id.replace(/-world-\d{2,3}$/, '');
           const definition = resolveWorld(realms, worldSettings, realmId, id);
           if (!definition) continue;
           const other = [...worldServers].find(([otherId, current]) => otherId !== serverId && Date.now() - current.seen <= worldServerTtlMs && current.worlds.has(id));
