@@ -56,11 +56,13 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     const def = enemies[id];
     if (!def) fail('That enemy is not defined by the server.', 404);
     let current = enemyState.get(id);
+    if (current && current.hp <= 0 && current.respawnAt > now()) {
+      fail('That enemy is defeated and respawning.', 409);
+    }
     if (!current || current.hp <= 0) {
       current = { id, hp: def.maxHp, maxHp: def.maxHp, respawnAt: 0 };
       enemyState.set(id, current);
     }
-    if (current.hp <= 0) fail('That enemy is defeated and respawning.', 409);
     return { def, current };
   }
 
@@ -211,10 +213,12 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     return { complete: true, result };
   }
 
-  async function attack(uid, enemyId, stats, distance) {
+  async function attack(uid, enemyId, distance) {
     const def = enemies[enemyId];
     if (!def) fail('Unknown enemy.', 404);
-    if (!stats || !Number.isFinite(stats.attack) || !Number.isFinite(stats.level) || !Number.isFinite(distance) || distance > 2) fail('Target is out of range.', 409);
+    if (!Number.isFinite(distance) || distance < 0 || distance > 2) fail('Target is out of range.', 409);
+    const stats = await getPlayerStats(uid);
+    if (!stats || !Number.isFinite(stats.attack) || !Number.isFinite(stats.level)) fail('Player combat stats are unavailable.', 503);
     const last = cooldowns.get(uid) || 0;
     if (now() - last < ACTION_COOLDOWN_MS) fail('Attack is on cooldown.', 429);
     cooldowns.set(uid, now());
