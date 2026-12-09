@@ -313,62 +313,62 @@ export class LoadingState extends BaseState {
             });
             game.assets.onLoad(() => {
                 try {
-                // TODO: This could be done much, much more cleanly
-                const enemyJson: ImageAtlasInfo = game.assets.get('enemyAtlas');
-                const atlas: ImageAtlas = new ImageAtlas(game.assets.get('enemiesImage'), enemyJson);
-                // delete game.assets.get('monsters');
-                const images: ImageMap = atlas.parse(game.scale);
-                for (const id in images) {
-                    if (Object.prototype.hasOwnProperty.call(images, id)) {
-                        game.assets.set(id, images[ id ]);
+                    // TODO: This could be done much, much more cleanly
+                    const enemyJson: ImageAtlasInfo = game.assets.get('enemyAtlas');
+                    const atlas: ImageAtlas = new ImageAtlas(game.assets.get('enemiesImage'), enemyJson);
+                    // delete game.assets.get('monsters');
+                    const images: ImageMap = atlas.parse(game.scale);
+                    for (const id in images) {
+                        if (Object.prototype.hasOwnProperty.call(images, id)) {
+                            game.assets.set(id, images[ id ]);
+                        }
                     }
-                }
-
-                setWorldData(game.assets.get<WorldData>('world'));
-
-                const equipment: EquipmentData = game.assets.get('equipment');
-                const weaponsMap: EquipmentMap<Weapon> = LoadingState.createWeaponsMap(equipment.weapons);
-                game.assets.set('weapons', weaponsMap);
-                game.assets.set('weaponsArray', LoadingState.createWeaponsArray(weaponsMap));
-                const armorMap: EquipmentMap<Armor> = LoadingState.createArmorMap(equipment.armor);
-                game.assets.set('armor', armorMap);
-                game.assets.set('armorArray', LoadingState.createArmorArray(armorMap));
-                const shieldMap: EquipmentMap<Shield> = LoadingState.createShieldMap(equipment.shields);
-                game.assets.set('shields', shieldMap);
-                game.assets.set('shieldArray', LoadingState.createShieldArray(shieldMap));
-
-                const font: Image = game.assets.get('font');
-                const bitmapFont = new BitmapFont(font, 8, 9, 1, 1, game.scale);
-                LoadingState.addFontVariants(bitmapFont);
-                // A copy without the black behind each glyph, for the battle windows.
-                const clearImage = font.createRecoloredCopy();
-                clearImage.makeColorTranslucent(0, 0);
-                const clearFont = new BitmapFont(clearImage, 8, 9, 1, 1, game.scale);
-                LoadingState.addFontVariants(clearFont);
-                clearFont.addVariant('shadow', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x00, toG: 0x00, toB: 0x00 });
-                game.clearFont = clearFont;
-                // A smaller copy for the windowed menus (two canvas pixels per font pixel).
-                const uiFont = new BitmapFont(LoadingState.rescaled(clearImage, game.scale, Math.max(1, game.scale - 1)), 8, 9, 1, 1,
-                    Math.max(1, game.scale - 1));
-                LoadingState.addFontVariants(uiFont);
-                uiFont.addVariant('shadow', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x00, toG: 0x00, toB: 0x00 });
-                uiFont.addVariant('uiGold', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xd8, toB: 0x60 });
-                uiFont.addVariant('uiDim', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x98, toG: 0xa8, toB: 0xc8 });
-                game.uiFont = uiFont;
-                game.assets.set('font', bitmapFont);
-
-                game.assets.addTmxMap(game.initLoadedMap('overworld.json'));
-                game.assets.addTmxMap(game.initLoadedMap('brecconary.json'));
-                game.assets.addTmxMap(game.initLoadedMap('tantegelCastle.json'));
-                game.assets.addTmxMap(game.initLoadedMap('tantegelCastleUpstairs.json'));
-                game.assets.addTmxMap(game.initLoadedMap('erdricksCave1.json'));
-                game.assets.addTmxMap(game.initLoadedMap('erdricksCave2.json'));
-                game.assets.addTmxMap(game.initLoadedMap('garinham.json'));
-                game.assets.addTmxMap(game.initLoadedMap('kol.json'));
-                game.assets.onLoad(() => {
-                    this.assetsDone = true;
-                    this.finishWhenReady();
-                });
+    
+                    setWorldData(game.assets.get<WorldData>('world'));
+    
+                    const equipment: EquipmentData = game.assets.get('equipment');
+                    const weaponsMap: EquipmentMap<Weapon> = LoadingState.createWeaponsMap(equipment.weapons);
+                    game.assets.set('weapons', weaponsMap);
+                    game.assets.set('weaponsArray', LoadingState.createWeaponsArray(weaponsMap));
+                    const armorMap: EquipmentMap<Armor> = LoadingState.createArmorMap(equipment.armor);
+                    game.assets.set('armor', armorMap);
+                    game.assets.set('armorArray', LoadingState.createArmorArray(armorMap));
+                    const shieldMap: EquipmentMap<Shield> = LoadingState.createShieldMap(equipment.shields);
+                    game.assets.set('shields', shieldMap);
+                    game.assets.set('shieldArray', LoadingState.createShieldArray(shieldMap));
+    
+                    const font: Image = game.assets.get('font');
+                    const bitmapFont = new BitmapFont(font, 8, 9, 1, 1, game.scale);
+                    LoadingState.addFontVariants(bitmapFont);
+                    // A copy without the black behind each glyph, for the battle windows.
+                    const clearImage = font.createRecoloredCopy();
+                    clearImage.makeColorTranslucent(0, 0);
+                    const clearFont = new BitmapFont(clearImage, 8, 9, 1, 1, game.scale);
+                    LoadingState.addFontVariants(clearFont);
+                    clearFont.addVariant('shadow', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x00, toG: 0x00, toB: 0x00 });
+                    game.clearFont = clearFont;
+                    // A smaller copy for the windowed menus (two canvas pixels per font pixel).
+                    const uiFont = new BitmapFont(LoadingState.rescaled(clearImage, game.scale, Math.max(1, game.scale - 1)), 8, 9, 1, 1,
+                        Math.max(1, game.scale - 1));
+                    LoadingState.addFontVariants(uiFont);
+                    uiFont.addVariant('shadow', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x00, toG: 0x00, toB: 0x00 });
+                    uiFont.addVariant('uiGold', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0xff, toG: 0xd8, toB: 0x60 });
+                    uiFont.addVariant('uiDim', { fromR: 0xff, fromG: 0xff, fromB: 0xff, toR: 0x98, toG: 0xa8, toB: 0xc8 });
+                    game.uiFont = uiFont;
+                    game.assets.set('font', bitmapFont);
+    
+                    game.assets.addTmxMap(game.initLoadedMap('overworld.json'));
+                    game.assets.addTmxMap(game.initLoadedMap('brecconary.json'));
+                    game.assets.addTmxMap(game.initLoadedMap('tantegelCastle.json'));
+                    game.assets.addTmxMap(game.initLoadedMap('tantegelCastleUpstairs.json'));
+                    game.assets.addTmxMap(game.initLoadedMap('erdricksCave1.json'));
+                    game.assets.addTmxMap(game.initLoadedMap('erdricksCave2.json'));
+                    game.assets.addTmxMap(game.initLoadedMap('garinham.json'));
+                    game.assets.addTmxMap(game.initLoadedMap('kol.json'));
+                    game.assets.onLoad(() => {
+                        this.assetsDone = true;
+                        this.finishWhenReady();
+                    });
                 } catch (e) {
                     this.loadError = e instanceof Error ? e.message : String(e);
                     console.error('Preparing game assets failed:', e);
