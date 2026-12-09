@@ -1,0 +1,242 @@
+'use strict';
+
+// Authoritative, per-world economy and combat rules. Clients submit intent only: item IDs,
+// quantities and target IDs are validated here; prices, stats, damage and rewards are server-owned.
+// Persistence is deliberately behind an adapter so a world can use MySQL/Redis without trusting
+// client save payloads. The default adapter is process-local and is suitable for tests/development.
+
+const MAX_GOLD = 1_000_000_000;
+const MAX_STACK = 999;
+const MAX_INVENTORY_SLOTS = 200;
+const ACTION_COOLDOWN_MS = 650;
+const TRADE_TTL_MS = 60_000;
+
+const DEFAULT_ITEMS = Object.freeze({
+  'healing-herb': Object.freeze({ name: 'Healing Herb', price: 12, stackable: true }),
+  'iron-ore': Object.freeze({ name: 'Iron Ore', price: 8, stackable: true }),
+  'wolf-pelt': Object.freeze({ name: 'Wolf Pelt', price: 25, stackable: true }),
+  'iron-sword': Object.freeze({ name: 'Iron Sword', price: 180, stackable: false }),
+  'oak-shield': Object.freeze({ name: 'Oak Shield', price: 140, stackable: false }),
+});
+
+const DEFAULT_ENEMIES = Object.freeze({
+  'ashen-wolf': Object.freeze({ name: 'Ashen Wolf', maxHp: 80, attack: 8, defense: 2, xp: 18, goldMin: 4, goldMax: 9, loot: 'wolf-pelt' }),
+  'ruin-sentinel': Object.freeze({ name: 'Ruin Sentinel', maxHp: 260, attack: 18, defense: 12, xp: 75, goldMin: 20, goldMax: 35, loot: 'iron-ore' }),
+});
+
+const clone = value => structuredClone(value);
+const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
+const validId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/i.test(value);
+
+function createMemoryStore() {
+  const accounts = new Map();
+  return {
+    async transaction(uid, fn) {
+      const current = accounts.get(uid) || { uid, level: 1, xp: 0, gold: 0, inventory: [], updatedAt: 0 };
+      const draft = clone(current);
+      const result = await fn(draft);
+      accounts.set(uid, draft);
+      return { result, state: clone(draft) };
+    },
+    async read(uid) {
+      return clone(accounts.get(uid) || { uid, level: 1, xp: 0, gold: 0, inventory: [], updatedAt: 0 });
+    },
+  };
+}
+
+function createWorldAuthority({ store = createMemoryStore(), items = DEFAULT_ITEMS, enemies = DEFAULT_ENEMIES, now = () => Date.now(), random = Math.random } = {}) {
+  const cooldowns = new Map();
+  const enemyState = new Map();
+  const trades = new Map();
+
+  function enemyFor(id) {
+    const def = enemies[id];
+    if (!def) fail('That enemy is not defined by the server.', 404);
+    let current = enemyState.get(id);
+    if (!current || current.hp <= 0) {
+      current = { id, hp: def.maxHp, maxHp: def.maxHp, respawnAt: 0 };
+      enemyState.set(id, current);
+    }
+    if (current.hp <= 0) fail('That enemy is defeated and respawning.', 409);
+    return { def, current };
+  }
+
+  async function transact(uid, fn) {
+    if (!validId(uid)) fail('Invalid authenticated player identity.', 401);
+    const out = await store.transaction(uid, async state => {
+      if (!Number.isInteger(state.gold) || state.gold < 0 || state.gold > MAX_GOLD ||
+          !Array.isArray(state.inventory) || state.inventory.length > MAX_INVENTORY_SLOTS) {
+        fail('Stored player state is invalid.', 500);
+      }
+      return fn(state);
+    });
+    return { result: out.result, state: out.state };
+  }
+
+  async function addItem(uid, itemId, quantity = 1) {
+    const item = items[itemId];
+    if (!item || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_STACK) fail('Invalid item or quantity.');
+    return transact(uid, state => {
+      const stack = item.stackable ? state.inventory.find(x => x.itemId === itemId) : null;
+      if (stack) {
+        if (stack.quantity + quantity > MAX_STACK) fail('That item stack is full.', 409);
+        stack.quantity += quantity;
+      } else {
+        if (state.inventory.length >= MAX_INVENTORY_SLOTS) fail('Your inventory is full.', 409);
+        for (let i = 0; i < quantity; i += item.stackable ? quantity : 1) {
+          state.inventory.push({ itemId, quantity: item.stackable ? quantity : 1 });
+        }
+      }
+      state.updatedAt = now();
+      return { added: quantity };
+    });
+  }
+
+  async function grantGold(uid, amount) {
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100_000) fail('Invalid server reward.');
+    return transact(uid, state => {
+      if (state.gold + amount > MAX_GOLD) fail('Gold limit reached.', 409);
+      state.gold += amount; state.updatedAt = now();
+      return { gold: state.gold };
+    });
+  }
+
+  async function purchase(uid, itemId, quantity = 1) {
+    const item = items[itemId];
+    if (!item || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_STACK) fail('Invalid shop order.');
+    const cost = item.price * quantity;
+    if (!Number.isSafeInteger(cost) || cost < 1) fail('Invalid shop price.', 500);
+    return transact(uid, state => {
+      if (state.gold < cost) fail('Not enough gold.', 409);
+      const existing = item.stackable ? state.inventory.find(x => x.itemId === itemId) : null;
+      if (existing && existing.quantity + quantity > MAX_STACK) fail('That item stack is full.', 409);
+      if (!existing && state.inventory.length + (item.stackable ? 1 : quantity) > MAX_INVENTORY_SLOTS) fail('Your inventory is full.', 409);
+      state.gold -= cost;
+      if (existing) existing.quantity += quantity;
+      else if (item.stackable) state.inventory.push({ itemId, quantity });
+      else for (let i = 0; i < quantity; i++) state.inventory.push({ itemId, quantity: 1 });
+      state.updatedAt = now();
+      return { purchased: itemId, quantity, cost, gold: state.gold };
+    });
+  }
+
+  async function sell(uid, itemId, quantity = 1) {
+    const item = items[itemId];
+    if (!item || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_STACK) fail('Invalid sale.');
+    const payout = Math.floor(item.price / 2) * quantity;
+    return transact(uid, state => {
+      const index = state.inventory.findIndex(x => x.itemId === itemId && x.quantity >= quantity);
+      if (index < 0) fail('You do not have enough of that item.', 409);
+      const stack = state.inventory[index];
+      if (stack.quantity === quantity) state.inventory.splice(index, 1);
+      else stack.quantity -= quantity;
+      if (state.gold + payout > MAX_GOLD) fail('Gold limit reached.', 409);
+      state.gold += payout; state.updatedAt = now();
+      return { sold: itemId, quantity, payout, gold: state.gold };
+    });
+  }
+
+  async function createTrade(fromUid, toUid) {
+    if (!validId(fromUid) || !validId(toUid) || fromUid === toUid) fail('Invalid trade participants.');
+    const id = require('node:crypto').randomUUID();
+    trades.set(id, { id, fromUid, toUid, from: { gold: 0, items: [] }, to: { gold: 0, items: [] }, accepted: new Set(), expiresAt: now() + TRADE_TTL_MS });
+    return { tradeId: id, expiresAt: now() + TRADE_TTL_MS };
+  }
+
+  async function offerTrade(tradeId, uid, offer) {
+    const trade = trades.get(tradeId);
+    if (!trade || trade.expiresAt <= now()) { trades.delete(tradeId); fail('Trade expired.', 410); }
+    if (uid !== trade.fromUid && uid !== trade.toUid) fail('You are not part of this trade.', 403);
+    if (trade.accepted.size) fail('Trade is locked; cancel and start again.', 409);
+    if (!offer || !Number.isSafeInteger(offer.gold) || offer.gold < 0 || offer.gold > MAX_GOLD || !Array.isArray(offer.items) || offer.items.length > 20) fail('Invalid trade offer.');
+    const normalized = [];
+    for (const entry of offer.items) {
+      if (!entry || !validId(entry.itemId) || !items[entry.itemId] || !Number.isInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > MAX_STACK) fail('Invalid trade item.');
+      normalized.push({ itemId: entry.itemId, quantity: entry.quantity });
+    }
+    const side = uid === trade.fromUid ? 'from' : 'to';
+    trade[side] = { gold: offer.gold, items: normalized };
+    return { tradeId, updated: true };
+  }
+
+  async function acceptTrade(tradeId, uid) {
+    const trade = trades.get(tradeId);
+    if (!trade || trade.expiresAt <= now()) { trades.delete(tradeId); fail('Trade expired.', 410); }
+    if (uid !== trade.fromUid && uid !== trade.toUid) fail('You are not part of this trade.', 403);
+    trade.accepted.add(uid);
+    if (trade.accepted.size < 2) return { complete: false };
+    // Transfer in deterministic order. A production store adapter must implement these operations
+    // in one database transaction; the in-memory adapter runs on one event loop.
+    const uids = [trade.fromUid, trade.toUid].sort();
+    const snapshots = new Map();
+    for (const id of uids) snapshots.set(id, await store.read(id));
+    const sideFor = id => id === trade.fromUid ? trade.from : trade.to;
+    for (const id of uids) {
+      const state = snapshots.get(id), offer = sideFor(id);
+      if (state.gold < offer.gold) { trade.accepted.clear(); fail('A player no longer has the offered gold.', 409); }
+      for (const entry of offer.items) {
+        const stack = state.inventory.find(x => x.itemId === entry.itemId && x.quantity >= entry.quantity);
+        if (!stack) { trade.accepted.clear(); fail('A player no longer has the offered items.', 409); }
+      }
+    }
+    // Commit both account drafts together through a required multi-account adapter.
+    if (typeof store.tradeTransaction !== 'function') { trade.accepted.clear(); fail('Persistent atomic trading is not configured.', 503); }
+    const result = await store.tradeTransaction(uids, drafts => {
+      for (const id of uids) {
+        const state = drafts.get(id), offer = sideFor(id);
+        state.gold -= offer.gold;
+        for (const entry of offer.items) {
+          const stack = state.inventory.find(x => x.itemId === entry.itemId);
+          stack.quantity -= entry.quantity;
+          if (!stack.quantity) state.inventory.splice(state.inventory.indexOf(stack), 1);
+        }
+      }
+      for (const id of uids) {
+        const recipient = id === trade.fromUid ? trade.toUid : trade.fromUid;
+        const offer = sideFor(recipient), state = drafts.get(id);
+        state.gold += offer.gold;
+        for (const entry of offer.items) {
+          const existing = state.inventory.find(x => x.itemId === entry.itemId);
+          if (existing) existing.quantity += entry.quantity;
+          else state.inventory.push({ ...entry });
+        }
+        if (state.gold > MAX_GOLD || state.inventory.length > MAX_INVENTORY_SLOTS || state.inventory.some(x => x.quantity > MAX_STACK)) fail('Trade would exceed player limits.', 409);
+        state.updatedAt = now();
+      }
+    });
+    trades.delete(tradeId);
+    return { complete: true, result };
+  }
+
+  async function attack(uid, enemyId, stats, distance) {
+    const def = enemies[enemyId];
+    if (!def) fail('Unknown enemy.', 404);
+    if (!stats || !Number.isFinite(stats.attack) || !Number.isFinite(stats.level) || !Number.isFinite(distance) || distance > 2) fail('Target is out of range.', 409);
+    const last = cooldowns.get(uid) || 0;
+    if (now() - last < ACTION_COOLDOWN_MS) fail('Attack is on cooldown.', 429);
+    cooldowns.set(uid, now());
+    const { current } = enemyFor(enemyId);
+    const damage = Math.max(1, Math.min(100_000, Math.floor(stats.attack * (1 + Math.min(720, Math.max(1, stats.level)) * 0.01) - def.defense)));
+    current.hp = Math.max(0, current.hp - damage);
+    if (current.hp > 0) return { enemyId, damage, hp: current.hp, defeated: false };
+    const rewardGold = def.goldMin + Math.floor(random() * (def.goldMax - def.goldMin + 1));
+    const reward = await transact(uid, state => {
+      state.xp += def.xp;
+      if (state.gold + rewardGold > MAX_GOLD) fail('Gold limit reached.', 409);
+      state.gold += rewardGold;
+      const item = items[def.loot];
+      if (item) {
+        const existing = state.inventory.find(x => x.itemId === def.loot);
+        if (existing) existing.quantity = Math.min(MAX_STACK, existing.quantity + 1);
+        else if (state.inventory.length < MAX_INVENTORY_SLOTS) state.inventory.push({ itemId: def.loot, quantity: 1 });
+      }
+      state.updatedAt = now();
+      return { xp: def.xp, gold: rewardGold, loot: item ? def.loot : null };
+    });
+    return { enemyId, damage, hp: 0, defeated: true, reward: reward.result };
+  }
+
+  return { snapshot: uid => store.read(uid), addItem, grantGold, purchase, sell, createTrade, offerTrade, acceptTrade, attack };
+}
+
+module.exports = { createWorldAuthority, createMemoryStore, DEFAULT_ITEMS, DEFAULT_ENEMIES, MAX_GOLD, MAX_STACK, MAX_INVENTORY_SLOTS, ACTION_COOLDOWN_MS };
