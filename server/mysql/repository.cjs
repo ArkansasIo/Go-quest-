@@ -114,6 +114,30 @@ function createRepository(pool) {
       return { account: publicAccount(row), token: await this.createSession(row.id) };
     },
 
+    async changePassword(accountId, currentPassword, newPassword) {
+      if (!validPassword(newPassword)) throw Object.assign(new Error('Password: 8-72 characters.'), { status: 400 });
+      const [rows] = await pool.execute(
+        'SELECT password_salt, password_hash FROM accounts WHERE id = ? LIMIT 1',
+        [accountId],
+      );
+      const row = rows[0];
+      if (!row) throw Object.assign(new Error('Account not found.'), { status: 404 });
+      const actual = await scrypt(typeof currentPassword === 'string' ? currentPassword : '', row.password_salt, 64, { N: 16384, r: 8, p: 1 });
+      if (!crypto.timingSafeEqual(actual, row.password_hash)) {
+        throw Object.assign(new Error('Current password is incorrect.'), { status: 401 });
+      }
+      const salt = crypto.randomBytes(16);
+      const hash = await scrypt(newPassword, salt, 64, { N: 16384, r: 8, p: 1 });
+      const token = crypto.randomBytes(32).toString('hex');
+      await transaction(async conn => {
+        await conn.execute('UPDATE accounts SET password_salt = ?, password_hash = ? WHERE id = ?', [salt, hash, accountId]);
+        await conn.execute('DELETE FROM sessions WHERE account_id = ?', [accountId]);
+        await conn.execute('INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)',
+          [tokenDigest(token), accountId, Date.now() + SESSION_MS]);
+      });
+      return { token };
+    },
+
     async createSession(accountId) {
       const token = crypto.randomBytes(32).toString('hex');
       await pool.execute(
