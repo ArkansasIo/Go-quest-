@@ -175,7 +175,7 @@ test('rejects unknown and malformed game messages without relaying them', () => 
   const send = (message) => world.receive(a.player, JSON.stringify({ type: 'broadcast', data: JSON.stringify(message) }));
   send({ t: 'admin', command: 'grant-items' });
   send({ t: 'chat', text: 'x'.repeat(81), ch: 'say' });
-  send({ t: 'gift', gold: 999999999 });
+  send({ t: 'gift', gold: 999999999 });\n  send({ t: 'gift', gold: 500 });\n  send({ t: 'trade', op: 'offer' });\n  send({ t: 'coop', op: 'dmg', amount: 999999 });\n  send({ t: 'duel', op: 'attack', damage: 999999 });\n  send({ t: 'auction', op: 'buy', id: 'rare-sword' });
   assert.equal(b.c.messages().length, 0);
 });
 
