@@ -70,3 +70,18 @@ test('combat never accepts attack or level values from the client', async () => 
   const hit = await authority.attack('player-a', 'ashen-wolf', 1);
   assert.equal(hit.damage, 3); // default server stats are attack 5 / level 1
 });
+
+test('defeated enemies cannot be farmed before their respawn window', async () => {
+  const { authority, advance } = setup();
+  const first = await authority.attack('player-a', 'ashen-wolf', 1);
+  assert.equal(first.defeated, true);
+  advance(700);
+  await assert.rejects(authority.attack('player-a', 'ashen-wolf', 1), /respawning/);
+  advance(30_000);
+  const respawned = await authority.attack('player-a', 'ashen-wolf', 1);
+  assert.equal(respawned.defeated, true);
+});
+
+test('refuses to start without an explicit player-state store', () => {
+  assert.throws(() => createWorldAuthority(), /store adapter is required/);
+});
