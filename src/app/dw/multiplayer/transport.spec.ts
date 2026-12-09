@@ -72,6 +72,24 @@ describe('RealmRoomLink', () => {
         expect(onClose).toHaveBeenCalledOnce();
     });
 
+    it('times out when the relay never completes its ready handshake', async() => {
+        vi.useFakeTimers();
+        vi.stubGlobal('WebSocket', MockWebSocket);
+        const link = new RealmRoomLink('wss://realm.example/ws', 'session', 'archive');
+        const onError = vi.fn();
+        const onClose = vi.fn();
+        link.onError = onError;
+        link.onClose = onClose;
+        MockWebSocket.last!.open();
+
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(onError).toHaveBeenCalledWith('The realm connection timed out. Check the server address and try again.');
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(MockWebSocket.last!.readyState).toBe(3);
+        vi.useRealTimers();
+    });
+
     it('reports server authentication errors and closes the link', () => {
         vi.stubGlobal('WebSocket', MockWebSocket);
         const link = new RealmRoomLink('wss://realm.example/ws', 'bad', 'archive');
