@@ -86,9 +86,9 @@ export const rankMonster = (input: MonsterRankInput): RankedMonster => {
     const threatScore = monsterThreatScore(input);
     const band = input.rank ? ENTITY_RANK_BANDS.find((item) => item.rank === input.rank) ?? rankForScore(threatScore) : rankForScore(threatScore);
     const customTitle = input.title?.trim();
-    const title = customTitle ? customTitle : kind === 'normal' ? band.title : MONSTER_KIND_TITLES[kind];
+    const title = customTitle ?? (kind === 'normal' ? band.title : MONSTER_KIND_TITLES[kind]);
     const customName = input.name?.trim();
-    const name = customName ? customName : 'Unknown Creature';
+    const name = customName ?? 'Unknown Creature';
     return { rank: band.rank, stars: band.stars, title, displayName: `${name}, ${title}`, threatScore, kind };
 };
 
@@ -131,10 +131,10 @@ const ROLE_TITLES: Record<NpcRole, string> = {
 
 export const rankNpc = (input: NpcRankInput): RankedNpc => {
     const authorityScore = npcAuthorityScore(input);
-    const band = input.rank ? ENTITY_RANK_BANDS.find(item => item.rank === input.rank) ?? rankForScore(authorityScore) : rankForScore(authorityScore);
+    const band = input.rank ? ENTITY_RANK_BANDS.find((item) => item.rank === input.rank) ?? rankForScore(authorityScore) : rankForScore(authorityScore);
     const faction = input.faction ?? 'none';
     const customTitle = input.title?.trim();
-    const title = customTitle ? customTitle : ROLE_TITLES[input.role];
+    const title = customTitle ?? ROLE_TITLES[input.role];
     const factionSuffix = faction === 'none' ? '' : ` of the ${faction}`;
     return { rank: band.rank, title, faction, displayName: `${title} ${input.name.trim()}${factionSuffix}`, authorityScore };
 };
