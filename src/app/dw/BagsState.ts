@@ -175,7 +175,7 @@ export class BagsState extends BaseState {
             const bx = f.bar.x + 8 * sc + i * slot + (isBag ? 0 : slot * 0.6);
             const selected = equipped && index === this.container;
             const accent = selected ? '#f2c45c' : isBag ? '#3c9eb0' : '#9874c8';
-            ctx.fillStyle = selected ? 'rgba(242, 196, 92, 0.22)' : equipped ? (isBag ? 'rgba(60, 158, 176, 0.16)' : 'rgba(152, 116, 200, 0.16)') : 'rgba(30, 39, 57, 0.72)';
+            ctx.fillStyle = selected ? 'rgba(242, 196, 92, 0.22)' : equipped ? isBag ? 'rgba(60, 158, 176, 0.16)' : 'rgba(152, 116, 200, 0.16)' : 'rgba(30, 39, 57, 0.72)';
             ctx.fillRect(bx, by, box, box);
             ctx.strokeStyle = equipped ? accent : '#46536a';
             ctx.lineWidth = selected ? 2 * sc : sc;
