@@ -29,8 +29,18 @@ describe('settings and system menu pages', () => {
         ]);
         const system = childMenu(game, settings, 'SYSTEM');
         expect(system().items.map((entry) => entry.label)).toEqual([
-            'SAVE & BACKUP', 'REALM & ACCOUNT', 'LOG OUT TO ACCOUNT',
+            'SAVE & BACKUP', 'REALM & ACCOUNT', 'SYSTEM DIAGNOSTICS', 'LOG OUT TO ACCOUNT',
         ]);
+    });
+
+    it('opens runtime diagnostics and exposes a connection-check action', () => {
+        const game = new DwGame();
+        const settings = childMenu(game, game.ui.root(), 'SETTINGS & SYSTEM');
+        const system = childMenu(game, settings, 'SYSTEM');
+        const diagnostics = childMenu(game, system, 'SYSTEM DIAGNOSTICS');
+        const status = action(diagnostics, 'VIEW RUNTIME STATUS');
+        expect(status).toMatchObject({ title: 'RUNTIME STATUS' });
+        expect(diagnostics().items.some((entry) => entry.label === 'CHECK REALM CONNECTION')).toBe(true);
     });
 
     it('toggles tracker and minimap from the gameplay page', () => {
