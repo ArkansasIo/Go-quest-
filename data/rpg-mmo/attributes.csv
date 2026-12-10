@@ -1,0 +1,11 @@
+id,name,category,description
+STR,Strength,Physical,Generic physical scaling
+DEX,Dexterity,Physical,Generic precision and mobility
+CON,Constitution,Defense,Generic durability
+INT,Intelligence,Mental,Generic ability scaling
+WIS,Wisdom,Mental,Generic recovery and control
+VIT,Vitality,Defense,Generic health
+SPI,Spirit,Resource,Generic resource
+LCK,Luck,Utility,Generic chance modifier
+WIL,Willpower,Mental,Generic resolve
+CHA,Charisma,Social,Generic social attribute
