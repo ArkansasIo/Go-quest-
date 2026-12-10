@@ -5,6 +5,7 @@ const { DEFAULT_ITEMS } = require('./authority.cjs');
 function createWorldActionHandler({ authority, log = console, now = () => Date.now() }) {
   if (!authority) throw new Error('World action authority is required.');
   const trades = new Map();
+  const pvpEnabled = new WeakSet();
 
   function reply(player, payload) {
     if (player?.conn?.readyState !== 1) return;
@@ -25,6 +26,30 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
   return async function handleWorldAction(player, message, world) {
     const uid = String(player.account.uid);
     try {
+      if (message.op === 'pvp-toggle') {
+        if (message.enabled) pvpEnabled.add(player);
+        else pvpEnabled.delete(player);
+        reply(player, { requestId: message.requestId, ok: true, op: 'pvp-toggle', result: { enabled: pvpEnabled.has(player) } });
+        return;
+      }
+      if (message.op === 'pvp-attack') {
+        if (!pvpEnabled.has(player)) throw Object.assign(new Error('Enable world PvP before attacking.'), { status: 403 });
+        const target = [...world.players].find(candidate => candidate !== player && candidate.peerId === message.target);
+        if (!target || !pvpEnabled.has(target)) throw Object.assign(new Error('That player is not online with PvP enabled.'), { status: 403 });
+        const attackerPos = player.pos, targetPos = target.pos;
+        if (!attackerPos || !targetPos || attackerPos.map !== targetPos.map) {
+          throw Object.assign(new Error('Both players must be on the same map.'), { status: 409 });
+        }
+        const distance = Math.abs(attackerPos.row - targetPos.row) + Math.abs(attackerPos.col - targetPos.col);
+        const result = await authority.pvpAttack(uid, String(target.account.uid), distance);
+        const event = { requestId: message.requestId, ok: true, op: 'pvp-hit', result: {
+          attacker: player.peerId, target: target.peerId, damage: result.damage, hp: result.hp,
+          maxHp: result.maxHp, knockedOut: result.knockedOut,
+        } };
+        reply(player, event);
+        reply(target, event);
+        return;
+      }
       if (message.op === 'catalog') {
         reply(player, { requestId: message.requestId, ok: true, op: 'catalog',
           items: Object.entries(DEFAULT_ITEMS).map(([id, item]) => ({
