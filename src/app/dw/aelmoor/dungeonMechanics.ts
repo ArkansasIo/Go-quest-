@@ -39,18 +39,18 @@ const COMMON: DungeonMechanicKind[] = [ 'pressure-plate', 'spike-lane', 'flame-j
 const MACHINES: DungeonMechanicKind[] = [ 'floodgate', 'gear-engine', 'soul-conduit', 'crystal-reactor', 'ward-pylon', 'rune-lock' ];
 
 const DETAILS: Record<DungeonMechanicKind, { title: string; description: string; tile: number }> = {
-    'pressure-plate': { title: 'Pressure Plate Array', description: 'A linked floor plate sequence. Read the lit markers and cross only when the mechanism resets.', tile: TILE.door },
-    'spike-lane': { title: 'Retracting Spike Lane', description: 'Rows of concealed spikes cycle up and down. Watch the warning marks and cross during the safe interval.', tile: TILE.barrierFloor },
-    'flame-jet': { title: 'Flame Jet Turbines', description: 'Ancient vents sweep fire across the passage in timed bursts. The side alcoves provide temporary cover.', tile: TILE.hearth },
+    [ 'pressure-plate' ]: { title: 'Pressure Plate Array', description: 'A linked floor plate sequence. Read the lit markers and cross only when the mechanism resets.', tile: TILE.door },
+    [ 'spike-lane' ]: { title: 'Retracting Spike Lane', description: 'Rows of concealed spikes cycle up and down. Watch the warning marks and cross during the safe interval.', tile: TILE.barrierFloor },
+    [ 'flame-jet' ]: { title: 'Flame Jet Turbines', description: 'Ancient vents sweep fire across the passage in timed bursts. The side alcoves provide temporary cover.', tile: TILE.hearth },
     crusher: { title: 'Pendulum Crusher', description: 'A heavy stone head sweeps the marked lane. Bait its strike, evade, then pass while it recovers.', tile: TILE.pillar },
-    'rotating-blades': { title: 'Rotating Blade Assembly', description: 'A gear-driven blade ring guards the chamber. Circle with its rotation and use the central safe pocket.', tile: TILE.statue },
-    'steam-vent': { title: 'Pressure Steam Vents', description: 'Boilers release scalding steam in alternating bursts. The pipe lights indicate which vent fires next.', tile: TILE.hearth },
+    [ 'rotating-blades' ]: { title: 'Rotating Blade Assembly', description: 'A gear-driven blade ring guards the chamber. Circle with its rotation and use the central safe pocket.', tile: TILE.statue },
+    [ 'steam-vent' ]: { title: 'Pressure Steam Vents', description: 'Boilers release scalding steam in alternating bursts. The pipe lights indicate which vent fires next.', tile: TILE.hearth },
     floodgate: { title: 'Floodgate Control', description: 'A crank wheel controls a water channel. Redirect the current to reveal a route and uncover a submerged cache.', tile: TILE.waterChannel },
-    'gear-engine': { title: 'Ancient Gear Engine', description: 'Three interlocked gears must be aligned. The machine can open sealed passages or awaken its guardian.', tile: TILE.barrels },
-    'soul-conduit': { title: 'Soul Conduit Network', description: 'A conduit transfers energy between pylons. Break the correct sequence to disable the ward before the chamber guardian.', tile: TILE.altar },
-    'crystal-reactor': { title: 'Crystal Reactor', description: 'The reactor pulses in a repeating pattern. Its exposed core is vulnerable only between energy surges.', tile: TILE.crystals },
-    'ward-pylon': { title: 'Arcane Ward Pylons', description: 'Linked pylons sustain a barrier. Disable their anchors in sequence to suppress the room-wide ward.', tile: TILE.lanternPost },
-    'rune-lock': { title: 'Runic Lock Console', description: 'A rotating rune lock protects a cache. Match the symbols and the vault opens; force it and call its sentinel.', tile: TILE.pagePedestal },
+    [ 'gear-engine' ]: { title: 'Ancient Gear Engine', description: 'Three interlocked gears must be aligned. The machine can open sealed passages or awaken its guardian.', tile: TILE.barrels },
+    [ 'soul-conduit' ]: { title: 'Soul Conduit Network', description: 'A conduit transfers energy between pylons. Break the correct sequence to disable the ward before the chamber guardian.', tile: TILE.altar },
+    [ 'crystal-reactor' ]: { title: 'Crystal Reactor', description: 'The reactor pulses in a repeating pattern. Its exposed core is vulnerable only between energy surges.', tile: TILE.crystals },
+    [ 'ward-pylon' ]: { title: 'Arcane Ward Pylons', description: 'Linked pylons sustain a barrier. Disable their anchors in sequence to suppress the room-wide ward.', tile: TILE.lanternPost },
+    [ 'rune-lock' ]: { title: 'Runic Lock Console', description: 'A rotating rune lock protects a cache. Match the symbols and the vault opens; force it and call its sentinel.', tile: TILE.pagePedestal },
 };
 
 const patternFor = (kind: DungeonMechanicKind): Point[] => {
@@ -116,7 +116,7 @@ export const placeDungeonMechanics = (
         }
         if (!spot) continue;
         const pool = options.content === 'raid' || options.content === 'trial' || options.content === 'tower' ? MACHINES : [ ...COMMON, ...MACHINES ];
-        const kind = pool[Math.floor(rng() * pool.length)]!;
+        const kind = pool[Math.floor(rng() * pool.length)];
         const detail = DETAILS[kind];
         const id = `${options.content}_mechanic_${floor}_${i}`;
         const mechanic = { id, kind, title: detail.title, description: detail.description, ...spot, roomIndex: candidate.index, difficulty: Math.max(1, floor + intensity) };
