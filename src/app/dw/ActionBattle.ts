@@ -18,6 +18,10 @@ import type { MechanicId } from './aelmoor/encounters';
 import { absorbActionBossBarrier, actionBossDrain, createActionBossState, stepActionBoss } from './systems/actionBoss';
 import type { ActionBossEvent, ActionBossState } from './systems/actionBoss';
 import { drawHostileTelegraph, drawImpactBurst, drawWeaponTrail } from './systems/actionCombatVisuals';
+import { applyCombatStatus, containsPoint, stepCombatStatuses } from './systems/actionCombatEffects';
+import type { CombatStatus, CombatStatusId } from './systems/actionCombatEffects';
+import { spawnProjectile, stepProjectiles } from './systems/actionCombatProjectiles';
+import type { CombatProjectile, ProjectileTarget } from './systems/actionCombatProjectiles';
 
 /** What ActionBattle needs from the battle around it. */
 export interface ActionHooks {
@@ -66,6 +70,9 @@ export const skillsFromArts = (ids: string[]): ActionSkill[] => ids.map(getArt).
 export class ActionBattle {
     readonly arena: ActionArena;
     private floaters: Floater[] = [];
+    private projectiles: CombatProjectile[] = [];
+    private readonly projectileSkills = new Map<string, { skill: number; targetId: number }>();
+    private projectileSequence = 0;
     private over = false;
     readonly bossState?: ActionBossState;
     private bossCrushMultiplier = 1;
@@ -152,12 +159,14 @@ export class ActionBattle {
                     this.resolveBossEvent(event);
                 }
             }
+            this.tickAddStatuses(dt);
             for (const e of this.arena.step(dt, inp)) {
                 this.resolve(e);
                 if (this.over) {
                     return;
                 }
             }
+            this.stepMagicProjectiles(dt);
             inp = { ...inp, skill: undefined, dodge: false, potion: false };
         }
         if (!this.arena.living().length) {
@@ -169,6 +178,109 @@ export class ActionBattle {
     /** Boss barrier is applied before canonical BattleState damage/reward hooks. */
     absorbBossBarrier(damage: number): { damage: number; absorbed: number; broke: boolean } {
         return this.bossState ? absorbActionBossBarrier(this.bossState, damage) : { damage, absorbed: 0, broke: false };
+    }
+
+    private projectileElement(name: string): string {
+        if (/fire|meteor|burn/i.test(name)) return 'fire';
+        if (/frost|ice/i.test(name)) return 'ice';
+        if (/shock|storm|lightning/i.test(name)) return 'lightning';
+        if (/holy|radiance|smite|judgement/i.test(name)) return 'holy';
+        if (/poison|venom|thorn/i.test(name)) return 'poison';
+        if (/void|shadow|doom|hex/i.test(name)) return 'shadow';
+        return 'arcane';
+    }
+
+    private applyAddStatus(foe: ActionFoe, skill: ActionSkill): void {
+        const effect = skill.enemyEffect;
+        if (!effect) return;
+        const statusMap: Record<string, CombatStatusId> = {
+            burning: 'burn',
+            venom: 'poison',
+            poison: 'poison',
+            bleeding: 'bleed',
+            slowed: 'slow',
+            frostbite: 'slow',
+            stunned: 'stun',
+            paralyzed: 'stun',
+            weakened: 'weaken',
+            vulnerable: 'vulnerable',
+        };
+        const id = statusMap[effect.id];
+        if (!id) return;
+        const status: CombatStatus = {
+            id,
+            duration: Math.max(0.25, effect.turns * 1.2),
+            sourceId: skill.name,
+        };
+        if (id === 'burn' || id === 'poison' || id === 'bleed') {
+            status.damagePerSecond = Math.max(1, foe.maxHp * 0.015);
+        } else if (id === 'slow') {
+            status.movementMultiplier = 0.55;
+        } else if (id === 'vulnerable') {
+            status.damageTakenMultiplier = 1.25;
+        }
+        applyCombatStatus({
+            id: String(foe.id),
+            side: 'enemy',
+            x: foe.x,
+            y: foe.y,
+            hp: foe.hp,
+            statuses: foe.statuses,
+        }, status);
+    }
+
+    private tickAddStatuses(deltaSeconds: number): void {
+        for (const foe of this.arena.foes) {
+            if (foe.leader || foe.state === 'dead' || !foe.statuses.length) continue;
+            const damage = stepCombatStatuses({
+                id: String(foe.id),
+                side: 'enemy',
+                x: foe.x,
+                y: foe.y,
+                hp: foe.hp,
+                statuses: foe.statuses,
+            }, deltaSeconds);
+            if (damage <= 0) continue;
+            const dealt = Math.min(foe.hp, Math.max(1, Math.round(damage)));
+            foe.hp -= dealt;
+            foe.flash = 0.15;
+            this.float(`-${dealt} DOT`, '#ff9a52', foe.x, foe.y);
+            if (foe.hp <= 0) this.arena.kill(foe);
+        }
+    }
+
+    private stepMagicProjectiles(deltaSeconds: number): void {
+        const targets: ProjectileTarget[] = this.arena.living().map((foe) => ({
+            id: String(foe.id),
+            faction: 'enemy',
+            x: foe.x,
+            y: foe.y,
+            radius: 0.28,
+            hp: foe.hp,
+            alive: foe.state !== 'dead',
+        }));
+        const hits = stepProjectiles(this.projectiles, deltaSeconds, targets);
+        for (const hit of hits) {
+            const metadata = this.projectileSkills.get(hit.projectileId);
+            this.projectileSkills.delete(hit.projectileId);
+            if (!metadata) continue;
+            const primary = this.arena.foes.find((foe) => foe.id === metadata.targetId);
+            const skill = this.arena.skills[metadata.skill];
+            if (!primary || !skill) continue;
+            const impact = { kind: 'circle' as const, x: hit.x, y: hit.y, radius: CAST_SPLASH };
+            for (const foe of this.arena.living()) {
+                if (containsPoint(impact, foe.x, foe.y, 0.18)) {
+                    this.resolve({
+                        kind: 'hit',
+                        foe,
+                        mult: foe === primary ? skill.strike : skill.strike * 0.6,
+                        skill: metadata.skill,
+                    });
+                }
+            }
+            this.float(skill.name, '#b9a0ff', hit.x, hit.y);
+        }
+        this.projectiles = this.projectiles.filter((projectile) => projectile.active);
     }
 
     private resolveBossEvent(event: ActionBossEvent) {
@@ -199,6 +311,35 @@ export class ActionBattle {
     private resolve(e: ActionEvent) {
         const h = this.h, hero = this.arena.hero;
         switch (e.kind) {
+            case 'projectile': {
+                const dx = e.foe.x - hero.x;
+                const dy = e.foe.y - hero.y;
+                const distance = Math.hypot(dx, dy);
+                if (distance <= 0.001) {
+                    this.resolve({ kind: 'hit', foe: e.foe, mult: this.arena.skills[e.skill].strike, skill: e.skill });
+                    break;
+                }
+                const id = `spell-${++this.projectileSequence}`;
+                const element = this.projectileElement(this.arena.skills[e.skill].name);
+                const projectile = spawnProjectile({
+                    id,
+                    ownerId: 'hero',
+                    faction: 'player',
+                    x: hero.x,
+                    y: hero.y,
+                    velocityX: dx / distance * 10,
+                    velocityY: dy / distance * 10,
+                    radius: 0.16,
+                    maxDistance: Math.min(CAST_RANGE, distance + 0.3),
+                    damage: 0,
+                    damageType: element,
+                    hitFactions: [ 'enemy' ],
+                    ttl: 1.25,
+                });
+                this.projectiles.push(projectile);
+                this.projectileSkills.set(id, { skill: e.skill, targetId: e.foe.id });
+                break;
+            }
             case 'swing':
                 h.game.audio.playSound(e.skill === undefined ? 'attack' : 'hit');
                 if (e.skill !== undefined) h.applySkillSelf?.(this.arena.skills[e.skill]);
@@ -219,10 +360,13 @@ export class ActionBattle {
                         this.arena.kill(e.foe);
                     }
                 } else {
+                    if (e.skill !== undefined) this.applyAddStatus(e.foe, this.arena.skills[e.skill]);
                     const r = h.addDamage(e.mult);
-                    e.foe.hp = Math.max(0, e.foe.hp - r.damage);
+                    const vulnerable = e.foe.statuses.some((status) => status.id === 'vulnerable' && status.duration > 0);
+                    const damage = vulnerable ? Math.round(r.damage * 1.25) : r.damage;
+                    e.foe.hp = Math.max(0, e.foe.hp - damage);
                     e.foe.flash = 0.15;
-                    this.float(r.crit ? `${r.damage}!` : String(r.damage), r.crit ? '#ffd84a' : '#fff', e.foe.x, e.foe.y);
+                    this.float(r.crit ? `${damage}!` : String(damage), r.crit ? '#ffd84a' : '#fff', e.foe.x, e.foe.y);
                     if (e.foe.hp <= 0) {
                         this.arena.kill(e.foe);
                     }
@@ -305,6 +449,29 @@ export class ActionBattle {
                 const done = Math.max(0, Math.min(1, 1 - Math.max(0, f.timer) / (f.targetDuration ?? WINDUP)));
                 drawHostileTelegraph(ctx, px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell, done);
             }
+        }
+
+        // Moving spell projectiles are rendered in the same arena coordinate space as foes.
+        for (const projectile of this.projectiles) {
+            const color = projectile.damageType === 'fire' ? '#ff7138' :
+                projectile.damageType === 'ice' ? '#8deaff' :
+                    projectile.damageType === 'lightning' ? '#fff36a' :
+                        projectile.damageType === 'holy' ? '#fff4bd' :
+                            projectile.damageType === 'poison' ? '#9be35b' :
+                                projectile.damageType === 'shadow' ? '#a58acb' : '#c49aff';
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.globalAlpha = 0.8;
+            ctx.lineWidth = Math.max(1, cell * 0.07);
+            ctx.beginPath();
+            ctx.moveTo(px(projectile.x - projectile.velocityX * 0.055), py(projectile.y - projectile.velocityY * 0.055));
+            ctx.lineTo(px(projectile.x), py(projectile.y));
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(px(projectile.x), py(projectile.y), Math.max(2, cell * 0.13), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
         }
 
         // foes
