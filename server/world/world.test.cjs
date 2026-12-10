@@ -44,7 +44,8 @@ const conn = () => {
   const c = { readyState: 1, sent: [], closed: null };
   c.send = (s) => c.sent.push(JSON.parse(s));
   c.close = (code, reason) => { c.closed = { code, reason }; c.readyState = 3; };
-  c.messages = () => c.sent.filter((e) => e.type === 'message').map((e) => ({ from: e.from, ...JSON.parse(e.data) }));
+  c.messages = () => c.sent.filter((e) => e.type === 'message' && e.from !== 'world-server').map((e) => ({ from: e.from, ...JSON.parse(e.data) }));
+  c.serverMessages = () => c.sent.filter((e) => e.type === 'message' && e.from === 'world-server').map((e) => JSON.parse(e.data));
   c.clear = () => { c.sent.length = 0; };
   return c;
 };
@@ -64,6 +65,22 @@ function setup(maxPlayers = 100) {
   };
   return { world, join, advance: (ms) => { t += ms; } };
 }
+
+test('sends nearby authoritative NPC and monster snapshots on map entry', () => {
+  const { world, join } = setup();
+  const a = join('entities', 'overworld', 80, 100);
+  const snapshot = a.c.serverMessages().find(message => message.t === 'worldEntities');
+  assert.ok(snapshot);
+  assert.equal(snapshot.map, 'overworld');
+  assert.ok(snapshot.entities.some(entity => entity.kind === 'npc'));
+  assert.ok(snapshot.entities.some(entity => entity.kind === 'monster'));
+  assert.ok(snapshot.entities.every(entity => entity.map === 'overworld'));
+  a.c.clear();
+  world.receive(a.player, pos('erdricksCave1', 15, 15));
+  const dungeonSnapshot = a.c.serverMessages().find(message => message.t === 'worldEntities');
+  assert.equal(dungeonSnapshot.map, 'erdricksCave1');
+  assert.ok(dungeonSnapshot.entities.every(entity => entity.kind === 'monster' && entity.hostile));
+});
 
 test('shows players on the same map to each other, with their position', () => {
   const { world, join } = setup();
