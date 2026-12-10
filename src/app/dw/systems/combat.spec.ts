@@ -3,11 +3,12 @@ import { EMBER_BURST, GAUGE_MILLIS, STANCE_MODS, createCombatSettings, normalize
 import { EFFECTS } from './effects';
 
 describe('combat systems', () => {
-    it('defaults to real-time action combat, balanced', () => {
+    it('defaults to action combat and migrates every legacy mode, balanced', () => {
         expect(createCombatSettings()).toEqual({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
         expect(createCombatSettings().mode).toBe('action');
         expect(normalizeBattleMode('turn')).toBe('action');
-        expect(normalizeBattleMode('realtime')).toBe('realtime');
+        expect(normalizeBattleMode('realtime')).toBe('action');
+        expect(normalizeBattleMode('action')).toBe('action');
         expect(STANCE_MODS.aggressive.dmg).toBeGreaterThan(0);
         expect(STANCE_MODS.defensive.resist).toBeGreaterThan(0);
     });
