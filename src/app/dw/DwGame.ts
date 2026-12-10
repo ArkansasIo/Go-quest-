@@ -1381,7 +1381,7 @@ export class DwGame extends Game {
             const x = entity.col * tile - this.getMapXOffs();
             const y = entity.row * tile - this.getMapYOffs();
             sprites.drawSprite(ctx, x, y, getNpcSpriteRow(getNpcType(entity.sprite)), columns[entity.dir] ?? 0);
-            const label = `${entity.name} · LV ${entity.level}`;
+            const label = `[${entity.rank}] ${entity.name} · LV ${entity.level}`;
             ctx.save();
             ctx.font = '7px monospace';
             ctx.textAlign = 'center';
