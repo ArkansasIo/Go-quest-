@@ -101,9 +101,8 @@ describe('ActionBattle', () => {
     });
 
     it('runs boss barriers as real-time encounter state', () => {
-        const { hooks } = fakeHooks({ boss: true, bossMechanics: [ 'barrier' ] });
+        const { hooks } = fakeHooks({ boss: true, bossMechanics: [ 'barrier' ], leaderHp: () => 20 });
         const battle = new ActionBattle(hooks, []);
-        battle.arena.leader.hp = 20;
         battle.update(50, NO_INPUT);
         expect(battle.bossState?.barrier).toBeGreaterThan(0);
         const absorbed = battle.absorbBossBarrier(999);
