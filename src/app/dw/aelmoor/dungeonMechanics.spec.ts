@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allReachable, DUNGEON_THEMES } from './procgen';
+import { allReachable, buildArena, DUNGEON_THEMES } from './procgen';
 import { planInstanceLayout } from './instanceLayouts';
 import { placeDungeonMechanics } from './dungeonMechanics';
 
@@ -29,12 +29,10 @@ describe('dungeon environmental mechanics', () => {
     });
 
     it('adds a control device inside a single-room trial arena', () => {
-        const plan = planInstanceLayout('trial-mechanics', DUNGEON_THEMES.arena, {
-            kind: 'dungeon', bosses: 0, vaults: 0, styles: [ 'spine' ],
-        });
-        const room = plan.finalRoom;
-        const result = placeDungeonMechanics('trial-mechanics', DUNGEON_THEMES.arena, [ room ], plan.builder,
+        const plan = buildArena('trial-mechanics', DUNGEON_THEMES.arena);
+        const result = placeDungeonMechanics('trial-mechanics', DUNGEON_THEMES.arena, plan.rooms, plan.builder,
             { content: 'trial', floor: 1 });
-        expect(result.mechanics.length).toBeLessThanOrEqual(1);
+        expect(result.mechanics).toHaveLength(1);
+        expect(allReachable(plan.builder, plan.up, [ plan.down ])).toBe(true);
     });
 });
