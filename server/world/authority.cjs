@@ -250,10 +250,10 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     return { complete: true, participants: [trade.fromUid, trade.toUid], result };
   }
 
-  async function attack(uid, enemyId, distance, instanceId = enemyId) {
+  async function attack(uid, enemyId, distance, instanceId = enemyId, maxRange = 2) {
     const def = enemies[enemyId];
     if (!def) fail('Unknown enemy.', 404);
-    if (!Number.isFinite(distance) || distance < 0 || distance > 2) fail('Target is out of range.', 409);
+    if (!Number.isFinite(distance) || distance < 0 || !Number.isFinite(maxRange) || maxRange < 1 || maxRange > 12 || distance > maxRange) fail('Target is out of range.', 409);
     const stats = await getPlayerStats(uid);
     if (!stats || !Number.isFinite(stats.attack) || !Number.isFinite(stats.level)) fail('Player combat stats are unavailable.', 503);
     const last = cooldowns.get(uid) || 0;
