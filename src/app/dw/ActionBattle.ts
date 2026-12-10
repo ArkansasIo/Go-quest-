@@ -25,6 +25,7 @@ export interface ActionHooks {
     enemyName: string;
     leaderMaxHp: () => number;
     leaderHp: () => number;
+    healLeader?: (amount: number) => number;
     agility: number;
     boss: boolean;
     elite: boolean;
@@ -218,8 +219,9 @@ export class ActionBattle {
                 if (this.bossState && e.foe.leader && r.damage > 0) {
                     const healed = actionBossDrain(this.bossState, r.damage);
                     if (healed > 0) {
-                        this.arena.leader.hp = Math.min(this.arena.leader.maxHp, this.arena.leader.hp + healed);
-                        this.float(`+${healed} DRAIN`, '#9dff9d', this.arena.leader.x, this.arena.leader.y);
+                        const restored = h.healLeader?.(healed) ?? healed;
+                        this.arena.leader.hp = Math.min(this.arena.leader.maxHp, h.leaderHp() + (h.healLeader ? 0 : restored));
+                        this.float(`+${restored} DRAIN`, '#9dff9d', this.arena.leader.x, this.arena.leader.y);
                     }
                 }
                 this.float(r.dodged ? 'DODGE' : `-${r.damage}`, r.dodged ? '#8fd0ff' : '#ff5b5b', hero.x, hero.y);
@@ -393,7 +395,7 @@ export class ActionBattle {
             ctx.fillText(`${a.combo} HIT COMBO`, width / 2, top + 7 * sc);
         }
         if (this.bossState) {
-            const status = [ `PHASE ${this.bossState.phase}`, this.bossState.enraged ? 'ENRAGED' : '', this.bossState.barrier > 0 ? `BARRIER ${this.bossState.barrier}` : '' ].filter(Boolean).join('  ');
+            const status = [ `PHASE ${this.bossState.phase}`, this.bossState.charging ? 'CHARGING' : '', this.bossState.enraged ? 'ENRAGED' : '', this.bossState.barrier > 0 ? `BARRIER ${this.bossState.barrier}` : '' ].filter(Boolean).join('  ');
             ctx.fillStyle = this.bossState.enraged ? '#ff6b6b' : '#ffd36a';
             ctx.font = `${5 * sc}px monospace`;
             ctx.textAlign = 'center';
