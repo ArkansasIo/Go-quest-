@@ -143,6 +143,7 @@ export class ActionBattle {
             boss.state = 'windup';
             boss.timer = event.duration;
             boss.target = { x: h.x, y: h.y };
+            boss.targetRadius = event.radius;
             this.float(event.message, '#ff6b6b', boss.x, boss.y);
         } else if (event.type === 'crush') {
             this.bossCrushMultiplier = event.power;
@@ -211,7 +212,7 @@ export class ActionBattle {
                 }
                 break;
             case 'strike': {
-                const multiplier = e.foe.leader ? this.bossCrushMultiplier : 1;
+                const multiplier = e.foe.leader ? this.bossCrushMultiplier * (this.bossState?.attackMultiplier ?? 1) : 1;
                 const r = h.foeStrikes(e.foe.leader, multiplier, !!e.guarded);
                 if (e.foe.leader) this.bossCrushMultiplier = 1;
                 if (this.bossState && e.foe.leader && r.damage > 0) {
@@ -259,11 +260,11 @@ export class ActionBattle {
                 const done = 1 - Math.max(0, f.timer) / WINDUP;
                 ctx.fillStyle = 'rgba(255,40,40,0.18)';
                 ctx.beginPath();
-                ctx.arc(px(f.target.x), py(f.target.y), STRIKE_RADIUS * cell, 0, Math.PI * 2);
+                ctx.arc(px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.fillStyle = 'rgba(255,40,40,0.45)';
                 ctx.beginPath();
-                ctx.arc(px(f.target.x), py(f.target.y), STRIKE_RADIUS * cell * done, 0, Math.PI * 2);
+                ctx.arc(px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell * done, 0, Math.PI * 2);
                 ctx.fill();
             }
         }
