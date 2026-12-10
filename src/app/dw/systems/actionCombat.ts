@@ -49,6 +49,9 @@ export interface ActionSkill {
     cooldown: number;
     /** Heals the hero instead (nova arts). */
     heal?: boolean;
+    healPct?: number;
+    selfEffect?: { id: string; turns: number; pool?: number };
+    enemyEffect?: { id: string; turns: number; stacks?: number };
 }
 
 export interface ActionInput {
