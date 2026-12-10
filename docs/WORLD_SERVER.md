@@ -96,7 +96,7 @@ hosts one configured realm and region; it does not create overflow realms.
 - `server/world/tickets.cjs`: issuing and checking tickets, one-use nonces
 - `server/world/world.cjs`: one world (admission, positions, views, routing)
 - `server/world/server.cjs`: the process (WebSocket, heartbeats, health, authenticated state hydration)
-- `server/world/mysql-store.cjs`: transaction-backed MySQL player state adapter
+- `server/world/mysql-store.cjs`: transaction-backed MySQL player state adapter and first-join cloud-save migration\n- `server/world/authority.cjs` and `server/world/actions.cjs`: server-owned shop, inventory and atomic player-trade actions
 - `server/server.cjs`: the realm's registry, `/api/worlds/join` and directory status
 - `src/app/dw/multiplayer/transport.ts` (`WorldLink`), `src/app/dw/net/realmClient.ts` (`joinWorld`)
 - Tests: `server/world/world.test.cjs` and `server/world/integration.test.cjs` (a real realm and
