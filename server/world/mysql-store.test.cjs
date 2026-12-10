@@ -1,0 +1,83 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createMySqlWorldStore, DEFAULT_STATE } = require('./mysql-store.cjs');
+
+function fakePool(initial = {}) {
+  const states = new Map(Object.entries(initial));
+  const accounts = new Set(['account-a', 'account-b']);
+  const calls = [];
+  const execute = async (sql, values = []) => {
+    calls.push(sql);
+    if (sql.startsWith('SELECT id FROM accounts WHERE id = ?')) return [[...(accounts.has(values[0]) ? [{ id: values[0] }] : [])], []];
+    if (sql.startsWith('SELECT id FROM accounts WHERE id IN')) return [[...values.filter(id => accounts.has(id)).map(id => ({ id }))], []];
+    if (sql.startsWith('SELECT state_json FROM world_player_state')) {
+      const value = states.get(values[0]);
+      return [[...(value ? [{ state_json: structuredClone(value) }] : [])], []];
+    }
+    if (sql.startsWith('SELECT character_level FROM cloud_saves')) return [[{ character_level: 18 }], []];
+    if (sql.startsWith('INSERT INTO world_player_state')) {
+      states.set(values[0], JSON.parse(values[1]));
+      return [{ affectedRows: 1 }, []];
+    }
+    throw new Error('Unexpected SQL: ' + sql);
+  };
+  const pool = {
+    execute,
+    query: async () => [[], []],
+    getConnection: async () => ({
+      execute,
+      beginTransaction: async () => calls.push('BEGIN'),
+      commit: async () => calls.push('COMMIT'),
+      rollback: async () => calls.push('ROLLBACK'),
+      release: () => calls.push('RELEASE'),
+    }),
+    end: async () => {},
+  };
+  return { pool, states, calls };
+}
+
+test('requires a configured MySQL connection unless a pool is injected', () => {
+  assert.throws(() => createMySqlWorldStore(), /DB_HOST, DB_NAME, DB_USER and DB_PASSWORD/);
+  assert.equal(DEFAULT_STATE.level, 1);
+  assert.deepEqual(DEFAULT_STATE.inventory, []);
+});
+
+test('reads persisted world state and hydrates level from the last validated cloud save', async () => {
+  const fake = fakePool({ 'account-a': { level: 7, attack: 44, gold: 90, inventory: [] } });
+  const store = createMySqlWorldStore({ pool: fake.pool });
+  const state = await store.read('account-a');
+  assert.equal(state.level, 18);
+  assert.equal(state.attack, 44);
+  assert.equal(state.gold, 90);
+});
+
+test('commits a player state transaction atomically', async () => {
+  const fake = fakePool({ 'account-a': { level: 3, attack: 20, gold: 5, inventory: [] } });
+  const store = createMySqlWorldStore({ pool: fake.pool });
+  const result = await store.transaction('account-a', draft => {
+    draft.gold += 12;
+    return { balance: draft.gold };
+  });
+  assert.deepEqual(result.result, { balance: 17 });
+  assert.equal(fake.states.get('account-a').gold, 17);
+  assert.ok(fake.calls.includes('COMMIT'));
+  assert.ok(!fake.calls.includes('ROLLBACK'));
+});
+
+test('trade transactions lock both accounts and roll back on an invalid transfer', async () => {
+  const fake = fakePool({
+    'account-a': { level: 1, gold: 20, inventory: [] },
+    'account-b': { level: 1, gold: 10, inventory: [] },
+  });
+  const store = createMySqlWorldStore({ pool: fake.pool });
+  await assert.rejects(store.tradeTransaction(['account-b', 'account-a'], drafts => {
+    drafts.get('account-a').gold -= 5;
+    drafts.get('account-b').gold += 5;
+    throw new Error('reject transfer');
+  }), /reject transfer/);
+  assert.equal(fake.states.get('account-a').gold, 20);
+  assert.equal(fake.states.get('account-b').gold, 10);
+  assert.ok(fake.calls.includes('ROLLBACK'));
+  assert.ok(!fake.calls.includes('COMMIT'));
+});
