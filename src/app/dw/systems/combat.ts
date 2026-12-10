@@ -1,20 +1,12 @@
 /**
- * Combat settings and systems on top of the classic battle:
+ * Action-first combat settings:
  *
- * - **Battle mode:** TURN-BASED (the classic: thou actest, then the foe), REAL-TIME (active
- *   time battle) or ACTION. In real time, both sides fill a time gauge at their own speed, set by
- *   agility, haste and slows. Each side acts when its gauge is full, and the foe does not wait
- *   for thee. Gauges pause while text is on screen. ACTION is an ARPG-style arena fight: move,
- *   attack, dodge and use combat arts on cooldowns against a pack (systems/actionCombat.ts).
- * - **Speed:** slow, normal or fast gauges.
- * - **Auto-battle:** in real time, the hero attacks whenever the gauge fills.
- * - **Stances:** Balanced; Aggressive (+15% damage, 15% less resist); Defensive (-15% damage,
- *   +20% resist).
- * - **Fury:** fills from damage dealt and taken. When full, the SKILL menu offers EMBER BURST:
- *   a triple-strength blow that leaves the foe vulnerable, empowers the hero and cleanses
- *   every debuff.
- * - **Foe debuffs:** monsters can inflict a debuff that suits them: burning, venom, frostbite,
- *   bleeding, weakness or shock.
+ * - ACTION: direct movement, directional light/heavy attacks, guard, dodge, skills and
+ *   telegraphed enemy attacks in the real-time arena.
+ * - REAL-TIME: optional active-time gauge combat for players who prefer automated timing.
+ * - Legacy TURN saves are migrated to ACTION; new saves never select turn-based combat.
+ *
+ * Stances, fury, class abilities and monster debuffs remain shared across combat modes.
  */
 import { StatMods } from './stats';
 import { JobAbility } from './jobs';
