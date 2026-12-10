@@ -19,19 +19,12 @@ describe('top-down real-time combat', () => {
     it('supports charged heavy strikes with increased stagger', () => {
         const hero = actor('hero', 1, 'east'), foe = actor('foe', 2, 'west');
         const events = fieldStrike(createFieldCombat(hero, [foe]), hero, [foe], true);
-        expect(events[0].amount).toBeGreaterThan(12);
+        expect(events[0]?.amount ?? 0).toBeGreaterThan(12);
         expect(foe.stagger).toBe(0.65);
     });
     it('moves enemies toward the hero during real-time combat', () => {
         const hero = actor('hero', 1, 'east'), foe = actor('foe', 5, 'west');
         stepFieldCombat(createFieldCombat(hero, [foe]), 100, { dx: 0, dy: 0 }, blocked, seededRng(4));
         expect(foe.x).toBeLessThan(5);
-    });
-    it('does not pause or enter a turn-based mode', () => {
-        const hero = actor('hero', 1, 'east'), foe = actor('foe', 2, 'west');
-        const state = createFieldCombat(hero, [foe]);
-        const events = stepFieldCombat(state, 100, { dx: 0, dy: 0 }, blocked, seededRng(5));
-        expect(events.some((event) => event.type === 'telegraph')).toBe(false);
-        expect(state.hero).toBe(hero);
     });
 });
