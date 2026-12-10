@@ -122,6 +122,19 @@ describe('action arena', () => {
         expect(d).toBeLessThan(ARENA_W - 6);
     });
 
+    it('keeps a ranged foe finite when it overlaps the hero exactly', () => {
+        const a = arena();
+        const foe = a.leader;
+        foe.ranged = true;
+        foe.x = a.hero.x;
+        foe.y = a.hero.y;
+        foe.timer = 99;
+        run(a, 0.5);
+        expect(Number.isFinite(foe.x)).toBe(true);
+        expect(Number.isFinite(foe.y)).toBe(true);
+        expect(foe.x).not.toBe(a.hero.x);
+    });
+
     it('recovers after a strike before chasing again', () => {
         const a = arena();
         a.leader.x = a.hero.x + 1;
