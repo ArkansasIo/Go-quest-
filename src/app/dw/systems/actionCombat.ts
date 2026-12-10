@@ -97,6 +97,8 @@ export interface ActionHero {
     swing: number;
     heavyCd: number;
     guardTime: number;
+    combo: number;
+    comboTime: number;
 }
 
 export type ActionEvent =
@@ -138,7 +140,7 @@ export class ActionArena {
     time = 0;
 
     constructor(readonly skills: ActionSkill[], pack: PackOptions, private readonly rng: Rng) {
-        this.hero = { x: 3, y: ARENA_H / 2, faceX: 1, faceY: 0, attackCd: 0, dodgeCd: 0, dodging: 0, potionCd: 0, skillCd: skills.map(() => 0), swing: 0, heavyCd: 0, guardTime: 0 };
+        this.hero = { x: 3, y: ARENA_H / 2, faceX: 1, faceY: 0, attackCd: 0, dodgeCd: 0, dodging: 0, potionCd: 0, skillCd: skills.map(() => 0), swing: 0, heavyCd: 0, guardTime: 0, combo: 0, comboTime: 0 };
         const speed = clamp(1.8 + pack.agility / 60, 1.8, 3.4);
         this.foes.push({ id: 0, leader: true, ranged: pack.leaderRanged, x: ARENA_W - 3, y: ARENA_H / 2, hp: pack.leaderMaxHp, maxHp: pack.leaderMaxHp,
             speed, state: 'chase', timer: 0.6, flash: 0 });
@@ -199,6 +201,8 @@ export class ActionArena {
         h.swing = Math.max(0, h.swing - dt);
         h.heavyCd = Math.max(0, h.heavyCd - dt);
         h.guardTime = Math.max(0, h.guardTime - dt);
+        h.comboTime = Math.max(0, h.comboTime - dt);
+        if (h.comboTime <= 0) h.combo = 0;
         if (input.guard) h.guardTime = 0.18;
         h.skillCd = h.skillCd.map((c) => Math.max(0, c - dt));
 
