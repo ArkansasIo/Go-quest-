@@ -30,6 +30,8 @@ const HELLO_INTERVAL_MS = 5000;
 interface Peer {
     profile: PeerProfile;
     link: Link;
+    hp: number;
+    maxHp: number;
     map?: string;
     row: number;
     col: number;
@@ -560,6 +562,17 @@ export class Multiplayer {
                 const damage = typeof result.damage === 'number' ? result.damage : 0;
                 const hp = typeof result.hp === 'number' ? result.hp : '?';
                 const knockedOut = result.knockedOut === true;
+                if (typeof result.hp === 'number') {
+                    if (msg.role === 'target') {
+                        this.game.hero.hp = Math.max(0, Math.min(this.game.hero.maxHp, result.hp));
+                    } else if (msg.role === 'attacker' && typeof result.target === 'string') {
+                        const targetPeer = this.peers.get(result.target);
+                        if (targetPeer) {
+                            targetPeer.maxHp = typeof result.maxHp === 'number' ? result.maxHp : targetPeer.maxHp;
+                            targetPeer.hp = Math.max(0, Math.min(targetPeer.maxHp, result.hp));
+                        }
+                    }
+                }
                 this.log(`PVP HIT: ${damage} damage. ${hp} HP remain.${knockedOut ? ' PLAYER KNOCKED OUT.' : ''}`);
                 this.game.setStatusMessage(knockedOut ? 'PvP opponent knocked out.' : `PvP hit: ${damage} damage.`);
                 playSfx(this.game, 'hit');
@@ -592,11 +605,13 @@ export class Multiplayer {
             }
             if (known) {
                 known.profile = msg.profile;
+                known.maxHp = msg.profile.maxHp;
+                known.hp = Math.min(known.hp, known.maxHp);
                 known.lastSeen = Date.now();
                 this.syncPartyMember(known);
             } else {
                 this.peers.set(id, {
-                    profile: msg.profile, link, row: 0, col: 0, drawRow: 0, drawCol: 0, dir: 'south',
+                    profile: msg.profile, link, hp: msg.profile.maxHp, maxHp: msg.profile.maxHp, row: 0, col: 0, drawRow: 0, drawCol: 0, dir: 'south',
                     partied: false, invitedUs: false, duelFrom: false, lastSeen: Date.now(),
                 });
                 closePanel(); // the code panel is done once someone arrives
@@ -738,7 +753,7 @@ export class Multiplayer {
         const p = peer.profile;
         const m = companionMember(`peer_${p.id}`, p.name, p.job, Math.min(p.level, 720), p.itemLevel);
         const maxHp = Math.max(memberMaxHp(p.level, p.role), p.maxHp);
-        return { ...m, id: `peer:${p.id}`, role: p.role, look: p.look, source: 'friend', hp: maxHp, maxHp, skill: 0.9 };
+        return { ...m, id: `peer:${p.id}`, role: p.role, look: p.look, source: 'friend', hp: Math.min(maxHp, p.hp), maxHp, skill: 0.9 };
     }
 
     private joinParty(peer: Peer) {
@@ -860,6 +875,11 @@ export class Multiplayer {
             ctx.fillRect(x + ts / 2 - w / 2, y - 8 * game.scale, w, 7 * game.scale);
             ctx.fillStyle = p.partied ? '#9fe8ff' : '#ffe27a';
             ctx.fillText(label, x + ts / 2, y - 2.5 * game.scale);
+            const barWidth = ts * 0.9, barHeight = Math.max(2, game.scale * 1.5);
+            ctx.fillStyle = '#310f12';
+            ctx.fillRect(x + ts * 0.05, y + ts * 0.9, barWidth, barHeight);
+            ctx.fillStyle = '#64c96b';
+            ctx.fillRect(x + ts * 0.05, y + ts * 0.9, barWidth * Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp))), barHeight);
             ctx.restore();
         }
     }
