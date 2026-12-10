@@ -179,6 +179,22 @@ export class Multiplayer {
         return true;
     }
 
+    /** Requests an enemy strike response; server owns the monster's damage and player HP. */
+    attackMonsterEntity(entityId: string): boolean {
+        const worldConnected = [ ...this.links ].some((link) => link.kind === 'world');
+        if (!worldConnected) return false;
+        const target = this.game.worldEntities.find((entity) =>
+            entity.id === entityId &&
+            entity.kind === 'monster' &&
+            entity.hostile &&
+            entity.hp > 0 &&
+            entity.map === this.game.getMap().name,
+        );
+        if (!target) return false;
+        this.sendWorldAction({ t: 'worldAction', op: 'monster-strike', entityId: target.id });
+        return true;
+    }
+
     /** Sends a ranged attack intent for a server-spawned hostile; damage and range stay server-owned. */
     attackRangedWorldEntity(entityId: string): boolean {
         const worldConnected = [ ...this.links ].some(link => link.kind === 'world');
@@ -554,6 +570,16 @@ export class Multiplayer {
                     this.log(`HIT ${enemyId.toUpperCase()} for ${damage}. ${hp} HP remain.`);
                     this.game.setStatusMessage(`Hit for ${typeof result.damage === 'number' ? result.damage : 0} damage.`);
                 }
+            } else if (msg.op === 'monster-strike') {
+                const result = msg.result ?? {};
+                if (typeof result.hp === 'number') {
+                    this.game.hero.hp = Math.max(0, Math.min(this.game.hero.maxHp, result.hp));
+                }
+                const damage = typeof result.damage === 'number' ? result.damage : 0;
+                const knockedOut = result.knockedOut === true;
+                this.log(`MONSTER STRIKE: ${damage} damage. ${typeof result.hp === 'number' ? result.hp : '?'} HP remain.`);
+                this.game.setStatusMessage(knockedOut ? 'You have been knocked out.' : `Monster hit you for ${damage} damage.`);
+                playSfx(this.game, 'hit');
             } else if (msg.op === 'pvp-toggle') {
                 this.worldPvpEnabled = msg.result?.enabled === true;
                 this.log(this.worldPvpEnabled ? 'World PvP enabled. Other players must also opt in.' : 'World PvP disabled.');
