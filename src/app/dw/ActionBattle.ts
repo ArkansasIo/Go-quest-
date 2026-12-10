@@ -165,6 +165,8 @@ export class ActionBattle {
                 if (e.foe.state === 'dead') {
                     break;
                 }
+                hero.combo = Math.min(99, hero.combo + 1);
+                hero.comboTime = 1.5;
                 if (e.foe.leader) {
                     const r = h.strikeLeader(e.mult);
                     e.foe.hp = h.leaderHp();
@@ -203,6 +205,7 @@ export class ActionBattle {
             case 'telegraph':
                 break;
             case 'evade':
+                if (e.foe.leader) this.bossCrushMultiplier = 1;
                 if (this.arena.invulnerable) {
                     this.float('DODGE', '#8fd0ff', hero.x, hero.y);
                 }
@@ -382,10 +385,25 @@ export class ActionBattle {
         };
         globe(r + 6 * sc, hero.hp, hero.maxHp, '#b3201c', 'HP');
         globe(width - r - 6 * sc, hero.mp, hero.maxMp, '#2a4fc0', 'MP');
+        if (a.combo > 1) {
+            ctx.fillStyle = '#ffe27a';
+            ctx.font = `bold ${7 * sc}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`${a.combo} HIT COMBO`, width / 2, top + 7 * sc);
+        }
+        if (this.bossState) {
+            const status = [ `PHASE ${this.bossState.phase}`, this.bossState.enraged ? 'ENRAGED' : '', this.bossState.barrier > 0 ? `BARRIER ${this.bossState.barrier}` : '' ].filter(Boolean).join('  ');
+            ctx.fillStyle = this.bossState.enraged ? '#ff6b6b' : '#ffd36a';
+            ctx.font = `${5 * sc}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(status, width / 2, top + hudH - 2 * sc);
+        }
 
         // action bar: attack, dodge, the arts, potion
         const slots: { key: string; name: string; cd: number; max: number }[] = [
             { key: 'Z', name: 'ATTACK', cd: a.attackCd, max: 0.45 },
+            { key: 'C', name: 'HEAVY', cd: a.heavyCd, max: 1.15 },
+            { key: 'V', name: 'GUARD', cd: 0, max: 1 },
             { key: 'X', name: 'DODGE', cd: a.dodgeCd, max: 1.1 },
             ...this.arena.skills.map((s, i) => ({ key: String(i + 1), name: s.name, cd: a.skillCd[i], max: s.cooldown })),
             { key: 'H', name: 'POTION', cd: a.potionCd, max: 4 },
