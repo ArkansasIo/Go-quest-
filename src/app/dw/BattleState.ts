@@ -333,6 +333,11 @@ export class BattleState extends BaseState {
             bossMechanics: this.encounter?.mechanics,
             leaderMaxHp: () => this.enemy.maxHp,
             leaderHp: () => this.enemy.hp,
+            healLeader: (amount) => {
+                const before = this.enemy.hp;
+                this.enemy.hp = Math.min(this.enemy.maxHp, this.enemy.hp + amount);
+                return this.enemy.hp - before;
+            },
             foeImage: (hit) => this.enemy.getImage(hit),
             backdrop: () => this.getBackdrop(),
             strikeLeader: (mult) => {
