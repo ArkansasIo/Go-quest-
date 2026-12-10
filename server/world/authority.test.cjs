@@ -56,6 +56,16 @@ test('out-of-range and unknown targets cannot be attacked', async () => {
   await assert.rejects(authority.attack('player-a', 'admin-boss', 1), /Unknown enemy/);
 });
 
+test('ranged world and PvP resolvers accept only their configured server range', async () => {
+  const { authority } = setup();
+  const monster = await authority.attack('player-a', 'ashen-wolf', 7, 'ranged:wolf', 8);
+  assert.equal(monster.enemyId, 'ashen-wolf');
+  await assert.rejects(authority.attack('player-b', 'ashen-wolf', 9, 'ranged:wolf-2', 8), /range/);
+  const pvp = await authority.pvpAttack('player-a', 'player-b', 7, 8);
+  assert.equal(pvp.targetUid, 'player-b');
+  await assert.rejects(authority.pvpAttack('player-a', 'player-c', 9, 8), /range/);
+});
+
 test('trade cannot complete without an atomic persistent store adapter', async () => {
   const { authority } = setup();
   const trade = await authority.createTrade('player-a', 'player-b');
