@@ -292,6 +292,7 @@ export class Multiplayer {
 
     private worldInventoryMenu(): MenuNodeFactory {
         return () => {
+            if (!this.lastWorldState) this.sendWorldAction({ t: 'worldAction', op: 'catalog' });
             const state = this.lastWorldState ?? {};
             const inventory = Array.isArray(state.inventory) ? state.inventory.filter((entry): entry is Record<string, unknown> =>
                 !!entry && typeof entry === 'object' && !Array.isArray(entry)) : [];
