@@ -37,6 +37,21 @@ test('routes validated world actions only to the configured server action handle
   assert.equal(calls[0].context, world);
 });
 
+test('returns a service-unavailable response instead of silently dropping economy actions', () => {
+  const world = new World({ id: 'ardenhold-world-01' });
+  const conn = connection();
+  const { player } = world.admit(conn, { uid: 'account-123', name: 'Hero' });
+  world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
+    t: 'hello', v: 1, profile: { id: 'client-hero', name: 'Hero' },
+  }) }));
+  world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
+    t: 'worldAction', op: 'catalog',
+  }) }));
+  const response = conn.sent.map(frame => frame.type === 'message' ? JSON.parse(frame.data) : null).find(message => message?.t === 'worldResult');
+  assert.equal(response.ok, false);
+  assert.equal(response.status, 503);
+});
+
 test('rejects malformed world action payloads before invoking server handlers', async () => {
   let calls = 0;
   const world = new World({ id: 'ardenhold-world-01', actionHandler: async () => { calls++; } });
