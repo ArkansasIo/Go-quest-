@@ -118,6 +118,50 @@ describe('ActionBattle', () => {
         expect(calls.victory).toBe(1);
     });
 
+    it('launches a moving spell projectile and resolves its hit only on impact', () => {
+        const { hooks, calls } = fakeHooks();
+        const battle = new ActionBattle(hooks, [
+            { name: 'FIREBOLT', kind: 'casting', strike: 1.5, cooldown: 2 },
+        ]);
+        const target = battle.arena.leader;
+        target.x = battle.arena.hero.x + 4;
+        target.y = battle.arena.hero.y;
+        target.timer = 99;
+
+        battle.update(50, { ...NO_INPUT, skill: 0 });
+        expect(calls.leaderHits).toHaveLength(0);
+
+        for (let i = 0; i < 10; i++) battle.update(50, NO_INPUT);
+        expect(calls.leaderHits).toEqual([ 1.5 ]);
+    });
+
+    it('applies real-time damage-over-time to pack enemies without frame-rate rounding', () => {
+        const { hooks } = fakeHooks({
+            addDamage: () => ({ damage: 1, crit: false }),
+        });
+        const battle = new ActionBattle(hooks, [
+            {
+                name: 'REND',
+                kind: 'physical',
+                strike: 1,
+                cooldown: 2,
+                enemyEffect: { id: 'bleeding', turns: 3 },
+            },
+        ]);
+        const add = battle.arena.foes.find((foe) => !foe.leader);
+        expect(add).toBeDefined();
+        add!.x = battle.arena.hero.x + 1;
+        add!.y = battle.arena.hero.y;
+        add!.state = 'recover';
+        add!.timer = 99;
+
+        battle.update(50, { ...NO_INPUT, skill: 0 });
+        expect(add!.statuses.some((status) => status.id === 'bleed')).toBe(true);
+        const hpAfterStrike = add!.hp;
+        for (let i = 0; i < 4; i++) battle.update(1000, NO_INPUT);
+        expect(add!.hp).toBeLessThan(hpAfterStrike);
+    });
+
     it('lets foe strikes through the battle and ends in death when the hero falls', () => {
         const { hooks, calls, game } = fakeHooks({ foeStrikes: () => {
             game.hero.hp = 0;
