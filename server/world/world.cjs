@@ -75,7 +75,7 @@ function trustedProfile(profile, account) {
     power: boundedNumber(profile.power, 0, 10000000),
     attack: boundedNumber(state.attack, 5, 100000) || 5,
     defense: boundedNumber(state.defense, 0, 100000),
-    maxHp: boundedNumber(state.maxHp, 1, 1000000) || 1,
+    maxHp: boundedNumber(state.maxHp, 100, 1000000) || 100,
     agility: boundedNumber(state.agility, 0, 100000),
   };
 }
