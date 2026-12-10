@@ -68,7 +68,7 @@ test('trade cannot complete without an atomic persistent store adapter', async (
 test('combat never accepts attack or level values from the client', async () => {
   const { authority } = setup();
   const hit = await authority.attack('player-a', 'ashen-wolf', 1);
-  assert.equal(hit.damage, 3); // default server stats are attack 5 / level 1
+  assert.equal(hit.damage, 108); // setup injects server-owned attack 100 / level 10
 });
 
 test('defeated enemies cannot be farmed before their respawn window', async () => {
