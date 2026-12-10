@@ -55,7 +55,7 @@ export const resolveWorldPuzzle = (
     }
     const state = { ...context.state };
     const keys = clampKeys(context.keys ?? 0);
-    const wasActive = state[puzzle.id] === true;
+    const wasActive = state[puzzle.id] ?? false;
     const blocked = !!puzzle.requiresFlag && context.flags?.[puzzle.requiresFlag] !== true;
     const unchanged = (message?: string): WorldPuzzleResult => ({
         state, keys, changed: false, activated: false, message,
@@ -68,7 +68,7 @@ export const resolveWorldPuzzle = (
     let nextActive = wasActive;
     switch (puzzle.kind) {
         case 'switch':
-            if (action !== 'activate' || (wasActive && !puzzle.resettable)) return unchanged();
+            if (action !== 'activate' || wasActive && !puzzle.resettable) return unchanged();
             nextActive = !wasActive;
             break;
         case 'pressure-plate':
@@ -96,7 +96,7 @@ export const resolveWorldPuzzle = (
         }
         case 'warp':
             if (action !== 'activate' && action !== 'step-on') return unchanged();
-            if (!puzzle.destination || !puzzle.destination.map || !Number.isInteger(puzzle.destination.row) || puzzle.destination.row < 0 || !Number.isInteger(puzzle.destination.col) || puzzle.destination.col < 0) {
+            if (!puzzle.destination?.map || !Number.isInteger(puzzle.destination.row) || puzzle.destination.row < 0 || !Number.isInteger(puzzle.destination.col) || puzzle.destination.col < 0) {
                 return unchanged('The waystone is dormant.');
             }
             return {
