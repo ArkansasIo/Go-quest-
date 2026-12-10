@@ -55,6 +55,7 @@ export class Multiplayer {
     private readonly peers = new Map<string, Peer>();
     private readonly links = new Set<Link>();
     private readonly chatLog: string[] = [];
+    private readonly pendingTradeInvites = new Map<string, string>();
     /** Our own chat: 5 lines per 10 seconds, like the realm server allows. */
     private readonly outgoing = new FloodGate(5, 10_000);
     /** Each peer's chat: lines past 8 per 10 seconds are dropped. */
@@ -201,8 +202,8 @@ export class Multiplayer {
     }
 
     /** Sends economy actions only to the authenticated world server, never peer relays. */
-    private sendWorldAction(msg: Extract<Message, { t: 'worldAction' }>) {
-        const data = JSON.stringify(msg);
+    private sendWorldAction(msg: Omit<Extract<Message, { t: 'worldAction' }>, 'requestId'>) {
+        const data = JSON.stringify({ ...msg, requestId: randomId() });
         const worlds = [ ...this.links ].filter(link => link.kind === 'world');
         if (!worlds.length) {
             this.log('Enter a live world before using world services.');
@@ -210,6 +211,18 @@ export class Multiplayer {
         }
         worlds.forEach(link => link.send(data));
         return true;
+    }
+
+    private tradeRequestsMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'TRADE REQUESTS',
+            items: this.pendingTradeInvites.size ? [ ...this.pendingTradeInvites ].map(([ tradeId, target ]) => item(`ACCEPT FROM ${target}`, () => {
+                this.sendWorldAction({ t: 'worldAction', op: 'trade-offer', tradeId, gold: 0, items: [] });
+                this.sendWorldAction({ t: 'worldAction', op: 'trade-accept', tradeId });
+                this.pendingTradeInvites.delete(tradeId);
+                return info(undefined, 'Accepted the trade invitation with an empty offer. Add an offer before final acceptance in the trade window.');
+            })) : [ item('NO PENDING REQUESTS', () => info(undefined, 'Trade invitations from players in this world appear here.')) ],
+        });
     }
 
     private worldShopMenu(): MenuNodeFactory {
@@ -316,11 +329,16 @@ export class Multiplayer {
                 this.log(`WORLD SHOP: ${String(result.purchased ?? result.sold ?? 'Transaction')} completed. Gold: ${String(result.gold ?? this.game.party.gold)}.`);
                 this.game.setStatusMessage(`World gold: ${this.game.party.gold}`);
                 playSfx(this.game, 'coin');
-            } else if (msg.op === 'trade-invite') {
-                this.log(`Trade invitation received from ${msg.target ?? 'another player'}.`);
+            } else if (msg.op === 'trade-invite' && msg.tradeId) {
+                this.pendingTradeInvites.set(msg.tradeId, msg.target ?? 'Adventurer');
+                this.log(`Trade invitation received from ${msg.target ?? 'another player'}. Open MULTIPLAYER > TRADE REQUESTS to respond.`);
                 this.game.setStatusMessage('Trade invitation received.');
             } else if (msg.op === 'trade-complete') {
-                this.log('Trade completed. Character inventory and gold were updated by the world server.');
+                if (msg.tradeId) this.pendingTradeInvites.delete(msg.tradeId);
+                this.log('Trade completed. The world server saved the trade and refreshed your gold balance.');
+            } else if (msg.op === 'trade-cancel') {
+                if (msg.tradeId) this.pendingTradeInvites.delete(msg.tradeId);
+                this.log('Trade cancelled.');
             } else {
                 this.log(`WORLD SERVICE: ${msg.op} accepted.`);
             }
@@ -825,6 +843,7 @@ export class Multiplayer {
                     return 'close';
                 }),
                 item('WORLD SHOP', () => this.worldShopMenu()),
+                ...(this.pendingTradeInvites.size ? [ item(`TRADE REQUESTS (${this.pendingTradeInvites.size})`, () => this.tradeRequestsMenu()) ] : []),
                 item('JOIN REALM ROOM', () => {
                     if (!this.game.ui.realm.signedIn) {
                         this.joinRealm('');
