@@ -690,26 +690,6 @@ export class RoamingState extends BaseState {
                 }
             }
         }
-        if (this.fieldMonsterThreat) {
-            const target = this.game.worldEntities.find((entity) => entity.id === this.fieldMonsterThreat?.targetId);
-            if (target) {
-                const x = (target.col + 0.5) * tile - this.game.getMapXOffs();
-                const y = (target.row + 0.5) * tile - this.game.getMapYOffs();
-                const progress = 1 - this.fieldMonsterThreat.remainingMs / this.fieldMonsterThreat.totalMs;
-                ctx.save();
-                ctx.strokeStyle = '#ff5b54';
-                ctx.lineWidth = Math.max(2, tile * 0.09);
-                ctx.globalAlpha = 0.55 + progress * 0.4;
-                ctx.beginPath();
-                ctx.arc(x, y, tile * 0.58, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.strokeStyle = '#ffd0c8';
-                ctx.beginPath();
-                ctx.arc(x, y, tile * 0.7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-                ctx.stroke();
-                ctx.restore();
-            }
-        }
         for (const projectile of this.fieldProjectiles) {
             if (!projectile.active) this.fieldProjectileTargets.delete(projectile.id);
         }
@@ -1678,6 +1658,26 @@ export class RoamingState extends BaseState {
         if (this.fieldSwingMillis <= 0 && !this.fieldProjectiles.length && !this.fieldMonsterThreat) return;
         const hero = this.game.hero;
         const tile = this.game.getTileSize();
+        if (this.fieldMonsterThreat) {
+            const target = this.game.worldEntities.find((entity) => entity.id === this.fieldMonsterThreat?.targetId);
+            if (target) {
+                const x = (target.col + 0.5) * tile - this.game.getMapXOffs();
+                const y = (target.row + 0.5) * tile - this.game.getMapYOffs();
+                const progress = 1 - this.fieldMonsterThreat.remainingMs / this.fieldMonsterThreat.totalMs;
+                ctx.save();
+                ctx.strokeStyle = '#ff5b54';
+                ctx.lineWidth = Math.max(2, tile * 0.09);
+                ctx.globalAlpha = 0.55 + progress * 0.4;
+                ctx.beginPath();
+                ctx.arc(x, y, tile * 0.58, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.strokeStyle = '#ffd0c8';
+                ctx.beginPath();
+                ctx.arc(x, y, tile * 0.7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
         for (const projectile of this.fieldProjectiles) {
             const x = projectile.x * tile - this.game.getMapXOffs();
             const y = projectile.y * tile - this.game.getMapYOffs();
