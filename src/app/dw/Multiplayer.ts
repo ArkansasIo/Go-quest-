@@ -449,7 +449,11 @@ export class Multiplayer {
                 this.log('World shop catalog received.');
             } else if (msg.op === 'buy' || msg.op === 'sell') {
                 const result = msg.result ?? {};
-                this.log(`WORLD SHOP: ${String(result.purchased ?? result.sold ?? 'Transaction')} completed. Gold: ${String(result.gold ?? this.game.party.gold)}.`);
+                const label = typeof result.purchased === 'string' || typeof result.purchased === 'number'
+                    ? String(result.purchased)
+                    : typeof result.sold === 'string' || typeof result.sold === 'number' ? String(result.sold) : 'Transaction';
+                const balance = typeof result.gold === 'number' ? result.gold : this.game.party.gold;
+                this.log(`WORLD SHOP: ${label} completed. Gold: ${balance}.`);
                 this.game.setStatusMessage(`World gold: ${this.game.party.gold}`);
                 playSfx(this.game, 'coin');
             } else if (msg.op === 'npc-interact') {
