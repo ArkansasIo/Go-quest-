@@ -18,6 +18,35 @@
       })();
    </script>
    <link rel="stylesheet" type="text/css" href="./css/dw.css">
+   <script>
+      // Install the boot guard before the game module is requested. Module-load failures,
+      // missing chunks and startup exceptions must never leave an unexplained blank canvas.
+      (function () {
+         function showBootError(reason) {
+            var panel = document.getElementById('boot-error');
+            if (!panel) return;
+            var detail = reason && (reason.message || reason.reason || reason);
+            panel.hidden = false;
+            panel.textContent = 'THE GAME COULD NOT START\\n' +
+               (typeof detail === 'string' ? detail : 'A game file failed to load or initialize.') +
+               '\\n\\nReload the page. If this keeps happening, report this message and the browser console log.';
+         }
+         window.addEventListener('error', function (event) {
+            if (event.error || event.target instanceof HTMLScriptElement) {
+               showBootError(event.error || event.message || 'A game script could not be loaded.');
+            }
+         }, true);
+         window.addEventListener('unhandledrejection', function (event) {
+            showBootError(event.reason);
+         });
+      })();
+   </script>
+   <style>
+      #boot-error { white-space: pre-wrap; margin: 1rem; padding: 1rem; color: #ffe2bd;
+         background: #321c20; border: 1px solid #bd6b54; border-radius: 6px;
+         font: 600 14px/1.6 system-ui, sans-serif; }
+      #boot-error[hidden] { display: none; }
+   </style>
    <script type="module" src="src/app/dw.ts"></script>
 </head>
 <body>
@@ -45,6 +74,7 @@
 
          <section class="game-frame" id="play" aria-label="Game screen">
             <div id="parent"></div>
+            <div id="boot-error" role="alert" aria-live="assertive" hidden></div>
          </section>
 
          <section class="story-panel" id="story">
