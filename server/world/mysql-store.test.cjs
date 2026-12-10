@@ -98,7 +98,10 @@ test('sanitizes malformed persisted stats and inventory before exposing player s
   assert.equal(state.defense, 0);
   assert.equal(state.maxHp, 1);
   assert.equal(state.agility, 100000);
-  assert.deepEqual(state.inventory, [{ itemId: 'healing-herb', quantity: 3 }]);
+  assert.deepEqual(state.inventory, [
+    { itemId: 'healing-herb', quantity: 3 },
+    { itemId: 'iron-ore', quantity: 999 },
+  ]);
 });
 
 test('commits a player state transaction atomically', async () => {
