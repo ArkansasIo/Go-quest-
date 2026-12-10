@@ -362,7 +362,9 @@ export class BattleState extends BaseState {
                 const hero = game.hero;
                 const base = hero.computePhysicalAttackDamage(this.enemy) * mult;
                 const hit = heroHit(this.rng, base, this.heroMods(), 0, this.monsterJob?.armour ?? 0, false, hero.computePhysicalAttackDamage(this.enemy) * mult, this.hitContext());
-                return { damage: Math.max(1, Math.round(hit.damage)), crit: hit.crit };
+                const damage = Math.max(1, Math.round(hit.damage));
+                this.addFury(damage, 0);
+                return { damage, crit: hit.crit };
             },
             foeStrikes: (leader, multiplier = 1, guarded = false) => {
                 const hero = game.hero;
@@ -2428,7 +2430,10 @@ Thy gold increases by ${result.gold}.`;
             boss: this.isBossFight(),
             enemyActs: false,
         }, this.rng);
-        if (result.damage > 0) this.enemy.takeDamage(result.damage);
+        if (result.damage > 0) {
+            this.enemy.takeDamage(result.damage);
+            this.addFury(result.damage, 0);
+        }
         if (result.heroHeal > 0) hero.incHp(result.heroHeal);
         return this.enemy.isDead();
     }
