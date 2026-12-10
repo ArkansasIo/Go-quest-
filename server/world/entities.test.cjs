@@ -36,3 +36,14 @@ test('snapshots contain only entities within the requested location radius', () 
   assert.ok(nearest.every(entity => Math.abs(entity.row - 15) + Math.abs(entity.col - 15) <= 5));
   assert.ok(nearest.length <= all.length);
 });
+
+test('tracks monster health and restores a spawn after its respawn deadline', () => {
+  let time = 1000;
+  const registry = new WorldEntityRegistry({ now: () => time });
+  const entity = registry.snapshot('erdricksCave1', 15, 15).find(candidate => candidate.kind === 'monster');
+  assert.ok(entity);
+  assert.equal(registry.updateCombat(entity.id, { hp: 0, respawnAt: 2000 }), true);
+  assert.equal(registry.get(entity.id).hp, 0);
+  time = 2001;
+  assert.equal(registry.get(entity.id).hp, entity.maxHp);
+});
