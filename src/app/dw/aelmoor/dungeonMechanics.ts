@@ -100,10 +100,12 @@ export const placeDungeonMechanics = (
         const candidate = eligible[(i + Math.floor(rng() * eligible.length)) % eligible.length];
         if (!candidate) continue;
         const room = candidate.room;
-        // Generated hall rooms can be only four tiles deep. Keep one tile of wall
-        // clearance rather than requiring a two-tile inset that leaves no legal spot.
-        const minRow = room.r0 + 1, maxRow = room.r1 - 1;
-        const minCol = room.c0 + 1, maxCol = room.c1 - 1;
+        // Larger rooms retain a two-tile buffer; compact rooms use one tile so
+        // generated mechanics remain placeable without consuming their walkable core.
+        const rowMargin = room.r1 - room.r0 >= 7 ? 2 : 1;
+        const colMargin = room.c1 - room.c0 >= 7 ? 2 : 1;
+        const minRow = room.r0 + rowMargin, maxRow = room.r1 - rowMargin;
+        const minCol = room.c0 + colMargin, maxCol = room.c1 - colMargin;
         if (minRow > maxRow || minCol > maxCol) continue;
         let spot: Point | undefined;
         for (let attempt = 0; attempt < 24; attempt++) {
@@ -114,6 +116,14 @@ export const placeDungeonMechanics = (
                 spot = { row, col };
                 used.add(key);
                 break;
+            }
+        }
+        if (!spot) {
+            const center = { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) };
+            const centerKey = `${center.row},${center.col}`;
+            if (builder.isFree(center.row, center.col) && !used.has(centerKey)) {
+                spot = center;
+                used.add(centerKey);
             }
         }
         if (!spot) continue;

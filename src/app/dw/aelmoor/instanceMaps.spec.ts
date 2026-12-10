@@ -130,7 +130,7 @@ describe('instance maps', () => {
         const visible = (stage?: number) => {
             const game = fakeGame(stage === undefined ? undefined : { instanceId: raid.id, stage });
             const gen = buildGeneratedMap(game, name)!;
-            return Object.entries(gen.npcConditions).filter(([ , cond ]) => cond(game)).map(([ n ]) => n);
+            return Object.entries(gen.npcConditions).filter(([ name, cond ]) => !name.includes('_mechanic_') && cond(game)).map(([ name ]) => name);
         };
         expect(visible()).toEqual([]);
         expect(visible(0)).toEqual([ 'instance_stage_0' ]);
@@ -139,7 +139,7 @@ describe('instance maps', () => {
         // another instance's run shows nothing here
         const other = fakeGame({ instanceId: MAPPED[0].id, stage: 0 });
         const gen = buildGeneratedMap(other, name)!;
-        expect(Object.values(gen.npcConditions).some((cond) => cond(other))).toBe(false);
+        expect(Object.entries(gen.npcConditions).some(([ name, cond ]) => !name.includes('_mechanic_') && cond(other))).toBe(false);
     });
 
     it('needs no torch, even in caves and crypts', () => {
@@ -155,6 +155,6 @@ describe('instance maps', () => {
         const trial = MAPPED.find((i) => i.kind === 'trial')!;
         expect(trial.stages).toBe(0);
         const gen = buildGeneratedMap(fakeGame(), instanceMapName(trial.id))!;
-        expect(Object.keys(gen.talks).sort()).toEqual([ 'instance_boss', 'instance_warden' ]);
+        expect(Object.keys(gen.talks).filter((name) => !name.includes('_mechanic_')).sort()).toEqual([ 'instance_boss', 'instance_warden' ]);
     });
 });
