@@ -48,7 +48,15 @@ function validGameMessage(msg) {
     case 'emote': return ['WAVE', 'CHEER', 'BOW', 'LAUGH', 'DANCE', 'SALUTE', 'CRY', 'THUMBS UP'].includes(msg.emote);
     case 'party': return ['invite', 'accept', 'leave'].includes(msg.op);
     case 'inspect': return msg.op === 'request' || (msg.op === 'reply' && Array.isArray(msg.pieces) && msg.pieces.length <= 12);
-    case 'worldAction': return ['catalog', 'buy', 'sell', 'trade-open', 'trade-offer', 'trade-accept'].includes(msg.op) && (msg.op !== 'buy' && msg.op !== 'sell' || typeof msg.itemId === 'string' && Number.isInteger(msg.quantity) && msg.quantity >= 1 && msg.quantity <= 99) && (msg.op !== 'trade-open' || typeof msg.target === 'string') && (msg.op !== 'trade-offer' || typeof msg.tradeId === 'string' && Number.isSafeInteger(msg.gold) && msg.gold >= 0 && Array.isArray(msg.items) && msg.items.length <= 20) && (msg.op !== 'trade-accept' || typeof msg.tradeId === 'string');
+    case 'worldAction': {
+      if (!['catalog', 'buy', 'sell', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel'].includes(msg.op) ||
+          typeof msg.requestId !== 'string' || !/^[a-z0-9]{6,40}$/i.test(msg.requestId)) return false;
+      if (msg.op === 'buy' || msg.op === 'sell') return typeof msg.itemId === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/i.test(msg.itemId) && Number.isInteger(msg.quantity) && msg.quantity >= 1 && msg.quantity <= 99;
+      if (msg.op === 'trade-open') return typeof msg.target === 'string' && /^[a-z0-9-]{1,64}$/i.test(msg.target);
+      if (msg.op === 'trade-offer') return typeof msg.tradeId === 'string' && msg.tradeId.length <= 64 && Number.isSafeInteger(msg.gold) && msg.gold >= 0 && msg.gold <= 1_000_000_000 && Array.isArray(msg.items) && msg.items.length <= 20 && msg.items.every(item => item && typeof item.itemId === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/i.test(item.itemId) && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 999);
+      if (msg.op === 'trade-accept' || msg.op === 'trade-cancel') return typeof msg.tradeId === 'string' && msg.tradeId.length <= 64;
+      return true;
+    }
     case 'bye': return true;
     default: return false;
   }
