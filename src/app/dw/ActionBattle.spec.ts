@@ -172,9 +172,9 @@ describe('BattleState in ACTION mode', () => {
         expect(game.party.gold).toBeGreaterThan(goldBefore);
     });
 
-    it('keeps duels classic', () => {
-        const battle = new BattleState(game, 'slime', { arena: { opponent: 'X' } as never });
-        expect(actionOf(battle)).toBeUndefined();
+    it('uses action combat for arena duels too', () => {
+        const battle = new BattleState(game, 'slime', { arena: 'opponent-id' });
+        expect(actionOf(battle)).toBeDefined();
     });
 
     it('keeps the optional active-time gauge mode when selected', () => {
