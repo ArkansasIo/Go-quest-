@@ -257,10 +257,11 @@ export const parseMessage = (raw: unknown): Message | undefined => {
                     typeof x.quantity !== 'number' || !Number.isInteger(x.quantity) || x.quantity < 1 || x.quantity > 99) return undefined;
                 return { t: 'worldAction', op, ...(requestId ? { requestId } : {}), itemId, quantity: x.quantity };
             }
-            if (op === 'attack' || op === 'ranged-attack' || op === 'monster-strike' || op === 'interact') {
+            if ([ 'attack', 'ranged-attack', 'monster-strike', 'interact' ].includes(op)) {
+                const entityOp = op as 'attack' | 'ranged-attack' | 'monster-strike' | 'interact';
                 const entityId = cleanText(x.entityId, 100);
                 return entityId && /^[a-z0-9:_-]+$/i.test(entityId)
-                    ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), entityId } : undefined;
+                    ? { t: 'worldAction', op: entityOp, ...(requestId ? { requestId } : {}), entityId } : undefined;
             }
             if (op === 'pvp-toggle') {
                 return typeof x.enabled === 'boolean' ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), enabled: x.enabled } : undefined;
