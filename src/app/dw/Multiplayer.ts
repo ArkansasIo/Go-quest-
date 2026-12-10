@@ -409,10 +409,6 @@ export class Multiplayer {
             this.game.setWorldEntities(msg.map, msg.entities);
             return;
         }
-        if (msg.t === 'worldEntities' && link.kind === 'world') {
-            this.game.setWorldEntities(msg.map, msg.entities);
-            return;
-        }
         if (msg.t === 'worldResult' && link.kind === 'world') {
             if (!msg.ok) {
                 this.log(`WORLD SERVICE: ${msg.error ?? 'Request rejected.'}`);
