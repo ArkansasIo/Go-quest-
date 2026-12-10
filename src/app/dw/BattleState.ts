@@ -24,7 +24,7 @@ import type { PowerTrigger } from './systems/gearPowers';
 import { Rng, defaultRng } from './systems/rng';
 import { ActionBattle, POTIONS, skillsFromArts } from './ActionBattle';
 import { StatMods, addMods, capMods } from './systems/stats';
-import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
+import { GroupMember, foeStrikesGroup, groupHealthLine, groupHpScale, groupRound, groupWiped, heroAggroShare, partyXpBonus, reviveGroup } from './aelmoor/groups';
 import { battleTrack, cueFor, isTownMusic } from './aelmoor/soundtrack';
 import { BossKind, CRUSH_GUARDED, EncounterState, MechanicId, absorbWithBarrier, createEncounter, drainHeal, encounterStatus, encounterTurn, interruptCharge } from './aelmoor/encounters';
 import { ELEMENT_SUBSTAT, SchoolSpell, getSchool , castableSpells } from './aelmoor/spellSchools';
@@ -200,6 +200,7 @@ export class BattleState extends BaseState {
     private readonly action?: ActionBattle;
     private actionRegenRemainder = 0;
     private actionEnemyRegenRemainder = 0;
+    private groupActionTimer = 0;
 
     constructor(game: DwGame, enemyName: string, options: BattleOptions = {}) {
         super(game);
@@ -342,6 +343,8 @@ export class BattleState extends BaseState {
                 const resisted = !!this.boss && this.rng() < 0.4 && !!EFFECTS[effect.id]?.loseTurn;
                 if (!resisted) this.enemyEffects.apply(effect.id, effect.turns, { stacks: effect.stacks, bonus: Math.floor(game.hero.level / 3) });
             },
+            partyAssist: (seconds) => this.actionPartyAssist(seconds),
+            groupStatus: () => this.groupMembers.length ? groupHealthLine(this.groupMembers) : '',
             leaderMaxHp: () => this.enemy.maxHp,
             leaderHp: () => this.enemy.hp,
             healLeader: (amount) => {
@@ -365,6 +368,14 @@ export class BattleState extends BaseState {
                 const hero = game.hero;
                 const result = this.enemy.ai(hero, this.enemy);
                 const raw = Math.max(1, Math.round(result.damage * (leader ? multiplier : 0.55) * (guarded ? 0.35 : 1)));
+                if (this.groupMembers.length) {
+                    const heroRole = getJob(game.ext.save.job).role;
+                    if (this.rng() > heroAggroShare(heroRole, this.groupMembers)) {
+                        const groupStrike = foeStrikesGroup(this.groupMembers, raw, this.isBossFight(), this.rng);
+                        const groupDamage = Object.values(groupStrike.hurt).reduce((sum, amount) => sum + amount, 0);
+                        return { damage: groupDamage, dodged: false };
+                    }
+                }
                 const incoming = incomingHit(this.rng, raw, this.heroMods(), this.heroEffects.getTakenPct(), result.type === 'physical', {
                     element: result.type === 'physical' ? 'physical' : elementFromName(`${this.enemy.name} ${result.type}`),
                     elite: this.isBossFight() || this.isEliteFight(),
@@ -2396,6 +2407,28 @@ Thy gold increases by ${result.gold}.`;
             this.heroGauge = 0;
             this.commandBubble.handleCommandChosen(this);
         }
+    }
+
+    /** Group companions contribute on a short real-time cadence; healers support the weakest member. */
+    private actionPartyAssist(deltaSeconds: number): boolean {
+        if (!this.groupMembers.length || this.enemy.isDead()) return this.enemy.isDead();
+        this.groupActionTimer += deltaSeconds;
+        if (this.groupActionTimer < 1.8) return false;
+        this.groupActionTimer %= 1.8;
+        const hero = this.game.hero;
+        const baseHit = Math.max(1, hero.computePhysicalAttackDamage(this.enemy) * 0.55);
+        const result = groupRound(this.groupMembers, {
+            heroHit: baseHit,
+            heroItemLevel: Math.max(1, hero.level * 10),
+            heroHpRatio: hero.hp / Math.max(1, hero.maxHp),
+            heroMaxHp: hero.maxHp,
+            enemyStrength: this.enemy.str,
+            boss: this.isBossFight(),
+            enemyActs: false,
+        }, this.rng);
+        if (result.damage > 0) this.enemy.takeDamage(result.damage);
+        if (result.heroHeal > 0) hero.incHp(result.heroHeal);
+        return this.enemy.isDead();
     }
 
     /** Runs turn-authored buffs, debuffs and damage-over-time on the action-combat clock. */
