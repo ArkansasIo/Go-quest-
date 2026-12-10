@@ -117,6 +117,24 @@ test('defeated enemies cannot be farmed before their respawn window', async () =
   assert.equal(respawned.defeated, true);
 });
 
+test('monster strikes use server enemy damage, persist HP and enforce per-monster cooldowns', async () => {
+  let time = 10_000;
+  const store = createMemoryStore();
+  const authority = createWorldAuthority({
+    store,
+    getPlayerStats: async () => ({ attack: 50, level: 10, defense: 3, maxHp: 100 }),
+    now: () => time,
+  });
+  const hit = await authority.monsterStrike('player-a', 'ashen-wolf', 1, 'wilds:wolf-1', 1);
+  assert.equal(hit.damage, 5);
+  assert.equal(hit.hp, 95);
+  await assert.rejects(authority.monsterStrike('player-a', 'ashen-wolf', 1, 'wilds:wolf-1', 1), /cooldown/);
+  await assert.rejects(authority.monsterStrike('player-a', 'ashen-wolf', 2, 'wilds:wolf-2', 1), /range/);
+  time += 1_200;
+  const next = await authority.monsterStrike('player-a', 'ashen-wolf', 1, 'wilds:wolf-1', 1);
+  assert.equal(next.hp, 90);
+});
+
 test('refuses to start without an explicit player-state store', () => {
   assert.throws(() => createWorldAuthority(), /store adapter is required/);
 });
