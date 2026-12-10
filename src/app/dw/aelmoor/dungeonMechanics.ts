@@ -100,8 +100,10 @@ export const placeDungeonMechanics = (
         const candidate = eligible[(i + Math.floor(rng() * eligible.length)) % eligible.length];
         if (!candidate) continue;
         const room = candidate.room;
-        const minRow = room.r0 + 2, maxRow = room.r1 - 2;
-        const minCol = room.c0 + 2, maxCol = room.c1 - 2;
+        const rowMargin = room.r1 - room.r0 >= 7 ? 2 : 1;
+        const colMargin = room.c1 - room.c0 >= 7 ? 2 : 1;
+        const minRow = room.r0 + rowMargin, maxRow = room.r1 - rowMargin;
+        const minCol = room.c0 + colMargin, maxCol = room.c1 - colMargin;
         if (minRow > maxRow || minCol > maxCol) continue;
         let spot: Point | undefined;
         for (let attempt = 0; attempt < 24; attempt++) {
@@ -112,6 +114,13 @@ export const placeDungeonMechanics = (
                 spot = { row, col };
                 used.add(key);
                 break;
+            }
+        }
+        if (!spot) {
+            const center = { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) };
+            if (builder.isFree(center.row, center.col) && !used.has(`${center.row},${center.col}`)) {
+                spot = center;
+                used.add(`${center.row},${center.col}`);
             }
         }
         if (!spot) continue;
