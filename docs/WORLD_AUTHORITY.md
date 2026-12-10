@@ -1,6 +1,6 @@
 # World authority: combat, inventory, gold and trading
 
-The world authority module is the server-side rules boundary for player economy and combat. Live world processes now load each authenticated account's persistent character combat state from MySQL before admitting the player. Shop, combat and trade action handlers are still being integrated; the relay continues to reject client mutation messages.
+The world authority module is the server-side rules boundary for player economy and combat. Live world processes now load each authenticated account's persistent world-player state from MySQL before admitting the player. A new world record is seeded from the last server-validated cloud-save level; combat attributes remain server defaults until progression and equipment are connected. Shop, combat and trade action handlers are still being integrated; the relay continues to reject client mutation messages.
 
 - Clients may request an action; they never choose shop prices, loot tables, enemy health, damage, or reward amounts.
 - Item IDs must exist in the server catalog. Quantities, stack sizes, inventory slots and gold are bounded.
@@ -11,7 +11,7 @@ The world authority module is the server-side rules boundary for player economy 
 
 ## Integration contract
 
-The MySQL world store is initialized by the world-server process and hydrates player combat attributes from the account's persisted server-side state. Its adapter implements:
+The MySQL world store is initialized by the world-server process and hydrates persistent world-player state. Once a world record exists, it takes precedence over later client profile frames and is not overwritten by stale cloud-save metadata. Its adapter implements:
 
 - `transaction(accountId, fn)`: lock and commit one account's state atomically.
 - `read(accountId)`: read authoritative state.
