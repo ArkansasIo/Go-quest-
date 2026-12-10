@@ -1,6 +1,6 @@
 # World authority: combat, inventory, gold and trading
 
-The world authority module is the server-side rules boundary for player economy and combat. Live world processes now load each authenticated account's persistent world-player state from MySQL before admitting the player. A new world record is seeded from the last server-validated cloud save, including level, experience, gold, strength-derived attack, maximum HP, agility, and only inventory IDs present in the world catalog. Existing world records remain authoritative. Authenticated world shop purchases and two-player trading now run through `server/world/actions.cjs`. Combat remains server-authority-only but is not yet connected to a live enemy spawn and position system.
+The world authority module is the server-side rules boundary for player economy and combat. Live world processes now load each authenticated account's persistent world-player state from MySQL before admitting the player. A new world record is seeded from the last server-validated cloud save, including level, experience, gold, strength-derived attack, maximum HP, agility, and only inventory IDs present in the world catalog. Existing world records remain authoritative. Authenticated world shop purchases, two-player trading, and monster combat now run through `server/world/actions.cjs`. Combat targets come from the server-owned map spawn registry and range is calculated from the server-held player position.
 
 - Clients may request an action; they never choose shop prices, loot tables, enemy health, damage, or reward amounts.
 - Item IDs must exist in the server catalog. Quantities, stack sizes, inventory slots and gold are bounded.
@@ -29,4 +29,4 @@ The initial catalog and enemy definitions are deliberately small examples. Expan
 - Trade offers are revalidated while both account rows are locked; each participant receives only their own refreshed state.
 - The client sends action intent only. It cannot supply prices, balances, item definitions, combat damage, enemy health or rewards.
 
-Combat is intentionally not exposed through this action protocol yet. A server-owned enemy spawn registry, map positions, movement/range checks, respawn state and reward persistence must be connected before live combat requests are enabled.
+Live monster attacks are enabled only for hostile monster IDs in the server spawn registry. The server checks map and Manhattan range (two tiles), uses server-owned player stats and enemy definitions, enforces cooldowns, persists XP/gold/loot on defeat, and broadcasts updated HP/respawn snapshots. NPCs are visible but do not accept combat actions.
