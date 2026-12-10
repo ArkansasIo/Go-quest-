@@ -268,6 +268,28 @@ export class Multiplayer {
         });
     }
 
+    private worldEncounterMenu(): MenuNodeFactory {
+        return () => {
+            const mapName = this.game.getMap().name;
+            const hero = this.game.hero;
+            const monsters = this.game.worldEntities
+                .filter(entity => entity.kind === 'monster' && entity.hostile && entity.map === mapName && entity.hp > 0)
+                .sort((a, b) => (Math.abs(a.row - hero.mapRow) + Math.abs(a.col - hero.mapCol)) -
+                    (Math.abs(b.row - hero.mapRow) + Math.abs(b.col - hero.mapCol)));
+            return {
+                title: 'WORLD ENCOUNTERS',
+                items: monsters.length ? monsters.map(entity => {
+                    const distance = Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol);
+                    return item(`${entity.name} LV${entity.level} HP${entity.hp}/${entity.maxHp} D${distance}`.substring(0, 28), () => {
+                        if (distance > 2) return info(undefined, `${entity.name} is ${distance} tiles away. Move within 2 tiles to attack.`);
+                        this.sendWorldAction({ t: 'worldAction', op: 'attack', entityId: entity.id });
+                        return info(undefined, `Attack request sent for ${entity.name}. The server verifies your position, stats and target.`);
+                    });
+                }) : [ item('NO HOSTILE MONSTERS IN VIEW', () => info(undefined, 'Walk into the wilds to receive the server-owned monster locations.')) ],
+            };
+        };
+    }
+
     private worldInventoryMenu(): MenuNodeFactory {
         return () => {
             const state = this.lastWorldState ?? {};
@@ -388,6 +410,10 @@ export class Multiplayer {
             this.game.setStatusMessage(`Nearby entities: ${msg.entities.length}`);
             return;
         }
+        if (msg.t === 'worldEntities' && link.kind === 'world') {
+            this.game.setWorldEntities(msg.map, msg.entities);
+            return;
+        }
         if (msg.t === 'worldResult' && link.kind === 'world') {
             if (!msg.ok) {
                 this.log(`WORLD SERVICE: ${msg.error ?? 'Request rejected.'}`);
@@ -407,6 +433,18 @@ export class Multiplayer {
                 this.log(`WORLD SHOP: ${String(result.purchased ?? result.sold ?? 'Transaction')} completed. Gold: ${String(result.gold ?? this.game.party.gold)}.`);
                 this.game.setStatusMessage(`World gold: ${this.game.party.gold}`);
                 playSfx(this.game, 'coin');
+            } else if (msg.op === 'attack') {
+                const result = msg.result ?? {};
+                const enemyId = typeof result.enemyId === 'string' ? result.enemyId : 'monster';
+                if (result.defeated === true) {
+                    const reward = result.reward ?? {};
+                    this.log(`DEFEATED ${enemyId.toUpperCase()}: +${String(reward.xp ?? 0)} XP, +${String(reward.gold ?? 0)} gold.`);
+                    this.game.setStatusMessage(`Monster defeated: +${String(reward.xp ?? 0)} XP`);
+                    playSfx(this.game, 'victory');
+                } else {
+                    this.log(`HIT ${enemyId.toUpperCase()} for ${String(result.damage ?? 0)}. ${String(result.hp ?? '?')} HP remain.`);
+                    this.game.setStatusMessage(`Hit for ${String(result.damage ?? 0)} damage.`);
+                }
             } else if (msg.op === 'trade-open' && msg.tradeId) {
                 this.activeTrades.set(msg.tradeId, msg.target ?? 'Adventurer');
                 this.log('Trade opened. Use MULTIPLAYER > TRADE SESSIONS to make an offer.');
@@ -924,6 +962,7 @@ export class Multiplayer {
                     return 'close';
                 }),
                 item('WORLD SHOP', () => this.worldShopMenu()),
+                item('WORLD ENCOUNTERS', () => this.worldEncounterMenu()),
                 item('WORLD INVENTORY', () => this.worldInventoryMenu()),
                 ...(this.pendingTradeInvites.size ? [ item(`TRADE REQUESTS (${this.pendingTradeInvites.size})`, () => this.tradeRequestsMenu()) ] : []),
                 ...(this.activeTrades.size ? [ item(`TRADE SESSIONS (${this.activeTrades.size})`, () => this.tradeSessionsMenu()) ] : []),
