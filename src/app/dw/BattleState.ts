@@ -367,7 +367,7 @@ export class BattleState extends BaseState {
             foeStrikes: (leader, multiplier = 1, guarded = false) => {
                 const hero = game.hero;
                 const result = this.enemy.ai(hero, this.enemy);
-                const raw = Math.max(1, Math.round(result.damage * (leader ? multiplier : 0.55) * (guarded ? 0.35 : 1)));
+                const raw = Math.max(1, Math.round(result.damage * (leader ? multiplier : 0.55)));
                 if (this.groupMembers.length) {
                     const heroRole = getJob(game.ext.save.job).role;
                     if (this.rng() > heroAggroShare(heroRole, this.groupMembers)) {
@@ -376,7 +376,8 @@ export class BattleState extends BaseState {
                         return { damage: groupDamage, dodged: false };
                     }
                 }
-                const incoming = incomingHit(this.rng, raw, this.heroMods(), this.heroEffects.getTakenPct(), result.type === 'physical', {
+                const guardedRaw = Math.max(1, Math.round(raw * (guarded ? 0.35 : 1)));
+                const incoming = incomingHit(this.rng, guardedRaw, this.heroMods(), this.heroEffects.getTakenPct(), result.type === 'physical', {
                     element: result.type === 'physical' ? 'physical' : elementFromName(`${this.enemy.name} ${result.type}`),
                     elite: this.isBossFight() || this.isEliteFight(),
                     heroHealth: hero.hp / Math.max(1, hero.maxHp),
