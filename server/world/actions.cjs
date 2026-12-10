@@ -94,6 +94,20 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
         } });
         return;
       }
+      if (message.op === 'monster-strike') {
+        const entity = world.entityRegistry?.get(message.entityId);
+        if (!entity || entity.kind !== 'monster' || !entity.hostile || !entity.mobId || entity.hp <= 0) {
+          throw Object.assign(new Error('That hostile monster is not active.'), { status: 404 });
+        }
+        const position = player.pos;
+        if (!position || position.map !== entity.map) {
+          throw Object.assign(new Error('The monster is not on your current map.'), { status: 409 });
+        }
+        const distance = Math.abs(position.row - entity.row) + Math.abs(position.col - entity.col);
+        const result = await authority.monsterStrike(uid, entity.mobId, distance, entity.id, 1);
+        reply(player, { requestId: message.requestId, ok: true, op: 'monster-strike', result, state: await authority.snapshot(uid) });
+        return;
+      }
       if (message.op === 'attack' || message.op === 'ranged-attack') {
         const entity = world.entityRegistry?.get(message.entityId);
         if (!entity || entity.kind !== 'monster' || !entity.hostile || !entity.mobId) {
