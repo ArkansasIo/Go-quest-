@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/array-bracket-spacing */
 import { describe, expect, it } from 'vitest';
 import { cleanText, packCode, parseMessage, unpackCode } from './protocol';
 
@@ -52,6 +53,27 @@ describe('multiplayer protocol', () => {
         expect(parseMessage({ t: 'worldAction', op: 'interact', requestId: 'talk123', entityId: 'brecconary:wayfarer' }))
             .toEqual({ t: 'worldAction', op: 'interact', requestId: 'talk123', entityId: 'brecconary:wayfarer' });
         expect(parseMessage({ t: 'worldAction', op: 'interact', requestId: 'talk123', entityId: '../admin' })).toBeUndefined();
+    });
+
+    it('validates server-backed shop and trade actions', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'buy', itemId: 'healing-herb', quantity: 3 }))
+            .toEqual({ t: 'worldAction', op: 'buy', itemId: 'healing-herb', quantity: 3 });
+        expect(parseMessage({ t: 'worldAction', op: 'buy', itemId: 'healing-herb', quantity: 1000 })).toBeUndefined();
+        expect(parseMessage({
+            t: 'worldAction', op: 'trade-offer', tradeId: 'trade-123', gold: 25,
+            items: [{ itemId: 'iron-ore', quantity: 4 }],
+        })).toMatchObject({ t: 'worldAction', op: 'trade-offer', tradeId: 'trade-123', gold: 25 });
+        expect(parseMessage({ t: 'worldAction', op: 'trade-cancel', tradeId: 'trade-123' }))
+            .toMatchObject({ t: 'worldAction', op: 'trade-cancel', tradeId: 'trade-123' });
+    });
+
+    it('parses authoritative monster attacks and shop results', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' }))
+            .toMatchObject({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' });
+        expect(parseMessage({
+            t: 'worldResult', ok: true, op: 'catalog',
+            items: [{ id: 'healing-herb', name: 'Healing Herb', price: 12, sellPrice: 6, stackable: true }],
+        })).toMatchObject({ t: 'worldResult', op: 'catalog', items: [{ id: 'healing-herb', price: 12 }] });
     });
 
     it('packs signalling data into a code and back', async() => {
