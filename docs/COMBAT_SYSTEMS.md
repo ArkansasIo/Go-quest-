@@ -9,20 +9,10 @@ The code is in these files:
 
 Settings are in CHARACTER > COMBAT, or QUESTS > COMBAT SETTINGS.
 
-## Action-first and active-time battles
+## Continuous action combat
 
-COMBAT SETTINGS > MODE cycles ACTION and optional REAL-TIME. Legacy saves with TURN-BASED selected are migrated to ACTION automatically.
+Every battle now uses ACTION combat. Old TURN-BASED and active-time gauge settings are migrated to ACTION when loaded; neither mode is selectable. All monster encounters, bosses, party encounters and duels use the same continuous combat simulation.
 
-* **ACTION** (the default) is the primary battle system: movement, attacks, skills, guarding, dodging and enemy attacks all resolve continuously.
-* **REAL-TIME** is an optional active-time gauge battle.
-  * Gauges: thou and the foe each fill a time gauge (blue for thee, red over the foe). How fast
-    it fills depends on agility against the other side's, on HASTE, and on slows (frostbite,
-    slowed). Thou mayest act when thine is full; the foe attacks when its own is full,
-    whether or not thou hast chosen.
-  * Pausing: gauges stop while text is on screen.
-  * Speed: SLOW, NORMAL or FAST, filling in 4, 2.6 or 1.6 seconds for an evenly matched
-    fighter.
-  * AUTO-BATTLE: the hero attacks whenever the gauge fills.
 ## Action mode
 
 The battle opens as an arena seen from above. Nothing waits for thee.
@@ -74,7 +64,7 @@ There are 35 effects (`effects.ts`):
 * **Debuffs:** burning, bleeding, venom, frostbite, shocked, weakened, vulnerable, sundered, slowed and doomed.
 * **Conditions:** poisoned, blinded, stunned, paralyzed, asleep, silenced, marked and cursed.
 
-Effects tick on the action clock (one authored duration unit = 1.5 seconds) or at the end of an active-time action, depending on battle mode. In ACTION, damage over time, healing over time and expiry are advanced continuously.
+Effects tick on the action clock (one authored duration unit = 1.5 seconds). Damage over time, healing over time and expiration are advanced continuously.
 
 **Where effects come from:** job and racial abilities, skill cores, supplies and weapon procs
 apply them. Monsters now inflict a debuff that suits them, with a 20% chance per hit (30% for
