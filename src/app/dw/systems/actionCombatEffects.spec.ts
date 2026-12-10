@@ -15,15 +15,15 @@ describe('action combat area effects', () => {
     });
 
     it('hits multiple enemies in an AoE on timed ticks and can hit allies when configured', () => {
-        const effect = createAreaEffect({ id: 'meteor', owner: 'hero', shape: { kind: 'circle', x: 0, y: 0, radius: 3 }, affects: ['enemy', 'ally'], damage: 40, damageType: 'fire', duration: 1, tickInterval: 0.25 });
-        const targets = [target({ id: 'a', x: 1, y: 0 }), target({ id: 'b', x: 2, y: 0 }), target({ id: 'party', side: 'ally', x: 0, y: 1 })];
+        const effect = createAreaEffect({ id: 'meteor', owner: 'hero', shape: { kind: 'circle', x: 0, y: 0, radius: 3 }, affects: [ 'enemy', 'ally' ], damage: 40, damageType: 'fire', duration: 1, tickInterval: 0.25 });
+        const targets = [ target({ id: 'a', x: 1, y: 0 }), target({ id: 'b', x: 2, y: 0 }), target({ id: 'party', side: 'ally', x: 0, y: 1 }) ];
         expect(stepAreaEffect(effect, 0.25, targets)).toHaveLength(3);
         expect(stepAreaEffect(effect, 0.25, targets)).toHaveLength(3);
     });
 
     it('prevents friendly fire by default and supports one-shot burst effects', () => {
         const effect = createAreaEffect({ id: 'nova', owner: 'hero', shape: { kind: 'circle', x: 0, y: 0, radius: 3 }, damage: 20, damageType: 'arcane', duration: 0.3, hitOnce: true });
-        expect(stepAreaEffect(effect, 0.25, [target()])).toHaveLength(1);
+        expect(stepAreaEffect(effect, 0.25, [ target() ])).toHaveLength(1);
         expect(stepAreaEffect(effect, 0.25, [target()])).toHaveLength(0);
     });
 
@@ -39,6 +39,6 @@ describe('action combat area effects', () => {
     it('absorbs shield damage before producing the hit packet', () => {
         const foe = target({ statuses: [{ id: 'shield', duration: 5, absorb: 12 }] });
         const effect = createAreaEffect({ id: 'blast', owner: 'hero', shape: { kind: 'circle', x: 0, y: 0, radius: 3 }, damage: 20, damageType: 'lightning', duration: 1, hitOnce: true });
-        expect(stepAreaEffect(effect, 0.25, [foe])[0].damage).toBe(8);
+        expect(stepAreaEffect(effect, 0.25, [ foe ])[0].damage).toBe(8);
     });
 });
