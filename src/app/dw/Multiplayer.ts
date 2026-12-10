@@ -69,6 +69,7 @@ export class Multiplayer {
     private worldReconnectAttempts = 0;
     private worldReconnectTimer?: ReturnType<typeof setTimeout>;
     private worldStableTimer?: ReturnType<typeof setTimeout>;
+    private activeWorldTradeId?: string;
     /** The duel in progress, if any (player id). */
     duelWith?: string;
 
@@ -314,6 +315,12 @@ export class Multiplayer {
             return;
         }
         if (msg.t === 'worldResult' && link.kind === 'world') {
+            if (msg.tradeId && (msg.op === 'trade-invite' || msg.op === 'trade-open')) {
+                this.activeWorldTradeId = msg.tradeId;
+            }
+            if (msg.op === 'trade-complete' || msg.op === 'trade-cancel') {
+                this.activeWorldTradeId = undefined;
+            }
             if (!msg.ok) {
                 this.log(`WORLD SERVICE: ${msg.error ?? 'Request rejected.'}`);
                 this.game.setStatusMessage('World service request failed.');
@@ -843,6 +850,7 @@ export class Multiplayer {
                     return 'close';
                 }),
                 item('WORLD SHOP', () => this.worldShopMenu()),
+                ...(this.activeWorldTradeId ? [ item('ACTIVE PLAYER TRADE', () => this.worldTradeMenu()) ] : []),
                 ...(this.pendingTradeInvites.size ? [ item(`TRADE REQUESTS (${this.pendingTradeInvites.size})`, () => this.tradeRequestsMenu()) ] : []),
                 item('JOIN REALM ROOM', () => {
                     if (!this.game.ui.realm.signedIn) {
@@ -885,6 +893,54 @@ export class Multiplayer {
                 item('ABOUT', () => info('MULTIPLAYER', 'Connect straight to friends, no server: swap an INVITE code and a REPLY code.',
                     'See each other on the map, chat and emote, party up (their hero fights beside thee with their real stats), send gold and duel for arena rating.',
                     'Each player still plays in their own world and save; only these messages travel between you.')),
+            ],
+        });
+    }
+
+    private worldTradeMenu(): MenuNodeFactory {
+        const tradeId = this.activeWorldTradeId;
+        return () => ({
+            title: 'PLAYER TRADE',
+            items: !tradeId ? [ item('NO ACTIVE TRADE', () => info(undefined, 'No active player trade.')) ] : [
+                item('SET OFFER (GOLD + ITEMS)', () => {
+                    openPanel({
+                        title: 'TRADE OFFER',
+                        lines: [ 'Enter gold and optional item stacks.', 'Example: gold=100, healing-herb=2, iron-ore=4' ],
+                        input: { label: 'Offer:', submit: 'UPDATE', onSubmit: value => {
+                            const parts = value.split(',').map(part => part.trim()).filter(Boolean);
+                            let gold = 0;
+                            const items: Array<{ itemId: string; quantity: number }> = [];
+                            for (const part of parts) {
+                                const goldMatch = part.match(/^gold=(\\d+)$/i);
+                                const itemMatch = part.match(/^([a-z0-9][a-z0-9-]{0,63})=(\\d+)$/i);
+                                if (goldMatch) gold = Number(goldMatch[1]);
+                                else if (itemMatch) items.push({ itemId: itemMatch[1], quantity: Number(itemMatch[2]) });
+                                else {
+                                    openPanel({ title: 'INVALID OFFER', lines: [ 'Use gold=amount and item-id=quantity, separated by commas.' ] });
+                                    return;
+                                }
+                            }
+                            if (!Number.isSafeInteger(gold) || gold < 0 || gold > 1_000_000_000 ||
+                                items.some(entry => !Number.isInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > 999) ||
+                                items.length > 20) {
+                                openPanel({ title: 'INVALID OFFER', lines: [ 'Check gold, item quantities and the 20-stack limit.' ] });
+                                return;
+                            }
+                            this.sendWorldAction({ t: 'worldAction', op: 'trade-offer', tradeId, gold, items });
+                            openPanel({ title: 'OFFER SENT', lines: [ 'The world server will verify your balance and item ownership.' ] });
+                        } },
+                    });
+                    return 'close';
+                }),
+                item('ACCEPT TRADE', () => {
+                    this.sendWorldAction({ t: 'worldAction', op: 'trade-accept', tradeId });
+                    return info(undefined, 'Acceptance sent. Both players must accept before assets transfer.');
+                }, 'blue'),
+                item('CANCEL TRADE', () => {
+                    this.sendWorldAction({ t: 'worldAction', op: 'trade-cancel', tradeId });
+                    this.activeWorldTradeId = undefined;
+                    return info(undefined, 'Trade cancellation sent.');
+                }),
             ],
         });
     }
