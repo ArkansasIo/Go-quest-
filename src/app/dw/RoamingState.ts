@@ -213,6 +213,8 @@ export class RoamingState extends BaseState {
             return;
         } else if (shift && game.inputManager.isKeyDown(Keys.KEY_O, true)) { // debug: skip the night
             this.setSubstate('OVERNIGHT');
+        } else if (this.substate === 'ROAMING' && shift && this.handleFieldSpell()) {
+            return;
         } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && typeof game.ui === 'object' && game.ui.fieldKeys()) {
             return;
         } else if (this.substate === 'ROAMING' && !shift && this.handleFieldAttack()) {
@@ -536,7 +538,7 @@ export class RoamingState extends BaseState {
 
     /** Casts a field bolt at the nearest server-spawned hostile within eight tiles. */
     private handleFieldSpell(): boolean {
-        if (!this.game.inputManager.isKeyDown(Keys.KEY_1, true)) return false;
+        if (!this.game.inputManager.shift() || !this.game.inputManager.isKeyDown(this.game.keybinds.attack, true)) return false;
         const hero = this.game.hero;
         const map = this.game.getMap().name;
         const monster = this.game.worldEntities
