@@ -5,9 +5,28 @@ const DEFAULT_STATE = Object.freeze({
   inventory: [], updatedAt: 0,
 });
 const clone = value => structuredClone(value);
+const boundedInt = (value, fallback, min, max) =>
+  Number.isSafeInteger(Number(value)) ? Math.max(min, Math.min(max, Number(value))) : fallback;
 const parseState = value => {
   const parsed = typeof value === 'string' ? JSON.parse(value) : value;
-  return { ...DEFAULT_STATE, ...(parsed || {}), inventory: Array.isArray(parsed?.inventory) ? parsed.inventory : [] };
+  const source = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  const inventory = Array.isArray(source.inventory) ? source.inventory.slice(0, 200).flatMap(entry => {
+    if (!entry || typeof entry !== 'object' || typeof entry.itemId !== 'string' ||
+        !/^[a-z0-9][a-z0-9-]{0,63}$/i.test(entry.itemId)) return [];
+    const quantity = boundedInt(entry.quantity, 0, 0, 999);
+    return quantity > 0 ? [{ itemId: entry.itemId, quantity }] : [];
+  }) : [];
+  return {
+    level: boundedInt(source.level, DEFAULT_STATE.level, 1, 720),
+    xp: boundedInt(source.xp, DEFAULT_STATE.xp, 0, Number.MAX_SAFE_INTEGER),
+    gold: boundedInt(source.gold, DEFAULT_STATE.gold, 0, 1_000_000_000),
+    attack: boundedInt(source.attack, DEFAULT_STATE.attack, 1, 100_000),
+    defense: boundedInt(source.defense, DEFAULT_STATE.defense, 0, 100_000),
+    maxHp: boundedInt(source.maxHp, DEFAULT_STATE.maxHp, 1, 1_000_000),
+    agility: boundedInt(source.agility, DEFAULT_STATE.agility, 0, 100_000),
+    inventory,
+    updatedAt: boundedInt(source.updatedAt, DEFAULT_STATE.updatedAt, 0, Number.MAX_SAFE_INTEGER),
+  };
 };
 
 function createMySqlWorldStore({ host, port = 3306, database, user, password, ssl = false, allowPublicKeyRetrieval = false, pool } = {}) {
