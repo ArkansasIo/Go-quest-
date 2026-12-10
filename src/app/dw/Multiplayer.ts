@@ -570,6 +570,7 @@ export class Multiplayer {
                         if (targetPeer) {
                             targetPeer.maxHp = typeof result.maxHp === 'number' ? result.maxHp : targetPeer.maxHp;
                             targetPeer.hp = Math.max(0, Math.min(targetPeer.maxHp, result.hp));
+                            this.syncPartyMember(targetPeer);
                         }
                     }
                 }
