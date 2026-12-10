@@ -1370,7 +1370,7 @@ export class DwGame extends Game {
     private drawWorldEntities(ctx: CanvasRenderingContext2D) {
         const map = this.getMap();
         if (this.worldEntityMap !== map.name || !this.worldEntities.length) return;
-        const sprites = this.assets.get('npcs') as SpriteSheet;
+        const sprites = this.assets.get<SpriteSheet>('npcs');
         const tile = this.getTileSize();
         const columns: Record<string, number> = { south: 0, east: 2, north: 4, west: 6 };
         const rankColours: Record<string, string> = {
