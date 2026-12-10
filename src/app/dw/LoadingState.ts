@@ -3,6 +3,7 @@ import { ITEM_ICON_IDS, iconAsset } from './aelmoor/itemIcons';
 import { HERO_LOOKS, STARTING_CLASSES, classArtAsset, portraitAsset } from './aelmoor/creation';
 import { loadSoundInto } from './AudioDirector';
 import { applyHdFoes, loadHdFoes } from './hdFoes';
+import { isMemoryConstrainedDevice } from './deviceBudget';
 import { drawScene } from './sceneArt';
 import { RARITY_FRAME_TIERS, rarityFrameAsset } from './bagView';
 import { AEL, AEL_CREST_ASSET, AEL_FRAME_ASSET, drawAelCaption, drawAelHeading, usePaintedFrame } from './ui/aelmoorTheme';
@@ -251,15 +252,19 @@ export class LoadingState extends BaseState {
                 game.assets.addImage(rarityFrameAsset(tier), `res/aelmoor/ui/rarity_${tier}.png`);
             }
             // the painted foes load at full size, outside the engine's pixel scaling (see hdFoes.ts)
-            this.pendingSounds++;
-            void loadHdFoes().finally(() => {
-                this.pendingSounds--;
-                if (this.finished) {
-                    // loading moved on without them (slow connection): swap them in now
-                    applyHdFoes(this.game);
-                }
-                this.finishWhenReady();
-            });
+            // The painted atlas and its per-monster hit-flash canvases are optional.
+            // Avoid allocating them on phones/tablets, where the browser may evict the tab.
+            if (!isMemoryConstrainedDevice()) {
+                this.pendingSounds++;
+                void loadHdFoes().finally(() => {
+                    this.pendingSounds--;
+                    if (this.finished) {
+                        // loading moved on without them (slow connection): swap them in now
+                        applyHdFoes(this.game);
+                    }
+                    this.finishWhenReady();
+                });
+            }
             // portraits of the eight hero looks (tools/art/apply_art_pack.py)
             for (let i = 0; i < HERO_LOOKS.length; i++) {
                 game.assets.addImage(portraitAsset(i), `res/aelmoor/portraits/look_${i}.png`);
