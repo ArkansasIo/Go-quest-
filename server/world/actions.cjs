@@ -44,7 +44,7 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
         const maxRange = message.op === 'pvp-ranged-attack' ? 8 : 2;
         const result = await authority.pvpAttack(uid, String(target.account.uid), distance, maxRange);
         const event = { requestId: message.requestId, ok: true, op: 'pvp-hit', result: {
-          attacker: player.peerId, target: target.peerId, damage: result.damage, hp: result.hp,
+          attacker: player.clientPeerId, target: target.clientPeerId, damage: result.damage, hp: result.hp,
           maxHp: result.maxHp, knockedOut: result.knockedOut,
         } };
         reply(player, { ...event, role: 'attacker' });
