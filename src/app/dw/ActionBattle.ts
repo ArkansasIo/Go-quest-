@@ -232,7 +232,10 @@ export class ActionBattle {
 
     private tickAddStatuses(deltaSeconds: number): void {
         for (const foe of this.arena.foes) {
-            if (foe.leader || foe.state === 'dead' || !foe.statuses.length) continue;
+            if (foe.leader || foe.state === 'dead' || !foe.statuses.length) {
+                if (!foe.statuses.length) this.statusDamageRemainder.delete(foe.id);
+                continue;
+            }
             const damage = stepCombatStatuses({
                 id: String(foe.id),
                 side: 'enemy',
@@ -366,8 +369,8 @@ export class ActionBattle {
                 } else {
                     if (e.skill !== undefined) this.applyAddStatus(e.foe, this.arena.skills[e.skill]);
                     const r = h.addDamage(e.mult);
-                    const vulnerable = e.foe.statuses.some((status) => status.id === 'vulnerable' && status.duration > 0);
-                    const damage = vulnerable ? Math.round(r.damage * 1.25) : r.damage;
+                    const vulnerable = e.foe.statuses.find((status) => status.id === 'vulnerable' && status.duration > 0);
+                    const damage = vulnerable ? Math.round(r.damage * (vulnerable.damageTakenMultiplier ?? 1.25)) : r.damage;
                     e.foe.hp = Math.max(0, e.foe.hp - damage);
                     e.foe.flash = 0.15;
                     this.float(r.crit ? `${damage}!` : String(damage), r.crit ? '#ffd84a' : '#fff', e.foe.x, e.foe.y);
@@ -404,7 +407,8 @@ export class ActionBattle {
                 }
                 break;
             case 'strike': {
-                const multiplier = e.foe.leader ? this.bossCrushMultiplier * (this.bossState?.attackMultiplier ?? 1) : 1;
+                const weakened = e.foe.statuses.some((status) => status.id === 'weaken' && status.duration > 0);
+                const multiplier = (e.foe.leader ? this.bossCrushMultiplier * (this.bossState?.attackMultiplier ?? 1) : 1) * (weakened ? 0.75 : 1);
                 const r = h.foeStrikes(e.foe.leader, multiplier, !!e.guarded);
                 if (e.foe.leader) this.bossCrushMultiplier = 1;
                 if (this.bossState && e.foe.leader && r.damage > 0) {
