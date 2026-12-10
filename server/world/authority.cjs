@@ -197,11 +197,21 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     }
     // Commit both account drafts together through the persistent adapter.
     const result = await store.tradeTransaction(uids, drafts => {
+      // Revalidate balances and item ownership while both account rows are locked. The earlier
+      // snapshot check is only a fast failure path and is not relied on for transaction safety.
+      for (const id of uids) {
+        const state = drafts.get(id), offer = sideFor(id);
+        if (state.gold < offer.gold) fail('A player no longer has the offered gold.', 409);
+        for (const entry of offer.items) {
+          const stack = state.inventory.find(x => x.itemId === entry.itemId && x.quantity >= entry.quantity);
+          if (!stack) fail('A player no longer has the offered items.', 409);
+        }
+      }
       for (const id of uids) {
         const state = drafts.get(id), offer = sideFor(id);
         state.gold -= offer.gold;
         for (const entry of offer.items) {
-          const stack = state.inventory.find(x => x.itemId === entry.itemId);
+          const stack = state.inventory.find(x => x.itemId === entry.itemId && x.quantity >= entry.quantity);
           stack.quantity -= entry.quantity;
           if (!stack.quantity) state.inventory.splice(state.inventory.indexOf(stack), 1);
         }
@@ -220,7 +230,7 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
       }
     });
     trades.delete(tradeId);
-    return { complete: true, result };
+    return { complete: true, participants: [trade.fromUid, trade.toUid], result };
   }
 
   async function attack(uid, enemyId, distance) {
