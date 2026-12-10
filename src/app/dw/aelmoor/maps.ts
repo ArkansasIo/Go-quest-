@@ -27,6 +27,7 @@ import {
 } from './procgen';
 import { DUNGEONS, DungeonDef, TOWNS, TownDef, dungeonForMap, getTown } from './regions';
 import { InstanceLayout, planInstanceLayout } from './instanceLayouts';
+import { MechanicOptions, placeDungeonMechanics } from './dungeonMechanics';
 import {
     bossBaseForLevel, GATES, GateDef, TOWER_FLOORS, gateMapName, gateUnlockLevel, isTowerBossFloor, paragonScale, parseGateMap, parseTowerMap,
     towerBoss, towerFlag, towerLevel, towerMapName, towerTheme,
@@ -37,7 +38,7 @@ import {
     skyLevel, skyMapName, tierForFloor,
 } from './skyreach';
 import { WorldTower, parseWorldTowerMap, towerMapNameFor, worldTowerFlag, worldTowerFloorLevel, worldTowers } from './worldTowers';
-import { StoryState, getPage, hasFlag, nextObjective, roman } from './story';
+import { StoryState, getPage, hasFlag, nextObjective, roman, setFlag } from './story';
 
 export interface GeneratedMap {
     name: string;
@@ -189,6 +190,51 @@ export const lanternKeeperTalk = (game: DwGame): NpcText => [
     },
     { id: 'nosave', text: 'Then go with the light.', next: Conversation.DONE },
 ];
+
+/**
+ * Attaches one-time control-room interactions to the seeded environmental set-pieces.
+ * Players can safely disarm a device or overload it and fight its bound sentinel.
+ */
+const wireDungeonMechanics = (
+    game: DwGame,
+    seed: string,
+    theme: Theme,
+    rooms: readonly { r0: number; c0: number; r1: number; c1: number; role?: string }[],
+    builder: MapBuilder,
+    options: MechanicOptions,
+    talks: Record<string, NpcTextGenerator>,
+    npcConditions: Record<string, (g: DwGame) => boolean>,
+): void => {
+    const plan = placeDungeonMechanics(seed, theme, rooms, builder, options);
+    plan.mechanics.forEach((mechanic) => {
+        const flag = `dungeonMechanic:${seed}:${mechanic.id}`;
+        const enemy = poolForLevel(game, mechanic.difficulty)[0] ?? 'slime';
+        talks[mechanic.id] = (g) => hasFlag(g.story, flag) ?
+            [ { text: `${mechanic.title} is silent. Its hazard has been disabled.` } ] : [
+                { text: `${mechanic.title}. ${mechanic.description}`, choices: [
+                    { text: 'DISARM DEVICE', next: 'disable' },
+                    { text: 'OVERLOAD IT', next: 'overload' },
+                    { text: 'LEAVE IT', next: 'leave' },
+                ] },
+                { id: 'disable', text: 'The mechanism powers down. The route is safe.', action: () => {
+                    setFlag(g.story, flag);
+                    g.setStatusMessage('MECHANISM DISABLED');
+                    g.refreshCurrentMap();
+                }, next: Conversation.DONE },
+                { id: 'overload', text: 'The machine screams as its guardian tears free!', action: () => {
+                    setFlag(g.story, flag);
+                    g.queueAfterTalk(() => g.startEncounter(enemy, {
+                        bossName: `${mechanic.title} Sentinel`,
+                        name: `${mechanic.title} Sentinel`,
+                        scale: options.content === 'raid' ? 1.8 : 1.25,
+                        mechanics: [ 'telegraph', 'phases' ],
+                    }));
+                }, next: Conversation.DONE },
+                { id: 'leave', text: 'The device continues its cycle.', next: Conversation.DONE },
+            ];
+        npcConditions[mechanic.id] = (g) => !hasFlag(g.story, flag);
+    });
+};
 
 /** A tyrant or guardian: talk to start the fight. */
 const guardianTalk = (game: DwGame, lines: string[], enemy: string, opts: Record<string, unknown>): NpcText => [
