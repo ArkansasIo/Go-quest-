@@ -28,6 +28,7 @@ import {
 import { DUNGEONS, DungeonDef, TOWNS, TownDef, dungeonForMap, getTown } from './regions';
 import { InstanceLayout, planInstanceLayout } from './instanceLayouts';
 import { MechanicOptions, placeDungeonMechanics } from './dungeonMechanics';
+import { ensureMapMechanicState, interactWithDungeonMechanic } from './worldMechanicSystem';
 import {
     bossBaseForLevel, GATES, GateDef, TOWER_FLOORS, gateMapName, gateUnlockLevel, isTowerBossFloor, paragonScale, parseGateMap, parseTowerMap,
     towerBoss, towerFlag, towerLevel, towerMapName, towerTheme,
@@ -207,6 +208,8 @@ const wireDungeonMechanics = (
     visibleWhen: (g: DwGame) => boolean = () => true,
 ): void => {
     const plan = placeDungeonMechanics(seed, theme, rooms, builder, options);
+    // Seed is unique per generated floor/run and remains stable when the map is rebuilt.
+    game.story.worldMechanics = ensureMapMechanicState(game.story.worldMechanics ?? {}, seed, plan.mechanics);
     plan.mechanics.forEach((mechanic) => {
         const flag = `dungeonMechanic:${seed}:${mechanic.id}`;
         const enemy = poolForLevel(game, mechanic.difficulty)[0] ?? 'slime';
@@ -218,11 +221,30 @@ const wireDungeonMechanics = (
                     { text: 'LEAVE IT', next: 'leave' },
                 ] },
                 { id: 'disable', text: 'The mechanism powers down. The route is safe.', action: () => {
+                    const attackable = mechanic.kind === 'crystalReactor' || mechanic.kind === 'wardPylon' || mechanic.kind === 'soulConduit';
+                    let save = g.story.worldMechanics ?? {};
+                    // Complete multi-stage consoles through the same deterministic runtime used after reload.
+                    for (let step = 0; step < 3; step++) {
+                        const result = interactWithDungeonMechanic(save, seed, mechanic, attackable ? 'attack' : 'interact');
+                        if (!result.accepted) break;
+                        save = result.save;
+                        if (result.completed) break;
+                    }
+                    g.story.worldMechanics = save;
                     setFlag(g.story, flag);
                     g.setStatusMessage('MECHANISM DISABLED');
                     g.refreshCurrentMap();
                 }, next: Conversation.DONE },
                 { id: 'overload', text: 'The machine screams as its guardian tears free!', action: () => {
+                    const attackable = mechanic.kind === 'crystalReactor' || mechanic.kind === 'wardPylon' || mechanic.kind === 'soulConduit';
+                    let save = g.story.worldMechanics ?? {};
+                    for (let step = 0; step < 3; step++) {
+                        const result = interactWithDungeonMechanic(save, seed, mechanic, attackable ? 'attack' : 'interact');
+                        if (!result.accepted) break;
+                        save = result.save;
+                        if (result.completed) break;
+                    }
+                    g.story.worldMechanics = save;
                     setFlag(g.story, flag);
                     g.queueAfterTalk(() => {
                         g.startEncounter(enemy, {
