@@ -44,6 +44,30 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
         reply(player, { requestId: message.requestId, ok: true, op: 'sell', result: out.result, state: out.state });
         return;
       }
+      if (message.op === 'interact') {
+        const entity = world.entityRegistry?.get(message.entityId);
+        if (!entity || entity.kind !== 'npc') {
+          throw Object.assign(new Error('That is not a known NPC.'), { status: 404 });
+        }
+        const position = player.pos;
+        if (!position || position.map !== entity.map) {
+          throw Object.assign(new Error('That NPC is not on your current map.'), { status: 409 });
+        }
+        const distance = Math.abs(position.row - entity.row) + Math.abs(position.col - entity.col);
+        if (distance > 2) throw Object.assign(new Error('Move within 2 tiles to speak with this NPC.'), { status: 409 });
+        const conversations = {
+          wayfarer: { dialogue: ['The roads beyond these walls grow dangerous.', 'Seek the old paths, and watch for creatures drawn to the rifts.'], service: 'travel' },
+          quartermaster: { dialogue: ['Welcome to the quartermaster store.', 'I trade in practical supplies. Open WORLD SHOP to browse my stock.'], service: 'shop' },
+          watch: { dialogue: ['Keep your weapon ready beyond the settlement lights.', 'If a creature bears a high rank, do not face it unprepared.'], service: 'guard' },
+          scribe: { dialogue: ['Aelmoor was shaped by ancient vows and broken kingdoms.', 'The rifts are scars in the world. Their keepers are not ordinary beasts.'], service: 'lore' },
+        };
+        const conversation = conversations[entity.id.split(':').pop()] || { dialogue: ['Greetings, adventurer. May your road be safe.'], service: 'none' };
+        reply(player, { requestId: message.requestId, ok: true, op: 'npc-interact', result: {
+          entityId: entity.id, name: entity.name, title: entity.title,
+          dialogue: conversation.dialogue, service: conversation.service,
+        } });
+        return;
+      }
       if (message.op === 'attack') {
         const entity = world.entityRegistry?.get(message.entityId);
         if (!entity || entity.kind !== 'monster' || !entity.hostile || !entity.mobId) {
