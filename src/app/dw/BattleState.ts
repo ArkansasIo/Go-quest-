@@ -333,6 +333,15 @@ export class BattleState extends BaseState {
             game, rng: this.rng, enemyName: this.enemyName, agility: this.enemy.agility,
             boss: this.isBossFight(), elite: !!this.monsterJob,
             bossMechanics: this.encounter?.mechanics,
+            applySkillSelf: (skill) => {
+                if (skill.selfEffect) this.heroEffects.apply(skill.selfEffect.id, skill.selfEffect.turns, { pool: skill.selfEffect.pool });
+            },
+            applySkillEnemy: (skill) => {
+                const effect = skill.enemyEffect;
+                if (!effect || !EFFECTS[effect.id] || this.enemy.isDead()) return;
+                const resisted = !!this.boss && this.rng() < 0.4 && !!EFFECTS[effect.id]?.loseTurn;
+                if (!resisted) this.enemyEffects.apply(effect.id, effect.turns, { stacks: effect.stacks, bonus: Math.floor(game.hero.level / 3) });
+            },
             leaderMaxHp: () => this.enemy.maxHp,
             leaderHp: () => this.enemy.hp,
             healLeader: (amount) => {
@@ -366,6 +375,8 @@ export class BattleState extends BaseState {
                 }
                 const damage = this.heroEffects.absorbDamage(incoming.damage);
                 hero.takeDamage(damage);
+                const debuff = foeDebuff(this.enemy.name);
+                if (damage > 0 && debuff && this.rng() < FOE_DEBUFF_CHANCE) this.heroEffects.apply(debuff, 2);
                 this.addFury(0, damage);
                 return { damage, dodged: false };
             },
