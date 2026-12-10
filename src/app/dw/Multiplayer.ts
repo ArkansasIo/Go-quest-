@@ -290,6 +290,28 @@ export class Multiplayer {
         };
     }
 
+    private worldNpcMenu(): MenuNodeFactory {
+        return () => {
+            const mapName = this.game.getMap().name;
+            const hero = this.game.hero;
+            const npcs = this.game.worldEntities
+                .filter(entity => entity.kind === 'npc' && entity.map === mapName)
+                .sort((a, b) => (Math.abs(a.row - hero.mapRow) + Math.abs(a.col - hero.mapCol)) -
+                    (Math.abs(b.row - hero.mapRow) + Math.abs(b.col - hero.mapCol)));
+            return {
+                title: 'NEARBY NPCS',
+                items: npcs.length ? npcs.map(entity => {
+                    const distance = Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol);
+                    return item(`${entity.name} [${entity.rank}] D${distance}`.substring(0, 28), () => {
+                        if (distance > 2) return info(undefined, `${entity.name} is ${distance} tiles away. Move within 2 tiles to speak.`);
+                        this.sendWorldAction({ t: 'worldAction', op: 'interact', entityId: entity.id });
+                        return info(undefined, `Speaking with ${entity.name}...`);
+                    });
+                }) : [ item('NO NPCS IN VIEW', () => info(undefined, 'Enter a settlement or explore the overworld to find nearby characters.')) ],
+            };
+        };
+    }
+
     private worldInventoryMenu(): MenuNodeFactory {
         return () => {
             if (!this.lastWorldState) this.sendWorldAction({ t: 'worldAction', op: 'catalog' });
@@ -429,6 +451,15 @@ export class Multiplayer {
                 this.log(`WORLD SHOP: ${String(result.purchased ?? result.sold ?? 'Transaction')} completed. Gold: ${String(result.gold ?? this.game.party.gold)}.`);
                 this.game.setStatusMessage(`World gold: ${this.game.party.gold}`);
                 playSfx(this.game, 'coin');
+            } else if (msg.op === 'npc-interact') {
+                const result = msg.result ?? {};
+                const name = typeof result.name === 'string' ? result.name : 'NPC';
+                const dialogue = Array.isArray(result.dialogue) ? result.dialogue.filter((line): line is string => typeof line === 'string').slice(0, 4) : [];
+                this.log(`— ${name} —`);
+                dialogue.forEach(line => this.log(line));
+                const service = typeof result.service === 'string' ? result.service : 'none';
+                if (service === 'shop') this.log('Quartermaster service: open MULTIPLAYER > WORLD SHOP.');
+                this.game.setStatusMessage(`Spoke with ${name}.`);
             } else if (msg.op === 'attack') {
                 const result = msg.result ?? {};
                 const enemyId = typeof result.enemyId === 'string' ? result.enemyId : 'monster';
@@ -958,6 +989,7 @@ export class Multiplayer {
                     return 'close';
                 }),
                 item('WORLD SHOP', () => this.worldShopMenu()),
+                item('NEARBY NPCS', () => this.worldNpcMenu()),
                 item('WORLD ENCOUNTERS', () => this.worldEncounterMenu()),
                 item('WORLD INVENTORY', () => this.worldInventoryMenu()),
                 ...(this.pendingTradeInvites.size ? [ item(`TRADE REQUESTS (${this.pendingTradeInvites.size})`, () => this.tradeRequestsMenu()) ] : []),
