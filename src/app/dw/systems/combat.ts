@@ -27,9 +27,9 @@ export const BATTLE_MODES: BattleMode[] = [ 'action', 'realtime' ];
 export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'ACTION (LEGACY SAVE)', realtime: 'REAL-TIME', action: 'ACTION' };
 
 export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
-    turn: 'ACTION: legacy saved setting; migrated to real-time action combat.',
-    realtime: 'REAL-TIME: both sides fill a time gauge; the foe acts when its gauge fills, without waiting for thee.',
-    action: 'ACTION: fight in real time in an arena. Move with the arrows or WASD, Z attacks, X dodges, 1-4 use thy combat arts, H drinks a potion. Leave the red circles!',
+    turn: 'Legacy setting migrated to ACTION combat.',
+    realtime: 'REAL-TIME: both sides fill an active-time gauge; enemies act without waiting for commands.',
+    action: 'ACTION: move with arrows or WASD; Z attacks, C heavy attacks, V guards, X dodges, 1-4 use combat arts and H drinks a potion. Avoid red telegraphs!',
 };
 
 /** The next battle mode in the settings menu. */
