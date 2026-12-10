@@ -2457,7 +2457,7 @@ Thy gold increases by ${result.gold}.`;
             if (amount > 0) this.enemy.hp = Math.min(this.enemy.maxHp, this.enemy.hp + amount);
         }
         if (hero.isDead()) this.action.finishByDeath();
-        else if (this.enemy.isDead()) this.action.finishByVictory();
+        else if (this.enemy.isDead()) this.action.defeatLeaderByEffects();
     }
 
     override update(delta: number) {
