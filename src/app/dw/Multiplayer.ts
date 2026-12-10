@@ -142,8 +142,8 @@ export class Multiplayer {
         const hero = this.game.hero;
         const map = this.game.getMap().name;
         const target = this.game.worldEntities
-            .filter(entity => entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === map)
-            .map(entity => ({ entity, distance: Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol) }))
+            .filter((entity) => entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === map)
+            .map((entity) => ({ entity, distance: Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol) }))
             .filter(entry => entry.distance <= 2)
             .sort((a, b) => a.distance - b.distance)[0]?.entity;
         if (!target) {
@@ -160,8 +160,8 @@ export class Multiplayer {
         if (!this.worldPvpEnabled) return [];
         const map = this.game.getMap().name;
         return [ ...this.peers.values() ]
-            .filter(peer => peer.link.kind === 'world' && peer.map === map)
-            .map(peer => ({ id: peer.profile.id, row: peer.row, col: peer.col }));
+            .filter((peer) => peer.link.kind === 'world' && peer.map === map)
+            .map((peer) => ({ id: peer.profile.id, row: peer.row, col: peer.col }));
     }
 
     /** Sends a ranged PvP intent; the server checks both players' opt-in and positions. */
@@ -186,7 +186,7 @@ export class Multiplayer {
             this.log('Enter a live world before casting field attacks.');
             return false;
         }
-        const target = this.game.worldEntities.find(entity =>
+        const target = this.game.worldEntities.find((entity) =>
             entity.id === entityId &&
             entity.kind === 'monster' &&
             entity.hostile &&
@@ -347,12 +347,12 @@ export class Multiplayer {
             const mapName = this.game.getMap().name;
             const hero = this.game.hero;
             const monsters = this.game.worldEntities
-                .filter(entity => entity.kind === 'monster' && entity.hostile && entity.map === mapName && entity.hp > 0)
+                .filter((entity) => entity.kind === 'monster' && entity.hostile && entity.map === mapName && entity.hp > 0)
                 .sort((a, b) => (Math.abs(a.row - hero.mapRow) + Math.abs(a.col - hero.mapCol)) -
                     (Math.abs(b.row - hero.mapRow) + Math.abs(b.col - hero.mapCol)));
             return {
                 title: 'WORLD ENCOUNTERS',
-                items: monsters.length ? monsters.map(entity => {
+                items: monsters.length ? monsters.map((entity) => {
                     const distance = Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol);
                     return item(`${entity.name} LV${entity.level} HP${entity.hp}/${entity.maxHp} D${distance}`.substring(0, 28), () => {
                         if (distance > 2) return info(undefined, `${entity.name} is ${distance} tiles away. Move within 2 tiles to attack.`);
@@ -369,12 +369,12 @@ export class Multiplayer {
             const mapName = this.game.getMap().name;
             const hero = this.game.hero;
             const npcs = this.game.worldEntities
-                .filter(entity => entity.kind === 'npc' && entity.map === mapName)
+                .filter((entity) => entity.kind === 'npc' && entity.map === mapName)
                 .sort((a, b) => (Math.abs(a.row - hero.mapRow) + Math.abs(a.col - hero.mapCol)) -
                     (Math.abs(b.row - hero.mapRow) + Math.abs(b.col - hero.mapCol)));
             return {
                 title: 'NEARBY NPCS',
-                items: npcs.length ? npcs.map(entity => {
+                items: npcs.length ? npcs.map((entity) => {
                     const distance = Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol);
                     return item(`${entity.name} [${entity.rank}] D${distance}`.substring(0, 28), () => {
                         if (distance > 2) return info(undefined, `${entity.name} is ${distance} tiles away. Move within 2 tiles to speak.`);
