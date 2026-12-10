@@ -53,18 +53,19 @@ function validGameMessage(msg) {
   }
 }
 function trustedProfile(profile, account) {
+  const state = account.state || {};
   return {
     ...profile,
     id: String(account.uid), // peer identity comes from the signed join ticket, never the browser
     name: cleanName(account.name, 'ADVENTURER').toUpperCase(),
-    level: boundedNumber(profile.level, 1, 720) || 1,
+    level: boundedNumber(state.level, 1, 720) || 1,
     look: boundedNumber(profile.look, 0, 7),
     itemLevel: boundedNumber(profile.itemLevel, 1, 800) || 1,
     power: boundedNumber(profile.power, 0, 10000000),
-    attack: boundedNumber(profile.attack, 1, 100000) || 1,
-    defense: boundedNumber(profile.defense, 0, 100000),
-    maxHp: boundedNumber(profile.maxHp, 1, 1000000) || 1,
-    agility: boundedNumber(profile.agility, 0, 100000),
+    attack: boundedNumber(state.attack, 1, 100000) || 1,
+    defense: boundedNumber(state.defense, 0, 100000),
+    maxHp: boundedNumber(state.maxHp, 1, 1000000) || 1,
+    agility: boundedNumber(state.agility, 0, 100000),
   };
 }
 
