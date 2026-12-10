@@ -44,8 +44,8 @@ describe('multiplayer protocol', () => {
         expect(parseMessage({ t: 'worldEntities', map: 'overworld', revision: 1, entities: [{ ...entity, sprite: 'ADMIN' }] })).toEqual({
             t: 'worldEntities', map: 'overworld', revision: 1, entities: [],
         });
-        expect(parseMessage({ t: 'worldEntities', map: 'overworld', revision: 1, entities: Array(101).fill(entity) })
-            ?.t === 'worldEntities' && (parseMessage({ t: 'worldEntities', map: 'overworld', revision: 1, entities: Array(101).fill(entity) }) as any).entities.length).toBe(100);
+        const capped = parseMessage({ t: 'worldEntities', map: 'overworld', revision: 1, entities: Array(101).fill(entity) });
+        expect(capped?.t === 'worldEntities' ? capped.entities.length : 0).toBe(100);
     });
 
     it('packs signalling data into a code and back', async() => {
