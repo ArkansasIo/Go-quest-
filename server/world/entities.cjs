@@ -11,6 +11,8 @@ const NPCS = [
   { id: 'scribe', kind: 'npc', name: 'ELDER THALEN', title: 'LOREKEEPER', sprite: 'OLD_MAN_GRAY', level: 20, rank: 'A' },
 ];
 
+const MAX_CACHED_MAPS = 256;
+
 const MOBS = [
   { id: 'moss-slime', kind: 'monster', name: 'MOSS SLIME', title: 'WILD CREATURE', sprite: 'BOSS_BEAST', level: 2, rank: 'F', hp: 24, hostile: true },
   { id: 'ash-wolf', kind: 'monster', name: 'ASHEN WOLF', title: 'PREDATOR', sprite: 'BOSS_BEAST', level: 5, rank: 'E', hp: 48, hostile: true },
@@ -60,7 +62,10 @@ class WorldEntityRegistry {
   }
 
   forMap(map, anchor) {
-    if (!this.maps.has(map)) this.maps.set(map, createPlacements(map, anchor));
+    if (!this.maps.has(map)) {
+      if (this.maps.size >= MAX_CACHED_MAPS) this.maps.delete(this.maps.keys().next().value);
+      this.maps.set(map, createPlacements(map, anchor));
+    }
     return this.maps.get(map);
   }
 
@@ -98,4 +103,4 @@ class WorldEntityRegistry {
   }
 }
 
-module.exports = { WorldEntityRegistry, createPlacements, isSettlementMap };
+module.exports = { WorldEntityRegistry, createPlacements, isSettlementMap, MAX_CACHED_MAPS };
