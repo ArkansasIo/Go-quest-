@@ -58,7 +58,7 @@ export type Message =
     | { t: 'duel'; op: 'challenge' | 'accept' | 'decline' | 'result' | 'attack'; won?: boolean; reason?: string }
     | { t: 'inspect'; op: 'request' }
     | { t: 'inspect'; op: 'reply'; hidden: boolean; pieces: InspectPiece[] }
-    | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'attack' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; requestId?: string; itemId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
+    | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'attack' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; requestId?: string; itemId?: string; entityId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
     | { t: 'worldResult'; ok: boolean; op: string; requestId?: string; error?: string; status?: number; items?: Array<{ id: string; name: string; price: number; sellPrice: number; stackable: boolean }>; state?: Record<string, unknown>; result?: Record<string, unknown>; tradeId?: string; target?: string; complete?: boolean; offers?: Record<string, unknown> }
     | { t: 'worldEntities'; map: string; revision: number; entities: WorldEntity[] }
     | { t: 'bye' };
