@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultBindings, HOTKEYS, rebind } from '../../../aelmoor/keybinds';
+import type { PadRemap } from './controllerMaps';
 import { controlLayoutSections } from './controlLayout';
 
 describe('unified control layout', () => {
@@ -42,7 +43,9 @@ describe('unified control layout', () => {
         const bindings = defaultBindings();
         const playstation = controlLayoutSections(bindings, 'playstation');
         const xbox = controlLayoutSections(bindings, 'xbox');
-        const remapped = controlLayoutSections(bindings, 'xbox', { 0: 'map' });
+        const padRemap: PadRemap = {};
+        padRemap[0] = 'map';
+        const remapped = controlLayoutSections(bindings, 'xbox', padRemap);
 
         expect(playstation.controller).toContain('CROSS: CONFIRM — CONFIRM');
         expect(xbox.controller).toContain('A: CONFIRM — CONFIRM');
