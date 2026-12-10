@@ -17,7 +17,7 @@ import { getArt } from './aelmoor/combatArts';
 import type { MechanicId } from './aelmoor/encounters';
 import { absorbActionBossBarrier, actionBossDrain, createActionBossState, stepActionBoss } from './systems/actionBoss';
 import type { ActionBossEvent, ActionBossState } from './systems/actionBoss';
-import { drawImpactBurst, drawWeaponTrail } from './systems/actionCombatVisuals';
+import { drawHostileTelegraph, drawImpactBurst, drawWeaponTrail } from './systems/actionCombatVisuals';
 
 /** What ActionBattle needs from the battle around it. */
 export interface ActionHooks {
@@ -299,18 +299,11 @@ export class ActionBattle {
         ctx.lineWidth = sc;
         ctx.strokeRect(ox, oy, cell * ARENA_W, cell * ARENA_H);
 
-        // telegraphs: a red circle filling up until the blow lands
+        // Reusable hostile AoE telegraph: stable danger boundary plus a filling warning ring.
         for (const f of this.arena.living()) {
             if (f.state === 'windup' && f.target) {
                 const done = Math.max(0, Math.min(1, 1 - Math.max(0, f.timer) / (f.targetDuration ?? WINDUP)));
-                ctx.fillStyle = 'rgba(255,40,40,0.18)';
-                ctx.beginPath();
-                ctx.arc(px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = 'rgba(255,40,40,0.45)';
-                ctx.beginPath();
-                ctx.arc(px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell * done, 0, Math.PI * 2);
-                ctx.fill();
+                drawHostileTelegraph(ctx, px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell, done);
             }
         }
 
