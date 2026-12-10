@@ -241,7 +241,7 @@ export class QuestMenus {
                     'Spells and breath: a WIS or DEX save halves the damage.',
                     `Advantage against sleeping or stunned foes. One death save per battle. Proficiency now +${proficiencyBonus(this.game.hero.level)}.`)),
             ];
-            return { title: 'COMBAT SETTINGS', items };;
+            return { title: 'COMBAT SETTINGS', items };
         };
     }
 }
