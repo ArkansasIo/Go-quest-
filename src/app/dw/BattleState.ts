@@ -41,7 +41,7 @@ import { artMultiplier, getArtByName } from './aelmoor/combatArts';
 import { EquipmentTables, legendaryFor, rollWeaponProc } from './aelmoor/gearSystem';
 import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
 import {
-    CombatSettings, EMBER_BURST, FOE_DEBUFF_CHANCE, FURY_MAX, STANCE_MODS, createCombatSettings, foeDebuff, furyGain, gaugeGain, gaugeSpeed,
+    CombatSettings, EMBER_BURST, FOE_DEBUFF_CHANCE, FURY_MAX, STANCE_MODS, createCombatSettings, normalizeBattleMode, foeDebuff, furyGain, gaugeGain, gaugeSpeed,
 } from './systems/combat';
 import {
     abilityMod, attackRoll, combineModes, critRangeFor, deathSave, describeCheck, heroArmorClass, monsterArmorClass, monsterAttackBonus,
@@ -317,8 +317,9 @@ export class BattleState extends BaseState {
             this.heroEffects.apply('trueveil', 2);
         }
 
-        // ACTION mode: an arena fight. Duels and fights beside allies stay classic for now.
-        if (this.settings().mode === 'action' && !options.arena && !this.groupMembers.length) {
+        // ACTION is the default and primary battle mode. Legacy saved 'turn' settings are migrated.
+        // Arena duels retain their dedicated duel flow; all monster encounters use the action arena.
+        if (this.settings().mode === 'action' && !options.arena) {
             this.action = this.createActionBattle();
         }
     }
@@ -330,6 +331,7 @@ export class BattleState extends BaseState {
         return new ActionBattle({
             game, rng: this.rng, enemyName: this.enemyName, agility: this.enemy.agility,
             boss: this.isBossFight(), elite: !!this.monsterJob,
+            bossMechanics: this.encounter?.mechanics,
             leaderMaxHp: () => this.enemy.maxHp,
             leaderHp: () => this.enemy.hp,
             foeImage: (hit) => this.enemy.getImage(hit),
@@ -344,10 +346,10 @@ export class BattleState extends BaseState {
                 const hit = heroHit(this.rng, base, this.heroMods(), 0, this.monsterJob?.armour ?? 0, false, hero.computePhysicalAttackDamage(this.enemy) * mult, this.hitContext());
                 return { damage: Math.max(1, Math.round(hit.damage)), crit: hit.crit };
             },
-            foeStrikes: (leader) => {
+            foeStrikes: (leader, multiplier = 1) => {
                 const hero = game.hero;
                 const result = this.enemy.ai(hero, this.enemy);
-                const raw = Math.max(1, Math.round(result.damage * (leader ? 1 : 0.55)));
+                const raw = Math.max(1, Math.round(result.damage * (leader ? multiplier : 0.55)));
                 const incoming = incomingHit(this.rng, raw, this.heroMods(), this.heroEffects.getTakenPct(), result.type === 'physical', {
                     element: result.type === 'physical' ? 'physical' : elementFromName(`${this.enemy.name} ${result.type}`),
                     elite: this.isBossFight() || this.isEliteFight(),
@@ -413,7 +415,8 @@ export class BattleState extends BaseState {
 
     /** Battle mode, speed, auto-battle and stance (CHARACTER > COMBAT SETTINGS). */
     private settings(): CombatSettings {
-        return (this.game.story as Partial<StoryState> | undefined)?.combat ?? createCombatSettings();
+        const saved = (this.game.story as Partial<StoryState> | undefined)?.combat ?? createCombatSettings();
+        return { ...saved, mode: normalizeBattleMode(saved.mode) };
     }
 
     private realTime(): boolean {
@@ -589,6 +592,13 @@ export class BattleState extends BaseState {
         }
         if (hit.extraHit) {
             lines.push('Thou strikest twice!');
+        }
+        if (this.action && this.action.bossState) {
+            const barrier = this.action.absorbBossBarrier(hit.damage);
+            if (barrier.absorbed > 0) {
+                lines.push(`The boss barrier absorbs ${barrier.absorbed} damage${barrier.broke ? ' and shatters' : ''}!`);
+                hit.damage = barrier.damage;
+            }
         }
         this.enemyEffects.absorbDamage(hit.damage); // wakes sleeping foes
         this.addFury(hit.damage, 0);
