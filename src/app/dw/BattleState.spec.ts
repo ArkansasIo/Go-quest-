@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Image } from 'gtp';
 import { DwGame } from '@/app/dw/DwGame';
 import { BattleState } from '@/app/dw/BattleState';
 import { EnemyData } from '@/app/dw/Enemy';
@@ -43,7 +42,7 @@ describe('BattleState action combat integration', () => {
     });
 
     it('uses the area-defined biome backdrop for the action arena', () => {
-        const backdrop = new Image();
+        const backdrop = { width: 16, height: 16, drawScaled: () => {} } as never;
         game.assets.set('backdrop_lanternwood', backdrop);
         vi.spyOn(game, 'currentOverworldBiome').mockReturnValue('lanternwood');
         const battle = new BattleState(game, 'slime');
