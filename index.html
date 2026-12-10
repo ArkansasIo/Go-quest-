@@ -27,9 +27,9 @@
             if (!panel) return;
             var detail = reason && (reason.message || reason.reason || reason);
             panel.hidden = false;
-            panel.textContent = 'THE GAME COULD NOT START\\n' +
+            panel.textContent = 'THE GAME COULD NOT START\n' +
                (typeof detail === 'string' ? detail : 'A game file failed to load or initialize.') +
-               '\\n\\nReload the page. If this keeps happening, report this message and the browser console log.';
+               '\n\nReload the page. If this keeps happening, report this message and the browser console log.';
          }
          window.addEventListener('error', function (event) {
             if (event.error || event.target instanceof HTMLScriptElement) {

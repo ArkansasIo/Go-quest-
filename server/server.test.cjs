@@ -44,7 +44,7 @@ before(async () => {
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
   proc = spawn(process.execPath, [ path.join(__dirname, 'server.cjs') ], {
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', GBQ_DATA: path.join(tmp, 'data'), GBQ_CLIENT_DIR: client, GBQ_LOG_QUIET: '1' },
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', GBQ_DATA: path.join(tmp, 'data'), GBQ_CLIENT_DIR: client, GBQ_LOG_QUIET: '1', GBQ_TRUST_PROXY: '1' },
     stdio: 'ignore',
   });
   for (let i = 0; i < 100; i++) {
@@ -154,6 +154,15 @@ test('has no store routes', async () => {
   const { json } = await api('POST', '/api/register', { body: { username: 'shopper', password: 'correct horse' } });
   assert.equal((await api('GET', '/api/store/catalog', { token: json.token })).status, 404);
   assert.equal((await api('POST', '/api/store/checkout', { token: json.token, body: {} })).status, 404);
+});
+
+test('concurrent registrations of one name create exactly one account', async () => {
+  const attempt = (password) => api('POST', '/api/register', { headers: { 'X-Forwarded-For': '203.0.113.9' }, body: { username: 'racer_one', password } });
+  const results = await Promise.all([ attempt('correct horse'), attempt('another pass1'), attempt('third password') ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [ 201, 409, 409 ]);
+  const winner = results.find((r) => r.status === 201);
+  const pw = winner === results[0] ? 'correct horse' : winner === results[1] ? 'another pass1' : 'third password';
+  assert.equal((await api('POST', '/api/login', { body: { username: 'racer_one', password: pw } })).status, 200);
 });
 
 test('registers, logs in, and keeps cloud saves per account', async () => {

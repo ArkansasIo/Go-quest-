@@ -94,6 +94,21 @@ export class AccountState extends BaseState {
         this.build();
     }
 
+    /** Re-checks the realm when it was offline, so a server started after this screen opened is found. */
+    async openOnline(create: boolean) {
+        if (!this.serverOnline) {
+            this.busy = true;
+            this.message = 'CHECKING REALM...';
+            await this.checkOnlineAccount();
+            this.busy = false;
+        }
+        if (this.serverOnline) {
+            this.askOnline(create);
+        } else {
+            this.message = create ? 'REALM OFFLINE. REGISTERING NEEDS THE SERVER.' : 'REALM OFFLINE. TRY LOCAL SIGN IN.';
+        }
+    }
+
     private checkSessionLock() {
         this.checkingLock = true;
         this.message = 'CHECKING OTHER TABS...';
@@ -203,11 +218,9 @@ export class AccountState extends BaseState {
         } else if (choice.startsWith('CONTINUE')) {
             this.toTitleMenu();
         } else if (choice === 'ONLINE SIGN IN') {
-            if (this.serverOnline) this.askOnline(false);
-            else this.message = 'REALM OFFLINE. TRY LOCAL SIGN IN.';
+            void this.openOnline(false);
         } else if (choice === 'REGISTER ONLINE') {
-            if (this.serverOnline) this.askOnline(true);
-            else this.message = 'REALM OFFLINE. REGISTERING NEEDS THE SERVER.';
+            void this.openOnline(true);
         } else if (choice === 'LOCAL SIGN IN') {
             this.askLocal(false);
         } else if (choice === 'LOCAL REGISTER') {

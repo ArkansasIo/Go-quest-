@@ -16,6 +16,11 @@ const git = (args, fallback) => {
 const root = fileURLToPath(new URL('.', import.meta.url));
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 
+const realmProxy = {
+    '/api': `http://127.0.0.1:${process.env.REALM_PORT || 8787}`,
+    '/ws': { target: `ws://127.0.0.1:${process.env.REALM_PORT || 8787}`, ws: true },
+};
+
 export default defineConfig(({ mode }) => ({
     // Game version and build info, read by src/app/dw/version.ts
     define: {
@@ -37,10 +42,11 @@ export default defineConfig(({ mode }) => ({
         allowedHosts: ['5173-iy1j0kroaq7ir1pvb8k6g-59e4392b.us3.manus.computer'],
         // `npm run dev` talks to a local realm server (`npm run server`) on the same origin,
         // so accounts, cloud saves and seasons work while developing. REALM_PORT changes the port.
-        proxy: {
-            '/api': `http://127.0.0.1:${process.env.REALM_PORT || 8787}`,
-            '/ws': { target: `ws://127.0.0.1:${process.env.REALM_PORT || 8787}`, ws: true },
-        },
+        proxy: realmProxy,
+    },
+    // `npm run serve` previews the production build; it needs the same realm proxy to register and play online.
+    preview: {
+        proxy: realmProxy,
     },
     build: {
         rolldownOptions: {

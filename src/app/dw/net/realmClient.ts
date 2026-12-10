@@ -451,7 +451,7 @@ export class RealmClient {
         try {
             res = await this.fetchFn(this.baseUrl + path, {
                 method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-                ...(controller ? { signal: controller.signal } : {}),
+                ...controller ? { signal: controller.signal } : {},
             });
         } catch {
             return {
@@ -471,6 +471,9 @@ export class RealmClient {
         }
         if (!res.ok) {
             const error = (data as { error?: unknown } | undefined)?.error;
+            if (typeof error !== 'string' && [ 500, 502, 503, 504 ].includes(res.status) && data === undefined) {
+                return { ok: false, status: res.status, error: 'The realm server cannot be reached. Start it with "npm run server".' };
+            }
             return { ok: false, status: res.status, error: typeof error === 'string' ? error : `The realm server answered ${res.status}.` };
         }
         return { ok: true, value: data as T };

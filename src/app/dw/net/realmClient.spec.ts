@@ -34,6 +34,17 @@ const fakeFetch = (routeList: [ string, (call: Call) => Promise<Response> ][] = 
 const sampleLog = (): AdventureLog => ({ id: 'save-1', hero: { name: 'Erdrick', level: 7 }, ext: { job: 'warrior' } } as unknown as AdventureLog);
 
 describe('RealmClient', () => {
+    it('explains an empty proxy failure but keeps real server errors', async() => {
+        const down = new RealmClient({ fetch: () => Promise.resolve(new Response('', { status: 500 })), store: memoryStore() });
+        const unreachable = await down.register('lantern', 'correct horse');
+        expect(unreachable.ok).toBe(false);
+        expect(!unreachable.ok && unreachable.error).toContain('cannot be reached');
+
+        const taken = new RealmClient({ fetch: () => respond(409, { error: 'That name is taken.' }), store: memoryStore() });
+        const refused = await taken.register('lantern', 'correct horse');
+        expect(!refused.ok && refused.error).toBe('That name is taken.');
+    });
+
     it('goes online only for a realm server running this game', async() => {
         const ours = new RealmClient({ fetch: fakeFetch([ [ 'GET /api/health', () => respond(200, { ok: true, game: REALM_GAME, realm: 'LOCAL REALM', players: 0, accounts: 0 }) ] ]).fetchFn, store: memoryStore() });
         expect(await ours.checkHealth()).toBe(true);

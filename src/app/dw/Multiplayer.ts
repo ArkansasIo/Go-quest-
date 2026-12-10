@@ -1,4 +1,4 @@
-/* eslint-disable @stylistic/arrow-parens, @stylistic/no-extra-parens, @stylistic/array-bracket-spacing, @stylistic/brace-style, @typescript-eslint/array-type, @typescript-eslint/prefer-regexp-exec, @typescript-eslint/no-confusing-void-expression */
+/* eslint-disable @stylistic/arrow-parens, @stylistic/no-extra-parens, @stylistic/brace-style, @typescript-eslint/array-type, @typescript-eslint/prefer-regexp-exec, @typescript-eslint/no-confusing-void-expression */
 /**
  * Real multiplayer with no game server (docs/MULTIPLAYER.md): connect to friends by swapping
  * invite codes (WebRTC) or open a local room across tabs, then see each other on the map,

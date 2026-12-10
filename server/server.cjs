@@ -192,6 +192,7 @@ const listingWindows = new Map(); // account id -> recent auction listing times
 const LISTINGS_PER_MINUTE = +process.env.GBQ_LISTINGS_PER_MINUTE || 10;
 const idempotency = authority.createIdempotency(db.idempotency);
 // routes where a retried request must not repeat its effect; the client sends an Idempotency-Key
+const pendingRegistrations = new Set(); // lower-cased names being registered right now
 const IDEMPOTENT_ROUTES = new Set(['POST /api/market', 'POST /api/market/buy', 'POST /api/market/cancel', 'POST /api/market/claim', 'POST /api/season/claim']);
 
 // ---------------------------------------------------------------- world servers (server/world/, docs/WORLD_SERVER.md)
@@ -437,10 +438,13 @@ const server = http.createServer(async (req, res) => {
       const { username, password } = await body(req);
       if (!validName(username)) return json(res, 400, { error: 'Username: 3-16 letters, digits or _.' });
       if (!validPw(password)) return json(res, 400, { error: 'Password: 8-72 characters.' });
-      const key = username.toLowerCase(); if (own(db.accounts, key)) return json(res, 409, { error: 'That name is taken.' });
+      const key = username.toLowerCase(); if (own(db.accounts, key) || pendingRegistrations.has(key)) return json(res, 409, { error: 'That name is taken.' });
       if (throttled('reg:' + ip)) { A({ action: 'auth.register', actor: username, outcome: 'throttled' }); log.warn('registration throttled', { ip, reqId }); return json(res, 429, { error: 'Too many attempts. Try later.' }); }
       fail('reg:' + ip); // count registrations per ip too
-      const salt = crypto.randomBytes(16).toString('hex'), hash = (await scrypt(password, salt)).toString('hex');
+      // Reserve the name before the async hash so concurrent requests for it cannot both succeed.
+      pendingRegistrations.add(key);
+      let salt, hash;
+      try { salt = crypto.randomBytes(16).toString('hex'); hash = (await scrypt(password, salt)).toString('hex'); } finally { pendingRegistrations.delete(key); }
       const acct = { id: crypto.randomUUID(), name: username, salt, hash, created: Date.now(), lastLogin: Date.now() };
       db.accounts[key] = acct; const token = newToken(); db.sessions[token] = { uid: acct.id, exp: Date.now() + TOKEN_DAYS * 864e5 }; save();
       A({ action: 'auth.register', actor: acct.name, actorId: acct.id }); who = acct.name;
