@@ -292,7 +292,7 @@ export class ActionArena {
                 } else if (f.ranged && d < 2.2) {
                     // Casters back away a little. If they overlap the hero exactly, choose a
                     // deterministic escape direction instead of dividing by zero (NaN positions).
-                    const awayX = d > 0.0001 ? dx / d : (f.id % 2 === 0 ? -1 : 1);
+                    const awayX = d > 0.0001 ? dx / d : f.id % 2 === 0 ? -1 : 1;
                     const awayY = d > 0.0001 ? dy / d : 0;
                     f.x = clamp(f.x - awayX * f.speed * 0.6 * dt, 0.4, ARENA_W - 0.4);
                     f.y = clamp(f.y - awayY * f.speed * 0.6 * dt, 0.4, ARENA_H - 0.4);
