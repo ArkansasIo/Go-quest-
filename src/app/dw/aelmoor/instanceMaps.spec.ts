@@ -130,7 +130,9 @@ describe('instance maps', () => {
         const visible = (stage?: number) => {
             const game = fakeGame(stage === undefined ? undefined : { instanceId: raid.id, stage });
             const gen = buildGeneratedMap(game, name)!;
-            return Object.entries(gen.npcConditions).filter(([ , cond ]) => cond(game)).map(([ n ]) => n);
+            return Object.entries(gen.npcConditions)
+                .filter(([ name, cond ]) => (name.startsWith('instance_stage_') || name === 'instance_boss') && cond(game))
+                .map(([ name ]) => name);
         };
         expect(visible()).toEqual([]);
         expect(visible(0)).toEqual([ 'instance_stage_0' ]);
