@@ -93,7 +93,7 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
         } });
         return;
       }
-      if (message.op === 'attack') {
+      if (message.op === 'attack' || message.op === 'ranged-attack') {
         const entity = world.entityRegistry?.get(message.entityId);
         if (!entity || entity.kind !== 'monster' || !entity.hostile || !entity.mobId) {
           throw Object.assign(new Error('That is not a live hostile monster.'), { status: 404 });
@@ -103,12 +103,13 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
           throw Object.assign(new Error('The monster is not on your current map.'), { status: 409 });
         }
         const distance = Math.abs(position.row - entity.row) + Math.abs(position.col - entity.col);
-        const result = await authority.attack(uid, entity.mobId, distance, entity.id);
+        const maxRange = message.op === 'ranged-attack' ? 8 : 2;
+        const result = await authority.attack(uid, entity.mobId, distance, entity.id, maxRange);
         world.entityRegistry.updateCombat(entity.id, { hp: result.hp, respawnAt: result.respawnAt || 0 });
         for (const viewer of world.players) {
           if (viewer.pos?.map === entity.map) world.sendWorldEntities(viewer);
         }
-        reply(player, { requestId: message.requestId, ok: true, op: 'attack', result, state: await authority.snapshot(uid) });
+        reply(player, { requestId: message.requestId, ok: true, op: message.op, result, state: await authority.snapshot(uid) });
         return;
       }
       if (message.op === 'trade-open') {
