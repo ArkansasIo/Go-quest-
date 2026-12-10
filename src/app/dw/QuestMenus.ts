@@ -9,7 +9,7 @@ import { ActDef, MAX_SIDE_QUESTS, QuestDef, actDone, campaign, campaignTotals, g
 import { EXPANSIONS } from './aelmoor/campaignData';
 import { powerRating, ratingColor, recommendedPower } from './aelmoor/power';
 import { proficiencyBonus } from './systems/d20';
-import { BATTLE_MODE_LABEL, BATTLE_MODE_TEXT, STANCE_TEXT, Stance, createCombatSettings, nextBattleMode, normalizeBattleMode } from './systems/combat';
+import { STANCE_TEXT, Stance, createCombatSettings, normalizeBattleMode } from './systems/combat';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -199,27 +199,12 @@ export class QuestMenus {
             story.combat ??= createCombatSettings();
             const c = story.combat;
             c.mode = normalizeBattleMode(c.mode);
-            const SPEEDS = [ '', 'SLOW', 'NORMAL', 'FAST' ];
             const items: MenuItem[] = [
-                item(`MODE: ${BATTLE_MODE_LABEL[c.mode] ?? 'ACTION'}`, () => {
-                    c.mode = nextBattleMode(c.mode);
-                    return info(undefined, BATTLE_MODE_TEXT[c.mode]);
-                }, 'blue'),
-                ...(c.mode === 'realtime' ? [
-                    item(`SPEED: ${SPEEDS[c.speed]}`, () => {
-                        c.speed = c.speed % 3 + 1;
-                        return undefined;
-                    }),
-                    item(`AUTO-BATTLE: ${c.auto ? 'ON' : 'OFF'}`, () => {
-                        c.auto = !c.auto;
-                        return info(undefined, 'Auto-battle attacks when thy real-time gauge fills.');
-                    }),
-                ] : [
-                    item('CONTROLS & COMBAT', () => info('ACTION COMBAT',
-                        'Move: arrows or WASD. Light attack: Z, J or SPACE. Heavy attack: C. Guard: hold V. Dodge: X, K or SHIFT.',
-                        'Combat arts: keys 1-4. Healing item: H. Move out of red telegraph circles before attacks land.',
-                        'Bosses use timed phases, enrage, barriers, life drain and charged attacks.')),
-                ]),
+                item('BATTLE MODE: ACTION', () => info('ACTION COMBAT',
+                    'All battles now use continuous real-time action combat. Legacy turn and gauge settings are automatically migrated.',
+                    'Move: arrows or WASD. Light attack: Z, J or SPACE. Heavy attack: C. Guard: hold V. Dodge: X, K or SHIFT.',
+                    'Combat arts: keys 1-4. Healing item: H. Move out of red telegraph circles before attacks land.',
+                    'Bosses use timed phases, enrage, barriers, life drain and charged attacks.'), 'blue'),
                 item(`STANCE: ${c.stance.toUpperCase()}`, () => () => ({
                     title: 'STANCE',
                     items: (Object.keys(STANCE_TEXT) as Stance[]).map((st) => item(st.toUpperCase(), () => {
