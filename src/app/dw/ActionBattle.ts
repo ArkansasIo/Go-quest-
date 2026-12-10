@@ -75,6 +75,20 @@ export class ActionBattle {
         return this.over;
     }
 
+    /** Ends the action encounter when a real-time status tick defeats the hero. */
+    finishByDeath(): void {
+        if (this.over) return;
+        this.over = true;
+        this.h.death();
+    }
+
+    /** Ends the action encounter when damage-over-time defeats the last foe. */
+    finishByVictory(): void {
+        if (this.over) return;
+        this.over = true;
+        this.h.victory();
+    }
+
     /** Reads the keyboard (and gamepad, through the input manager) into an arena input. */
     readInput(): ActionInput {
         const im = this.h.game.inputManager;
