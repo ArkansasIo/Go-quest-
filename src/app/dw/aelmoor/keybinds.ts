@@ -35,7 +35,7 @@ export const HOTKEYS: HotkeyDef[] = [
 ];
 
 /** Keys that cannot be rebound: arrows, Z, X, Enter, Shift, Ctrl, Alt, Escape. */
-export const RESERVED_KEYS = new Set<number>([ 32, 37, 38, 39, 40, KEY('Z'), KEY('X'), 13, 16, 17, 18, 27 ]);
+export const RESERVED_KEYS = new Set<number>([ 37, 38, 39, 40, KEY('Z'), KEY('X'), 13, 16, 17, 18, 27 ]);
 
 /** The fixed controls, for the help screen. */
 export const FIXED_CONTROLS: [string, string][] = [
