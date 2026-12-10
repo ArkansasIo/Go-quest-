@@ -57,9 +57,33 @@ function createMySqlWorldStore({ host, port = 3306, database, user, password, ss
       'SELECT state_json FROM world_player_state WHERE account_id = ? LIMIT 1 FOR UPDATE', [uid]);
     if (rows[0]) return parseState(rows[0].state_json);
     const [saved] = await conn.execute(
-      'SELECT character_level FROM cloud_saves WHERE account_id = ? ORDER BY saved_at DESC LIMIT 1', [uid]);
+      'SELECT character_level, payload FROM cloud_saves WHERE account_id = ? ORDER BY saved_at DESC LIMIT 1', [uid]);
     const state = { ...DEFAULT_STATE, inventory: [] };
-    if (saved[0]) state.level = Math.max(1, Math.min(720, Number(saved[0].character_level) || 1));
+    if (saved[0]) {
+      state.level = Math.max(1, Math.min(720, Number(saved[0].character_level) || 1));
+      let payload = saved[0].payload;
+      if (typeof payload === 'string') {
+        try { payload = JSON.parse(payload); } catch { payload = null; }
+      }
+      const hero = payload?.log?.hero || {};
+      const party = payload?.log?.party || {};
+      state.xp = boundedInt(hero.exp, 0, 0, Number.MAX_SAFE_INTEGER);
+      state.gold = boundedInt(party.gold, 0, 0, 1_000_000_000);
+      state.attack = boundedInt(hero.strength, DEFAULT_STATE.attack, 1, 100_000);
+      state.maxHp = boundedInt(hero.maxHp, DEFAULT_STATE.maxHp, 1, 1_000_000);
+      state.agility = boundedInt(hero.agility, DEFAULT_STATE.agility, 0, 100_000);
+      // Only migrate legacy inventory entries whose IDs are part of the server catalog.
+      const { DEFAULT_ITEMS } = require('./authority.cjs');
+      if (Array.isArray(party.inventory)) {
+        const counts = new Map();
+        for (const itemId of party.inventory) {
+          if (typeof itemId === 'string' && Object.hasOwn(DEFAULT_ITEMS, itemId)) {
+            counts.set(itemId, Math.min(999, (counts.get(itemId) || 0) + 1));
+          }
+        }
+        state.inventory = [...counts].slice(0, 200).map(([itemId, quantity]) => ({ itemId, quantity }));
+      }
+    }
     await saveWith(conn, uid, state);
     return state;
   }
