@@ -111,6 +111,14 @@ describe('ActionBattle', () => {
         expect(absorbed.damage).toBeGreaterThan(0);
     });
 
+    it('accepts party assistance as a real-time source of damage and victory', () => {
+        const { hooks, calls } = fakeHooks({ partyAssist: () => true });
+        const battle = new ActionBattle(hooks, []);
+        battle.update(50, NO_INPUT);
+        expect(battle.finished).toBe(true);
+        expect(calls.victory).toBe(1);
+    });
+
     it('lets foe strikes through the battle and ends in death when the hero falls', () => {
         const { hooks, calls, game } = fakeHooks({ foeStrikes: () => {
             game.hero.hp = 0;
