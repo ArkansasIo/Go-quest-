@@ -287,7 +287,11 @@ class World {
 
   /** Re-checks every view; the world server calls this a few times a second. */
   tick() {
-    for (const p of this.players) this.refreshView(p);
+    const now = this.now();
+    for (const p of this.players) {
+      this.refreshView(p);
+      if (p.pos && now - (p.lastEntitySnapshotAt || 0) >= 5000) this.sendWorldEntities(p);
+    }
   }
 
   deliver(to, from, data) {
