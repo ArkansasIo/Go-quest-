@@ -388,7 +388,7 @@ export class BattleState extends BaseState {
                 const damage = this.heroEffects.absorbDamage(incoming.damage);
                 hero.takeDamage(damage);
                 const debuff = foeDebuff(this.enemy.name);
-                if (damage > 0 && debuff && this.rng() < FOE_DEBUFF_CHANCE) this.heroEffects.apply(debuff, 2);
+                if (damage > 0 && debuff && this.rng() < (this.isBossFight() ? 0.3 : FOE_DEBUFF_CHANCE)) this.heroEffects.apply(debuff, 2);
                 this.addFury(0, damage);
                 return { damage, dodged: false };
             },
