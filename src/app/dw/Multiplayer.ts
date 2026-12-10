@@ -153,6 +153,30 @@ export class Multiplayer {
         return true;
     }
 
+    /** Returns world-server peers on this map when our PvP opt-in is enabled. */
+    rangedPvpTargets(): Array<{ id: string; row: number; col: number }> {
+        if (!this.worldPvpEnabled) return [];
+        const map = this.game.getMap().name;
+        return [ ...this.peers.values() ]
+            .filter(peer => peer.link.kind === 'world' && peer.map === map)
+            .map(peer => ({ id: peer.profile.id, row: peer.row, col: peer.col }));
+    }
+
+    /** Sends a ranged PvP intent; the server checks both players' opt-in and positions. */
+    attackRangedPeer(id: string): boolean {
+        if (!this.worldPvpEnabled) {
+            this.game.setStatusMessage('Enable world PvP before attacking players.');
+            return false;
+        }
+        const target = this.peers.get(id);
+        if (!target || target.link.kind !== 'world' || target.map !== this.game.getMap().name) {
+            this.game.setStatusMessage('That player is no longer in this world or map.');
+            return false;
+        }
+        this.sendWorldAction({ t: 'worldAction', op: 'pvp-ranged-attack', target: id });
+        return true;
+    }
+
     /** Sends a ranged attack intent for a server-spawned hostile; damage and range stay server-owned. */
     attackRangedWorldEntity(entityId: string): boolean {
         const worldConnected = [ ...this.links ].some(link => link.kind === 'world');
