@@ -9,7 +9,7 @@
 import { Image, Keys } from 'gtp';
 import type { DwGame } from './DwGame';
 import {
-    ARENA_H, ARENA_W, ActionArena, ActionEvent, ActionFoe, ActionInput, ActionSkill, NO_INPUT, SECONDS_PER_TURN, STRIKE_RADIUS, WINDUP,
+    ARENA_H, ARENA_W, ActionArena, ActionEvent, ActionFoe, ActionInput, ActionSkill, NO_INPUT, ART_COOLDOWN_SECONDS, STRIKE_RADIUS, WINDUP,
     isRangedFoe, packSize,
 } from './systems/actionCombat';
 import type { Rng } from './systems/rng';
@@ -52,7 +52,7 @@ interface Floater { text: string; color: string; x: number; y: number; age: numb
 
 /** The hero's equipped arts as action skills. */
 export const skillsFromArts = (ids: string[]): ActionSkill[] => ids.map(getArt).filter((a) => !!a).slice(0, 4).map((a) => ({
-    name: a.name, kind: a.kind, strike: a.nova ? 0 : a.effect.strike ?? 0, cooldown: Math.max(1, a.cooldown) * SECONDS_PER_TURN, heal: !!a.nova,
+    name: a.name, kind: a.kind, strike: a.nova ? 0 : a.effect.strike ?? 0, cooldown: Math.max(1, a.cooldown) * ART_COOLDOWN_SECONDS, heal: !!a.nova,
 }));
 
 export class ActionBattle {
