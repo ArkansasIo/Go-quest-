@@ -248,7 +248,7 @@ export const parseMessage = (raw: unknown): Message | undefined => {
             return { t: 'inspect', op: 'reply', hidden: x.hidden === true, pieces };
         }
         case 'worldAction': {
-            const op = oneOf(x.op, [ 'catalog', 'buy', 'sell', 'attack', 'ranged-attack', 'interact', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel', 'pvp-toggle', 'pvp-attack', 'pvp-ranged-attack' ] as const);
+            const op = oneOf(x.op, [ 'catalog', 'buy', 'sell', 'attack', 'ranged-attack', 'monster-strike', 'interact', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel', 'pvp-toggle', 'pvp-attack', 'pvp-ranged-attack' ] as const);
             const requestId = cleanText(x.requestId, 40);
             if (!op || (x.requestId !== undefined && !requestId)) return undefined;
             if (op === 'buy' || op === 'sell') {
