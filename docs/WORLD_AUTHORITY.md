@@ -1,6 +1,6 @@
 # World authority: combat, inventory, gold and trading
 
-The world authority module is the server-side rules boundary for player economy and combat. Live world processes now load each authenticated account's persistent world-player state from MySQL before admitting the player. A new world record is seeded from the last server-validated cloud-save level; combat attributes remain server defaults until progression and equipment are connected. Authenticated world shop purchases and two-player trading now run through `server/world/actions.cjs`. Combat remains server-authority-only but is not yet connected to a live enemy spawn and position system.
+The world authority module is the server-side rules boundary for player economy and combat. Live world processes now load each authenticated account's persistent world-player state from MySQL before admitting the player. A new world record is seeded from the last server-validated cloud save, including level, experience, gold, strength-derived attack, maximum HP, agility, and only inventory IDs present in the world catalog. Existing world records remain authoritative. Authenticated world shop purchases and two-player trading now run through `server/world/actions.cjs`. Combat remains server-authority-only but is not yet connected to a live enemy spawn and position system.
 
 - Clients may request an action; they never choose shop prices, loot tables, enemy health, damage, or reward amounts.
 - Item IDs must exist in the server catalog. Quantities, stack sizes, inventory slots and gold are bounded.
@@ -24,8 +24,8 @@ The initial catalog and enemy definitions are deliberately small examples. Expan
 ## Live action protocol
 
 - `worldAction` requests require a bounded request ID and are accepted only over an authenticated world connection.
-- Shop catalog, purchase and sale operations use the server catalog and the persistent account transaction adapter.
-- Trade open, offer, accept and cancel requests are scoped to two players currently admitted to the same world. Per-connection action queues preserve offer/accept ordering.
+- Shop catalog, purchase and sale operations use the server catalog and the persistent account transaction adapter. The client receives the current world gold balance after each successful transaction.
+- Trade open, offer, accept and cancel requests are scoped to two players currently admitted to the same world. Gold and item offers are revalidated inside one atomic multi-account transaction; both players receive their refreshed state after completion. Per-connection action queues preserve offer/accept ordering.
 - Trade offers are revalidated while both account rows are locked; each participant receives only their own refreshed state.
 - The client sends action intent only. It cannot supply prices, balances, item definitions, combat damage, enemy health or rewards.
 
