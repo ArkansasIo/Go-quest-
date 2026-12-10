@@ -116,7 +116,7 @@ export const placeDungeonMechanics = (
         }
         if (!spot) continue;
         const pool = options.content === 'raid' || options.content === 'trial' || options.content === 'tower' ? MACHINES : [ ...COMMON, ...MACHINES ];
-        const kind = pool[Math.floor(rng() * pool.length)];
+        const kind = pool[Math.floor(rng() * pool.length)]!;
         const detail = DETAILS[kind];
         const id = `${options.content}_mechanic_${floor}_${i}`;
         const mechanic = { id, kind, title: detail.title, description: detail.description, ...spot, roomIndex: candidate.index, difficulty: Math.max(1, floor + intensity) };
@@ -125,7 +125,7 @@ export const placeDungeonMechanics = (
             const row = spot.row + offset.row, col = spot.col + offset.col;
             if (!builder.inside(row, col) || builder.isSolid(row, col)) continue;
             // The marker is deliberately walkable: no generated obstacle can seal a route.
-            builder.set(row, col, detail.tile, false);
+            builder.set(row, col, theme.hazard ?? detail.tile, false);
             hazardTiles.push({ row, col });
         }
         // Use a familiar NPC sprite as the visible engineer/console interaction point.
