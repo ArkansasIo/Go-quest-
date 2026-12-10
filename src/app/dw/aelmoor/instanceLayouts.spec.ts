@@ -3,7 +3,7 @@ import worldJson from '../../../../public/res/world.json';
 import equipmentJson from '../../../../public/res/equipment.json';
 import territoriesJson from '../../../../public/res/enemyTerritories.json';
 import { ZONE_INSTANCES, zoneActivityMapName } from '../systems/zoneInstances';
-import { GATES, gateMapName } from './gates';
+import { GATES, gateMapName, towerMapName } from './gates';
 import { buildGeneratedMap } from './maps';
 import { DUNGEON_THEMES } from './procgen';
 import { LayoutStyle, planInstanceLayout } from './instanceLayouts';
@@ -135,6 +135,22 @@ describe('instance layouts', () => {
             const bosses = npcsOf(zoneActivityMapName(activity.id)).filter((n) => n.name.startsWith('zone_boss_'));
             expect(bosses).toHaveLength(activity.encounters.length);
             expect(new Set(bosses.map((n) => `${n.x},${n.y}`)).size).toBe(bosses.length);
+        }
+    });
+
+    it('adds interactable environmental set-pieces to dungeons, raids, trials, towers and zone instances', () => {
+        const dungeon = GATES.find((gate) => gate.kind === 'dungeon')!;
+        const raid = GATES.find((gate) => gate.kind === 'raid')!;
+        const trial = GATES.find((gate) => gate.kind === 'trial')!;
+        const storyDungeon = DUNGEONS.find((def) => def.prefix !== 'erdricksCave')!;
+        const names = [
+            gateMapName(dungeon, 1), gateMapName(raid, 1), gateMapName(trial, 1),
+            towerMapName(1), `${storyDungeon.prefix}1`,
+            zoneActivityMapName(ZONE_INSTANCES[0].dungeon.id),
+        ];
+        for (const name of names) {
+            const mechanics = npcsOf(name).filter((npc) => npc.name.includes('_mechanic_'));
+            expect(mechanics.length, `${name} should contain a mechanism console`).toBeGreaterThan(0);
         }
     });
 

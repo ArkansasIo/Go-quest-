@@ -27,6 +27,7 @@ import {
 } from './procgen';
 import { DUNGEONS, DungeonDef, TOWNS, TownDef, dungeonForMap, getTown } from './regions';
 import { InstanceLayout, planInstanceLayout } from './instanceLayouts';
+import { MechanicOptions, placeDungeonMechanics } from './dungeonMechanics';
 import {
     bossBaseForLevel, GATES, GateDef, TOWER_FLOORS, gateMapName, gateUnlockLevel, isTowerBossFloor, paragonScale, parseGateMap, parseTowerMap,
     towerBoss, towerFlag, towerLevel, towerMapName, towerTheme,
@@ -37,7 +38,7 @@ import {
     skyLevel, skyMapName, tierForFloor,
 } from './skyreach';
 import { WorldTower, parseWorldTowerMap, towerMapNameFor, worldTowerFlag, worldTowerFloorLevel, worldTowers } from './worldTowers';
-import { StoryState, getPage, hasFlag, nextObjective, roman } from './story';
+import { StoryState, getPage, hasFlag, nextObjective, roman, setFlag } from './story';
 
 export interface GeneratedMap {
     name: string;
@@ -190,6 +191,53 @@ export const lanternKeeperTalk = (game: DwGame): NpcText => [
     { id: 'nosave', text: 'Then go with the light.', next: Conversation.DONE },
 ];
 
+/**
+ * Attaches one-time control-room interactions to the seeded environmental set-pieces.
+ * Players can safely disarm a device or overload it and fight its bound sentinel.
+ */
+const wireDungeonMechanics = (
+    game: DwGame,
+    seed: string,
+    theme: Theme,
+    rooms: readonly { r0: number; c0: number; r1: number; c1: number; role?: string }[],
+    builder: MapBuilder,
+    options: MechanicOptions,
+    talks: Record<string, NpcTextGenerator>,
+    npcConditions: Record<string, (g: DwGame) => boolean>,
+): void => {
+    const plan = placeDungeonMechanics(seed, theme, rooms, builder, options);
+    plan.mechanics.forEach((mechanic) => {
+        const flag = `dungeonMechanic:${seed}:${mechanic.id}`;
+        const enemy = poolForLevel(game, mechanic.difficulty)[0] ?? 'slime';
+        talks[mechanic.id] = (g) => hasFlag(g.story, flag) ?
+            [ { text: `${mechanic.title} is silent. Its hazard has been disabled.` } ] : [
+                { text: `${mechanic.title}. ${mechanic.description}`, choices: [
+                    { text: 'DISARM DEVICE', next: 'disable' },
+                    { text: 'OVERLOAD IT', next: 'overload' },
+                    { text: 'LEAVE IT', next: 'leave' },
+                ] },
+                { id: 'disable', text: 'The mechanism powers down. The route is safe.', action: () => {
+                    setFlag(g.story, flag);
+                    g.setStatusMessage('MECHANISM DISABLED');
+                    g.refreshCurrentMap();
+                }, next: Conversation.DONE },
+                { id: 'overload', text: 'The machine screams as its guardian tears free!', action: () => {
+                    setFlag(g.story, flag);
+                    g.queueAfterTalk(() => {
+                        g.startEncounter(enemy, {
+                            bossName: `${mechanic.title} Sentinel`,
+                            name: `${mechanic.title} Sentinel`,
+                            scale: options.content === 'raid' ? 1.8 : 1.25,
+                            mechanics: [ 'telegraph', 'phases' ],
+                        });
+                    });
+                }, next: Conversation.DONE },
+                { id: 'leave', text: 'The device continues its cycle.', next: Conversation.DONE },
+            ];
+        npcConditions[mechanic.id] = (g) => !hasFlag(g.story, flag);
+    });
+};
+
 /** A tyrant or guardian: talk to start the fight. */
 const guardianTalk = (game: DwGame, lines: string[], enemy: string, opts: Record<string, unknown>): NpcText => [
     ...lines.slice(0, -1).map((text) => ({ text })),
@@ -309,6 +357,8 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
 
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `zone-activity:${activity.id}`, theme, plan.rooms, b,
+        { content: activity.kind, intensity: activity.kind === 'raid' ? Math.max(1, Math.floor((game.zoneInstancePartySize || 4) / 4)) : 1 }, talks, npcConditions);
 
     activity.encounters.forEach((encounter, index) => {
         const spot = encounterSpot(index);
@@ -405,6 +455,8 @@ const buildInstanceMap = (game: DwGame, inst: InstanceDef): GeneratedMap => {
     const b = plan.builder;
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `instance:${inst.id}`, theme, plan.rooms, b,
+        { content: inst.kind, intensity: inst.kind === 'raid' ? 3 : 1 }, talks, npcConditions);
     const centre = (i: number): Point => {
         const room = plan.rooms[i];
         return room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
@@ -514,6 +566,8 @@ const buildDungeonFloor = (game: DwGame, def: DungeonDef, floor: number): Genera
     }
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `dungeon:${name}`, theme, plan.rooms, b,
+        { content: 'dungeon', floor, intensity: Math.max(1, Math.floor(floor / 2)) }, talks, npcConditions);
     if (!last) {
         b.set(plan.down.row, plan.down.col, TILE.stairsDown, false);
         const next = getFloorStairs(game, def, floor + 1);
@@ -720,6 +774,8 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
     }
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `gate:${gate.id}:${floor}`, theme, plan.rooms, b,
+        { content: gate.kind, floor, intensity: gate.kind === 'raid' ? 3 : 1 }, talks, npcConditions);
     const flag = `inst:${gate.id}`;
     const bossOpts = {
         bossName: gate.bossName, scale: gate.kind === 'raid' ? 2.6 : gate.kind === 'trial' ? 2.0 : 1.8, paragon,
@@ -851,6 +907,8 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
     }
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `tower:${floor}:${ascension}`, DUNGEON_THEMES[towerTheme(floor)] ?? DUNGEON_THEMES.tower, plan.rooms, b,
+        { content: 'tower', floor, intensity: Math.max(1, Math.floor(floor / 10)) }, talks, npcConditions);
     if (floor < TOWER_FLOORS) {
         b.set(plan.down.row, plan.down.col, TILE.stairsUp, false);
         const next = towerFloorStairs(floor + 1);
@@ -914,6 +972,10 @@ const buildRiftFloor = (game: DwGame, floor: number): GeneratedMap => {
     const theme = DUNGEON_THEMES[RIFT_THEMES[biome] ?? 'stone'] ?? DUNGEON_THEMES.stone;
     const plan = riftPlan(seed, floor, theme);
     const b = plan.builder;
+    const talks: Record<string, NpcTextGenerator> = {};
+    const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `rift:${seed}:${floor}`, theme, plan.rooms, b,
+        { content: 'rift', floor, intensity: Math.max(1, Math.floor(level / 10)) }, talks, npcConditions);
     b.set(plan.up.row, plan.up.col, TILE.stairsUp, false);
     if (floor === 1) {
         b.warps.push({ name: 'exit', row: plan.up.row, col: plan.up.col, map: GATEHALL_RETURN.map, toRow: GATEHALL_RETURN.row, toCol: GATEHALL_RETURN.col, dir: 'north' });
@@ -932,7 +994,7 @@ const buildRiftFloor = (game: DwGame, floor: number): GeneratedMap => {
     b.properties.encounterPool = poolForLevel(game, level).join(',');
     b.properties.paragonScale = String(run ? riftParagon(run) : 1);
     b.properties.battleBg = getBiome(biome)?.backdrop ?? theme.backdrop;
-    return { name, data: b.build(), entry: plan.up, talks: {}, npcConditions: {} };
+    return { name, data: b.build(), entry: plan.up, talks, npcConditions };
 };
 
 // ---------------------------------------------------------------------------------- zone sites
@@ -1161,6 +1223,8 @@ const buildSiteFloor = (game: DwGame, site: SiteDef, floor: number): GeneratedMa
     }
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `site:${site.id}:${floor}`, theme, plan.rooms, b,
+        { content: tower ? 'tower' : 'dungeon', floor, intensity: Math.max(1, Math.floor(level / 10)) }, talks, npcConditions);
     const flag = `site:${site.id}`;
     if (floor < site.floors) {
         b.set(plan.down.row, plan.down.col, tower ? TILE.stairsUp : TILE.stairsDown, false);
@@ -1341,6 +1405,8 @@ const buildWorldTowerFloor = (game: DwGame, t: WorldTower, floor: number): Gener
     const paragon = paragonScale(level);
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `world-tower:${t.index}:${floor}`, DUNGEON_THEMES[t.theme] ?? DUNGEON_THEMES.tower, plan.rooms, b,
+        { content: 'tower', floor, intensity: Math.max(1, Math.floor(level / 10)) }, talks, npcConditions);
     // arrival on the "up" spot (stairs down); the "down" spot holds the stairs to the next floor
     b.set(plan.up.row, plan.up.col, TILE.stairsDown, false);
     if (floor === 1) {

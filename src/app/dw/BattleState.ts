@@ -24,7 +24,7 @@ import type { PowerTrigger } from './systems/gearPowers';
 import { Rng, defaultRng } from './systems/rng';
 import { ActionBattle, POTIONS, skillsFromArts } from './ActionBattle';
 import { StatMods, addMods, capMods } from './systems/stats';
-import { GroupMember, groupHealthLine, groupHpScale, groupWiped, partyXpBonus, reviveGroup } from './aelmoor/groups';
+import { GroupMember, foeStrikesGroup, groupHealthLine, groupHpScale, groupRound, groupWiped, heroAggroShare, partyXpBonus, reviveGroup } from './aelmoor/groups';
 import { battleTrack, cueFor, isTownMusic } from './aelmoor/soundtrack';
 import { BossKind, CRUSH_GUARDED, EncounterState, MechanicId, absorbWithBarrier, createEncounter, drainHeal, encounterStatus, encounterTurn, interruptCharge } from './aelmoor/encounters';
 import { ELEMENT_SUBSTAT, SchoolSpell, getSchool , castableSpells } from './aelmoor/spellSchools';
@@ -41,7 +41,7 @@ import { artMultiplier, getArtByName } from './aelmoor/combatArts';
 import { EquipmentTables, legendaryFor, rollWeaponProc } from './aelmoor/gearSystem';
 import { StoryState, addPage, getPage, roman, setFlag } from './aelmoor/story';
 import {
-    CombatSettings, EMBER_BURST, FOE_DEBUFF_CHANCE, FURY_MAX, STANCE_MODS, createCombatSettings, foeDebuff, furyGain, gaugeGain, gaugeSpeed,
+    CombatSettings, EMBER_BURST, FOE_DEBUFF_CHANCE, FURY_MAX, STANCE_MODS, createCombatSettings, normalizeBattleMode, foeDebuff, furyGain, gaugeGain, gaugeSpeed,
 } from './systems/combat';
 import {
     abilityMod, attackRoll, combineModes, critRangeFor, deathSave, describeCheck, heroArmorClass, monsterArmorClass, monsterAttackBonus,
@@ -198,6 +198,9 @@ export class BattleState extends BaseState {
     private lastHeroHp?: number;
     /** ACTION mode: the real-time arena fight (ActionBattle.ts). */
     private readonly action?: ActionBattle;
+    private actionRegenRemainder = 0;
+    private actionEnemyRegenRemainder = 0;
+    private groupActionTimer = 0;
 
     constructor(game: DwGame, enemyName: string, options: BattleOptions = {}) {
         super(game);
@@ -317,8 +320,8 @@ export class BattleState extends BaseState {
             this.heroEffects.apply('trueveil', 2);
         }
 
-        // ACTION mode: an arena fight. Duels and fights beside allies stay classic for now.
-        if (this.settings().mode === 'action' && !options.arena && !this.groupMembers.length) {
+        // ACTION is the default and primary battle mode. Legacy saved 'turn' settings are migrated.
+        if (this.settings().mode === 'action') {
             this.action = this.createActionBattle();
         }
     }
@@ -329,9 +332,26 @@ export class BattleState extends BaseState {
         const arts = typeof game.gearProgress === 'object' ? game.gearProgress.state.arts : [];
         return new ActionBattle({
             game, rng: this.rng, enemyName: this.enemyName, agility: this.enemy.agility,
-            boss: this.isBossFight(), elite: !!this.monsterJob,
+            boss: !this.options.arena && this.isBossFight(), elite: !this.options.arena && !!this.monsterJob, solo: !!this.options.arena,
+            bossMechanics: this.encounter?.mechanics,
+            applySkillSelf: (skill) => {
+                if (skill.selfEffect) this.heroEffects.apply(skill.selfEffect.id, skill.selfEffect.turns, { pool: skill.selfEffect.pool });
+            },
+            applySkillEnemy: (skill) => {
+                const effect = skill.enemyEffect;
+                if (!effect || !EFFECTS[effect.id] || this.enemy.isDead()) return;
+                const resisted = !!this.boss && this.rng() < 0.4 && !!EFFECTS[effect.id]?.loseTurn;
+                if (!resisted) this.enemyEffects.apply(effect.id, effect.turns, { stacks: effect.stacks, bonus: Math.floor(game.hero.level / 3) });
+            },
+            partyAssist: (seconds) => this.actionPartyAssist(seconds),
+            groupStatus: () => this.groupMembers.length ? groupHealthLine(this.groupMembers) : '',
             leaderMaxHp: () => this.enemy.maxHp,
             leaderHp: () => this.enemy.hp,
+            healLeader: (amount) => {
+                const before = this.enemy.hp;
+                this.enemy.hp = Math.min(this.enemy.maxHp, this.enemy.hp + amount);
+                return this.enemy.hp - before;
+            },
             foeImage: (hit) => this.enemy.getImage(hit),
             backdrop: () => this.getBackdrop(),
             strikeLeader: (mult) => {
@@ -342,13 +362,24 @@ export class BattleState extends BaseState {
                 const hero = game.hero;
                 const base = hero.computePhysicalAttackDamage(this.enemy) * mult;
                 const hit = heroHit(this.rng, base, this.heroMods(), 0, this.monsterJob?.armour ?? 0, false, hero.computePhysicalAttackDamage(this.enemy) * mult, this.hitContext());
-                return { damage: Math.max(1, Math.round(hit.damage)), crit: hit.crit };
+                const damage = Math.max(1, Math.round(hit.damage));
+                this.addFury(damage, 0);
+                return { damage, crit: hit.crit };
             },
-            foeStrikes: (leader) => {
+            foeStrikes: (leader, multiplier = 1, guarded = false) => {
                 const hero = game.hero;
                 const result = this.enemy.ai(hero, this.enemy);
-                const raw = Math.max(1, Math.round(result.damage * (leader ? 1 : 0.55)));
-                const incoming = incomingHit(this.rng, raw, this.heroMods(), this.heroEffects.getTakenPct(), result.type === 'physical', {
+                const raw = Math.max(1, Math.round(result.damage * (leader ? multiplier : 0.55)));
+                if (this.groupMembers.length) {
+                    const heroRole = getJob(game.ext.save.job).role;
+                    if (this.rng() > heroAggroShare(heroRole, this.groupMembers)) {
+                        const groupStrike = foeStrikesGroup(this.groupMembers, raw, this.isBossFight(), this.rng);
+                        const groupDamage = Object.values(groupStrike.hurt).reduce((sum, amount) => sum + amount, 0);
+                        return { damage: groupDamage, dodged: false };
+                    }
+                }
+                const guardedRaw = Math.max(1, Math.round(raw * (guarded ? 0.35 : 1)));
+                const incoming = incomingHit(this.rng, guardedRaw, this.heroMods(), this.heroEffects.getTakenPct(), result.type === 'physical', {
                     element: result.type === 'physical' ? 'physical' : elementFromName(`${this.enemy.name} ${result.type}`),
                     elite: this.isBossFight() || this.isEliteFight(),
                     heroHealth: hero.hp / Math.max(1, hero.maxHp),
@@ -358,11 +389,14 @@ export class BattleState extends BaseState {
                 }
                 const damage = this.heroEffects.absorbDamage(incoming.damage);
                 hero.takeDamage(damage);
+                const debuff = foeDebuff(this.enemy.name);
+                if (damage > 0 && debuff && this.rng() < (this.isBossFight() ? 0.3 : FOE_DEBUFF_CHANCE)) this.heroEffects.apply(debuff, 2);
                 this.addFury(0, damage);
                 return { damage, dodged: false };
             },
             healHero: (pct) => {
-                const hero = game.hero, n = Math.min(hero.maxHp - hero.hp, Math.round(hero.maxHp * pct));
+                const hero = game.hero, healPct = Math.max(0, 1 + (this.heroMods().heal ?? 0) / 100);
+                const n = Math.min(hero.maxHp - hero.hp, Math.round(hero.maxHp * pct * healPct));
                 hero.incHp(n);
                 return n;
             },
@@ -378,12 +412,27 @@ export class BattleState extends BaseState {
                 return undefined;
             },
             victory: () => {
-                this.textBubble.addToConversation({ text: `The ${this.enemy.name} and its pack are beaten!` }, true);
-                this.defeatedEnemy();
+                if (this.options.arena) {
+                    const lines = this.game.trading?.arenaResult(true, this.options.arena) ?? [ 'Duel won.' ];
+                    this.textBubble.addToConversation({ text: [ 'Thou hast won the duel!', ...lines ].join('\\n') }, true);
+                    this.game.multiplayer?.onArenaEnd?.(this.options.arena, true);
+                    this.enemiesDead = true;
+                } else {
+                    this.textBubble.addToConversation({ text: `The ${this.enemy.name} and its pack are beaten!` }, true);
+                    this.defeatedEnemy();
+                }
             },
             death: () => {
-                this.textBubble.addToConversation({ text: 'Thou art dead.' }, true);
-                this.dead = true;
+                if (this.options.arena) {
+                    game.hero.hp = 1;
+                    const lines = this.game.trading?.arenaResult(false, this.options.arena) ?? [ 'Thou yieldest the duel.' ];
+                    this.textBubble.addToConversation({ text: lines.join('\\n') }, true);
+                    this.game.multiplayer?.onArenaEnd?.(this.options.arena, false);
+                    this.enemiesDead = true;
+                } else {
+                    this.textBubble.addToConversation({ text: 'Thou art dead.' }, true);
+                    this.dead = true;
+                }
             },
         }, skillsFromArts(arts));
     }
@@ -413,7 +462,8 @@ export class BattleState extends BaseState {
 
     /** Battle mode, speed, auto-battle and stance (CHARACTER > COMBAT SETTINGS). */
     private settings(): CombatSettings {
-        return (this.game.story as Partial<StoryState> | undefined)?.combat ?? createCombatSettings();
+        const saved = (this.game.story as Partial<StoryState> | undefined)?.combat ?? createCombatSettings();
+        return { ...saved, mode: normalizeBattleMode(saved.mode) };
     }
 
     private realTime(): boolean {
@@ -589,6 +639,13 @@ export class BattleState extends BaseState {
         }
         if (hit.extraHit) {
             lines.push('Thou strikest twice!');
+        }
+        if (this.action?.bossState) {
+            const barrier = this.action.absorbBossBarrier(hit.damage);
+            if (barrier.absorbed > 0) {
+                lines.push(`The boss barrier absorbs ${barrier.absorbed} damage${barrier.broke ? ' and shatters' : ''}!`);
+                hit.damage = barrier.damage;
+            }
         }
         this.enemyEffects.absorbDamage(hit.damage); // wakes sleeping foes
         this.addFury(hit.damage, 0);
@@ -2356,6 +2413,59 @@ Thy gold increases by ${result.gold}.`;
         }
     }
 
+    /** Group companions contribute on a short real-time cadence; healers support the weakest member. */
+    private actionPartyAssist(deltaSeconds: number): boolean {
+        if (!this.groupMembers.length || this.enemy.isDead()) return this.enemy.isDead();
+        this.groupActionTimer += deltaSeconds;
+        if (this.groupActionTimer < 1.8) return false;
+        this.groupActionTimer %= 1.8;
+        const hero = this.game.hero;
+        const baseHit = Math.max(1, hero.computePhysicalAttackDamage(this.enemy) * 0.55);
+        const result = groupRound(this.groupMembers, {
+            heroHit: baseHit,
+            heroItemLevel: Math.max(1, hero.level * 10),
+            heroHpRatio: hero.hp / Math.max(1, hero.maxHp),
+            heroMaxHp: hero.maxHp,
+            enemyStrength: this.enemy.str,
+            boss: this.isBossFight(),
+            enemyActs: false,
+        }, this.rng);
+        if (result.damage > 0) {
+            this.enemy.takeDamage(result.damage);
+            this.addFury(result.damage, 0);
+        }
+        if (result.heroHeal > 0) hero.incHp(result.heroHeal);
+        return this.enemy.isDead();
+    }
+
+    /** Runs turn-authored buffs, debuffs and damage-over-time on the action-combat clock. */
+    private tickActionEffects(delta: number): void {
+        if (!this.action || this.action.finished || this.enemiesDead || this.dead) return;
+        const seconds = Math.max(0, delta / 1000);
+        const hero = this.game.hero;
+        const mods = this.heroMods();
+        const heroTick = this.heroEffects.tickRealtime(hero.maxHp, this.rng, seconds);
+        const regen = mods.regen ? Math.max(1, Math.floor(hero.maxHp * Math.min(10, mods.regen) / 100)) : 0;
+        this.actionRegenRemainder += regen * seconds / 1.5;
+        const regenHeal = Math.floor(this.actionRegenRemainder);
+        this.actionRegenRemainder -= regenHeal;
+        heroTick.heal += regenHeal;
+        if (heroTick.heal > 0 && hero.hp < hero.maxHp) hero.incHp(heroTick.heal);
+        if (heroTick.damage > 0) hero.takeDamage(heroTick.damage);
+
+        const enemyTick = this.enemyEffects.tickRealtime(this.enemy.maxHp, this.rng, seconds);
+        enemyTick.damage = Math.round(enemyTick.damage * (1 + (mods.dotDmg ?? 0) / 100));
+        if (enemyTick.damage > 0) this.enemy.takeDamage(enemyTick.damage);
+        if (this.monsterJob?.regenPct && !this.enemy.isDead() && this.enemy.hp < this.enemy.maxHp) {
+            this.actionEnemyRegenRemainder += this.enemy.maxHp * this.monsterJob.regenPct / 100 * seconds / 1.5;
+            const amount = Math.floor(this.actionEnemyRegenRemainder);
+            this.actionEnemyRegenRemainder -= amount;
+            if (amount > 0) this.enemy.hp = Math.min(this.enemy.maxHp, this.enemy.hp + amount);
+        }
+        if (hero.isDead()) this.action.finishByDeath();
+        else if (this.enemy.isDead()) this.action.defeatLeaderByEffects();
+    }
+
     override update(delta: number) {
 
         const game: DwGame = this.game;
@@ -2367,6 +2477,7 @@ Thy gold increases by ${result.gold}.`;
         if (this.enemy) {
             this.applyCoopDamage();
             this.trackDamage();
+            this.tickActionEffects(delta);
             this.floaters.forEach((f) => f.age += delta);
             this.floaters = this.floaters.filter((f) => f.age < 1100);
         }

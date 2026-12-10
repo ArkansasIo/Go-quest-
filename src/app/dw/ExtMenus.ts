@@ -711,7 +711,7 @@ export class ExtMenus {
                 }),
                 item('APPEARANCE & TRANSMOG', () => this.game.appearance.root()),
                 item('GEAR LOADOUTS', () => this.game.heroSystems.loadoutsRoot()),
-                item(`COMBAT: ${({ turn: 'TURN', realtime: 'REAL-TIME', action: 'ACTION' } as const)[this.game.story.combat?.mode ?? 'turn'] ?? 'TURN'}`, () => this.questMenus.rulesMenu()),
+                item('COMBAT: ACTION', () => this.questMenus.rulesMenu()),
                 item('D20 ABILITY SCORES', () => this.attributesInfo()),
                 item('CLASS & JOBS', () => this.jobsMenu()),
                 item('SUBCLASS', () => this.subclassMenu()),

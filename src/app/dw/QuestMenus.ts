@@ -9,7 +9,7 @@ import { ActDef, MAX_SIDE_QUESTS, QuestDef, actDone, campaign, campaignTotals, g
 import { EXPANSIONS } from './aelmoor/campaignData';
 import { powerRating, ratingColor, recommendedPower } from './aelmoor/power';
 import { proficiencyBonus } from './systems/d20';
-import { BATTLE_MODE_LABEL, BATTLE_MODE_TEXT, STANCE_TEXT, Stance, createCombatSettings, nextBattleMode } from './systems/combat';
+import { STANCE_TEXT, Stance, createCombatSettings, normalizeBattleMode } from './systems/combat';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -198,44 +198,35 @@ export class QuestMenus {
             const d20 = story.rules === 'd20';
             story.combat ??= createCombatSettings();
             const c = story.combat;
-            const SPEEDS = [ '', 'SLOW', 'NORMAL', 'FAST' ];
-            return {
-                title: 'COMBAT SETTINGS',
-                items: [
-                    item(`MODE: ${BATTLE_MODE_LABEL[c.mode] ?? 'TURN-BASED'}`, () => {
-                        c.mode = nextBattleMode(c.mode);
-                        return info(undefined, BATTLE_MODE_TEXT[c.mode]);
-                    }, 'blue'),
-                    item(`SPEED: ${SPEEDS[c.speed]}`, () => {
-                        c.speed = c.speed % 3 + 1;
-                        return undefined;
-                    }),
-                    item(`AUTO-BATTLE: ${c.auto ? 'ON' : 'OFF'}`, () => {
-                        c.auto = !c.auto;
-                        return info(undefined, 'In real-time mode, auto-battle attacks whenever thy gauge fills.');
-                    }),
-                    item(`STANCE: ${c.stance.toUpperCase()}`, () => () => ({
-                        title: 'STANCE',
-                        items: (Object.keys(STANCE_TEXT) as Stance[]).map((st) => item(st.toUpperCase(), () => {
-                            c.stance = st;
-                            return info(undefined, `${st.toUpperCase()}: ${STANCE_TEXT[st]}`);
-                        }, st === c.stance ? 'blue' : undefined)),
-                    })),
-                    item(`RULES: ${d20 ? 'D20' : 'CLASSIC'}`, () => {
-                        story.rules = d20 ? 'classic' : 'd20';
-                        return info(undefined, `Battles now use the ${story.rules === 'd20' ? 'D20' : 'classic'} rules.`);
-                    }),
-                    item('ABOUT COMBAT', () => info('COMBAT',
-                        'FURY fills as thou dealest and takest damage. When full, SKILL offers EMBER BURST: x3 damage, foe vulnerable, thou mighty, debuffs cleansed.',
-                        'Monsters may inflict burning, venom, frostbite, bleeding, weakness or shock.',
-                        'Buffs (green) and debuffs (red) show beside the battle; the foe\'s above it.')),
-                    item('ABOUT D20 MODE', () => info('D20 RULES',
-                        'Attacks: d20 + proficiency + STR (DEX with light weapons) against AC. Nat 20 crits, nat 1 misses.',
-                        'Foes roll against thy AC: 10 + DEX + armour (cloth 1, leather 2, chain 4, plate 6) + shield 2.',
-                        'Spells and breath: a WIS or DEX save halves the damage.',
-                        `Advantage against sleeping or stunned foes. One death save per battle. Proficiency now +${proficiencyBonus(this.game.hero.level)}.`)),
-                ],
-            };
+            c.mode = normalizeBattleMode(c.mode);
+            const items: MenuItem[] = [
+                item('BATTLE MODE: ACTION', () => info('ACTION COMBAT',
+                    'All battles now use continuous real-time action combat. Legacy turn and gauge settings are automatically migrated.',
+                    'Move: arrows or WASD. Light attack: Z, J or SPACE. Heavy attack: C. Guard: hold V. Dodge: X, K or SHIFT.',
+                    'Combat arts: keys 1-4. Healing item: H. Move out of red telegraph circles before attacks land.',
+                    'Bosses use timed phases, enrage, barriers, life drain and charged attacks.'), 'blue'),
+                item(`STANCE: ${c.stance.toUpperCase()}`, () => () => ({
+                    title: 'STANCE',
+                    items: (Object.keys(STANCE_TEXT) as Stance[]).map((st) => item(st.toUpperCase(), () => {
+                        c.stance = st;
+                        return info(undefined, `${st.toUpperCase()}: ${STANCE_TEXT[st]}`);
+                    }, st === c.stance ? 'blue' : undefined)),
+                })),
+                item(`RULES: ${d20 ? 'D20' : 'CLASSIC'}`, () => {
+                    story.rules = d20 ? 'classic' : 'd20';
+                    return info(undefined, `Battles now use the ${story.rules === 'd20' ? 'D20' : 'classic'} damage rules.`);
+                }),
+                item('ABOUT COMBAT', () => info('COMBAT',
+                    'All standard monster encounters use real-time action combat. Move, aim, attack, dodge and use skills without waiting for turns.',
+                    'FURY fills as thou dealest and takest damage. When full, EMBER BURST becomes available.',
+                    'Monsters may inflict burning, venom, frostbite, bleeding, weakness or shock.')),
+                item('ABOUT D20 MODE', () => info('D20 RULES',
+                    'Attacks: d20 + proficiency + STR (DEX with light weapons) against AC. Nat 20 crits, nat 1 misses.',
+                    'Foes roll against thy AC: 10 + DEX + armour (cloth 1, leather 2, chain 4, plate 6) + shield 2.',
+                    'Spells and breath: a WIS or DEX save halves the damage.',
+                    `Advantage against sleeping or stunned foes. One death save per battle. Proficiency now +${proficiencyBonus(this.game.hero.level)}.`)),
+            ];
+            return { title: 'COMBAT SETTINGS', items };
         };
     }
 }

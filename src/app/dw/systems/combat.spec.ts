@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { EMBER_BURST, GAUGE_MILLIS, STANCE_MODS, createCombatSettings, foeDebuff, furyGain, gaugeGain, gaugeSpeed } from './combat';
+import { EMBER_BURST, GAUGE_MILLIS, STANCE_MODS, createCombatSettings, normalizeBattleMode, foeDebuff, furyGain, gaugeGain, gaugeSpeed } from './combat';
 import { EFFECTS } from './effects';
 
 describe('combat systems', () => {
-    it('defaults to turn-based, balanced', () => {
-        expect(createCombatSettings()).toEqual({ mode: 'turn', speed: 2, auto: false, stance: 'balanced' });
+    it('defaults to action combat and migrates every legacy mode, balanced', () => {
+        expect(createCombatSettings()).toEqual({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
+        expect(createCombatSettings().mode).toBe('action');
+        expect(normalizeBattleMode('turn')).toBe('action');
+        expect(normalizeBattleMode('realtime')).toBe('action');
+        expect(normalizeBattleMode('action')).toBe('action');
         expect(STANCE_MODS.aggressive.dmg).toBeGreaterThan(0);
         expect(STANCE_MODS.defensive.resist).toBeGreaterThan(0);
     });

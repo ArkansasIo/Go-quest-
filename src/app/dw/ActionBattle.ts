@@ -3,17 +3,20 @@
  * steps the arena simulation (systems/actionCombat.ts), turns its events into hits through the
  * battle's own damage rules (the hooks), and draws the arena.
  *
- * Keys: arrows or WASD move; Z, J or SPACE attacks; X, K or SHIFT dodges; 1-4 use the equipped
+ * Keys: arrows or WASD move; Z, J or SPACE attacks; C heavy attack; V guard; X, K or SHIFT dodges; 1-4 use the equipped
  * combat arts; H drinks a healing item.
  */
 import { Image, Keys } from 'gtp';
 import type { DwGame } from './DwGame';
 import {
-    ARENA_H, ARENA_W, ActionArena, ActionEvent, ActionFoe, ActionInput, ActionSkill, NO_INPUT, SECONDS_PER_TURN, STRIKE_RADIUS, WINDUP,
+    ARENA_H, ARENA_W, ActionArena, ActionEvent, ActionFoe, ActionInput, ActionSkill, NO_INPUT, ART_COOLDOWN_SECONDS, STRIKE_RADIUS, WINDUP,
     isRangedFoe, packSize,
 } from './systems/actionCombat';
 import type { Rng } from './systems/rng';
 import { getArt } from './aelmoor/combatArts';
+import type { MechanicId } from './aelmoor/encounters';
+import { absorbActionBossBarrier, actionBossDrain, createActionBossState, stepActionBoss } from './systems/actionBoss';
+import type { ActionBossEvent, ActionBossState } from './systems/actionBoss';
 
 /** What ActionBattle needs from the battle around it. */
 export interface ActionHooks {
@@ -22,9 +25,11 @@ export interface ActionHooks {
     enemyName: string;
     leaderMaxHp: () => number;
     leaderHp: () => number;
+    healLeader?: (amount: number) => number;
     agility: number;
     boss: boolean;
     elite: boolean;
+    solo?: boolean;
     foeImage: (hit: boolean) => Image;
     backdrop: () => Image;
     /** A hero blow on the leader through the classic rules. */
@@ -32,7 +37,12 @@ export interface ActionHooks {
     /** A hero blow's damage against a lesser pack member (not yet applied). */
     addDamage: (mult: number) => { damage: number; crit: boolean };
     /** A foe's blow on the hero (leader or pack member): applies it, returns what to show. */
-    foeStrikes: (leader: boolean) => { damage: number; dodged: boolean };
+    foeStrikes: (leader: boolean, multiplier?: number, guarded?: boolean) => { damage: number; dodged: boolean };
+    bossMechanics?: readonly MechanicId[];
+    applySkillSelf?: (skill: ActionSkill) => void;
+    applySkillEnemy?: (skill: ActionSkill, leader: boolean) => void;
+    partyAssist?: (deltaSeconds: number) => boolean;
+    groupStatus?: () => string;
     /** Heals a share of max HP; returns the amount. */
     healHero: (pct: number) => number;
     /** Uses the best healing item in the bag; returns HP healed, or undefined when there is none. */
@@ -48,16 +58,20 @@ interface Floater { text: string; color: string; x: number; y: number; age: numb
 
 /** The hero's equipped arts as action skills. */
 export const skillsFromArts = (ids: string[]): ActionSkill[] => ids.map(getArt).filter((a) => !!a).slice(0, 4).map((a) => ({
-    name: a.name, kind: a.kind, strike: a.nova ? 0 : a.effect.strike ?? 0, cooldown: Math.max(1, a.cooldown) * SECONDS_PER_TURN, heal: !!a.nova,
+    name: a.name, kind: a.kind, strike: a.nova ? 0 : a.effect.strike ?? 0, cooldown: Math.max(1, a.cooldown) * ART_COOLDOWN_SECONDS, heal: !!a.nova,
+    healPct: a.effect.healPct, selfEffect: a.effect.selfEffect, enemyEffect: a.effect.enemyEffect,
 }));
 
 export class ActionBattle {
     readonly arena: ActionArena;
     private floaters: Floater[] = [];
     private over = false;
+    readonly bossState?: ActionBossState;
+    private bossCrushMultiplier = 1;
 
     constructor(private readonly h: ActionHooks, skills: ActionSkill[]) {
-        const adds = packSize({ boss: h.boss, elite: h.elite }, h.rng);
+        const adds = h.solo ? 0 : packSize({ boss: h.boss, elite: h.elite }, h.rng);
+        this.bossState = h.bossMechanics?.length ? createActionBossState(h.bossMechanics) : undefined;
         this.arena = new ActionArena(skills, {
             adds, addHpShare: h.boss ? 0.15 : 0.4, leaderMaxHp: h.leaderMaxHp(), agility: h.agility, leaderRanged: isRangedFoe(h.enemyName),
         }, h.rng);
@@ -65,6 +79,27 @@ export class ActionBattle {
 
     get finished(): boolean {
         return this.over;
+    }
+
+    /** Ends the action encounter when a real-time status tick defeats the hero. */
+    finishByDeath(): void {
+        if (this.over) return;
+        this.over = true;
+        this.h.death();
+    }
+
+    /** Ends the action encounter when damage-over-time defeats the last foe. */
+    finishByVictory(): void {
+        if (this.over) return;
+        this.over = true;
+        this.h.victory();
+    }
+
+    /** A status tick defeated the canonical leader; lesser enemies still have to be cleared. */
+    defeatLeaderByEffects(): void {
+        if (this.over || this.arena.leader.state === 'dead') return;
+        this.arena.kill(this.arena.leader);
+        if (!this.arena.living().length) this.finishByVictory();
     }
 
     /** Reads the keyboard (and gamepad, through the input manager) into an arena input. */
@@ -82,6 +117,8 @@ export class ActionBattle {
         return {
             dx, dy, skill,
             attack: key(Keys.KEY_Z) || key(Keys.KEY_J) || key(Keys.KEY_SPACE),
+            heavy: key(Keys.KEY_C),
+            guard: key(Keys.KEY_V),
             dodge: key(Keys.KEY_X, true) || key(Keys.KEY_K, true) || im.shift(true),
             potion: key(Keys.KEY_H, true),
         };
@@ -103,6 +140,17 @@ export class ActionBattle {
         while (left > 0) {
             const dt = Math.min(0.05, left);
             left -= dt;
+            if (this.h.partyAssist?.(dt)) {
+                this.arena.leader.hp = this.h.leaderHp();
+                this.finishByVictory();
+                return;
+            }
+            this.arena.leader.hp = this.h.leaderHp();
+            if (this.bossState && this.arena.leader.state !== 'dead') {
+                for (const event of stepActionBoss(this.bossState, dt, this.arena.leader.hp / Math.max(1, this.arena.leader.maxHp), this.arena.leader.maxHp, this.h.rng)) {
+                    this.resolveBossEvent(event);
+                }
+            }
             for (const e of this.arena.step(dt, inp)) {
                 this.resolve(e);
                 if (this.over) {
@@ -117,6 +165,32 @@ export class ActionBattle {
         }
     }
 
+    /** Boss barrier is applied before canonical BattleState damage/reward hooks. */
+    absorbBossBarrier(damage: number): { damage: number; absorbed: number; broke: boolean } {
+        return this.bossState ? absorbActionBossBarrier(this.bossState, damage) : { damage, absorbed: 0, broke: false };
+    }
+
+    private resolveBossEvent(event: ActionBossEvent) {
+        const h = this.arena.hero;
+        const boss = this.arena.leader;
+        if (event.type === 'charge') {
+            boss.state = 'windup';
+            boss.timer = event.duration;
+            boss.targetDuration = event.duration;
+            boss.target = { x: h.x, y: h.y };
+            boss.targetRadius = event.radius;
+            this.float(event.message, '#ff6b6b', boss.x, boss.y);
+        } else if (event.type === 'crush') {
+            this.bossCrushMultiplier = event.power;
+        } else if (event.type === 'drain') {
+            const restored = this.h.healLeader?.(event.amount) ?? event.amount;
+            boss.hp = Math.min(boss.maxHp, this.h.leaderHp() + (this.h.healLeader ? 0 : restored));
+            this.float(`+${restored} DRAIN`, '#9dff9d', boss.x, boss.y);
+        } else {
+            this.float(event.message, event.type === 'enrage' || event.type === 'frenzy' ? '#ff5b5b' : '#ffd36a', boss.x, boss.y);
+        }
+    }
+
     private float(text: string, color: string, x: number, y: number) {
         this.floaters.push({ text, color, x: x + (this.h.rng() - 0.5) * 0.4, y: y - 0.6, age: 0 });
     }
@@ -126,13 +200,17 @@ export class ActionBattle {
         switch (e.kind) {
             case 'swing':
                 h.game.audio.playSound(e.skill === undefined ? 'attack' : 'hit');
+                if (e.skill !== undefined) h.applySkillSelf?.(this.arena.skills[e.skill]);
                 break;
             case 'hit': {
                 if (e.foe.state === 'dead') {
                     break;
                 }
+                hero.combo = Math.min(99, hero.combo + 1);
+                hero.comboTime = 1.5;
                 if (e.foe.leader) {
                     const r = h.strikeLeader(e.mult);
+                    if (e.skill !== undefined && r.damage > 0) h.applySkillEnemy?.(this.arena.skills[e.skill], true);
                     e.foe.hp = h.leaderHp();
                     e.foe.flash = 0.15;
                     this.float(r.damage > 0 ? String(r.damage) : 'MISS', r.damage > 0 ? '#fff' : '#aaa', e.foe.x, e.foe.y);
@@ -151,11 +229,13 @@ export class ActionBattle {
                 break;
             }
             case 'heal': {
-                const n = h.healHero(0.25);
+                h.applySkillSelf?.(this.arena.skills[e.skill]);
+                const n = h.healHero((this.arena.skills[e.skill].healPct ?? 25) / 100);
                 this.float(`+${n}`, '#5fd35f', hero.x, hero.y);
                 break;
             }
             case 'buff':
+                h.applySkillSelf?.(this.arena.skills[e.skill]);
                 this.float(this.arena.skills[e.skill].name, '#8fd0ff', hero.x, hero.y);
                 break;
             case 'whiff':
@@ -169,12 +249,23 @@ export class ActionBattle {
             case 'telegraph':
                 break;
             case 'evade':
+                if (e.foe.leader) this.bossCrushMultiplier = 1;
                 if (this.arena.invulnerable) {
                     this.float('DODGE', '#8fd0ff', hero.x, hero.y);
                 }
                 break;
             case 'strike': {
-                const r = h.foeStrikes(e.foe.leader);
+                const multiplier = e.foe.leader ? this.bossCrushMultiplier * (this.bossState?.attackMultiplier ?? 1) : 1;
+                const r = h.foeStrikes(e.foe.leader, multiplier, !!e.guarded);
+                if (e.foe.leader) this.bossCrushMultiplier = 1;
+                if (this.bossState && e.foe.leader && r.damage > 0) {
+                    const healed = actionBossDrain(this.bossState, r.damage);
+                    if (healed > 0) {
+                        const restored = h.healLeader?.(healed) ?? healed;
+                        this.arena.leader.hp = Math.min(this.arena.leader.maxHp, h.leaderHp() + (h.healLeader ? 0 : restored));
+                        this.float(`+${restored} DRAIN`, '#9dff9d', this.arena.leader.x, this.arena.leader.y);
+                    }
+                }
                 this.float(r.dodged ? 'DODGE' : `-${r.damage}`, r.dodged ? '#8fd0ff' : '#ff5b5b', hero.x, hero.y);
                 if (!r.dodged && h.game.hero.isDead()) {
                     this.over = true;
@@ -210,14 +301,14 @@ export class ActionBattle {
         // telegraphs: a red circle filling up until the blow lands
         for (const f of this.arena.living()) {
             if (f.state === 'windup' && f.target) {
-                const done = 1 - Math.max(0, f.timer) / WINDUP;
+                const done = Math.max(0, Math.min(1, 1 - Math.max(0, f.timer) / (f.targetDuration ?? WINDUP)));
                 ctx.fillStyle = 'rgba(255,40,40,0.18)';
                 ctx.beginPath();
-                ctx.arc(px(f.target.x), py(f.target.y), STRIKE_RADIUS * cell, 0, Math.PI * 2);
+                ctx.arc(px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.fillStyle = 'rgba(255,40,40,0.45)';
                 ctx.beginPath();
-                ctx.arc(px(f.target.x), py(f.target.y), STRIKE_RADIUS * cell * done, 0, Math.PI * 2);
+                ctx.arc(px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell * done, 0, Math.PI * 2);
                 ctx.fill();
             }
         }
@@ -339,10 +430,32 @@ export class ActionBattle {
         };
         globe(r + 6 * sc, hero.hp, hero.maxHp, '#b3201c', 'HP');
         globe(width - r - 6 * sc, hero.mp, hero.maxMp, '#2a4fc0', 'MP');
+        const groupStatus = this.h.groupStatus?.();
+        if (groupStatus) {
+            ctx.fillStyle = '#9dd0ff';
+            ctx.font = `${5 * sc}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(groupStatus, width / 2, top + 14 * sc);
+        }
+        if (a.combo > 1) {
+            ctx.fillStyle = '#ffe27a';
+            ctx.font = `bold ${7 * sc}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`${a.combo} HIT COMBO`, width / 2, top + 7 * sc);
+        }
+        if (this.bossState) {
+            const status = [ `PHASE ${this.bossState.phase}`, this.bossState.charging ? 'CHARGING' : '', this.bossState.enraged ? 'ENRAGED' : '', this.bossState.barrier > 0 ? `BARRIER ${this.bossState.barrier}` : '' ].filter(Boolean).join('  ');
+            ctx.fillStyle = this.bossState.enraged ? '#ff6b6b' : '#ffd36a';
+            ctx.font = `${5 * sc}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(status, width / 2, top + hudH - 2 * sc);
+        }
 
         // action bar: attack, dodge, the arts, potion
         const slots: { key: string; name: string; cd: number; max: number }[] = [
             { key: 'Z', name: 'ATTACK', cd: a.attackCd, max: 0.45 },
+            { key: 'C', name: 'HEAVY', cd: a.heavyCd, max: 1.15 },
+            { key: 'V', name: 'GUARD', cd: 0, max: 1 },
             { key: 'X', name: 'DODGE', cd: a.dodgeCd, max: 1.1 },
             ...this.arena.skills.map((s, i) => ({ key: String(i + 1), name: s.name, cd: a.skillCd[i], max: s.cooldown })),
             { key: 'H', name: 'POTION', cd: a.potionCd, max: 4 },

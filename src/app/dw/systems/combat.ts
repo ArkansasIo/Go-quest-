@@ -1,34 +1,27 @@
 /**
- * Combat settings and systems on top of the classic battle:
+ * Action-first combat settings:
  *
- * - **Battle mode:** TURN-BASED (the classic: thou actest, then the foe), REAL-TIME (active
- *   time battle) or ACTION. In real time, both sides fill a time gauge at their own speed, set by
- *   agility, haste and slows. Each side acts when its gauge is full, and the foe does not wait
- *   for thee. Gauges pause while text is on screen. ACTION is an ARPG-style arena fight: move,
- *   attack, dodge and use combat arts on cooldowns against a pack (systems/actionCombat.ts).
- * - **Speed:** slow, normal or fast gauges.
- * - **Auto-battle:** in real time, the hero attacks whenever the gauge fills.
- * - **Stances:** Balanced; Aggressive (+15% damage, 15% less resist); Defensive (-15% damage,
- *   +20% resist).
- * - **Fury:** fills from damage dealt and taken. When full, the SKILL menu offers EMBER BURST:
- *   a triple-strength blow that leaves the foe vulnerable, empowers the hero and cleanses
- *   every debuff.
- * - **Foe debuffs:** monsters can inflict a debuff that suits them: burning, venom, frostbite,
- *   bleeding, weakness or shock.
+ * - ACTION: direct movement, directional light/heavy attacks, guard, dodge, skills and
+ *   telegraphed enemy attacks in the real-time arena.
+ * - All encounters use the same continuous action simulation. Legacy TURN and gauge saves
+ *   are migrated to ACTION; no command-turn or active-time gauge mode is selectable.
+ *
+ * Stances, fury, class abilities and monster debuffs remain shared across combat modes.
  */
 import { StatMods } from './stats';
 import { JobAbility } from './jobs';
 
+/** 'turn' is accepted only to migrate old saved settings; runtime normalizes it to action. */
 export type BattleMode = 'turn' | 'realtime' | 'action';
 
-export const BATTLE_MODES: BattleMode[] = [ 'turn', 'realtime', 'action' ];
+export const BATTLE_MODES: BattleMode[] = [ 'action' ];
 
-export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'TURN-BASED', realtime: 'REAL-TIME', action: 'ACTION' };
+export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'ACTION', realtime: 'ACTION', action: 'ACTION' };
 
 export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
-    turn: 'TURN-BASED: thou actest, then the foe.',
-    realtime: 'REAL-TIME: both sides fill a time gauge; the foe acts when its gauge fills, without waiting for thee.',
-    action: 'ACTION: fight in real time in an arena. Move with the arrows or WASD, Z attacks, X dodges, 1-4 use thy combat arts, H drinks a potion. Leave the red circles!',
+    turn: 'Legacy setting migrated to ACTION combat.',
+    realtime: 'Legacy gauge setting migrated to continuous ACTION combat.',
+    action: 'ACTION: move with arrows or WASD; Z attacks, C heavy attacks, V guards, X dodges, 1-4 use combat arts and H drinks a potion. Avoid red telegraphs!',
 };
 
 /** The next battle mode in the settings menu. */
@@ -43,7 +36,13 @@ export interface CombatSettings {
     stance: Stance;
 }
 
-export const createCombatSettings = (): CombatSettings => ({ mode: 'turn', speed: 2, auto: false, stance: 'balanced' });
+export const createCombatSettings = (): CombatSettings => ({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
+
+/** Old saves may contain mode='turn'; migrate them without requiring a save reset. */
+export const normalizeBattleMode = (mode: BattleMode | undefined): 'action' => {
+    if (mode === 'action') return mode;
+    return 'action';
+};
 
 export const STANCE_MODS: Record<Stance, StatMods> = {
     balanced: {},

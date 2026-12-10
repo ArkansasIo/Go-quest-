@@ -179,6 +179,7 @@ export class EffectSet {
     private readonly effects: ActiveEffect[] = [];
     /** How many times each crowd control family has landed this battle. */
     private readonly ccCounts: Partial<Record<CcCategory, number>> = {};
+    private realtimeRemainder = 0;
 
     /**
      * Applies crowd control with tenacity and diminishing returns. Tenacity % both shortens
@@ -331,6 +332,23 @@ export class EffectSet {
             }
         }
         return remaining;
+    }
+
+    /**
+     * Advances turn-authored effect durations and damage-over-time on a real-time clock.
+     * One authored effect turn equals 1.5 seconds; repeated frame updates are accumulated.
+     */
+    tickRealtime(maxHp: number, rng: Rng, deltaSeconds: number, secondsPerTick = 1.5): TickResult {
+        const result: TickResult = { damage: 0, heal: 0, expired: [] };
+        this.realtimeRemainder += Math.max(0, deltaSeconds);
+        while (this.realtimeRemainder >= secondsPerTick) {
+            this.realtimeRemainder -= secondsPerTick;
+            const tick = this.tick(maxHp, rng);
+            result.damage += tick.damage;
+            result.heal += tick.heal;
+            result.expired.push(...tick.expired);
+        }
+        return result;
     }
 
     /**

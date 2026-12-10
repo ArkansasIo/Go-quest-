@@ -31,8 +31,8 @@ export const DODGE_COOLDOWN = 1.1;
 export const SKILL_RANGE = 2.4;
 export const CAST_RANGE = 6;
 export const CAST_SPLASH = 1.6;
-/** Seconds of cooldown per turn of a combat art's classic cooldown. */
-export const SECONDS_PER_TURN = 1.5;
+/** Converts authored combat-art cooldown units into real-time seconds. */
+export const ART_COOLDOWN_SECONDS = 1.5;
 export const POTION_COOLDOWN = 4;
 
 export const WINDUP = 0.65;
@@ -49,6 +49,9 @@ export interface ActionSkill {
     cooldown: number;
     /** Heals the hero instead (nova arts). */
     heal?: boolean;
+    healPct?: number;
+    selfEffect?: { id: string; turns: number; pool?: number };
+    enemyEffect?: { id: string; turns: number; stacks?: number };
 }
 
 export interface ActionInput {
@@ -56,6 +59,8 @@ export interface ActionInput {
     dx: number;
     dy: number;
     attack: boolean;
+    heavy?: boolean;
+    guard?: boolean;
     dodge: boolean;
     /** 0-3: an equipped skill to use, if any. */
     skill?: number;
@@ -78,6 +83,8 @@ export interface ActionFoe {
     timer: number;
     /** Where the telegraphed strike will land. */
     target?: { x: number; y: number };
+    targetRadius?: number;
+    targetDuration?: number;
     flash: number;
 }
 
@@ -93,6 +100,10 @@ export interface ActionHero {
     skillCd: number[];
     /** Seconds of the last swing's animation left. */
     swing: number;
+    heavyCd: number;
+    guardTime: number;
+    combo: number;
+    comboTime: number;
 }
 
 export type ActionEvent =
@@ -101,7 +112,7 @@ export type ActionEvent =
     | { kind: 'heal'; skill: number }
     | { kind: 'buff'; skill: number }
     | { kind: 'telegraph'; foe: ActionFoe }
-    | { kind: 'strike'; foe: ActionFoe }
+    | { kind: 'strike'; foe: ActionFoe; guarded?: boolean }
     | { kind: 'evade'; foe: ActionFoe }
     | { kind: 'potion' }
     | { kind: 'whiff'; skill?: number };
@@ -134,7 +145,7 @@ export class ActionArena {
     time = 0;
 
     constructor(readonly skills: ActionSkill[], pack: PackOptions, private readonly rng: Rng) {
-        this.hero = { x: 3, y: ARENA_H / 2, faceX: 1, faceY: 0, attackCd: 0, dodgeCd: 0, dodging: 0, potionCd: 0, skillCd: skills.map(() => 0), swing: 0 };
+        this.hero = { x: 3, y: ARENA_H / 2, faceX: 1, faceY: 0, attackCd: 0, dodgeCd: 0, dodging: 0, potionCd: 0, skillCd: skills.map(() => 0), swing: 0, heavyCd: 0, guardTime: 0, combo: 0, comboTime: 0 };
         const speed = clamp(1.8 + pack.agility / 60, 1.8, 3.4);
         this.foes.push({ id: 0, leader: true, ranged: pack.leaderRanged, x: ARENA_W - 3, y: ARENA_H / 2, hp: pack.leaderMaxHp, maxHp: pack.leaderMaxHp,
             speed, state: 'chase', timer: 0.6, flash: 0 });
@@ -164,6 +175,8 @@ export class ActionArena {
         foe.state = 'dead';
         foe.hp = 0;
         delete foe.target;
+        delete foe.targetRadius;
+        delete foe.targetDuration;
     }
 
     /** Foes in the hero's sweep: within `range` and roughly in front. */
@@ -193,6 +206,11 @@ export class ActionArena {
         h.dodgeCd = Math.max(0, h.dodgeCd - dt);
         h.potionCd = Math.max(0, h.potionCd - dt);
         h.swing = Math.max(0, h.swing - dt);
+        h.heavyCd = Math.max(0, h.heavyCd - dt);
+        h.guardTime = Math.max(0, h.guardTime - dt);
+        h.comboTime = Math.max(0, h.comboTime - dt);
+        if (h.comboTime <= 0) h.combo = 0;
+        if (input.guard) h.guardTime = 0.18;
         h.skillCd = h.skillCd.map((c) => Math.max(0, c - dt));
 
         // movement and facing
@@ -248,13 +266,17 @@ export class ActionArena {
                     events.push({ kind: 'hit', foe: f, mult: skill.strike, skill: s });
                 }
             }
+        } else if (input.heavy && h.attackCd <= 0 && h.heavyCd <= 0) {
+            h.attackCd = 0.85;
+            h.heavyCd = 1.15;
+            h.swing = 0.36;
+            events.push({ kind: 'swing' });
+            for (const f of this.inSweep(ATTACK_RANGE * 1.25)) events.push({ kind: 'hit', foe: f, mult: 1.65 });
         } else if (input.attack && h.attackCd <= 0) {
             h.attackCd = ATTACK_COOLDOWN;
             h.swing = 0.2;
             events.push({ kind: 'swing' });
-            for (const f of this.inSweep(ATTACK_RANGE)) {
-                events.push({ kind: 'hit', foe: f, mult: 1 });
-            }
+            for (const f of this.inSweep(ATTACK_RANGE)) events.push({ kind: 'hit', foe: f, mult: 1 });
         }
 
         // the foes
@@ -276,15 +298,18 @@ export class ActionArena {
                     f.state = 'windup';
                     f.timer = WINDUP;
                     f.target = { x: h.x, y: h.y };
+                    f.targetDuration = WINDUP;
                     events.push({ kind: 'telegraph', foe: f });
                 }
             } else if (f.state === 'windup' && f.timer <= 0) {
                 const t = f.target ?? { x: f.x, y: f.y };
-                const inside = len(h.x - t.x, h.y - t.y) <= STRIKE_RADIUS + HERO_RADIUS;
-                events.push(inside && !this.invulnerable ? { kind: 'strike', foe: f } : { kind: 'evade', foe: f });
+                const inside = len(h.x - t.x, h.y - t.y) <= (f.targetRadius ?? STRIKE_RADIUS) + HERO_RADIUS;
+                events.push(inside && !this.invulnerable ? { kind: 'strike', foe: f, guarded: h.guardTime > 0 } : { kind: 'evade', foe: f });
                 f.state = 'recover';
                 f.timer = RECOVER + this.rng() * 0.5;
                 delete f.target;
+                delete f.targetRadius;
+                delete f.targetDuration;
             } else if (f.state === 'recover' && f.timer <= 0) {
                 f.state = 'chase';
                 f.timer = 0.2 + this.rng() * 0.6;
