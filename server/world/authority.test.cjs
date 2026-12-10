@@ -57,7 +57,11 @@ test('out-of-range and unknown targets cannot be attacked', async () => {
 });
 
 test('ranged world and PvP resolvers accept only their configured server range', async () => {
-  const { authority } = setup();
+  const store = createMemoryStore();
+  const authority = createWorldAuthority({
+    store,
+    getPlayerStats: async () => ({ attack: 100, level: 10, defense: 5, maxHp: 100 }),
+  });
   const monster = await authority.attack('player-a', 'ashen-wolf', 7, 'ranged:wolf', 8);
   assert.equal(monster.enemyId, 'ashen-wolf');
   await assert.rejects(authority.attack('player-b', 'ashen-wolf', 9, 'ranged:wolf-2', 8), /range/);
