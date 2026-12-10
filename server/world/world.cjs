@@ -26,6 +26,7 @@ const MAX_MESSAGES_PER_SECOND = 45;
 const STEP_BURST = 2, TILES_PER_SECOND = 10;
 const MAP_CHANGE_MS = 200;
 const MAX_STRIKES = 20;
+const { WorldEntityRegistry } = require('./entities.cjs');
 
 const parseJson = (s) => { try { return JSON.parse(s); } catch (e) { return undefined; } };
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -80,13 +81,14 @@ function trustedProfile(profile, account) {
 
 class World {
   /** @param {{ id: string, name?: string, maxPlayers?: number, now?: () => number, log?: object }} options */
-  constructor({ id, name = id, maxPlayers = 100, now = () => Date.now(), log = null, actionHandler = null }) {
+  constructor({ id, name = id, maxPlayers = 100, now = () => Date.now(), log = null, actionHandler = null, entityRegistry = new WorldEntityRegistry({ now }) }) {
     this.id = id;
     this.name = name;
     this.maxPlayers = maxPlayers;
     this.now = now;
     this.log = log;
     this.actionHandler = actionHandler;
+    this.entityRegistry = entityRegistry;
     this.players = new Set();
   }
 
@@ -102,7 +104,7 @@ class World {
     if (this.players.size >= this.maxPlayers) return { ok: false, error: 'That world is full. Choose another world.' };
     const player = {
       conn, account, peerId: undefined, clientPeerId: undefined, hello: undefined, pos: undefined, lastPosRaw: undefined,
-      view: new Set(), contacts: new Map(), window: [], strikes: 0, joinedAt: this.now(), actionQueue: Promise.resolve(),
+      view: new Set(), contacts: new Map(), window: [], strikes: 0, joinedAt: this.now(), actionQueue: Promise.resolve(), lastEntityMap: undefined, lastEntitySnapshotAt: 0,
     };
     this.players.add(player);
     return { ok: true, player };
@@ -212,7 +214,22 @@ class World {
     }
     player.pos = { map, row: msg.row, col: msg.col, at: t };
     player.lastPosRaw = raw;
+    if (player.lastEntityMap !== map || t - player.lastEntitySnapshotAt >= 5000) {
+      this.sendWorldEntities(player);
+    }
     return true;
+  }
+
+  /** Sends nearby NPCs and monsters from the authoritative spawn registry to this player only. */
+  sendWorldEntities(player) {
+    if (!player.pos || player.conn.readyState !== 1) return;
+    const entities = this.entityRegistry.snapshot(player.pos.map, player.pos.row, player.pos.col);
+    player.conn.send(JSON.stringify({
+      type: 'message', from: 'world-server',
+      data: JSON.stringify({ t: 'worldEntities', map: player.pos.map, revision: 1, entities }),
+    }));
+    player.lastEntityMap = player.pos.map;
+    player.lastEntitySnapshotAt = this.now();
   }
 
   strike(player) {
