@@ -105,8 +105,8 @@ export const placeDungeonMechanics = (
         if (minRow > maxRow || minCol > maxCol) continue;
         let spot: Point | undefined;
         for (let attempt = 0; attempt < 24; attempt++) {
-            const row = minRow + Math.floor(rng() * (maxRow - minRow + 1));
-            const col = minCol + Math.floor(rng() * (maxCol - minCol + 1));
+            const row = options.content === 'trial' && rooms.length === 1 ? Math.floor((minRow + maxRow) / 2) : minRow + Math.floor(rng() * (maxRow - minRow + 1));
+            const col = options.content === 'trial' && rooms.length === 1 ? minCol + 2 : minCol + Math.floor(rng() * (maxCol - minCol + 1));
             const key = `${row},${col}`;
             if (builder.isFree(row, col) && !used.has(key)) {
                 spot = { row, col };
