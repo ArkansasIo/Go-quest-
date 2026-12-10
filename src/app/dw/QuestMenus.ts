@@ -9,7 +9,7 @@ import { ActDef, MAX_SIDE_QUESTS, QuestDef, actDone, campaign, campaignTotals, g
 import { EXPANSIONS } from './aelmoor/campaignData';
 import { powerRating, ratingColor, recommendedPower } from './aelmoor/power';
 import { proficiencyBonus } from './systems/d20';
-import { BATTLE_MODE_LABEL, BATTLE_MODE_TEXT, STANCE_TEXT, Stance, createCombatSettings, nextBattleMode } from './systems/combat';
+import { BATTLE_MODE_LABEL, BATTLE_MODE_TEXT, STANCE_TEXT, Stance, createCombatSettings, nextBattleMode, normalizeBattleMode } from './systems/combat';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -198,11 +198,12 @@ export class QuestMenus {
             const d20 = story.rules === 'd20';
             story.combat ??= createCombatSettings();
             const c = story.combat;
+            c.mode = normalizeBattleMode(c.mode);
             const SPEEDS = [ '', 'SLOW', 'NORMAL', 'FAST' ];
             return {
                 title: 'COMBAT SETTINGS',
                 items: [
-                    item(`MODE: ${BATTLE_MODE_LABEL[c.mode] ?? 'TURN-BASED'}`, () => {
+                    item(`MODE: ${BATTLE_MODE_LABEL[c.mode] ?? 'ACTION'}`, () => {
                         c.mode = nextBattleMode(c.mode);
                         return info(undefined, BATTLE_MODE_TEXT[c.mode]);
                     }, 'blue'),
@@ -212,7 +213,7 @@ export class QuestMenus {
                     }),
                     item(`AUTO-BATTLE: ${c.auto ? 'ON' : 'OFF'}`, () => {
                         c.auto = !c.auto;
-                        return info(undefined, 'In real-time mode, auto-battle attacks whenever thy gauge fills.');
+                        return info(undefined, 'In real-time gauge mode, auto-battle attacks when thy gauge fills. ACTION mode uses direct movement and attacks.');
                     }),
                     item(`STANCE: ${c.stance.toUpperCase()}`, () => () => ({
                         title: 'STANCE',
