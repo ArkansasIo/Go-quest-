@@ -97,7 +97,7 @@ export const advanceMechanicRuntime = (
     const tick = runtime.tick + elapsed;
     const states: Record<string, MechanicRuntimeState> = {};
 
-    for (const [id, current] of Object.entries(runtime.states)) {
+    for (const [ id, current ] of Object.entries(runtime.states)) {
         if (current.disabled) {
             states[id] = { ...current, phase: 'disabled' };
             continue;
@@ -126,7 +126,7 @@ export const interactWithMechanic = (
         return { runtime, accepted: false, completed: false, message: 'The mechanism is already silent.' };
     }
     const attackable = mechanic.kind === 'crystalReactor' || mechanic.kind === 'wardPylon' || mechanic.kind === 'soulConduit';
-    if ((action === 'attack') !== attackable) {
+    if (action === 'attack' !== attackable) {
         return { runtime, accepted: false, completed: false, message: attackable ? 'The exposed core must be struck.' : 'This mechanism must be operated.' };
     }
 
