@@ -772,6 +772,8 @@ const buildGateFloor = (game: DwGame, gate: GateDef, floor: number): GeneratedMa
     }
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `gate:${gate.id}:${floor}`, theme, plan.rooms, b,
+        { content: gate.kind, floor, intensity: gate.kind === 'raid' ? 3 : 1 }, talks, npcConditions);
     const flag = `inst:${gate.id}`;
     const bossOpts = {
         bossName: gate.bossName, scale: gate.kind === 'raid' ? 2.6 : gate.kind === 'trial' ? 2.0 : 1.8, paragon,
@@ -903,7 +905,7 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
     }
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
-    wireDungeonMechanics(game, `tower:${floor}:${ascension}`, towerTheme(floor), plan.rooms, b,
+    wireDungeonMechanics(game, `tower:${floor}:${ascension}`, DUNGEON_THEMES[towerTheme(floor)] ?? DUNGEON_THEMES.tower, plan.rooms, b,
         { content: 'tower', floor, intensity: Math.max(1, Math.floor(floor / 10)) }, talks, npcConditions);
     if (floor < TOWER_FLOORS) {
         b.set(plan.down.row, plan.down.col, TILE.stairsUp, false);
@@ -1219,6 +1221,8 @@ const buildSiteFloor = (game: DwGame, site: SiteDef, floor: number): GeneratedMa
     }
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `site:${site.id}:${floor}`, theme, plan.rooms, b,
+        { content: tower ? 'tower' : 'dungeon', floor, intensity: Math.max(1, Math.floor(level / 10)) }, talks, npcConditions);
     const flag = `site:${site.id}`;
     if (floor < site.floors) {
         b.set(plan.down.row, plan.down.col, tower ? TILE.stairsUp : TILE.stairsDown, false);
@@ -1399,6 +1403,8 @@ const buildWorldTowerFloor = (game: DwGame, t: WorldTower, floor: number): Gener
     const paragon = paragonScale(level);
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `world-tower:${t.index}:${floor}`, DUNGEON_THEMES[t.theme] ?? DUNGEON_THEMES.tower, plan.rooms, b,
+        { content: 'tower', floor, intensity: Math.max(1, Math.floor(level / 10)) }, talks, npcConditions);
     // arrival on the "up" spot (stairs down); the "down" spot holds the stairs to the next floor
     b.set(plan.up.row, plan.up.col, TILE.stairsDown, false);
     if (floor === 1) {
