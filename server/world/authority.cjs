@@ -170,8 +170,11 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     if (uid !== trade.fromUid && uid !== trade.toUid) fail('You are not part of this trade.', 403);
     trade.accepted.add(uid);
     if (trade.accepted.size < 2) return { complete: false };
+    // Fail closed before inspecting or changing either account when the persistent atomic
+    // multi-account transaction adapter is unavailable.
+    if (typeof store.tradeTransaction !== 'function') { trade.accepted.clear(); fail('Persistent atomic trading is not configured.', 503); }
     // Transfer in deterministic order. A production store adapter must implement these operations
-    // in one database transaction; the in-memory adapter runs on one event loop.
+    // in one database transaction.
     const uids = [trade.fromUid, trade.toUid].sort();
     const snapshots = new Map();
     for (const id of uids) snapshots.set(id, await store.read(id));
@@ -184,8 +187,7 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
         if (!stack) { trade.accepted.clear(); fail('A player no longer has the offered items.', 409); }
       }
     }
-    // Commit both account drafts together through a required multi-account adapter.
-    if (typeof store.tradeTransaction !== 'function') { trade.accepted.clear(); fail('Persistent atomic trading is not configured.', 503); }
+    // Commit both account drafts together through the persistent adapter.
     const result = await store.tradeTransaction(uids, drafts => {
       for (const id of uids) {
         const state = drafts.get(id), offer = sideFor(id);
