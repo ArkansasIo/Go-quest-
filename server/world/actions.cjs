@@ -47,8 +47,8 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
           attacker: player.peerId, target: target.peerId, damage: result.damage, hp: result.hp,
           maxHp: result.maxHp, knockedOut: result.knockedOut,
         } };
-        reply(player, event);
-        reply(target, event);
+        reply(player, { ...event, role: 'attacker' });
+        reply(target, { ...event, role: 'target' });
         return;
       }
       if (message.op === 'catalog') {
