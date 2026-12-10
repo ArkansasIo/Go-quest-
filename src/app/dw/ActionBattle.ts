@@ -17,6 +17,7 @@ import { getArt } from './aelmoor/combatArts';
 import type { MechanicId } from './aelmoor/encounters';
 import { absorbActionBossBarrier, actionBossDrain, createActionBossState, stepActionBoss } from './systems/actionBoss';
 import type { ActionBossEvent, ActionBossState } from './systems/actionBoss';
+import { drawImpactBurst, drawWeaponTrail } from './systems/actionCombatVisuals';
 
 /** What ActionBattle needs from the battle around it. */
 export interface ActionHooks {
@@ -391,14 +392,15 @@ export class ActionBattle {
             ctx.fillRect(x - size / 3, y - size / 2, size * 2 / 3, size);
         }
         ctx.globalAlpha = 1;
-        // the swing: an arc in front
+        // Animated weapon trail: directional double arc with a heavier strike accent.
         if (hero.swing > 0) {
-            ctx.strokeStyle = 'rgba(255,240,180,0.9)';
-            ctx.lineWidth = Math.max(2, cell * 0.12);
-            const a = Math.atan2(hero.faceY, hero.faceX);
-            ctx.beginPath();
-            ctx.arc(x, y, cell * 1.1, a - 0.9, a + 0.9);
-            ctx.stroke();
+            const progress = Math.max(0, Math.min(1, 1 - hero.swing / 0.36));
+            drawWeaponTrail(ctx, x, y, cell, hero.faceX, hero.faceY, progress, hero.heavyCd > 0.75);
+        }
+        // Elemental hit feedback is attached to the foe's hit-flash window.
+        if (this.arena.foes.some((foe) => foe.id >= 0 && foe.flash > 0)) {
+            const active = this.arena.foes.find((foe) => foe.flash > 0 && foe.state !== 'dead');
+            if (active) drawImpactBurst(ctx, x, y - cell * 0.2, cell * 0.48, 'arcane', 1 - active.flash / 0.15);
         }
     }
 
