@@ -393,7 +393,8 @@ export class BattleState extends BaseState {
                 return { damage, dodged: false };
             },
             healHero: (pct) => {
-                const hero = game.hero, n = Math.min(hero.maxHp - hero.hp, Math.round(hero.maxHp * pct));
+                const hero = game.hero, healPct = Math.max(0, 1 + (this.heroMods().heal ?? 0) / 100);
+                const n = Math.min(hero.maxHp - hero.hp, Math.round(hero.maxHp * pct * healPct));
                 hero.incHp(n);
                 return n;
             },
