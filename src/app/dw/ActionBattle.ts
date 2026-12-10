@@ -200,6 +200,7 @@ export class ActionBattle {
         switch (e.kind) {
             case 'swing':
                 h.game.audio.playSound(e.skill === undefined ? 'attack' : 'hit');
+                if (e.skill !== undefined) h.applySkillSelf?.(this.arena.skills[e.skill]);
                 break;
             case 'hit': {
                 if (e.foe.state === 'dead') {
@@ -207,13 +208,9 @@ export class ActionBattle {
                 }
                 hero.combo = Math.min(99, hero.combo + 1);
                 hero.comboTime = 1.5;
-                if (e.skill !== undefined) {
-                    const skill = this.arena.skills[e.skill];
-                    h.applySkillSelf?.(skill);
-                    if (e.foe.leader) h.applySkillEnemy?.(skill, true);
-                }
                 if (e.foe.leader) {
                     const r = h.strikeLeader(e.mult);
+                    if (e.skill !== undefined && r.damage > 0) h.applySkillEnemy?.(this.arena.skills[e.skill], true);
                     e.foe.hp = h.leaderHp();
                     e.foe.flash = 0.15;
                     this.float(r.damage > 0 ? String(r.damage) : 'MISS', r.damage > 0 ? '#fff' : '#aaa', e.foe.x, e.foe.y);
