@@ -58,6 +58,8 @@ export class Multiplayer {
     private readonly chatLog: string[] = [];
     private readonly pendingTradeInvites = new Map<string, string>();
     private lastWorldState?: Record<string, unknown>;
+    /** Explicit opt-in for server-authoritative open-world PvP. */
+    private worldPvpEnabled = false;
     private readonly activeTrades = new Map<string, string>();
     /** Our own chat: 5 lines per 10 seconds, like the realm server allows. */
     private readonly outgoing = new FloodGate(5, 10_000);
@@ -481,6 +483,17 @@ export class Multiplayer {
                     this.log(`HIT ${enemyId.toUpperCase()} for ${damage}. ${hp} HP remain.`);
                     this.game.setStatusMessage(`Hit for ${typeof result.damage === 'number' ? result.damage : 0} damage.`);
                 }
+            } else if (msg.op === 'pvp-toggle') {
+                this.worldPvpEnabled = msg.result?.enabled === true;
+                this.log(this.worldPvpEnabled ? 'World PvP enabled. Other players must also opt in.' : 'World PvP disabled.');
+            } else if (msg.op === 'pvp-hit') {
+                const result = msg.result ?? {};
+                const damage = typeof result.damage === 'number' ? result.damage : 0;
+                const hp = typeof result.hp === 'number' ? result.hp : '?';
+                const knockedOut = result.knockedOut === true;
+                this.log(`PVP HIT: ${damage} damage. ${hp} HP remain.${knockedOut ? ' PLAYER KNOCKED OUT.' : ''}`);
+                this.game.setStatusMessage(knockedOut ? 'PvP opponent knocked out.' : `PvP hit: ${damage} damage.`);
+                playSfx(this.game, 'hit');
             } else if (msg.op === 'trade-open' && msg.tradeId) {
                 this.activeTrades.set(msg.tradeId, msg.target ?? 'Adventurer');
                 this.log('Trade opened. Use MULTIPLAYER > TRADE SESSIONS to make an offer.');
@@ -1060,6 +1073,16 @@ export class Multiplayer {
         return () => ({
             title: p.profile.name,
             items: [
+                ...[ ...this.links ].some(link => link.kind === 'world') ? [
+                    item(this.worldPvpEnabled ? 'DISABLE WORLD PVP' : 'ENABLE WORLD PVP', () => {
+                        this.sendWorldAction({ t: 'worldAction', op: 'pvp-toggle', enabled: !this.worldPvpEnabled });
+                        return info('WORLD PVP', this.worldPvpEnabled ? 'Disabling your PvP participation.' : 'Enabling PvP. The other player must also opt in before attacks can land.');
+                    }),
+                    ...(this.worldPvpEnabled && p.map === this.game.getMap().name ? [ item(`ATTACK ${p.profile.name.toUpperCase()}`, () => {
+                        this.sendWorldAction({ t: 'worldAction', op: 'pvp-attack', target: p.profile.id });
+                        return info('PVP ATTACK', 'The world server checks mutual opt-in, map, distance, cooldown and both players’ combat stats.');
+                    }, 'red') ] : []),
+                ] : [],
                 item('PROFILE', () => info(p.profile.name, `Level ${p.profile.level} ${getJob(p.profile.job).name} (${p.profile.role.toUpperCase()})`,
                     `Item level ${p.profile.itemLevel}, power ${p.profile.power}.`, p.map ? `Now in: ${p.map === this.game.getMap().name ? 'here' : p.map}.` : '')),
                 p.invitedUs ? item('ACCEPT PARTY INVITE', () => {
