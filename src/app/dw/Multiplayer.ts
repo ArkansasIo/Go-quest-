@@ -56,6 +56,7 @@ export class Multiplayer {
     private readonly links = new Set<Link>();
     private readonly chatLog: string[] = [];
     private readonly pendingTradeInvites = new Map<string, string>();
+    private readonly activeTrades = new Map<string, string>();
     /** Our own chat: 5 lines per 10 seconds, like the realm server allows. */
     private readonly outgoing = new FloodGate(5, 10_000);
     /** Each peer's chat: lines past 8 per 10 seconds are dropped. */
@@ -217,12 +218,44 @@ export class Multiplayer {
     private tradeRequestsMenu(): MenuNodeFactory {
         return () => ({
             title: 'TRADE REQUESTS',
-            items: this.pendingTradeInvites.size ? [ ...this.pendingTradeInvites ].map(([ tradeId, target ]) => item(`ACCEPT FROM ${target}`, () => {
-                this.sendWorldAction({ t: 'worldAction', op: 'trade-offer', tradeId, gold: 0, items: [] });
-                this.sendWorldAction({ t: 'worldAction', op: 'trade-accept', tradeId });
+            items: this.pendingTradeInvites.size ? [ ...this.pendingTradeInvites ].map(([ tradeId, target ]) => item(`REVIEW FROM ${target}`, () => {
                 this.pendingTradeInvites.delete(tradeId);
-                return info(undefined, 'Accepted the trade invitation with an empty offer. Add an offer before final acceptance in the trade window.');
+                this.activeTrades.set(tradeId, target);
+                this.sendWorldAction({ t: 'worldAction', op: 'trade-offer', tradeId, gold: 0, items: [] });
+                return info(undefined, `Trade with ${target} opened. Use TRADE SESSIONS to set an offer and accept or cancel.`);
             })) : [ item('NO PENDING REQUESTS', () => info(undefined, 'Trade invitations from players in this world appear here.')) ],
+        });
+    }
+
+    private tradeSessionsMenu(): MenuNodeFactory {
+        return () => ({
+            title: 'TRADE SESSIONS',
+            items: this.activeTrades.size ? [ ...this.activeTrades ].flatMap(([ tradeId, target ]) => [
+                item(`OFFER GOLD TO ${target}`, () => {
+                    openPanel({
+                        title: 'TRADE GOLD OFFER',
+                        lines: [ 'Enter the amount of gold to offer. Your balance is checked by the world server.' ],
+                        input: { label: 'Gold amount (0-1000000):', submit: 'SEND OFFER', onSubmit: value => {
+                            const gold = Number(value);
+                            if (!Number.isSafeInteger(gold) || gold < 0 || gold > 1_000_000) {
+                                this.log('Invalid trade gold amount.');
+                                return;
+                            }
+                            this.sendWorldAction({ t: 'worldAction', op: 'trade-offer', tradeId, gold, items: [] });
+                        } },
+                    });
+                    return 'close';
+                }),
+                item(`ACCEPT TRADE WITH ${target}`, () => {
+                    this.sendWorldAction({ t: 'worldAction', op: 'trade-accept', tradeId });
+                    return info(undefined, 'Trade acceptance sent. Both players must accept the current offers.');
+                }),
+                item(`CANCEL TRADE WITH ${target}`, () => {
+                    this.sendWorldAction({ t: 'worldAction', op: 'trade-cancel', tradeId });
+                    this.activeTrades.delete(tradeId);
+                    return info(undefined, 'Trade cancellation sent.');
+                }),
+            ]) : [ item('NO ACTIVE TRADES', () => info(undefined, 'Open a trade from a player menu or accept an invitation.')) ],
         });
     }
 
@@ -234,13 +267,16 @@ export class Multiplayer {
             { id: 'iron-sword', name: 'Iron Sword', price: 180 },
             { id: 'oak-shield', name: 'Oak Shield', price: 140 },
         ];
-        return () => ({
-            title: 'WORLD SHOP',
-            items: stock.map(itemDef => item(`BUY ${itemDef.name} - ${itemDef.price}G`, () => {
-                this.sendWorldAction({ t: 'worldAction', op: 'buy', itemId: itemDef.id, quantity: 1 });
-                return info(undefined, `Purchase request sent for ${itemDef.name}. The world server validates the price and your balance.`);
-            })),
-        });
+        return () => {
+            this.sendWorldAction({ t: 'worldAction', op: 'catalog' });
+            return {
+                title: 'WORLD SHOP',
+                items: stock.map(itemDef => item(`BUY ${itemDef.name} - ${itemDef.price}G`, () => {
+                    this.sendWorldAction({ t: 'worldAction', op: 'buy', itemId: itemDef.id, quantity: 1 });
+                    return info(undefined, `Purchase request sent for ${itemDef.name}. The world server validates the price and your balance.`);
+                })),
+            };
+        };
     }
 
     private addLink(link: Link, worldName?: string) {
@@ -336,15 +372,18 @@ export class Multiplayer {
                 this.log(`WORLD SHOP: ${String(result.purchased ?? result.sold ?? 'Transaction')} completed. Gold: ${String(result.gold ?? this.game.party.gold)}.`);
                 this.game.setStatusMessage(`World gold: ${this.game.party.gold}`);
                 playSfx(this.game, 'coin');
+            } else if (msg.op === 'trade-open' && msg.tradeId) {
+                this.activeTrades.set(msg.tradeId, msg.target ?? 'Adventurer');
+                this.log('Trade opened. Use MULTIPLAYER > TRADE SESSIONS to make an offer.');
             } else if (msg.op === 'trade-invite' && msg.tradeId) {
                 this.pendingTradeInvites.set(msg.tradeId, msg.target ?? 'Adventurer');
                 this.log(`Trade invitation received from ${msg.target ?? 'another player'}. Open MULTIPLAYER > TRADE REQUESTS to respond.`);
                 this.game.setStatusMessage('Trade invitation received.');
             } else if (msg.op === 'trade-complete') {
-                if (msg.tradeId) this.pendingTradeInvites.delete(msg.tradeId);
+                if (msg.tradeId) { this.pendingTradeInvites.delete(msg.tradeId); this.activeTrades.delete(msg.tradeId); }
                 this.log('Trade completed. The world server saved the trade and refreshed your gold balance.');
             } else if (msg.op === 'trade-cancel') {
-                if (msg.tradeId) this.pendingTradeInvites.delete(msg.tradeId);
+                if (msg.tradeId) { this.pendingTradeInvites.delete(msg.tradeId); this.activeTrades.delete(msg.tradeId); }
                 this.log('Trade cancelled.');
             } else {
                 this.log(`WORLD SERVICE: ${msg.op} accepted.`);
@@ -852,6 +891,7 @@ export class Multiplayer {
                 item('WORLD SHOP', () => this.worldShopMenu()),
                 ...(this.activeWorldTradeId ? [ item('ACTIVE PLAYER TRADE', () => this.worldTradeMenu()) ] : []),
                 ...(this.pendingTradeInvites.size ? [ item(`TRADE REQUESTS (${this.pendingTradeInvites.size})`, () => this.tradeRequestsMenu()) ] : []),
+                ...(this.activeTrades.size ? [ item(`TRADE SESSIONS (${this.activeTrades.size})`, () => this.tradeSessionsMenu()) ] : []),
                 item('JOIN REALM ROOM', () => {
                     if (!this.game.ui.realm.signedIn) {
                         this.joinRealm('');
