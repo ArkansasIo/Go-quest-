@@ -19,14 +19,15 @@
 import { StatMods } from './stats';
 import { JobAbility } from './jobs';
 
+/** 'turn' is accepted only to migrate old saved settings; runtime normalizes it to action. */
 export type BattleMode = 'turn' | 'realtime' | 'action';
 
-export const BATTLE_MODES: BattleMode[] = [ 'turn', 'realtime', 'action' ];
+export const BATTLE_MODES: BattleMode[] = [ 'action', 'realtime' ];
 
-export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'TURN-BASED', realtime: 'REAL-TIME', action: 'ACTION' };
+export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'ACTION (LEGACY SAVE)', realtime: 'REAL-TIME', action: 'ACTION' };
 
 export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
-    turn: 'TURN-BASED: thou actest, then the foe.',
+    turn: 'ACTION: legacy saved setting; migrated to real-time action combat.',
     realtime: 'REAL-TIME: both sides fill a time gauge; the foe acts when its gauge fills, without waiting for thee.',
     action: 'ACTION: fight in real time in an arena. Move with the arrows or WASD, Z attacks, X dodges, 1-4 use thy combat arts, H drinks a potion. Leave the red circles!',
 };
@@ -43,7 +44,11 @@ export interface CombatSettings {
     stance: Stance;
 }
 
-export const createCombatSettings = (): CombatSettings => ({ mode: 'turn', speed: 2, auto: false, stance: 'balanced' });
+export const createCombatSettings = (): CombatSettings => ({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
+
+/** Old saves may contain mode='turn'; migrate them without requiring a save reset. */
+export const normalizeBattleMode = (mode: BattleMode | string | undefined): Exclude<BattleMode, 'turn'> =>
+    mode === 'realtime' ? 'realtime' : 'action';
 
 export const STANCE_MODS: Record<Stance, StatMods> = {
     balanced: {},
