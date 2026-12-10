@@ -26,19 +26,19 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
     const uid = String(player.account.uid);
     try {
       if (message.op === 'catalog') {
-        reply(player, { ok: true, op: 'catalog', items: Object.entries(DEFAULT_ITEMS).map(([id, item]) => ({
+        reply(player, { requestId: message.requestId, ok: true, op: 'catalog', items: Object.entries(DEFAULT_ITEMS).map(([id, item]) => ({
           id, name: item.name, price: item.price, sellPrice: Math.floor(item.price / 2), stackable: item.stackable,
         })) });
         return;
       }
       if (message.op === 'buy') {
         const out = await authority.purchase(uid, message.itemId, message.quantity);
-        reply(player, { ok: true, op: 'buy', result: out.result, state: out.state });
+        reply(player, { requestId: message.requestId, ok: true, op: 'buy', result: out.result, state: out.state });
         return;
       }
       if (message.op === 'sell') {
         const out = await authority.sell(uid, message.itemId, message.quantity);
-        reply(player, { ok: true, op: 'sell', result: out.result, state: out.state });
+        reply(player, { requestId: message.requestId, ok: true, op: 'sell', result: out.result, state: out.state });
         return;
       }
       if (message.op === 'trade-open') {
@@ -51,7 +51,7 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
           expiresAt: trade.expiresAt,
         };
         trades.set(trade.tradeId, session);
-        reply(player, { ok: true, op: 'trade-open', tradeId: trade.tradeId, target: target.peerId });
+        reply(player, { requestId: message.requestId, ok: true, op: 'trade-open', tradeId: trade.tradeId, target: target.peerId });
         reply(target, { ok: true, op: 'trade-invite', tradeId: trade.tradeId, target: player.peerId });
         return;
       }
@@ -68,31 +68,31 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
           const offer = { gold: message.gold, items: message.items };
           await authority.offerTrade(message.tradeId, uid, offer);
           trade.offers[side] = offer;
-          notifyTrade(trade, { ok: true, op: 'trade-offer', tradeId: message.tradeId, offers: trade.offers });
+          notifyTrade(trade, { requestId: message.requestId, ok: true, op: 'trade-offer', tradeId: message.tradeId, offers: trade.offers });
           return;
         }
         if (message.op === 'trade-cancel') {
           await authority.cancelTrade(message.tradeId, uid);
           trades.delete(message.tradeId);
-          notifyTrade(trade, { ok: true, op: 'trade-cancel', tradeId: message.tradeId });
+          notifyTrade(trade, { requestId: message.requestId, ok: true, op: 'trade-cancel', tradeId: message.tradeId });
           return;
         }
         const out = await authority.acceptTrade(message.tradeId, uid);
         if (!out.complete) {
-          notifyTrade(trade, { ok: true, op: 'trade-accept', tradeId: message.tradeId, complete: false });
+          notifyTrade(trade, { requestId: message.requestId, ok: true, op: 'trade-accept', tradeId: message.tradeId, complete: false });
           return;
         }
         trades.delete(message.tradeId);
         for (const participant of participants(trade)) {
           const state = await authority.snapshot(String(participant.account.uid));
-          reply(participant, { ok: true, op: 'trade-complete', tradeId: message.tradeId, complete: true, state });
+          reply(participant, { requestId: message.requestId, ok: true, op: 'trade-complete', tradeId: message.tradeId, complete: true, state });
         }
         return;
       }
       throw Object.assign(new Error('Unknown world action.'), { status: 400 });
     } catch (error) {
       log.warn?.('world action rejected', { uid, op: message.op, error: error.message });
-      reply(player, { ok: false, op: message.op, error: error.message, status: error.status || 400 });
+      reply(player, { requestId: message.requestId, ok: false, op: message.op, error: error.message, status: error.status || 400 });
     }
   };
 }
