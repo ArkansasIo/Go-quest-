@@ -255,29 +255,38 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     if (!Number.isFinite(distance) || distance < 0 || distance > 2) fail('Target is out of range.', 409);
     const stats = await getPlayerStats(uid);
     if (!stats || !Number.isFinite(stats.attack) || !Number.isFinite(stats.level)) fail('Player combat stats are unavailable.', 503);
+    const { current } = enemyFor(enemyId, instanceId);
     const last = cooldowns.get(uid) || 0;
     if (now() - last < ACTION_COOLDOWN_MS) fail('Attack is on cooldown.', 429);
     cooldowns.set(uid, now());
-    const { current } = enemyFor(enemyId, instanceId);
+    const previousHp = current.hp;
     const damage = Math.max(1, Math.min(100_000, Math.floor(stats.attack * (1 + Math.min(720, Math.max(1, stats.level)) * 0.01) - def.defense)));
     current.hp = Math.max(0, current.hp - damage);
     if (current.hp > 0) return { enemyId, instanceId, damage, hp: current.hp, defeated: false };
     current.respawnAt = now() + 30_000;
     const rewardGold = def.goldMin + Math.floor(random() * (def.goldMax - def.goldMin + 1));
-    const reward = await transact(uid, state => {
-      state.xp += def.xp;
-      if (state.gold + rewardGold > MAX_GOLD) fail('Gold limit reached.', 409);
-      state.gold += rewardGold;
-      const item = items[def.loot];
-      if (item) {
-        const existing = state.inventory.find(x => x.itemId === def.loot);
-        if (existing) existing.quantity = Math.min(MAX_STACK, existing.quantity + 1);
-        else if (state.inventory.length < MAX_INVENTORY_SLOTS) state.inventory.push({ itemId: def.loot, quantity: 1 });
-      }
-      state.updatedAt = now();
-      return { xp: def.xp, gold: rewardGold, loot: item ? def.loot : null };
-    });
-    return { enemyId, instanceId, damage, hp: 0, defeated: true, respawnAt: current.respawnAt, reward: reward.result };
+    try {
+      const reward = await transact(uid, state => {
+        state.xp += def.xp;
+        if (state.gold + rewardGold > MAX_GOLD) fail('Gold limit reached.', 409);
+        state.gold += rewardGold;
+        const item = items[def.loot];
+        if (item) {
+          const existing = state.inventory.find(x => x.itemId === def.loot);
+          if (existing) existing.quantity = Math.min(MAX_STACK, existing.quantity + 1);
+          else if (state.inventory.length < MAX_INVENTORY_SLOTS) state.inventory.push({ itemId: def.loot, quantity: 1 });
+        }
+        state.updatedAt = now();
+        return { xp: def.xp, gold: rewardGold, loot: item ? def.loot : null };
+      });
+      return { enemyId, instanceId, damage, hp: 0, defeated: true, respawnAt: current.respawnAt, reward: reward.result };
+    } catch (error) {
+      // A failed persistence transaction must not consume the monster or its reward.
+      current.hp = previousHp;
+      current.respawnAt = 0;
+      cooldowns.delete(uid);
+      throw error;
+    }
   }
 
   return { snapshot: uid => store.read(uid), addItem, grantGold, purchase, sell, createTrade, offerTrade, acceptTrade, cancelTrade, attack, catalog: () => clone(items) };
