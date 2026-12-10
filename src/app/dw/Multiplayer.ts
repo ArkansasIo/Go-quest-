@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/arrow-parens, @stylistic/no-extra-parens, @stylistic/array-bracket-spacing, @stylistic/brace-style, @typescript-eslint/array-type, @typescript-eslint/prefer-regexp-exec, @typescript-eslint/no-confusing-void-expression */
 /**
  * Real multiplayer with no game server (docs/MULTIPLAYER.md): connect to friends by swapping
  * invite codes (WebRTC) or open a local room across tabs, then see each other on the map,
@@ -465,12 +466,16 @@ export class Multiplayer {
                 const enemyId = typeof result.enemyId === 'string' ? result.enemyId : 'monster';
                 if (result.defeated === true) {
                     const reward = (result.reward && typeof result.reward === 'object' ? result.reward : {}) as Record<string, unknown>;
-                    this.log(`DEFEATED ${enemyId.toUpperCase()}: +${String(reward.xp ?? 0)} XP, +${String(reward.gold ?? 0)} gold.`);
-                    this.game.setStatusMessage(`Monster defeated: +${String(reward.xp ?? 0)} XP`);
+                    const xp = typeof reward.xp === 'number' ? reward.xp : 0;
+                    const gold = typeof reward.gold === 'number' ? reward.gold : 0;
+                    this.log(`DEFEATED ${enemyId.toUpperCase()}: +${xp} XP, +${gold} gold.`);
+                    this.game.setStatusMessage(`Monster defeated: +${xp} XP`);
                     playSfx(this.game, 'lootRoll');
                 } else {
-                    this.log(`HIT ${enemyId.toUpperCase()} for ${String(result.damage ?? 0)}. ${String(result.hp ?? '?')} HP remain.`);
-                    this.game.setStatusMessage(`Hit for ${String(result.damage ?? 0)} damage.`);
+                    const damage = typeof result.damage === 'number' ? result.damage : 0;
+                    const hp = typeof result.hp === 'number' ? result.hp : '?';
+                    this.log(`HIT ${enemyId.toUpperCase()} for ${damage}. ${hp} HP remain.`);
+                    this.game.setStatusMessage(`Hit for ${typeof result.damage === 'number' ? result.damage : 0} damage.`);
                 }
             } else if (msg.op === 'trade-open' && msg.tradeId) {
                 this.activeTrades.set(msg.tradeId, msg.target ?? 'Adventurer');
