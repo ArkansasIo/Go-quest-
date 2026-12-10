@@ -332,7 +332,7 @@ export class BattleState extends BaseState {
         const arts = typeof game.gearProgress === 'object' ? game.gearProgress.state.arts : [];
         return new ActionBattle({
             game, rng: this.rng, enemyName: this.enemyName, agility: this.enemy.agility,
-            boss: this.isBossFight(), elite: !!this.monsterJob,
+            boss: !options.arena && this.isBossFight(), elite: !options.arena && !!this.monsterJob, solo: !!options.arena,
             bossMechanics: this.encounter?.mechanics,
             applySkillSelf: (skill) => {
                 if (skill.selfEffect) this.heroEffects.apply(skill.selfEffect.id, skill.selfEffect.turns, { pool: skill.selfEffect.pool });
