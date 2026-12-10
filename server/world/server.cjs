@@ -18,6 +18,8 @@ const http = require('http'), crypto = require('crypto'), { URL } = require('url
 const { WebSocketServer } = require('ws');
 const { World } = require('./world.cjs');
 const { createMySqlWorldStore } = require('./mysql-store.cjs');
+const { createWorldAuthority } = require('./authority.cjs');
+const { createWorldActionHandler } = require('./actions.cjs');
 const { verifyTicket, createNonceCache, secretIsValid, MIN_SECRET_LENGTH } = require('./tickets.cjs');
 
 const HEARTBEAT_MS = 10 * 1000, VIEW_TICK_MS = 500, JOIN_TIMEOUT_MS = 5000;
@@ -44,7 +46,9 @@ function createWorldServer({ secret, worldIds, realmUrl = '', publicUrl = '', se
   maxPlayers = 100, fetchFn = globalThis.fetch, log = console, now = () => Date.now(), store = null }) {
   if (!secretIsValid(secret)) throw new Error(`GBQ_WORLD_SECRET must be at least ${MIN_SECRET_LENGTH} characters and match the realm's.`);
   if (!worldIds.length) throw new Error('Name at least one world to host (GBQ_WORLDS).');
-  const worlds = new Map(worldIds.map((id) => [id, new World({ id, maxPlayers, now })]));
+  const authority = store ? createWorldAuthority({ store, getPlayerStats: async uid => { const state = await store.read(uid); return { attack: state.attack, level: state.level }; }, now }) : null;
+  const actionHandler = authority ? createWorldActionHandler({ authority, log }) : null;
+  const worlds = new Map(worldIds.map((id) => [id, new World({ id, maxPlayers, now, log, actionHandler })]));
   const nonces = createNonceCache();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   let lastHeartbeat = { ok: null, at: 0, error: null };
