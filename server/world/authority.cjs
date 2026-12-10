@@ -154,11 +154,14 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     if (uid !== trade.fromUid && uid !== trade.toUid) fail('You are not part of this trade.', 403);
     if (trade.accepted.size) fail('Trade is locked; cancel and start again.', 409);
     if (!offer || !Number.isSafeInteger(offer.gold) || offer.gold < 0 || offer.gold > MAX_GOLD || !Array.isArray(offer.items) || offer.items.length > 20) fail('Invalid trade offer.');
-    const normalized = [];
+    const quantities = new Map();
     for (const entry of offer.items) {
       if (!entry || !validId(entry.itemId) || !items[entry.itemId] || !Number.isInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > MAX_STACK) fail('Invalid trade item.');
-      normalized.push({ itemId: entry.itemId, quantity: entry.quantity });
+      const total = (quantities.get(entry.itemId) || 0) + entry.quantity;
+      if (total > MAX_STACK) fail('Trade item quantity exceeds the stack limit.');
+      quantities.set(entry.itemId, total);
     }
+    const normalized = [...quantities].map(([itemId, quantity]) => ({ itemId, quantity }));
     const side = uid === trade.fromUid ? 'from' : 'to';
     trade[side] = { gold: offer.gold, items: normalized };
     return { tradeId, updated: true };
@@ -221,9 +224,16 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
         const offer = sideFor(recipient), state = drafts.get(id);
         state.gold += offer.gold;
         for (const entry of offer.items) {
-          const existing = state.inventory.find(x => x.itemId === entry.itemId);
-          if (existing) existing.quantity += entry.quantity;
-          else state.inventory.push({ ...entry });
+          const item = items[entry.itemId];
+          const existing = item.stackable ? state.inventory.find(x => x.itemId === entry.itemId) : null;
+          if (existing) {
+            if (existing.quantity + entry.quantity > MAX_STACK) fail('Trade would exceed a stack limit.', 409);
+            existing.quantity += entry.quantity;
+          } else if (item.stackable) {
+            state.inventory.push({ ...entry });
+          } else {
+            for (let i = 0; i < entry.quantity; i++) state.inventory.push({ itemId: entry.itemId, quantity: 1 });
+          }
         }
         if (state.gold > MAX_GOLD || state.inventory.length > MAX_INVENTORY_SLOTS || state.inventory.some(x => x.quantity > MAX_STACK)) fail('Trade would exceed player limits.', 409);
         state.updatedAt = now();
