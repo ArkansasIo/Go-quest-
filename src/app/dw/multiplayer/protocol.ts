@@ -60,7 +60,7 @@ export type Message =
     | { t: 'inspect'; op: 'request' }
     | { t: 'inspect'; op: 'reply'; hidden: boolean; pieces: InspectPiece[] }
     | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'attack' | 'ranged-attack' | 'interact' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel' | 'pvp-toggle' | 'pvp-attack' | 'pvp-ranged-attack'; requestId?: string; itemId?: string; entityId?: string; quantity?: number; target?: string; enabled?: boolean; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
-    | { t: 'worldResult'; ok: boolean; op: string; requestId?: string; error?: string; status?: number; items?: Array<{ id: string; name: string; price: number; sellPrice: number; stackable: boolean }>; state?: Record<string, unknown>; result?: Record<string, unknown>; tradeId?: string; target?: string; complete?: boolean; offers?: Record<string, unknown> }
+    | { t: 'worldResult'; ok: boolean; op: string; requestId?: string; error?: string; status?: number; items?: Array<{ id: string; name: string; price: number; sellPrice: number; stackable: boolean }>; state?: Record<string, unknown>; result?: Record<string, unknown>; tradeId?: string; target?: string; role?: 'attacker' | 'target'; complete?: boolean; offers?: Record<string, unknown> }
     | { t: 'worldEntities'; map: string; revision: number; entities: WorldEntity[] }
     | { t: 'bye' };
 
@@ -330,11 +330,12 @@ export const parseMessage = (raw: unknown): Message | undefined => {
             const result = isObj(x.result) ? x.result : undefined;
             const tradeId = cleanText(x.tradeId, 64);
             const target = cleanText(x.target, 64);
+            const role = oneOf(x.role, [ 'attacker', 'target' ] as const);
             const offers = isObj(x.offers) ? x.offers : undefined;
             return { t: 'worldResult', ok: x.ok, op, ...(requestId ? { requestId } : {}),
                 ...(error ? { error } : {}), ...(status !== undefined ? { status } : {}),
                 ...(items ? { items } : {}), ...(state ? { state } : {}), ...(result ? { result } : {}),
-                ...(tradeId ? { tradeId } : {}), ...(target ? { target } : {}),
+                ...(tradeId ? { tradeId } : {}), ...(target ? { target } : {}), ...(role ? { role } : {}),
                 ...(typeof x.complete === 'boolean' ? { complete: x.complete } : {}), ...(offers ? { offers } : {}) };
         }
         default:
