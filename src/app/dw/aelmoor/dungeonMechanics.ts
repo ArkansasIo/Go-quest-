@@ -8,9 +8,9 @@ import { hashString, seededRng } from '../systems/rng';
 import { MapBuilder, Point, TILE, Theme } from './procgen';
 
 export type DungeonMechanicKind =
-    | 'pressure-plate' | 'spike-lane' | 'flame-jet' | 'crusher'
-    | 'rotating-blades' | 'steam-vent' | 'floodgate' | 'rune-lock'
-    | 'gear-engine' | 'soul-conduit' | 'crystal-reactor' | 'ward-pylon';
+    | 'pressurePlate' | 'spikeLane' | 'flameJet' | 'crusher'
+    | 'rotatingBlades' | 'steamVent' | 'floodgate' | 'runeLock'
+    | 'gearEngine' | 'soulConduit' | 'crystalReactor' | 'wardPylon';
 
 export interface DungeonMechanic {
     id: string;
@@ -35,38 +35,38 @@ export interface MechanicOptions {
     intensity?: number;
 }
 
-const COMMON: DungeonMechanicKind[] = [ 'pressure-plate', 'spike-lane', 'flame-jet', 'crusher', 'rotating-blades', 'steam-vent' ];
-const MACHINES: DungeonMechanicKind[] = [ 'floodgate', 'gear-engine', 'soul-conduit', 'crystal-reactor', 'ward-pylon', 'rune-lock' ];
+const COMMON: DungeonMechanicKind[] = [ 'pressurePlate', 'spikeLane', 'flameJet', 'crusher', 'rotatingBlades', 'steamVent' ];
+const MACHINES: DungeonMechanicKind[] = [ 'floodgate', 'gearEngine', 'soulConduit', 'crystalReactor', 'wardPylon', 'runeLock' ];
 
 const DETAILS: Record<DungeonMechanicKind, { title: string; description: string; tile: number }> = {
-    [ 'pressure-plate' ]: { title: 'Pressure Plate Array', description: 'A linked floor plate sequence. Read the lit markers and cross only when the mechanism resets.', tile: TILE.door },
-    [ 'spike-lane' ]: { title: 'Retracting Spike Lane', description: 'Rows of concealed spikes cycle up and down. Watch the warning marks and cross during the safe interval.', tile: TILE.barrierFloor },
-    [ 'flame-jet' ]: { title: 'Flame Jet Turbines', description: 'Ancient vents sweep fire across the passage in timed bursts. The side alcoves provide temporary cover.', tile: TILE.hearth },
+    [ 'pressurePlate' ]: { title: 'Pressure Plate Array', description: 'A linked floor plate sequence. Read the lit markers and cross only when the mechanism resets.', tile: TILE.door },
+    [ 'spikeLane' ]: { title: 'Retracting Spike Lane', description: 'Rows of concealed spikes cycle up and down. Watch the warning marks and cross during the safe interval.', tile: TILE.barrierFloor },
+    [ 'flameJet' ]: { title: 'Flame Jet Turbines', description: 'Ancient vents sweep fire across the passage in timed bursts. The side alcoves provide temporary cover.', tile: TILE.hearth },
     crusher: { title: 'Pendulum Crusher', description: 'A heavy stone head sweeps the marked lane. Bait its strike, evade, then pass while it recovers.', tile: TILE.pillar },
-    [ 'rotating-blades' ]: { title: 'Rotating Blade Assembly', description: 'A gear-driven blade ring guards the chamber. Circle with its rotation and use the central safe pocket.', tile: TILE.statue },
-    [ 'steam-vent' ]: { title: 'Pressure Steam Vents', description: 'Boilers release scalding steam in alternating bursts. The pipe lights indicate which vent fires next.', tile: TILE.hearth },
+    [ 'rotatingBlades' ]: { title: 'Rotating Blade Assembly', description: 'A gear-driven blade ring guards the chamber. Circle with its rotation and use the central safe pocket.', tile: TILE.statue },
+    [ 'steamVent' ]: { title: 'Pressure Steam Vents', description: 'Boilers release scalding steam in alternating bursts. The pipe lights indicate which vent fires next.', tile: TILE.hearth },
     floodgate: { title: 'Floodgate Control', description: 'A crank wheel controls a water channel. Redirect the current to reveal a route and uncover a submerged cache.', tile: TILE.waterChannel },
-    [ 'gear-engine' ]: { title: 'Ancient Gear Engine', description: 'Three interlocked gears must be aligned. The machine can open sealed passages or awaken its guardian.', tile: TILE.barrels },
-    [ 'soul-conduit' ]: { title: 'Soul Conduit Network', description: 'A conduit transfers energy between pylons. Break the correct sequence to disable the ward before the chamber guardian.', tile: TILE.altar },
-    [ 'crystal-reactor' ]: { title: 'Crystal Reactor', description: 'The reactor pulses in a repeating pattern. Its exposed core is vulnerable only between energy surges.', tile: TILE.crystals },
-    [ 'ward-pylon' ]: { title: 'Arcane Ward Pylons', description: 'Linked pylons sustain a barrier. Disable their anchors in sequence to suppress the room-wide ward.', tile: TILE.lanternPost },
-    [ 'rune-lock' ]: { title: 'Runic Lock Console', description: 'A rotating rune lock protects a cache. Match the symbols and the vault opens; force it and call its sentinel.', tile: TILE.pagePedestal },
+    [ 'gearEngine' ]: { title: 'Ancient Gear Engine', description: 'Three interlocked gears must be aligned. The machine can open sealed passages or awaken its guardian.', tile: TILE.barrels },
+    [ 'soulConduit' ]: { title: 'Soul Conduit Network', description: 'A conduit transfers energy between pylons. Break the correct sequence to disable the ward before the chamber guardian.', tile: TILE.altar },
+    [ 'crystalReactor' ]: { title: 'Crystal Reactor', description: 'The reactor pulses in a repeating pattern. Its exposed core is vulnerable only between energy surges.', tile: TILE.crystals },
+    [ 'wardPylon' ]: { title: 'Arcane Ward Pylons', description: 'Linked pylons sustain a barrier. Disable their anchors in sequence to suppress the room-wide ward.', tile: TILE.lanternPost },
+    [ 'runeLock' ]: { title: 'Runic Lock Console', description: 'A rotating rune lock protects a cache. Match the symbols and the vault opens; force it and call its sentinel.', tile: TILE.pagePedestal },
 };
 
 const patternFor = (kind: DungeonMechanicKind): Point[] => {
     switch (kind) {
-        case 'spike-lane':
-        case 'flame-jet':
-        case 'steam-vent':
+        case 'spikeLane':
+        case 'flameJet':
+        case 'steamVent':
         case 'floodgate':
             return [ { row: 0, col: -2 }, { row: 0, col: -1 }, { row: 0, col: 1 }, { row: 0, col: 2 } ];
         case 'crusher':
-        case 'rotating-blades':
+        case 'rotatingBlades':
             return [ { row: -1, col: -1 }, { row: -1, col: 1 }, { row: 1, col: -1 }, { row: 1, col: 1 } ];
-        case 'gear-engine':
-        case 'soul-conduit':
-        case 'crystal-reactor':
-        case 'ward-pylon':
+        case 'gearEngine':
+        case 'soulConduit':
+        case 'crystalReactor':
+        case 'wardPylon':
             return [ { row: -1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 }, { row: 1, col: 0 } ];
         default:
             return [ { row: -1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 } ];
