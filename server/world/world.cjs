@@ -29,7 +29,7 @@ const MAX_STRIKES = 20;
 
 const parseJson = (s) => { try { return JSON.parse(s); } catch (e) { return undefined; } };
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-const GAME_TYPES = new Set(['hello', 'pos', 'chat', 'whisper', 'war', 'lfg', 'ready', 'emote', 'party', 'inspect', 'bye']);
+const GAME_TYPES = new Set(['hello', 'pos', 'chat', 'whisper', 'war', 'lfg', 'ready', 'emote', 'party', 'inspect', 'worldAction', 'bye']);
 const cleanName = (value, fallback) => {
   const name = typeof value === 'string' ? value.replace(/[^\x20-\x7e]/g, '').trim().slice(0, 20) : '';
   return name || fallback || 'ADVENTURER';
@@ -48,6 +48,7 @@ function validGameMessage(msg) {
     case 'emote': return ['WAVE', 'CHEER', 'BOW', 'LAUGH', 'DANCE', 'SALUTE', 'CRY', 'THUMBS UP'].includes(msg.emote);
     case 'party': return ['invite', 'accept', 'leave'].includes(msg.op);
     case 'inspect': return msg.op === 'request' || (msg.op === 'reply' && Array.isArray(msg.pieces) && msg.pieces.length <= 12);
+    case 'worldAction': return ['catalog', 'buy', 'sell', 'trade-open', 'trade-offer', 'trade-accept'].includes(msg.op) && (msg.op !== 'buy' && msg.op !== 'sell' || typeof msg.itemId === 'string' && Number.isInteger(msg.quantity) && msg.quantity >= 1 && msg.quantity <= 99) && (msg.op !== 'trade-open' || typeof msg.target === 'string') && (msg.op !== 'trade-offer' || typeof msg.tradeId === 'string' && Number.isSafeInteger(msg.gold) && msg.gold >= 0 && Array.isArray(msg.items) && msg.items.length <= 20) && (msg.op !== 'trade-accept' || typeof msg.tradeId === 'string');
     case 'bye': return true;
     default: return false;
   }
@@ -71,12 +72,13 @@ function trustedProfile(profile, account) {
 
 class World {
   /** @param {{ id: string, name?: string, maxPlayers?: number, now?: () => number, log?: object }} options */
-  constructor({ id, name = id, maxPlayers = 100, now = () => Date.now(), log = null }) {
+  constructor({ id, name = id, maxPlayers = 100, now = () => Date.now(), log = null, actionHandler = null }) {
     this.id = id;
     this.name = name;
     this.maxPlayers = maxPlayers;
     this.now = now;
     this.log = log;
+    this.actionHandler = actionHandler;
     this.players = new Set();
   }
 
@@ -148,6 +150,13 @@ class World {
       player.hello = JSON.stringify({ ...msg, profile: trustedProfile(msg.profile, player.account) });
     }
     if (msg.t === 'bye') { this.leave(player); return player.conn.close(1000, 'Bye'); }
+    if (msg.t === 'worldAction') {
+      if (frame.type !== 'broadcast' || !this.actionHandler) return;
+      Promise.resolve(this.actionHandler(player, msg, this)).catch(error => {
+        this.log?.error?.('world action handler failed', { error: error.message });
+      });
+      return;
+    }
     if (msg.t === 'pos' && !this.move(player, msg, frame.data)) return;
 
     if (frame.type === 'direct') {
