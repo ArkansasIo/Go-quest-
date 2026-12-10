@@ -50,7 +50,7 @@ describe('unified control layout', () => {
         expect(playstation.controller).toContain('CROSS: CONFIRM — CONFIRM');
         expect(xbox.controller).toContain('A: CONFIRM — CONFIRM');
         expect(remapped.controller).toContain('A: MAP — CONFIRM');
-        expect(xbox.controller).toContain('HOLD L2 / LT + FACE BUTTON: ACTION SKILL SLOT 1-4');
+        expect(xbox.controller).toContain('HOLD L2 / LT + FACE BUTTON: SKILL SLOTS 1-4');
         expect(xbox.controller).toContain('RIGHT STICK UP: STAIRS');
     });
 });
