@@ -9,7 +9,7 @@
 import { Image, Keys } from 'gtp';
 import type { DwGame } from './DwGame';
 import {
-    ARENA_H, ARENA_W, ActionArena, ActionEvent, ActionFoe, ActionInput, ActionSkill, NO_INPUT, ART_COOLDOWN_SECONDS, STRIKE_RADIUS, WINDUP,
+    ARENA_H, ARENA_W, CAST_RANGE, CAST_SPLASH, ActionArena, ActionEvent, ActionFoe, ActionInput, ActionSkill, NO_INPUT, ART_COOLDOWN_SECONDS, STRIKE_RADIUS, WINDUP,
     isRangedFoe, packSize,
 } from './systems/actionCombat';
 import type { Rng } from './systems/rng';
