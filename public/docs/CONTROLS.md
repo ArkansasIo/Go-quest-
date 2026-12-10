@@ -43,6 +43,18 @@ Use **START → SETTINGS → FULL SCREEN** to switch the regular browser build t
 
 Settings include **SWAP A/B** for players who prefer the other layout. On PlayStation, hold L2 and press CROSS, CIRCLE, SQUARE or TRIANGLE to use skill-bar slots 1–4; hold R2 with those face buttons for slots 5–8. On Xbox, use LT + A/B/X/Y for slots 1–4 and RT + A/B/X/Y for slots 5–8. Releasing the trigger restores the face buttons' normal actions.
 
-## Real-time combat
+## Action combat
 
-Choose **START → SETTINGS → COMBAT MODE → REAL-TIME** to use action combat. The number keys or mouse can activate the ten hotbar slots during your turn. Actions share a global cooldown; active skills also have individual cooldowns. Enemies and AI companions act automatically. Press **B** to dodge and **Enter** to pause or resume. **TURN-BASED** remains available in Combat Mode settings.
+All encounters use continuous real-time action combat. There is no turn-based battle screen or combat-mode selector.
+
+| Input | Action |
+|---|---|
+| Arrows / WASD | Move in eight directions |
+| Z / J / Space (hold) | Light attack |
+| C | Heavy attack |
+| V (hold) | Guard |
+| X / K / Shift | Dodge |
+| 1–4 | Use equipped combat arts |
+| H | Use a healing item |
+
+On mobile, the virtual joystick and action buttons feed the same combat simulation as keyboard and controller input. Move out of red enemy telegraphs or dodge before they land.

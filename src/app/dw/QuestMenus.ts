@@ -1,6 +1,6 @@
 /**
  * Quest menus: the campaign (acts and main quests), the nine expansions, side quests by
- * act, the quest log with progress and rewards, and the combat rules option.
+ * act, and the quest log with progress and rewards.
  */
 import type { DwGame } from './DwGame';
 import { MenuInfo, MenuItem, MenuNodeFactory, MenuResult } from './ExtMenu';
@@ -8,8 +8,6 @@ import { QuestTracker } from './QuestTracker';
 import { ActDef, MAX_SIDE_QUESTS, QuestDef, actDone, campaign, campaignTotals, getAct, getQuest } from './aelmoor/quests';
 import { EXPANSIONS } from './aelmoor/campaignData';
 import { powerRating, ratingColor, recommendedPower } from './aelmoor/power';
-import { proficiencyBonus } from './systems/d20';
-import { STANCE_TEXT, Stance, createCombatSettings, normalizeBattleMode } from './systems/combat';
 
 const info = (title: string | undefined, ...lines: string[]): MenuInfo => ({ title, lines });
 const item = (label: string, run: () => MenuResult, color?: string): MenuItem => ({ label, run, color });
@@ -34,7 +32,6 @@ export class QuestMenus {
                     item('CAMPAIGN: 12 ACTS', () => this.actsMenu('base')),
                     item('EXPANSIONS: 9', () => this.expansionsMenu()),
                     item('SIDE QUESTS', () => this.sideActsMenu()),
-                    item('COMBAT SETTINGS', () => this.rulesMenu()),
                     item('ABOUT', () => info('THE CAMPAIGN', `${t.acts} acts, ${t.main} main quests, ${t.side} side quests.`,
                         'Base game: 12 acts, one per region. 9 expansions of 6 acts carry the story from level 31 to 720.',
                         `Main quests join thy log by themselves. Take up to ${MAX_SIDE_QUESTS} side quests at once.`,
@@ -192,41 +189,4 @@ export class QuestMenus {
         };
     }
 
-    rulesMenu(): MenuNodeFactory {
-        return () => {
-            const story = this.game.story;
-            const d20 = story.rules === 'd20';
-            story.combat ??= createCombatSettings();
-            const c = story.combat;
-            c.mode = normalizeBattleMode(c.mode);
-            const items: MenuItem[] = [
-                item('BATTLE MODE: ACTION', () => info('ACTION COMBAT',
-                    'All battles now use continuous real-time action combat. Legacy turn and gauge settings are automatically migrated.',
-                    'Move: arrows or WASD. Light attack: Z, J or SPACE. Heavy attack: C. Guard: hold V. Dodge: X, K or SHIFT.',
-                    'Combat arts: keys 1-4. Healing item: H. Move out of red telegraph circles before attacks land.',
-                    'Bosses use timed phases, enrage, barriers, life drain and charged attacks.'), 'blue'),
-                item(`STANCE: ${c.stance.toUpperCase()}`, () => () => ({
-                    title: 'STANCE',
-                    items: (Object.keys(STANCE_TEXT) as Stance[]).map((st) => item(st.toUpperCase(), () => {
-                        c.stance = st;
-                        return info(undefined, `${st.toUpperCase()}: ${STANCE_TEXT[st]}`);
-                    }, st === c.stance ? 'blue' : undefined)),
-                })),
-                item(`RULES: ${d20 ? 'D20' : 'CLASSIC'}`, () => {
-                    story.rules = d20 ? 'classic' : 'd20';
-                    return info(undefined, `Battles now use the ${story.rules === 'd20' ? 'D20' : 'classic'} damage rules.`);
-                }),
-                item('ABOUT COMBAT', () => info('COMBAT',
-                    'All standard monster encounters use real-time action combat. Move, aim, attack, dodge and use skills without waiting for turns.',
-                    'FURY fills as thou dealest and takest damage. When full, EMBER BURST becomes available.',
-                    'Monsters may inflict burning, venom, frostbite, bleeding, weakness or shock.')),
-                item('ABOUT D20 MODE', () => info('D20 RULES',
-                    'Attacks: d20 + proficiency + STR (DEX with light weapons) against AC. Nat 20 crits, nat 1 misses.',
-                    'Foes roll against thy AC: 10 + DEX + armour (cloth 1, leather 2, chain 4, plate 6) + shield 2.',
-                    'Spells and breath: a WIS or DEX save halves the damage.',
-                    `Advantage against sleeping or stunned foes. One death save per battle. Proficiency now +${proficiencyBonus(this.game.hero.level)}.`)),
-            ];
-            return { title: 'COMBAT SETTINGS', items };
-        };
-    }
 }

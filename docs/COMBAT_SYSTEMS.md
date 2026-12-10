@@ -7,7 +7,7 @@ The code is in these files:
 * `src/app/dw/systems/d20.ts`: the D20 rules
 * `src/app/dw/BattleState.ts`: the battle itself
 
-Settings are in CHARACTER > COMBAT, or QUESTS > COMBAT SETTINGS.
+Combat stance and rules settings remain under CHARACTER > COMBAT. The obsolete QUESTS > COMBAT SETTINGS screen has been removed; the game has no turn-based combat mode.
 
 ## Continuous action combat
 
