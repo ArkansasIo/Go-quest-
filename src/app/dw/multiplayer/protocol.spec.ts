@@ -48,6 +48,12 @@ describe('multiplayer protocol', () => {
         expect(capped?.t === 'worldEntities' ? capped.entities.length : 0).toBe(100);
     });
 
+    it('parses bounded NPC interaction requests and rejects malformed entity IDs', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'interact', requestId: 'talk123', entityId: 'brecconary:wayfarer' }))
+            .toEqual({ t: 'worldAction', op: 'interact', requestId: 'talk123', entityId: 'brecconary:wayfarer' });
+        expect(parseMessage({ t: 'worldAction', op: 'interact', requestId: 'talk123', entityId: '../admin' })).toBeUndefined();
+    });
+
     it('packs signalling data into a code and back', async() => {
         const data = { k: 'offer', sdp: 'v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\n'.repeat(20) };
         const code = await packCode(data);
