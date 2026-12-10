@@ -33,13 +33,24 @@ function createMySqlWorldStore({ host, port = 3306, database, user, password, ss
        ON DUPLICATE KEY UPDATE state_json = VALUES(state_json), updated_at = VALUES(updated_at)`,
       [uid, JSON.stringify(state), Date.now()]);
   }
+  async function readOrSeedWith(conn, uid) {
+    const [rows] = await conn.execute(
+      'SELECT state_json FROM world_player_state WHERE account_id = ? LIMIT 1 FOR UPDATE', [uid]);
+    if (rows[0]) return parseState(rows[0].state_json);
+    const [saved] = await conn.execute(
+      'SELECT character_level FROM cloud_saves WHERE account_id = ? ORDER BY saved_at DESC LIMIT 1', [uid]);
+    const state = { ...DEFAULT_STATE, inventory: [] };
+    if (saved[0]) state.level = Math.max(1, Math.min(720, Number(saved[0].character_level) || 1));
+    await saveWith(conn, uid, state);
+    return state;
+  }
   async function transaction(uid, fn) {
     const conn = await db.getConnection();
     try {
       await conn.beginTransaction();
       const [accounts] = await conn.execute('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [uid]);
       if (!accounts.length) throw Object.assign(new Error('Authenticated account no longer exists.'), { status: 401 });
-      const draft = await readWith(conn, uid, true);
+      const draft = await readOrSeedWith(conn, uid);
       const result = await fn(draft);
       draft.updatedAt = Date.now();
       await saveWith(conn, uid, draft);
@@ -61,17 +72,10 @@ function createMySqlWorldStore({ host, port = 3306, database, user, password, ss
       ) ENGINE=InnoDB`);
     },
     async read(uid) {
-      const [accounts] = await db.execute('SELECT id FROM accounts WHERE id = ? LIMIT 1', [uid]);
-      if (!accounts.length) throw Object.assign(new Error('Authenticated account no longer exists.'), { status: 401 });
-      const [stored] = await db.execute(
-        'SELECT state_json FROM world_player_state WHERE account_id = ? LIMIT 1', [uid]);
-      if (stored[0]) return parseState(stored[0].state_json);
-      // Seed a new world record from the last server-validated cloud-save level exactly once.
-      const [saved] = await db.execute(
-        'SELECT character_level FROM cloud_saves WHERE account_id = ? ORDER BY saved_at DESC LIMIT 1', [uid]);
-      const state = { ...DEFAULT_STATE, inventory: [] };
-      if (saved[0]) state.level = Math.max(1, Math.min(720, Number(saved[0].character_level) || 1));
-      return state;
+      // Read and first-join seeding share the same account lock, so concurrent joins cannot
+      // observe different defaults or overwrite a newer transaction.
+      const out = await transaction(uid, state => state);
+      return out.state;
     },
     transaction,
     async tradeTransaction(accountIds, fn) {
@@ -85,7 +89,7 @@ function createMySqlWorldStore({ host, port = 3306, database, user, password, ss
           `SELECT id FROM accounts WHERE id IN (${placeholders}) ORDER BY id FOR UPDATE`, ids);
         if (accounts.length !== ids.length) throw Object.assign(new Error('A trade account no longer exists.'), { status: 404 });
         const drafts = new Map();
-        for (const uid of ids) drafts.set(uid, await readWith(conn, uid, true));
+        for (const uid of ids) drafts.set(uid, await readOrSeedWith(conn, uid));
         const result = await fn(drafts);
         for (const uid of ids) {
           const state = drafts.get(uid);
