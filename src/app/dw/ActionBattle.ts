@@ -146,7 +146,7 @@ export class ActionBattle {
                 return;
             }
             this.arena.leader.hp = this.h.leaderHp();
-            if (this.bossState) {
+            if (this.bossState && this.arena.leader.state !== 'dead') {
                 for (const event of stepActionBoss(this.bossState, dt, this.arena.leader.hp / Math.max(1, this.arena.leader.maxHp), this.arena.leader.maxHp, this.h.rng)) {
                     this.resolveBossEvent(event);
                 }
