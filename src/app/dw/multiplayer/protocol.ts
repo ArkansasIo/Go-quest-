@@ -60,7 +60,25 @@ export type Message =
     | { t: 'inspect'; op: 'reply'; hidden: boolean; pieces: InspectPiece[] }
     | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; requestId?: string; itemId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
     | { t: 'worldResult'; ok: boolean; op: string; requestId?: string; error?: string; status?: number; items?: Array<{ id: string; name: string; price: number; sellPrice: number; stackable: boolean }>; state?: Record<string, unknown>; result?: Record<string, unknown>; tradeId?: string; target?: string; complete?: boolean; offers?: Record<string, unknown> }
+    | { t: 'worldEntities'; map: string; revision: number; entities: WorldEntity[] }
     | { t: 'bye' };
+
+export interface WorldEntity {
+    id: string;
+    map: string;
+    row: number;
+    col: number;
+    dir: Facing;
+    kind: 'npc' | 'monster';
+    name: string;
+    title: string;
+    sprite: string;
+    level: number;
+    rank: string;
+    hp: number;
+    maxHp: number;
+    hostile: boolean;
+}
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const num = (x: unknown, min: number, max: number): number | undefined =>
@@ -257,6 +275,25 @@ export const parseMessage = (raw: unknown): Message | undefined => {
                 return tradeId ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), tradeId } : undefined;
             }
             return { t: 'worldAction', op, ...(requestId ? { requestId } : {}) };
+        }
+        case 'worldEntities': {
+            const map = cleanText(x.map, 40);
+            const revision = num(x.revision, 1, 1000);
+            if (!map || revision === undefined || !Array.isArray(x.entities)) return undefined;
+            const entities: WorldEntity[] = x.entities.slice(0, 100).flatMap(entry => {
+                if (!isObj(entry)) return [];
+                const id = cleanText(entry.id, 100), entityMap = cleanText(entry.map, 40);
+                const row = num(entry.row, 0, 4095), col = num(entry.col, 0, 4095);
+                const dir = oneOf(entry.dir, FACINGS), kind = oneOf(entry.kind, [ 'npc', 'monster' ] as const);
+                const name = cleanText(entry.name, 48), title = cleanText(entry.title, 48);
+                const sprite = oneOf(entry.sprite, [ 'SOLDIER_GRAY', 'SOLDIER_RED', 'MAN_BLUE', 'WOMAN_BLUE', 'MERCHANT_GREEN', 'OLD_MAN_GRAY', 'KING', 'ELDER', 'PRIEST', 'CHILD', 'SMITH', 'SAILOR', 'NOMAD', 'STONEKIN', 'FENFOLK', 'GATEKEEPER', 'NOBLE', 'BOSS_SHADE', 'BOSS_BEAST', 'BOSS_ROYAL' ] as const);
+                const level = num(entry.level, 1, 720), hp = num(entry.hp, 0, 1_000_000), maxHp = num(entry.maxHp, 1, 1_000_000);
+                const rank = cleanText(entry.rank, 8);
+                return id && entityMap === map && row !== undefined && col !== undefined && dir && kind && name && title && sprite &&
+                    level !== undefined && hp !== undefined && maxHp !== undefined && rank && typeof entry.hostile === 'boolean'
+                    ? [{ id, map, row, col, dir, kind, name, title, sprite, level, rank, hp, maxHp, hostile: entry.hostile }] : [];
+            });
+            return { t: 'worldEntities', map, revision, entities };
         }
         case 'worldResult': {
             const op = cleanText(x.op, 32);
