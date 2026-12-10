@@ -28,7 +28,7 @@ test('routes validated world actions only to the configured server action handle
     t: 'hello', v: 1, profile: { id: 'client-hero', name: 'Hero' },
   }) }));
   world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
-    t: 'worldAction', op: 'catalog',
+    t: 'worldAction', op: 'catalog', requestId: 'catalog123',
   }) }));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls.length, 1);
@@ -46,10 +46,10 @@ test('rejects malformed world action payloads before invoking server handlers', 
     t: 'hello', v: 1, profile: { id: 'client-hero', name: 'Hero' },
   }) }));
   world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
-    t: 'worldAction', op: 'buy', itemId: '../admin', quantity: 1,
+    t: 'worldAction', op: 'buy', requestId: 'badbuy123', itemId: '../admin', quantity: 1,
   }) }));
   world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
-    t: 'worldAction', op: 'trade-offer', tradeId: 'x', gold: -1, items: [],
+    t: 'worldAction', op: 'trade-offer', requestId: 'badtrade123', tradeId: 'x', gold: -1, items: [],
   }) }));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls, 0);
