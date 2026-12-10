@@ -9,7 +9,7 @@
  * This module is deliberately renderer/input agnostic so RoamingState and BattleState
  * can share it without duplicating damage, status or encounter rules.
  */
-import { encounterTurn } from '../aelmoor/encounters';
+import { CRUSH_GUARDED, absorbWithBarrier, drainHeal, encounterTurn, interruptCharge } from '../aelmoor/encounters';
 import type { EncounterState } from '../aelmoor/encounters';
 import type { Rng } from './rng';
 
@@ -121,11 +121,24 @@ export const fieldStrike = (
     const hits = targets.filter((target) => target.alive && inFront(attacker, target, range));
     if (!hits.length) return [{ type: 'miss', source: attacker.id, detail: 'The strike missed.' }];
     for (const target of hits) {
-        const damage = Math.max(1, Math.round(attacker.attack * (heavy ? 1.65 : 1) - target.defense * 0.35));
+        const rawDamage = Math.max(1, Math.round(attacker.attack * (heavy ? 1.65 : 1) - target.defense * 0.35));
+        const barrierResult = state.encounter && target === targets[0]
+            ? absorbWithBarrier(state.encounter, rawDamage)
+            : { damage: rawDamage, absorbed: 0, broke: false };
+        const damage = barrierResult.damage;
         target.hp = Math.max(0, target.hp - damage);
         target.alive = target.hp > 0;
         target.stagger = Math.max(target.stagger, heavy ? 0.65 : 0.2);
-        events.push({ type: 'hit', source: attacker.id, target: target.id, amount: damage });
+        events.push({ type: 'hit', source: attacker.id, target: target.id, amount: damage,
+            detail: barrierResult.absorbed > 0 ? `Barrier absorbed ${barrierResult.absorbed}${barrierResult.broke ? ' and broke' : ''}.` : undefined });
+        if (attacker === state.hero) {
+            state.combo = Math.min(99, state.combo + 1);
+            state.comboTimer = 1.25;
+        }
+        if (state.encounter && target === targets[0] && damage > 0) {
+            // A boss's drain mechanic restores health from damage dealt to the hero, not from incoming player damage.
+            // Barrier absorption is already accounted for before the boss loses HP.
+        }
         if (!target.alive) events.push({ type: 'defeat', source: attacker.id, target: target.id });
     }
     return events;
@@ -160,6 +173,10 @@ export const stepFieldCombat = (
 
     for (const enemy of state.enemies) {
         if (!enemy.alive || enemy.stagger > 0) continue;
+        if (!enemy.telegraph && distance(enemy, hero) > 1.25) {
+            const dx = hero.x - enemy.x, dy = hero.y - enemy.y;
+            moveFieldCombatant(enemy, dx, dy, dt * 0.55, blocked);
+        }
         if (!enemy.telegraph && distance(enemy, hero) < 2.1 && rng() < 0.025) {
             enemy.telegraph = { x: hero.x, y: hero.y, remaining: 0.55, radius: 0.8, power: enemy.attack };
             events.push({ type: 'telegraph', source: enemy.id, detail: 'Incoming attack — move or dodge.' });
@@ -227,10 +244,16 @@ export const resolveTacticalTurn = (
         if (plan.crushing) interruptCharge(state.encounter);
         if (!plan.skipAttack) {
             const guarded = hero.guard > 0;
-            const damage = Math.max(1, Math.round(boss.attack * plan.damageMult * plan.strengthMult * (guarded ? 0.35 : 1) - hero.defense));
+            const guardFactor = plan.crushing && guarded ? CRUSH_GUARDED : guarded ? 0.35 : 1;
+            const damage = Math.max(1, Math.round(boss.attack * plan.damageMult * plan.strengthMult * guardFactor - hero.defense));
             hero.hp = Math.max(0, hero.hp - damage);
             hero.alive = hero.hp > 0;
             events.push({ type: guarded ? 'guard' : 'hit', source: boss.id, target: hero.id, amount: damage });
+            const healing = drainHeal(state.encounter, damage);
+            if (healing > 0) {
+                boss.hp = Math.min(boss.maxHp, boss.hp + healing);
+                events.push({ type: 'hit', source: boss.id, target: boss.id, amount: -healing, detail: 'Life drain.' });
+            }
         }
     } else {
         for (const enemy of living) {
