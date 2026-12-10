@@ -209,6 +209,7 @@ export class ActionBattle {
                 break;
             }
             case 'heal': {
+                h.applySkillSelf?.(this.arena.skills[e.skill]);
                 const n = h.healHero((this.arena.skills[e.skill].healPct ?? 25) / 100);
                 this.float(`+${n}`, '#5fd35f', hero.x, hero.y);
                 break;
