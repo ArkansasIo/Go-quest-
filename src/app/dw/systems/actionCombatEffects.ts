@@ -108,9 +108,9 @@ export function stepAreaEffect(effect: AreaEffect, dt: number, targets: CombatTa
     effect.elapsed = (effect.elapsed ?? 0) + step;
     effect.tickElapsed = (effect.tickElapsed ?? 0) + step;
     const interval = Math.max(0.05, effect.tickInterval ?? 0.25);
-    const shouldTick = (effect.elapsed ?? 0) <= effect.duration && effect.tickElapsed! + 1e-9 >= interval;
+    const shouldTick = (effect.elapsed ?? 0) <= effect.duration && effect.tickElapsed + 1e-9 >= interval;
     if (!shouldTick) return [];
-    effect.tickElapsed! %= interval;
+    effect.tickElapsed %= interval;
     effect.hitTargets ??= [];
     const hits: AreaHit[] = [];
     for (const target of targets) {
@@ -125,7 +125,7 @@ export function stepAreaEffect(effect: AreaEffect, dt: number, targets: CombatTa
             damage -= absorbed;
             if (shield.absorb <= 0) target.statuses = target.statuses.filter((s) => s !== shield);
         }
-        const status = effect.status ? { ...effect.status, duration: effect.status.duration ?? effect.duration } as CombatStatus : undefined;
+        const status: CombatStatus | undefined = effect.status ? { ...effect.status, duration: effect.status.duration ?? effect.duration } : undefined;
         if (status) applyCombatStatus(target, status);
         hits.push({ effectId: effect.id, targetId: target.id, damage, damageType: effect.damageType, status });
         if (effect.hitOnce) effect.hitTargets.push(target.id);
