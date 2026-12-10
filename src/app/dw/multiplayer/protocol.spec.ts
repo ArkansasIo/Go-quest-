@@ -87,6 +87,11 @@ describe('multiplayer protocol', () => {
             .not.toHaveProperty('role');
     });
 
+    it('accepts server-validated monster strike intents', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'monster-strike', entityId: 'wilds:ashen-wolf' }))
+            .toMatchObject({ t: 'worldAction', op: 'monster-strike', entityId: 'wilds:ashen-wolf' });
+    });
+
     it('parses authoritative monster attacks and shop results', () => {
         expect(parseMessage({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' }))
             .toMatchObject({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' });
