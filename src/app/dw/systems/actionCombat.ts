@@ -31,8 +31,8 @@ export const DODGE_COOLDOWN = 1.1;
 export const SKILL_RANGE = 2.4;
 export const CAST_RANGE = 6;
 export const CAST_SPLASH = 1.6;
-/** Seconds of cooldown per turn of a combat art's classic cooldown. */
-export const SECONDS_PER_TURN = 1.5;
+/** Converts authored combat-art cooldown units into real-time seconds. */
+export const ART_COOLDOWN_SECONDS = 1.5;
 export const POTION_COOLDOWN = 4;
 
 export const WINDUP = 0.65;
