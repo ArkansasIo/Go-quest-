@@ -76,6 +76,17 @@ describe('multiplayer protocol', () => {
         expect(parseMessage({ t: 'worldAction', op: 'pvp-attack', target: '../admin' })).toBeUndefined();
     });
 
+    it('validates ranged monster and PvP attack intents and PvP health roles', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'ranged-attack', entityId: 'wilds:fire-drake' }))
+            .toMatchObject({ t: 'worldAction', op: 'ranged-attack', entityId: 'wilds:fire-drake' });
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-ranged-attack', target: 'peer_12345' }))
+            .toMatchObject({ t: 'worldAction', op: 'pvp-ranged-attack', target: 'peer_12345' });
+        expect(parseMessage({ t: 'worldResult', ok: true, op: 'pvp-hit', role: 'target', result: { hp: 25 } }))
+            .toMatchObject({ t: 'worldResult', role: 'target', result: { hp: 25 } });
+        expect(parseMessage({ t: 'worldResult', ok: true, op: 'pvp-hit', role: 'invalid' }))
+            .not.toHaveProperty('role');
+    });
+
     it('parses authoritative monster attacks and shop results', () => {
         expect(parseMessage({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' }))
             .toMatchObject({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' });
