@@ -43,24 +43,24 @@ export const createMapMechanicState = (
 export const restoreWorldMechanicSave = (value: unknown): WorldMechanicSaveData => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     const restored: WorldMechanicSaveData = {};
-    for (const [mapId, raw] of Object.entries(value as Record<string, unknown>)) {
+    for (const [ mapId, raw ] of Object.entries(value as Record<string, unknown>)) {
         if (!validMapId(mapId) || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
         const entry = raw as Record<string, unknown>;
         const rawPuzzle = entry.puzzleState;
         const puzzleState: WorldPuzzleState = {};
         if (rawPuzzle && typeof rawPuzzle === 'object' && !Array.isArray(rawPuzzle)) {
-            for (const [id, active] of Object.entries(rawPuzzle as Record<string, unknown>)) {
+            for (const [ id, active ] of Object.entries(rawPuzzle as Record<string, unknown>)) {
                 if (/^[a-zA-Z0-9:_-]{1,96}$/.test(id) && typeof active === 'boolean') puzzleState[id] = active;
             }
         }
         const rawRuntime = entry.dungeonRuntime as Partial<MechanicRuntime> | undefined;
         const runtimeStates: MechanicRuntime['states'] = {};
         if (rawRuntime?.states && typeof rawRuntime.states === 'object') {
-            for (const [id, rawState] of Object.entries(rawRuntime.states)) {
+            for (const [ id, rawState ] of Object.entries(rawRuntime.states)) {
                 if (!/^[a-zA-Z0-9:_-]{1,96}$/.test(id) || !rawState || typeof rawState !== 'object') continue;
-                const state = rawState as Record<string, unknown>;
+                const state = rawState as unknown as Record<string, unknown>;
                 const phase = state.phase;
-                if (!['safe', 'warning', 'active', 'recovery', 'disabled'].includes(String(phase))) continue;
+                if (![ 'safe', 'warning', 'active', 'recovery', 'disabled' ].includes(String(phase))) continue;
                 runtimeStates[id] = {
                     id,
                     phase: phase as MechanicRuntime['states'][string]['phase'],
@@ -88,7 +88,7 @@ export const ensureMapMechanicState = (
     if (!validMapId(mapId)) throw new Error(`Invalid map id: ${mapId}`);
     const current = save[mapId] ?? createMapMechanicState(mechanics);
     const runtime = { ...current.dungeonRuntime, states: { ...current.dungeonRuntime.states } };
-    for (const [id, state] of Object.entries(createMechanicRuntime(mechanics).states)) {
+    for (const [ id, state ] of Object.entries(createMechanicRuntime(mechanics).states)) {
         runtime.states[id] ??= state;
     }
     return { ...save, [mapId]: { puzzleState: { ...current.puzzleState }, dungeonRuntime: runtime } };
@@ -134,7 +134,7 @@ export const interactWithDungeonMechanic = (
     mechanic: DungeonMechanic,
     action: 'interact' | 'attack',
 ): { save: WorldMechanicSaveData; accepted: boolean; completed: boolean; message: string } => {
-    const current = save[mapId] ?? createMapMechanicState([mechanic]);
+    const current = save[mapId] ?? createMapMechanicState([ mechanic ]);
     const result = interactWithMechanic(current.dungeonRuntime, mechanic, action);
     return {
         save: result.accepted ? { ...save, [mapId]: { ...current, dungeonRuntime: result.runtime } } : save,
