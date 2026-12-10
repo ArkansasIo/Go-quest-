@@ -7,7 +7,7 @@
  */
 
 export const RPG_ATTRIBUTES = [
-    'STR', 'DEX', 'CON', 'INT', 'WIS', 'VIT', 'SPI', 'LCK', 'WIL',
+    'STR', 'DEX', 'CON', 'INT', 'WIS', 'VIT', 'SPI', 'LCK', 'WIL', 'CHA',
 ] as const;
 
 export type RpgAttribute = typeof RPG_ATTRIBUTES[number];
@@ -28,6 +28,7 @@ export const RPG_ATTRIBUTE_DEFINITIONS: Record<RpgAttribute, AttributeDefinition
     SPI: { id: 'SPI', name: 'Spirit', description: 'Spiritual reserves, magic resistance and energy recovery.' },
     LCK: { id: 'LCK', name: 'Luck', description: 'Configured loot, crafting and proc weighting; never implicit combat randomness.' },
     WIL: { id: 'WIL', name: 'Willpower', description: 'Mental resilience, crowd-control resistance and force of will.' },
+    CHA: { id: 'CHA', name: 'Charisma', description: 'Social influence, leadership, negotiation and presence.' },
 };
 
 export type AttributeBlock = Record<RpgAttribute, number>;
@@ -96,5 +97,5 @@ export const evaluateStat = (
 
 /** Creates a zero-filled nine-attribute block for new characters and migrations. */
 export const emptyAttributeBlock = (): AttributeBlock => ({
-    STR: 0, DEX: 0, CON: 0, INT: 0, WIS: 0, VIT: 0, SPI: 0, LCK: 0, WIL: 0,
+    STR: 0, DEX: 0, CON: 0, INT: 0, WIS: 0, VIT: 0, SPI: 0, LCK: 0, WIL: 0, CHA: 0,
 });
