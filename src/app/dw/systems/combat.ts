@@ -3,8 +3,8 @@
  *
  * - ACTION: direct movement, directional light/heavy attacks, guard, dodge, skills and
  *   telegraphed enemy attacks in the real-time arena.
- * - REAL-TIME: optional active-time gauge combat for players who prefer automated timing.
- * - Legacy TURN saves are migrated to ACTION; new saves never select turn-based combat.
+ * - All encounters use the same continuous action simulation. Legacy TURN and gauge saves
+ *   are migrated to ACTION; no command-turn or active-time gauge mode is selectable.
  *
  * Stances, fury, class abilities and monster debuffs remain shared across combat modes.
  */
@@ -14,13 +14,13 @@ import { JobAbility } from './jobs';
 /** 'turn' is accepted only to migrate old saved settings; runtime normalizes it to action. */
 export type BattleMode = 'turn' | 'realtime' | 'action';
 
-export const BATTLE_MODES: BattleMode[] = [ 'action', 'realtime' ];
+export const BATTLE_MODES: BattleMode[] = [ 'action' ];
 
-export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'ACTION (LEGACY SAVE)', realtime: 'REAL-TIME', action: 'ACTION' };
+export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'ACTION', realtime: 'ACTION', action: 'ACTION' };
 
 export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
     turn: 'Legacy setting migrated to ACTION combat.',
-    realtime: 'REAL-TIME: both sides fill an active-time gauge; enemies act without waiting for commands.',
+    realtime: 'Legacy gauge setting migrated to continuous ACTION combat.',
     action: 'ACTION: move with arrows or WASD; Z attacks, C heavy attacks, V guards, X dodges, 1-4 use combat arts and H drinks a potion. Avoid red telegraphs!',
 };
 
@@ -39,8 +39,7 @@ export interface CombatSettings {
 export const createCombatSettings = (): CombatSettings => ({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
 
 /** Old saves may contain mode='turn'; migrate them without requiring a save reset. */
-export const normalizeBattleMode = (mode: BattleMode | string | undefined): Exclude<BattleMode, 'turn'> =>
-    mode === 'realtime' ? 'realtime' : 'action';
+export const normalizeBattleMode = (_mode: BattleMode | string | undefined): Exclude<BattleMode, 'turn'> => 'action';
 
 export const STANCE_MODS: Record<Stance, StatMods> = {
     balanced: {},
