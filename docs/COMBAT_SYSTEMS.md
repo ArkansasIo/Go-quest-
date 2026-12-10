@@ -9,36 +9,22 @@ The code is in these files:
 
 Settings are in CHARACTER > COMBAT, or QUESTS > COMBAT SETTINGS.
 
-## Continuous action combat
+## Turn-based combat
 
-Every battle now uses ACTION combat. Old TURN-BASED and active-time gauge settings are migrated to ACTION when loaded; neither mode is selectable. All monster encounters, bosses, party encounters and duels use the same continuous combat simulation.
+Every encounter uses the classic command-based battle flow. Old action-combat and active-time gauge
+save settings are migrated to TURN-BASED automatically; no real-time action mode is selectable.
 
-## Action mode
+Choose commands from the battle menu:
+- **ATTACK** — use the equipped weapon and resolve the attack against the current foe.
+- **SKILL** — use class abilities, combat arts and other learned techniques.
+- **SPELL** — cast an available spell using the character's resources.
+- **ITEM** — use a healing item or other consumable.
+- **DEFEND** — reduce incoming damage for the enemy response.
 
-The battle opens as an arena seen from above. Nothing waits for thee.
-
-| Key | Does |
-|---|---|
-| Arrows or WASD | Move (eight directions) |
-| Z, J or SPACE (hold) | Light attack: a sweep in front that hits every foe it reaches |
-| C | Heavy attack: slower, wider and stronger strike |
-| V (hold) | Guard: reduce incoming strike damage while holding the stance |
-| X, K or SHIFT | Dodge: a quick dash in the way thou facest; nothing can hit thee during it (1.1 s cooldown) |
-| 1-4 | Thine equipped combat arts (COMBAT & PROGRESS > COMBAT ARTS), each on a real-time cooldown (1.5 s per authored cooldown unit) |
-| H | Drink the best healing item in thy bag (Elixir 60%, Greater Herb 35%, Herb 20% of max HP; 4 s cooldown) |
-
-* **Arts:** physical arts sweep a wider area in front (their strike multiplier, e.g. CLEAVE 140%).
-  Casting arts land on the nearest foe within 6 tiles and splash those near it for 60%. Nova arts
-  heal 25% of max HP. Arts with no strike (WARCRY and the like) are cast for their name.
-* **The pack:** the foe brings lesser copies: one to three for ordinary fights, three for elites,
-  two guards for bosses. Each has its own health bar (40% of the leader's, 15% beside a boss).
-  Casters, archers, dragons and the like fight from range and back away when thou closest in.
-* **Telegraphs:** a foe in reach marks the spot where thou standest with a red circle that fills
-  up over 0.65 s. When it is full, the blow lands on anyone still inside. Step out or dodge.
-* **Boss mechanics:** phases trigger at 66% and 33% HP; enrage triggers after 60 seconds; barriers absorb damage below 50% HP; life drain heals the boss from damage dealt; frenzy ramps below 25% HP; crushing attacks are telegraphed as large red circles and can be avoided by moving or dodging.
-* **Damage and rewards** use the existing combat math: hits retain crits, overpower, weapon procs, legendary powers, D20 rolls, fury, status effects, equipment modifiers and resistances. Pack members have individual health and enemy AI. When the pack is defeated, the existing victory flow awards experience, gold, loot, quests and story rewards. Defeat and duel yield use their existing flows.
-* **Status effects:** effects tick on the real-time clock; one authored duration unit equals 1.5 seconds. Damage-over-time, healing-over-time and expiration continue during action battles.
-* **Screen:** health globe (left), mana globe (right), combo counter, boss phase/barrier state and action bar cooldowns.
+The hero, party members and enemies resolve their turns through the existing battle rules. Damage,
+critical hits, D20 checks, status effects, equipment modifiers, boss phases, group scaling, loot,
+experience and encounter rewards remain part of the shared battle engine. Bosses, raids, trials,
+dungeons, towers and arena encounters use this same turn-based resolution.
 
 ## Stances
 
