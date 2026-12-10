@@ -22,6 +22,12 @@ const DEFAULT_ITEMS = Object.freeze({
 const DEFAULT_ENEMIES = Object.freeze({
   'ashen-wolf': Object.freeze({ name: 'Ashen Wolf', maxHp: 80, attack: 8, defense: 2, xp: 18, goldMin: 4, goldMax: 9, loot: 'wolf-pelt' }),
   'ruin-sentinel': Object.freeze({ name: 'Ruin Sentinel', maxHp: 260, attack: 18, defense: 12, xp: 75, goldMin: 20, goldMax: 35, loot: 'iron-ore' }),
+  'moss-slime': Object.freeze({ name: 'Moss Slime', maxHp: 24, attack: 2, defense: 0, xp: 5, goldMin: 1, goldMax: 2, loot: 'healing-herb' }),
+  'ash-wolf': Object.freeze({ name: 'Ashen Wolf', maxHp: 48, attack: 5, defense: 1, xp: 12, goldMin: 3, goldMax: 6, loot: 'wolf-pelt' }),
+  'gloom-wisp': Object.freeze({ name: 'Gloom Wisp', maxHp: 72, attack: 7, defense: 2, xp: 22, goldMin: 5, goldMax: 9, loot: 'healing-herb' }),
+  'thorn-stalker': Object.freeze({ name: 'Thorn Stalker', maxHp: 110, attack: 11, defense: 4, xp: 35, goldMin: 8, goldMax: 14, loot: 'iron-ore' }),
+  'ruin-guardian': Object.freeze({ name: 'Ruin Guardian', maxHp: 260, attack: 18, defense: 12, xp: 75, goldMin: 20, goldMax: 35, loot: 'iron-ore' }),
+  'rift-horror': Object.freeze({ name: 'Rift Horror', maxHp: 480, attack: 30, defense: 18, xp: 150, goldMin: 40, goldMax: 70, loot: 'iron-sword' }),
 });
 
 const clone = value => structuredClone(value);
@@ -52,16 +58,16 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
   const enemyState = new Map();
   const trades = new Map();
 
-  function enemyFor(id) {
+  function enemyFor(id, instanceId = id) {
     const def = enemies[id];
     if (!def) fail('That enemy is not defined by the server.', 404);
-    let current = enemyState.get(id);
+    let current = enemyState.get(instanceId);
     if (current && current.hp <= 0 && current.respawnAt > now()) {
       fail('That enemy is defeated and respawning.', 409);
     }
     if (!current || current.hp <= 0) {
       current = { id, hp: def.maxHp, maxHp: def.maxHp, respawnAt: 0 };
-      enemyState.set(id, current);
+      enemyState.set(instanceId, current);
     }
     return { def, current };
   }
@@ -243,7 +249,7 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     return { complete: true, participants: [trade.fromUid, trade.toUid], result };
   }
 
-  async function attack(uid, enemyId, distance) {
+  async function attack(uid, enemyId, distance, instanceId = enemyId) {
     const def = enemies[enemyId];
     if (!def) fail('Unknown enemy.', 404);
     if (!Number.isFinite(distance) || distance < 0 || distance > 2) fail('Target is out of range.', 409);
@@ -252,10 +258,10 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     const last = cooldowns.get(uid) || 0;
     if (now() - last < ACTION_COOLDOWN_MS) fail('Attack is on cooldown.', 429);
     cooldowns.set(uid, now());
-    const { current } = enemyFor(enemyId);
+    const { current } = enemyFor(enemyId, instanceId);
     const damage = Math.max(1, Math.min(100_000, Math.floor(stats.attack * (1 + Math.min(720, Math.max(1, stats.level)) * 0.01) - def.defense)));
     current.hp = Math.max(0, current.hp - damage);
-    if (current.hp > 0) return { enemyId, damage, hp: current.hp, defeated: false };
+    if (current.hp > 0) return { enemyId, instanceId, damage, hp: current.hp, defeated: false };
     current.respawnAt = now() + 30_000;
     const rewardGold = def.goldMin + Math.floor(random() * (def.goldMax - def.goldMin + 1));
     const reward = await transact(uid, state => {
@@ -271,7 +277,7 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
       state.updatedAt = now();
       return { xp: def.xp, gold: rewardGold, loot: item ? def.loot : null };
     });
-    return { enemyId, damage, hp: 0, defeated: true, reward: reward.result };
+    return { enemyId, instanceId, damage, hp: 0, defeated: true, respawnAt: current.respawnAt, reward: reward.result };
   }
 
   return { snapshot: uid => store.read(uid), addItem, grantGold, purchase, sell, createTrade, offerTrade, acceptTrade, cancelTrade, attack, catalog: () => clone(items) };
