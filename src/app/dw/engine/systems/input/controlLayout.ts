@@ -59,7 +59,8 @@ export const controlLayoutSections = (
         ...PAD_LAYOUT.map((button) => `${buttonName(button, family)}: ${padAction(button, remap).toUpperCase()} — ${button.label}`),
         'LEFT STICK CLICK: CODEX JOURNAL (DEFAULT)',
         'RIGHT STICK CLICK: MINIMAP (DEFAULT)',
-        'HOLD L2 / LT + FACE BUTTON: ACTION SKILL SLOT 1-4',
+        'HOLD L2 / LT + FACE BUTTON: SKILL SLOTS 1-4',
+        'HOLD R2 / RT + FACE BUTTON: SKILL SLOTS 5-8',
         'L2 / LT ALONE: EQUIPMENT; R2 / RT ALONE: STATUS',
         ...Object.entries(RIGHT_STICK).map(([ direction, action ]) =>
             `RIGHT STICK ${direction.toUpperCase()}: ${action.label}`),
