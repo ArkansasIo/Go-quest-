@@ -17,7 +17,7 @@ const definition: StatDefinition = {
 
 describe('RPG/MMO framework stat layer', () => {
     it('creates all nine attributes at zero', () => {
-        expect(Object.values(emptyAttributeBlock())).toEqual([ 0, 0, 0, 0, 0, 0, 0, 0, 0 ]);
+        expect(Object.values(emptyAttributeBlock())).toEqual([ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ]);
     });
 
     it('normalizes missing, negative and non-finite attributes safely', () => {
