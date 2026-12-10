@@ -36,7 +36,7 @@ function connection() {
 }
 
 function player(uid, name) {
-  return { account: { uid, name }, peerId: uid, conn: connection() };
+  return { account: { uid, name }, peerId: uid, clientPeerId: `client-${uid}`, conn: connection() };
 }
 
 function setup() {
@@ -46,7 +46,7 @@ function setup() {
   });
   const authority = createWorldAuthority({ store, getPlayerStats: async uid => {
     const state = await store.read(uid);
-    return { attack: state.attack, level: state.level };
+    return { attack: state.attack, level: state.level, defense: state.defense, maxHp: state.maxHp };
   } });
   const handler = createWorldActionHandler({ authority, log: { warn() {} } });
   const a = player('acct-a', 'Aster'), b = player('acct-b', 'Bryn');
@@ -166,4 +166,28 @@ test('trade cancellation is delivered to both participants', async () => {
   await handler(b, { op: 'trade-cancel', tradeId }, world);
   assert.equal(latest(a).op, 'trade-cancel');
   assert.equal(latest(b).op, 'trade-cancel');
+});
+
+test('server-authoritative PvP requires both players to opt in and validates map and range', async () => {
+  const { handler, world, a, b, store } = setup();
+  a.pos = { map: 'overworld', row: 10, col: 10 };
+  b.pos = { map: 'overworld', row: 11, col: 10 };
+  await handler(a, { op: 'pvp-toggle', enabled: true }, world);
+  await handler(a, { op: 'pvp-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /not online with PvP enabled/);
+
+  await handler(b, { op: 'pvp-toggle', enabled: true }, world);
+  await handler(a, { op: 'pvp-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).op, 'pvp-hit');
+  assert.equal(latest(b).op, 'pvp-hit');
+  assert.ok(latest(b).result.damage > 0);
+  assert.equal(store.states.get('acct-b').hp, latest(b).result.hp);
+  assert.equal(latest(b).result.maxHp, 100);
+
+  b.pos = { map: 'another-map', row: 10, col: 10 };
+  await handler(a, { op: 'pvp-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /same map/);
 });
