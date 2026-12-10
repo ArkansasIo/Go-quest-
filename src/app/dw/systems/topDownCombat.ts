@@ -9,7 +9,8 @@
  * This module is deliberately renderer/input agnostic so RoamingState and BattleState
  * can share it without duplicating damage, status or encounter rules.
  */
-import { EncounterState, encounterTurn, interruptCharge } from '../aelmoor/encounters';
+import { encounterTurn } from '../aelmoor/encounters';
+import type { EncounterState } from '../aelmoor/encounters';
 import type { Rng } from './rng';
 
 export type FieldDirection = 'north' | 'east' | 'south' | 'west';
