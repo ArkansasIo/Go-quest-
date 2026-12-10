@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { WorldEntityRegistry, createPlacements, isSettlementMap } = require('./entities.cjs');
+const { WorldEntityRegistry, createPlacements, isSettlementMap, MAX_CACHED_MAPS } = require('./entities.cjs');
 
 test('overworld spawn clusters include both service NPCs and hostile monsters', () => {
   const entities = createPlacements('overworld', { row: 80, col: 100 });
@@ -46,4 +46,10 @@ test('tracks monster health and restores a spawn after its respawn deadline', ()
   assert.equal(registry.get(entity.id).hp, 0);
   time = 2001;
   assert.equal(registry.get(entity.id).hp, entity.maxHp);
+});
+
+test('bounds cached maps when clients submit many distinct map identifiers', () => {
+  const registry = new WorldEntityRegistry();
+  for (let i = 0; i < MAX_CACHED_MAPS + 20; i++) registry.forMap(`untrusted-map-${i}`);
+  assert.equal(registry.maps.size, MAX_CACHED_MAPS);
 });
