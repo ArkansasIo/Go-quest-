@@ -130,6 +130,29 @@ export class Multiplayer {
         }
     }
 
+    /** Sends a melee intent for the nearest server-spawned hostile on the current map. */
+    attackNearestWorldEntity(): boolean {
+        const worldConnected = [ ...this.links ].some(link => link.kind === 'world');
+        if (!worldConnected) {
+            this.log('Enter a live world before using field attacks.');
+            return false;
+        }
+        const hero = this.game.hero;
+        const map = this.game.getMap().name;
+        const target = this.game.worldEntities
+            .filter(entity => entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === map)
+            .map(entity => ({ entity, distance: Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol) }))
+            .filter(entry => entry.distance <= 2)
+            .sort((a, b) => a.distance - b.distance)[0]?.entity;
+        if (!target) {
+            this.log('No hostile monster is within melee range.');
+            this.game.setStatusMessage('No hostile target in range.');
+            return false;
+        }
+        this.sendWorldAction({ t: 'worldAction', op: 'attack', entityId: target.id });
+        return true;
+    }
+
     /** Where a peer is and whether they are in our party (PvP rules, inspect privacy). */
     peerInfo(id: string): { map?: string; partied: boolean } | undefined {
         const p = this.peers.get(id);
