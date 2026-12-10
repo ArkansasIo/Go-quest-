@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createMySqlWorldStore, DEFAULT_STATE } = require('./mysql-store.cjs');
 
-function fakePool(initial = {}) {
+function fakePool(initial = {}, cloudSave = { character_level: 18 }) {
   const states = new Map(Object.entries(initial));
   const accounts = new Set(['account-a', 'account-b']);
   const calls = [];
@@ -15,7 +15,7 @@ function fakePool(initial = {}) {
       const value = states.get(values[0]);
       return [[...(value ? [{ state_json: structuredClone(value) }] : [])], []];
     }
-    if (sql.startsWith('SELECT character_level FROM cloud_saves')) return [[{ character_level: 18 }], []];
+    if (sql.startsWith('SELECT character_level, payload FROM cloud_saves')) return [[structuredClone(cloudSave)], []];
     if (sql.startsWith('INSERT INTO world_player_state')) {
       states.set(values[0], JSON.parse(values[1]));
       return [{ affectedRows: 1 }, []];
@@ -53,6 +53,30 @@ test('preserves existing world state and seeds a new record from the last valida
   const firstJoin = await store.read('account-b');
   assert.equal(firstJoin.level, 18);
   assert.equal(firstJoin.attack, 5);
+});
+
+test('seeds world gold, experience and combat stats from the last validated cloud save', async () => {
+  const fake = fakePool({}, {
+    character_level: 18,
+    payload: {
+      log: {
+        hero: { exp: 12345, strength: 77, maxHp: 230, agility: 14 },
+        party: { gold: 4500, inventory: ['healing-herb', 'healing-herb', 'iron-sword', '../admin'] },
+      },
+    },
+  });
+  const store = createMySqlWorldStore({ pool: fake.pool });
+  const state = await store.read('account-b');
+  assert.equal(state.level, 18);
+  assert.equal(state.xp, 12345);
+  assert.equal(state.gold, 4500);
+  assert.equal(state.attack, 77);
+  assert.equal(state.maxHp, 230);
+  assert.equal(state.agility, 14);
+  assert.deepEqual(state.inventory, [
+    { itemId: 'healing-herb', quantity: 2 },
+    { itemId: 'iron-sword', quantity: 1 },
+  ]);
 });
 
 test('sanitizes malformed persisted stats and inventory before exposing player state', async () => {
