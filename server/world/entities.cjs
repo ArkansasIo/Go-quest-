@@ -48,6 +48,7 @@ function createPlacements(map, anchor = { row: 16, col: 16 }) {
       id: `${map}:${def.id}`, map, row, col, dir: 'south',
       kind: def.kind, name: def.name, title: def.title, sprite: def.sprite, level: def.level,
       rank: def.rank, hp: def.hp ?? 1, maxHp: def.hp ?? 1, hostile: def.hostile === true,
+      ...(def.kind === 'monster' ? { mobId: def.id, respawnAt: 0 } : {}),
     };
   });
 }
@@ -63,10 +64,37 @@ class WorldEntityRegistry {
     return this.maps.get(map);
   }
 
+  get(entityId) {
+    for (const entities of this.maps.values()) {
+      const entity = entities.find(candidate => candidate.id === entityId);
+      if (!entity) continue;
+      if (entity.respawnAt && entity.respawnAt <= this.now()) {
+        entity.hp = entity.maxHp;
+        entity.respawnAt = 0;
+      }
+      return entity;
+    }
+    return undefined;
+  }
+
+  updateCombat(entityId, { hp, respawnAt = 0 }) {
+    const entity = this.get(entityId);
+    if (!entity || entity.kind !== 'monster') return false;
+    entity.hp = Math.max(0, Math.min(entity.maxHp, Math.floor(hp)));
+    entity.respawnAt = Math.max(0, Math.floor(respawnAt));
+    return true;
+  }
+
   snapshot(map, row, col, radius = 32) {
     return this.forMap(map, { row, col })
       .filter(entity => Math.abs(entity.row - row) + Math.abs(entity.col - col) <= radius)
-      .map(entity => ({ ...entity }));
+      .map(entity => {
+        if (entity.respawnAt && entity.respawnAt <= this.now()) {
+          entity.hp = entity.maxHp;
+          entity.respawnAt = 0;
+        }
+        return { ...entity };
+      });
   }
 }
 
