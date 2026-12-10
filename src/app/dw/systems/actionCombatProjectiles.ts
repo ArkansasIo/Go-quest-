@@ -69,7 +69,7 @@ export function spawnProjectile(spec: ProjectileSpec): CombatProjectile {
         hitIds: [],
         active: true,
         hitOnce: spec.hitOnce ?? true,
-        pierce: Math.max(0, Math.floor(spec.pierce ?? 0))
+        pierce: Math.max(0, Math.floor(spec.pierce ?? 0)),
     };
 }
 
@@ -77,7 +77,7 @@ export function spawnProjectile(spec: ProjectileSpec): CombatProjectile {
 export function stepProjectiles(
     projectiles: CombatProjectile[],
     deltaSeconds: number,
-    targets: readonly ProjectileTarget[]
+    targets: readonly ProjectileTarget[],
 ): ProjectileHit[] {
     const dt = clampDelta(deltaSeconds);
     const hits: ProjectileHit[] = [];
@@ -123,7 +123,7 @@ export function stepProjectiles(
                     damage: projectile.damage,
                     damageType: projectile.damageType,
                     x: projectile.x,
-                    y: projectile.y
+                    y: projectile.y,
                 });
 
                 if ((projectile.pierce ?? 0) > 0) {
