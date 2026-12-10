@@ -407,7 +407,6 @@ export class Multiplayer {
         }
         if (msg.t === 'worldEntities' && link.kind === 'world') {
             this.game.setWorldEntities(msg.map, msg.entities);
-            this.game.setStatusMessage(`Nearby entities: ${msg.entities.length}`);
             return;
         }
         if (msg.t === 'worldEntities' && link.kind === 'world') {
