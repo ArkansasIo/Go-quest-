@@ -198,6 +198,8 @@ export class BattleState extends BaseState {
     private lastHeroHp?: number;
     /** ACTION mode: the real-time arena fight (ActionBattle.ts). */
     private readonly action?: ActionBattle;
+    private actionRegenRemainder = 0;
+    private actionEnemyRegenRemainder = 0;
 
     constructor(game: DwGame, enemyName: string, options: BattleOptions = {}) {
         super(game);
@@ -2393,16 +2395,21 @@ Thy gold increases by ${result.gold}.`;
         const mods = this.heroMods();
         const heroTick = this.heroEffects.tickRealtime(hero.maxHp, this.rng, seconds);
         const regen = mods.regen ? Math.max(1, Math.floor(hero.maxHp * Math.min(10, mods.regen) / 100)) : 0;
-        heroTick.heal += regen * seconds / 1.5;
-        if (heroTick.heal >= 1 && hero.hp < hero.maxHp) hero.incHp(Math.floor(heroTick.heal));
+        this.actionRegenRemainder += regen * seconds / 1.5;
+        const regenHeal = Math.floor(this.actionRegenRemainder);
+        this.actionRegenRemainder -= regenHeal;
+        heroTick.heal += regenHeal;
+        if (heroTick.heal > 0 && hero.hp < hero.maxHp) hero.incHp(heroTick.heal);
         if (heroTick.damage > 0) hero.takeDamage(heroTick.damage);
 
         const enemyTick = this.enemyEffects.tickRealtime(this.enemy.maxHp, this.rng, seconds);
         enemyTick.damage = Math.round(enemyTick.damage * (1 + (mods.dotDmg ?? 0) / 100));
         if (enemyTick.damage > 0) this.enemy.takeDamage(enemyTick.damage);
         if (this.monsterJob?.regenPct && !this.enemy.isDead() && this.enemy.hp < this.enemy.maxHp) {
-            const amount = Math.max(1, Math.floor(this.enemy.maxHp * this.monsterJob.regenPct * seconds / 100 / 1.5));
-            this.enemy.hp = Math.min(this.enemy.maxHp, this.enemy.hp + amount);
+            this.actionEnemyRegenRemainder += this.enemy.maxHp * this.monsterJob.regenPct / 100 * seconds / 1.5;
+            const amount = Math.floor(this.actionEnemyRegenRemainder);
+            this.actionEnemyRegenRemainder -= amount;
+            if (amount > 0) this.enemy.hp = Math.min(this.enemy.maxHp, this.enemy.hp + amount);
         }
         if (hero.isDead()) this.action.finishByDeath();
         else if (this.enemy.isDead()) this.action.finishByVictory();
