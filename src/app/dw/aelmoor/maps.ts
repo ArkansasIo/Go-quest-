@@ -223,12 +223,14 @@ const wireDungeonMechanics = (
                 }, next: Conversation.DONE },
                 { id: 'overload', text: 'The machine screams as its guardian tears free!', action: () => {
                     setFlag(g.story, flag);
-                    g.queueAfterTalk(() => g.startEncounter(enemy, {
+                    g.queueAfterTalk(() => {
+                        g.startEncounter(enemy, {
                         bossName: `${mechanic.title} Sentinel`,
                         name: `${mechanic.title} Sentinel`,
                         scale: options.content === 'raid' ? 1.8 : 1.25,
                         mechanics: [ 'telegraph', 'phases' ],
-                    }));
+                        });
+                    });
                 }, next: Conversation.DONE },
                 { id: 'leave', text: 'The device continues its cycle.', next: Conversation.DONE },
             ];
