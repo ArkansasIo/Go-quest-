@@ -27,7 +27,7 @@ const has = (s: ActionBossState, id: MechanicId) => s.mechanics.includes(id);
 
 /** Real-time replacement for turn-count boss mechanics. All timers are seconds. */
 export const createActionBossState = (mechanics: readonly MechanicId[]): ActionBossState => ({
-    mechanics: [...mechanics], elapsed: 0, phase: 1, enraged: false, barrier: 0, barrierUsed: false,
+    mechanics: [ ...mechanics ], elapsed: 0, phase: 1, enraged: false, barrier: 0, barrierUsed: false,
     charging: false, chargeTime: 0, chargeRadius: 1.35, chargePower: 1, frenzyStacks: 0,
     attackMultiplier: 1, nextSpecial: 5,
 });
