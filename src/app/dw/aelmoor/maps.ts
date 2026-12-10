@@ -992,7 +992,7 @@ const buildRiftFloor = (game: DwGame, floor: number): GeneratedMap => {
     b.properties.encounterPool = poolForLevel(game, level).join(',');
     b.properties.paragonScale = String(run ? riftParagon(run) : 1);
     b.properties.battleBg = getBiome(biome)?.backdrop ?? theme.backdrop;
-    return { name, data: b.build(), entry: plan.up, talks: {}, npcConditions: {} };
+    return { name, data: b.build(), entry: plan.up, talks, npcConditions };
 };
 
 // ---------------------------------------------------------------------------------- zone sites
