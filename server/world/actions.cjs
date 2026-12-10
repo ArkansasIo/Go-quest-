@@ -32,7 +32,7 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
         reply(player, { requestId: message.requestId, ok: true, op: 'pvp-toggle', result: { enabled: pvpEnabled.has(player) } });
         return;
       }
-      if (message.op === 'pvp-attack') {
+      if (message.op === 'pvp-attack' || message.op === 'pvp-ranged-attack') {
         if (!pvpEnabled.has(player)) throw Object.assign(new Error('Enable world PvP before attacking.'), { status: 403 });
         const target = [...world.players].find(candidate => candidate !== player && (candidate.clientPeerId === message.target || candidate.peerId === message.target));
         if (!target || !pvpEnabled.has(target)) throw Object.assign(new Error('That player is not online with PvP enabled.'), { status: 403 });
@@ -41,7 +41,8 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
           throw Object.assign(new Error('Both players must be on the same map.'), { status: 409 });
         }
         const distance = Math.abs(attackerPos.row - targetPos.row) + Math.abs(attackerPos.col - targetPos.col);
-        const result = await authority.pvpAttack(uid, String(target.account.uid), distance);
+        const maxRange = message.op === 'pvp-ranged-attack' ? 8 : 2;
+        const result = await authority.pvpAttack(uid, String(target.account.uid), distance, maxRange);
         const event = { requestId: message.requestId, ok: true, op: 'pvp-hit', result: {
           attacker: player.peerId, target: target.peerId, damage: result.damage, hp: result.hp,
           maxHp: result.maxHp, knockedOut: result.knockedOut,
