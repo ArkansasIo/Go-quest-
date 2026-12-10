@@ -67,7 +67,7 @@ function setup(maxPlayers = 100) {
 }
 
 test('sends nearby authoritative NPC and monster snapshots on map entry', () => {
-  const { world, join } = setup();
+  const { world, join, advance } = setup();
   const a = join('entities', 'overworld', 80, 100);
   const snapshot = a.c.serverMessages().find(message => message.t === 'worldEntities');
   assert.ok(snapshot);
@@ -76,6 +76,7 @@ test('sends nearby authoritative NPC and monster snapshots on map entry', () => 
   assert.ok(snapshot.entities.some(entity => entity.kind === 'monster'));
   assert.ok(snapshot.entities.every(entity => entity.map === 'overworld'));
   a.c.clear();
+  advance(200);
   world.receive(a.player, pos('erdricksCave1', 15, 15));
   const dungeonSnapshot = a.c.serverMessages().find(message => message.t === 'worldEntities');
   assert.equal(dungeonSnapshot.map, 'erdricksCave1');
