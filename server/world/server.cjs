@@ -17,6 +17,7 @@
 const http = require('http'), crypto = require('crypto'), { URL } = require('url');
 const { WebSocketServer } = require('ws');
 const { World } = require('./world.cjs');
+const { createMySqlWorldStore } = require('./mysql-store.cjs');
 const { verifyTicket, createNonceCache, secretIsValid, MIN_SECRET_LENGTH } = require('./tickets.cjs');
 
 const HEARTBEAT_MS = 10 * 1000, VIEW_TICK_MS = 500, JOIN_TIMEOUT_MS = 5000;
@@ -40,7 +41,7 @@ function parseWorldIds(spec) {
  * fetch, log, now }. Returns { server, worlds, listen(port, host), close(), heartbeat() }.
  */
 function createWorldServer({ secret, worldIds, realmUrl = '', publicUrl = '', serverId = `world-${crypto.randomBytes(4).toString('hex')}`,
-  maxPlayers = 100, fetchFn = globalThis.fetch, log = console, now = () => Date.now() }) {
+  maxPlayers = 100, fetchFn = globalThis.fetch, log = console, now = () => Date.now(), store = null }) {
   if (!secretIsValid(secret)) throw new Error(`GBQ_WORLD_SECRET must be at least ${MIN_SECRET_LENGTH} characters and match the realm's.`);
   if (!worldIds.length) throw new Error('Name at least one world to host (GBQ_WORLDS).');
   const worlds = new Map(worldIds.map((id) => [id, new World({ id, maxPlayers, now })]));
@@ -67,8 +68,11 @@ function createWorldServer({ secret, worldIds, realmUrl = '', publicUrl = '', se
     let player = null, world = null;
     const timer = setTimeout(() => ws.close(1008, 'Join timed out'), JOIN_TIMEOUT_MS);
     const fail = (error) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', error })); ws.close(1008, 'Join refused'); };
-    ws.on('message', (raw) => {
+    let joining = false;
+    ws.on('message', async (raw) => {
       if (player) return world.receive(player, raw);
+      if (joining) return fail('Join is already being verified.');
+      joining = true;
       clearTimeout(timer);
       let frame; try { frame = JSON.parse(String(raw)); } catch (e) { return fail('Send a join frame first.'); }
       if (!frame || frame.type !== 'join') return fail('Send a join frame first.');
@@ -78,7 +82,15 @@ function createWorldServer({ secret, worldIds, realmUrl = '', publicUrl = '', se
       world = worlds.get(t.worldId);
       if (!world) return fail('That world is not hosted here.');
       if (!nonces.use(t.nonce, t.exp, now())) return fail('That ticket was already used; ask the realm for a new one.');
-      const admitted = world.admit(ws, { uid: t.uid, name: t.name, realmId: t.realmId });
+      let state;
+      try {
+        if (store) state = await store.read(t.uid);
+      } catch (error) {
+        log.error?.('could not load persistent player state', { uid: t.uid, error: error.message });
+        return fail('Player data is temporarily unavailable. Try again shortly.');
+      }
+      if (ws.readyState !== 1) return;
+      const admitted = world.admit(ws, { uid: t.uid, name: t.name, realmId: t.realmId, state });
       if (!admitted.ok) return fail(admitted.error);
       player = admitted.player;
       ws.send(JSON.stringify({ type: 'ready', world: world.id, worldName: world.name, players: world.playerCount, maxPlayers: world.maxPlayers }));
@@ -127,6 +139,7 @@ function createWorldServer({ secret, worldIds, realmUrl = '', publicUrl = '', se
       await heartbeat(true); // the realm takes these worlds offline at once instead of waiting for them to time out
       for (const w of worlds.values()) w.closeAll();
       await new Promise((r) => wss.close(() => r()));
+      if (store && typeof store.close === 'function') await store.close();
       await new Promise((r) => server.close(() => r()));
     },
   };
@@ -134,7 +147,15 @@ function createWorldServer({ secret, worldIds, realmUrl = '', publicUrl = '', se
 
 if (require.main === module) {
   const port = +process.env.PORT || 8790, host = process.env.HOST || '127.0.0.1';
+  const store = createMySqlWorldStore({
+    host: process.env.DB_HOST, port: +process.env.DB_PORT || 3306,
+    database: process.env.DB_NAME, user: process.env.DB_USER, password: process.env.DB_PASSWORD,
+    ssl: process.env.DB_SSL === '1',
+    allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === '1',
+  });
+  store.initialize().then(() => {
   const app = createWorldServer({
+    store,
     secret: process.env.GBQ_WORLD_SECRET,
     worldIds: parseWorldIds(process.env.GBQ_WORLDS || 'ardenhold-world-01'),
     realmUrl: process.env.GBQ_REALM_URL || 'http://127.0.0.1:8787',
@@ -148,6 +169,12 @@ if (require.main === module) {
   const stop = async (sig) => { if (stopping) return; stopping = true; console.info(`stopping world server (${sig})`); await app.close().catch(() => {}); process.exit(0); };
   process.once('SIGINT', () => void stop('SIGINT'));
   process.once('SIGTERM', () => void stop('SIGTERM'));
+  }).catch(async error => {
+    console.error('Could not initialize persistent world storage:', error);
+    await store.close().catch(() => {});
+    process.exitCode = 1;
+  });
+
 }
 
 module.exports = { createWorldServer, parseWorldIds };
