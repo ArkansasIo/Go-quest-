@@ -5,11 +5,11 @@ describe('Zelda-style world puzzles', () => {
     it('toggles a switch and activates linked doors without mutating the input', () => {
         const state = { oldDoor: false };
         const result = resolveWorldPuzzle(
-            { id: 'lever-east', kind: 'switch', linkedIds: ['oldDoor'] },
+            { id: 'lever-east', kind: 'switch', linkedIds: [ 'oldDoor' ] },
             'activate',
             { state },
         );
-        expect(result.state).toEqual({ oldDoor: true, 'lever-east': true });
+        expect(result.state).toEqual({ oldDoor: true, ['lever-east']: true });
         expect(state).toEqual({ oldDoor: false });
         expect(result.changed).toBe(true);
     });
