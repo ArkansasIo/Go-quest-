@@ -48,7 +48,8 @@ interface and controller settings.
 The world map is opened with **M** or the map action. Its controls and available views are
 shown in game. The world guide has details about map markers, discovery, and navigation.
 
-## Real-time combat
+## Turn-based combat
 
-Real-time combat can be selected in **START → SETTINGS → COMBAT MODE**. Its action and pause
-controls are explained by the in-game settings and battle interface.
+Battles use the command menu. Choose **ATTACK**, **SKILL**, **SPELL**, **ITEM** or **DEFEND**;
+after the party resolves its commands, the enemy takes its turn. Real-time movement, dodge and
+guard controls are not used during encounters.
