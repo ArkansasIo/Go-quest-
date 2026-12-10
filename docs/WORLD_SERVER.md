@@ -101,3 +101,9 @@ hosts one configured realm and region; it does not create overflow realms.
 - `src/app/dw/multiplayer/transport.ts` (`WorldLink`), `src/app/dw/net/realmClient.ts` (`joinWorld`)
 - Tests: `server/world/world.test.cjs` and `server/world/integration.test.cjs` (a real realm and
   world server together), run by `npm run test:server`
+
+## Server-owned world entities
+
+Each authenticated player receives a bounded `worldEntities` snapshot after entering a map and periodically while remaining there. The world server creates stable per-map spawn placements: the overworld contains service NPCs and hostile creatures, settlement maps contain NPCs, and dungeon/instance maps contain hostile monsters. The first entrant anchors a map's spawn cluster; subsequent players on that map receive the same entity IDs and tile coordinates.
+
+The browser validates each snapshot against the multiplayer protocol and renders the entities with the existing 8-bit NPC sprite sheet, rank-coloured nameplates and hostile health bars. Client messages cannot create, move, rename, heal or kill these entities. This stage supplies shared locations and visual presence only; NPC dialogue/service interactions, server-side monster AI, collision-aware roaming, combat, loot and respawn persistence remain separate integration work.
