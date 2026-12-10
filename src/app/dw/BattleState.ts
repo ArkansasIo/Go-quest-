@@ -2385,6 +2385,29 @@ Thy gold increases by ${result.gold}.`;
         }
     }
 
+    /** Runs turn-authored buffs, debuffs and damage-over-time on the action-combat clock. */
+    private tickActionEffects(delta: number): void {
+        if (!this.action || this.action.finished || this.enemiesDead || this.dead) return;
+        const seconds = Math.max(0, delta / 1000);
+        const hero = this.game.hero;
+        const mods = this.heroMods();
+        const heroTick = this.heroEffects.tickRealtime(hero.maxHp, this.rng, seconds);
+        const regen = mods.regen ? Math.max(1, Math.floor(hero.maxHp * Math.min(10, mods.regen) / 100)) : 0;
+        heroTick.heal += regen * seconds / 1.5;
+        if (heroTick.heal >= 1 && hero.hp < hero.maxHp) hero.incHp(Math.floor(heroTick.heal));
+        if (heroTick.damage > 0) hero.takeDamage(heroTick.damage);
+
+        const enemyTick = this.enemyEffects.tickRealtime(this.enemy.maxHp, this.rng, seconds);
+        enemyTick.damage = Math.round(enemyTick.damage * (1 + (mods.dotDmg ?? 0) / 100));
+        if (enemyTick.damage > 0) this.enemy.takeDamage(enemyTick.damage);
+        if (this.monsterJob?.regenPct && !this.enemy.isDead() && this.enemy.hp < this.enemy.maxHp) {
+            const amount = Math.max(1, Math.floor(this.enemy.maxHp * this.monsterJob.regenPct * seconds / 100 / 1.5));
+            this.enemy.hp = Math.min(this.enemy.maxHp, this.enemy.hp + amount);
+        }
+        if (hero.isDead()) this.action.finishByDeath();
+        else if (this.enemy.isDead()) this.action.finishByVictory();
+    }
+
     override update(delta: number) {
 
         const game: DwGame = this.game;
@@ -2396,6 +2419,7 @@ Thy gold increases by ${result.gold}.`;
         if (this.enemy) {
             this.applyCoopDamage();
             this.trackDamage();
+            this.tickActionEffects(delta);
             this.floaters.forEach((f) => f.age += delta);
             this.floaters = this.floaters.filter((f) => f.age < 1100);
         }
