@@ -7,6 +7,7 @@ import {
     InputManager,
     Keys,
     State,
+    SpriteSheet,
     TiledImagePathModifier,
     TiledLayer,
     TiledMapData,
