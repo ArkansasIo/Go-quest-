@@ -27,6 +27,8 @@ import { Chest } from './Chest';
 import { toRowAndColumn } from './LocationString';
 import { getChestConversation } from './ChestConversations';
 import { getSearchConversation } from './SearchConversations';
+import { spawnProjectile, stepProjectiles } from '@/app/dw/systems/actionCombatProjectiles';
+import type { CombatProjectile, ProjectileTarget } from '@/app/dw/systems/actionCombatProjectiles';
 import { SpellBubble } from '@/app/dw/SpellBubble';
 import { Spell } from '@/app/dw/Spell';
 import { ExtMenu , MenuNodeFactory, MenuItem } from '@/app/dw/ExtMenu';
@@ -53,8 +55,6 @@ import { ControlsState } from '@/app/dw/ControlsState';
 import { coreSlotsFor, fusionResult, getCore } from '@/app/dw/systems/characters';
 import { CODEX_PAGES, PAGES_TO_OPEN_DUSKMOOR, hasFlag, nextObjective, regionDisplayName, roman, setFlag } from '@/app/dw/aelmoor/story';
 import { MAX_LEVEL, xpToNextLevel } from '@/app/dw/systems/progression';
-import { spawnProjectile, stepProjectiles } from '@/app/dw/systems/actionCombatProjectiles';
-import type { CombatProjectile, ProjectileTarget } from '@/app/dw/systems/actionCombatProjectiles';
 
 type RoamingSubState = 'ROAMING' | 'MENU' | 'TALKING' | 'OVERNIGHT' | 'WARP_SELECTION' | 'CHEAT_SELECTION' | 'BATTLE_SELECTION' | 'WEAPON_SELECTION' | 'ARMOR_SELECTION' | 'SHIELD_SELECTION' | 'GOLD_SELECTION' | 'EXT_MENU';
 
