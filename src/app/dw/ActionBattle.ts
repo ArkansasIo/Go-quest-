@@ -29,6 +29,7 @@ export interface ActionHooks {
     agility: number;
     boss: boolean;
     elite: boolean;
+    solo?: boolean;
     foeImage: (hit: boolean) => Image;
     backdrop: () => Image;
     /** A hero blow on the leader through the classic rules. */
@@ -69,7 +70,7 @@ export class ActionBattle {
     private bossCrushMultiplier = 1;
 
     constructor(private readonly h: ActionHooks, skills: ActionSkill[]) {
-        const adds = packSize({ boss: h.boss, elite: h.elite }, h.rng);
+        const adds = h.solo ? 0 : packSize({ boss: h.boss, elite: h.elite }, h.rng);
         this.bossState = h.bossMechanics?.length ? createActionBossState(h.bossMechanics) : undefined;
         this.arena = new ActionArena(skills, {
             adds, addHpShare: h.boss ? 0.15 : 0.4, leaderMaxHp: h.leaderMaxHp(), agility: h.agility, leaderRanged: isRangedFoe(h.enemyName),
