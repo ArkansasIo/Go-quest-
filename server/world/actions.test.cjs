@@ -68,6 +68,26 @@ test('returns a server-owned shop catalog and persists purchases', async () => {
   assert.equal(latest(a).ok, false);
 });
 
+test('serves NPC dialogue only to a player on the same map and within interaction range', async () => {
+  const { handler, world, a } = setup();
+  const npc = world.entityRegistry.snapshot('brecconary', 10, 10).find(entity => entity.kind === 'npc');
+  assert.ok(npc);
+  a.pos = { map: npc.map, row: npc.row, col: npc.col };
+  await handler(a, { op: 'interact', entityId: npc.id, requestId: 'talk123' }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).op, 'npc-interact');
+  assert.equal(latest(a).result.name, npc.name);
+  assert.ok(Array.isArray(latest(a).result.dialogue));
+  a.pos = { map: npc.map, row: npc.row + 10, col: npc.col };
+  await handler(a, { op: 'interact', entityId: npc.id }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /within 2 tiles/);
+  a.pos = { map: 'another-map', row: npc.row, col: npc.col };
+  await handler(a, { op: 'interact', entityId: npc.id }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /current map/);
+});
+
 test('attacks only server-spawned nearby monsters and persists defeat rewards', async () => {
   const { handler, world, a, store } = setup();
   const monster = world.entityRegistry.snapshot('wilds', 10, 10).find(entity => entity.kind === 'monster');
