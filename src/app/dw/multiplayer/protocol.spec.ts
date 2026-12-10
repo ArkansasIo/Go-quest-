@@ -67,6 +67,15 @@ describe('multiplayer protocol', () => {
             .toMatchObject({ t: 'worldAction', op: 'trade-cancel', tradeId: 'trade-123' });
     });
 
+    it('validates explicit world PvP consent and target intents', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-toggle', enabled: true, requestId: 'pvp123' }))
+            .toEqual({ t: 'worldAction', op: 'pvp-toggle', enabled: true, requestId: 'pvp123' });
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-toggle', enabled: 'yes' })).toBeUndefined();
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-attack', target: 'peer_12345' }))
+            .toEqual({ t: 'worldAction', op: 'pvp-attack', target: 'peer_12345' });
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-attack', target: '../admin' })).toBeUndefined();
+    });
+
     it('parses authoritative monster attacks and shop results', () => {
         expect(parseMessage({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' }))
             .toMatchObject({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' });
