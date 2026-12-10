@@ -160,6 +160,7 @@ describe('ActionBattle', () => {
         const hpAfterStrike = add!.hp;
         for (let i = 0; i < 4; i++) battle.update(1000, NO_INPUT);
         expect(add!.hp).toBeLessThan(hpAfterStrike);
+        expect(add!.statuses.some((status) => status.id === 'bleed')).toBe(false);
     });
 
     it('lets foe strikes through the battle and ends in death when the hero falls', () => {
