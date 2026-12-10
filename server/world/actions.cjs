@@ -26,9 +26,12 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
     const uid = String(player.account.uid);
     try {
       if (message.op === 'catalog') {
-        reply(player, { requestId: message.requestId, ok: true, op: 'catalog', items: Object.entries(DEFAULT_ITEMS).map(([id, item]) => ({
-          id, name: item.name, price: item.price, sellPrice: Math.floor(item.price / 2), stackable: item.stackable,
-        })) });
+        reply(player, { requestId: message.requestId, ok: true, op: 'catalog',
+          items: Object.entries(DEFAULT_ITEMS).map(([id, item]) => ({
+            id, name: item.name, price: item.price, sellPrice: Math.floor(item.price / 2), stackable: item.stackable,
+          })),
+          state: await authority.snapshot(uid),
+        });
         return;
       }
       if (message.op === 'buy') {
