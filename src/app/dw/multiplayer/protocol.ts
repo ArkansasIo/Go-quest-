@@ -58,7 +58,7 @@ export type Message =
     | { t: 'duel'; op: 'challenge' | 'accept' | 'decline' | 'result' | 'attack'; won?: boolean; reason?: string }
     | { t: 'inspect'; op: 'request' }
     | { t: 'inspect'; op: 'reply'; hidden: boolean; pieces: InspectPiece[] }
-    | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; requestId?: string; itemId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
+    | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'attack' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; requestId?: string; itemId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
     | { t: 'worldResult'; ok: boolean; op: string; requestId?: string; error?: string; status?: number; items?: Array<{ id: string; name: string; price: number; sellPrice: number; stackable: boolean }>; state?: Record<string, unknown>; result?: Record<string, unknown>; tradeId?: string; target?: string; complete?: boolean; offers?: Record<string, unknown> }
     | { t: 'worldEntities'; map: string; revision: number; entities: WorldEntity[] }
     | { t: 'bye' };
@@ -254,6 +254,11 @@ export const parseMessage = (raw: unknown): Message | undefined => {
                 const itemId = cleanText(x.itemId, 64);
                 const quantity = num(x.quantity, 1, 99);
                 return itemId && quantity !== undefined ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), itemId, quantity } : undefined;
+            }
+            if (op === 'attack') {
+                const entityId = cleanText(x.entityId, 100);
+                return entityId && /^[a-z0-9:_-]+$/i.test(entityId)
+                    ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), entityId } : undefined;
             }
             if (op === 'trade-open') {
                 const target = cleanText(x.target, 64);
