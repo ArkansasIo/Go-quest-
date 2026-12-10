@@ -168,6 +168,24 @@ test('trade cancellation is delivered to both participants', async () => {
   assert.equal(latest(b).op, 'trade-cancel');
 });
 
+test('server-authoritative ranged PvP checks both opt-ins, eight-tile range and health roles', async () => {
+  const { handler, world, a, b } = setup();
+  a.pos = { map: 'overworld', row: 10, col: 10 };
+  b.pos = { map: 'overworld', row: 17, col: 10 };
+  await handler(a, { op: 'pvp-toggle', enabled: true }, world);
+  await handler(b, { op: 'pvp-toggle', enabled: true }, world);
+  await handler(a, { op: 'pvp-ranged-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).role, 'attacker');
+  assert.equal(latest(b).role, 'target');
+  assert.equal(latest(b).result.hp, 100 - latest(b).result.damage);
+
+  b.pos = { map: 'overworld', row: 19, col: 10 };
+  await handler(a, { op: 'pvp-ranged-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /out of range/);
+});
+
 test('server-authoritative PvP requires both players to opt in and validates map and range', async () => {
   const { handler, world, a, b, store } = setup();
   a.pos = { map: 'overworld', row: 10, col: 10 };
