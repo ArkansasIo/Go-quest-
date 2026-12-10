@@ -24,9 +24,9 @@ describe('dungeon mechanic runtime', () => {
             warningTicks: 2, activeTicks: 2, recoveryTicks: 2, safeTicks: 4,
         }).states['test-mechanic'].phase;
         expect(at((cycle - offset) % cycle)).toBe('warning');
-        expect(at((cycle + 1 - offset + cycle) % cycle)).toBe('active');
-        expect(at((cycle + 3 - offset + cycle) % cycle)).toBe('recovery');
-        expect(at((cycle + 5 - offset + cycle) % cycle)).toBe('safe');
+        expect(at((cycle + 2 - offset + cycle) % cycle)).toBe('active');
+        expect(at((cycle + 4 - offset + cycle) % cycle)).toBe('recovery');
+        expect(at((cycle + 6 - offset + cycle) % cycle)).toBe('safe');
         expect(first.tick).toBe(0);
     });
 
@@ -60,7 +60,7 @@ describe('dungeon mechanic runtime', () => {
         const warning = advanceMechanicRuntime(runtime, (10 - offset) % 10, {
             warningTicks: 2, activeTicks: 2, recoveryTicks: 2, safeTicks: 4,
         });
-        const active = advanceMechanicRuntime(runtime, (11 - offset + 10) % 10, {
+        const active = advanceMechanicRuntime(runtime, (12 - offset + 10) % 10, {
             warningTicks: 2, activeTicks: 2, recoveryTicks: 2, safeTicks: 4,
         });
         expect(warning.states[spike.id].phase).toBe('warning');
