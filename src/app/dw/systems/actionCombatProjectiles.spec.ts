@@ -8,7 +8,7 @@ const enemy = (id: string, x: number): ProjectileTarget => ({
     y: 0,
     radius: 0.25,
     hp: 30,
-    alive: true
+    alive: true,
 });
 
 describe('top-down action projectiles', () => {
@@ -26,7 +26,7 @@ describe('top-down action projectiles', () => {
             damage: 18,
             damageType: 'fire',
             hitFactions: [ 'enemy' ],
-            ttl: 2
+            ttl: 2,
         });
         const hits = stepProjectiles([ projectile ], 0.1, [ enemy('slime', 0.8) ]);
 
@@ -50,7 +50,7 @@ describe('top-down action projectiles', () => {
             damage: 5,
             damageType: 'physical',
             hitFactions: [ 'enemy' ],
-            ttl: 1
+            ttl: 1,
         });
         const ally = { ...enemy('ally', 0.5), faction: 'player' as const };
 
@@ -72,7 +72,7 @@ describe('top-down action projectiles', () => {
             damageType: 'arcane',
             hitFactions: [ 'enemy' ],
             pierce: 1,
-            ttl: 1
+            ttl: 1,
         });
         const hits = stepProjectiles([ projectile ], 0.1, [ enemy('one', 0.4), enemy('two', 0.8) ]);
 
@@ -93,7 +93,7 @@ describe('top-down action projectiles', () => {
             damage: 1,
             damageType: 'fire',
             hitFactions: [ 'enemy' ],
-            ttl: 1
+            ttl: 1,
         })).toThrow();
 
         const projectile = spawnProjectile({
@@ -109,7 +109,7 @@ describe('top-down action projectiles', () => {
             damage: 1,
             damageType: 'fire',
             hitFactions: [ 'enemy' ],
-            ttl: 0.05
+            ttl: 0.05,
         });
 
         stepProjectiles([ projectile ], 0.1, []);
