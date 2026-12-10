@@ -39,7 +39,7 @@ export interface WorldPuzzleResult {
     activated: boolean;
     message?: string;
     warp?: { map: string; row: number; col: number };
-  }
+}
 
 const validId = (id: string): boolean => /^[a-zA-Z0-9:_-]{1,96}$/.test(id);
 const clampKeys = (keys: number): number => Math.max(0, Math.floor(Number.isFinite(keys) ? keys : 0));
@@ -85,7 +85,8 @@ export const resolveWorldPuzzle = (
             break;
         case 'key-gate': {
             if (action !== 'unlock' || wasActive) return unchanged();
-            const cost = Math.max(1, Math.floor(puzzle.keyCost ?? 1));
+            const requestedCost = puzzle.keyCost ?? 1;
+            const cost = Math.max(1, Math.floor(Number.isFinite(requestedCost) ? requestedCost : 1));
             if (keys < cost) return unchanged('A key is required to open this gate.');
             state[puzzle.id] = true;
             for (const id of puzzle.linkedIds ?? []) {
@@ -95,7 +96,7 @@ export const resolveWorldPuzzle = (
         }
         case 'warp':
             if (action !== 'activate' && action !== 'step-on') return unchanged();
-            if (!puzzle.destination || !puzzle.destination.map || !Number.isInteger(puzzle.destination.row) || !Number.isInteger(puzzle.destination.col)) {
+            if (!puzzle.destination || !puzzle.destination.map || !Number.isInteger(puzzle.destination.row) || puzzle.destination.row < 0 || !Number.isInteger(puzzle.destination.col) || puzzle.destination.col < 0) {
                 return unchanged('The waystone is dormant.');
             }
             return {
