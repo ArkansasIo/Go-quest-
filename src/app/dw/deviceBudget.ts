@@ -12,7 +12,7 @@ function hasCoarsePointer(): boolean {
 
 export const isMemoryConstrainedDevice = (
     nav: { maxTouchPoints?: number; deviceMemory?: number } | undefined =
-        typeof navigator === 'undefined' ? undefined : navigator,
+    typeof navigator === 'undefined' ? undefined : navigator,
     coarsePointer = hasCoarsePointer(),
 ): boolean => {
     if (!nav) return false;
