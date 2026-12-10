@@ -94,6 +94,13 @@ export class ActionBattle {
         this.h.victory();
     }
 
+    /** A status tick defeated the canonical leader; lesser enemies still have to be cleared. */
+    defeatLeaderByEffects(): void {
+        if (this.over || this.arena.leader.state === 'dead') return;
+        this.arena.kill(this.arena.leader);
+        if (!this.arena.living().length) this.finishByVictory();
+    }
+
     /** Reads the keyboard (and gamepad, through the input manager) into an arena input. */
     readInput(): ActionInput {
         const im = this.h.game.inputManager;
