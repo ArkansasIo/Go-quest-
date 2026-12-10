@@ -43,13 +43,16 @@ test('requires a configured MySQL connection unless a pool is injected', () => {
   assert.deepEqual(DEFAULT_STATE.inventory, []);
 });
 
-test('reads persisted world state and hydrates level from the last validated cloud save', async () => {
+test('preserves existing world state and seeds a new record from the last validated cloud save', async () => {
   const fake = fakePool({ 'account-a': { level: 7, attack: 44, gold: 90, inventory: [] } });
   const store = createMySqlWorldStore({ pool: fake.pool });
-  const state = await store.read('account-a');
-  assert.equal(state.level, 18);
-  assert.equal(state.attack, 44);
-  assert.equal(state.gold, 90);
+  const persisted = await store.read('account-a');
+  assert.equal(persisted.level, 7);
+  assert.equal(persisted.attack, 44);
+  assert.equal(persisted.gold, 90);
+  const firstJoin = await store.read('account-b');
+  assert.equal(firstJoin.level, 18);
+  assert.equal(firstJoin.attack, 5);
 });
 
 test('commits a player state transaction atomically', async () => {
