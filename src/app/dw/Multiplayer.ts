@@ -315,6 +315,7 @@ export class Multiplayer {
         this.links.add(link);
         link.onOpen = () => {
             if (link.kind === 'world') {
+                this.game.setWorldEntities(this.game.getMap().name, []);
                 if (this.worldStableTimer) clearTimeout(this.worldStableTimer);
                 this.worldStableTimer = setTimeout(() => {
                     this.worldReconnectAttempts = 0;
@@ -380,6 +381,11 @@ export class Multiplayer {
     private receive(link: Link, data: string, from?: string) {
         const msg = parseMessage(data);
         if (!msg) {
+            return;
+        }
+        if (msg.t === 'worldEntities' && link.kind === 'world') {
+            this.game.setWorldEntities(msg.map, msg.entities);
+            this.game.setStatusMessage(`Nearby entities: ${msg.entities.length}`);
             return;
         }
         if (msg.t === 'worldResult' && link.kind === 'world') {
