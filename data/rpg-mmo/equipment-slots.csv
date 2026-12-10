@@ -1,0 +1,12 @@
+id,name,category
+MAIN_HAND,Main Hand,Weapon
+OFF_HAND,Off Hand,Weapon
+HEAD,Head,Armor
+CHEST,Chest,Armor
+LEGS,Legs,Armor
+HANDS,Hands,Armor
+FEET,Feet,Armor
+RING,Ring,Accessory
+NECK,Neck,Accessory
+BACK,Back,Accessory
+TRINKET,Trinket,Accessory
