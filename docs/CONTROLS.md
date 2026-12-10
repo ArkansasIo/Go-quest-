@@ -108,7 +108,7 @@ Mouse movement uses the pointer's direction from the hero. A short left click co
 ### Controller notes
 
 - The left stick and D-pad both move and navigate.
-- Hold **L2 / LT** and press **Cross, Circle, Square, Triangle / A, B, X, Y** to trigger skill slots **1–4** in action combat.
+- Hold **L2 / LT** and press **Cross, Circle, Square, Triangle / A, B, X, Y** to trigger skill slots **1–4**. Hold **R2 / RT** with those same face buttons to trigger skill slots **5–8**. A trigger pressed alone retains its Equipment / Status action.
 - L2 / LT by itself remains Equipment; R2 / RT by itself remains Status.
 - Use **Pad Buttons (Remap)** to cycle assignable buttons through the supported actions. **Swap Confirm / Cancel** and **Reset Pad Buttons** are also available.
 - Controller support depends on the browser exposing a standard Gamepad mapping. The PS / Guide button may be reserved by the operating system and may not be delivered to the game.
