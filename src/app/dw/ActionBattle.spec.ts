@@ -87,7 +87,7 @@ describe('ActionBattle', () => {
 
     it('passes a held guard into incoming real-time strikes', () => {
         let guarded = false;
-        const { hooks } = fakeHooks({ foeStrikes: (_leader, _multiplier, isGuarded) => {
+        const { hooks } = fakeHooks({ foeStrikes: (leader, multiplier, isGuarded) => {
             guarded = !!isGuarded;
             return { damage: 1, dodged: false };
         } });
@@ -101,7 +101,7 @@ describe('ActionBattle', () => {
     });
 
     it('runs boss barriers as real-time encounter state', () => {
-        const { hooks } = fakeHooks({ boss: true, bossMechanics: ['barrier'] });
+        const { hooks } = fakeHooks({ boss: true, bossMechanics: [ 'barrier' ] });
         const battle = new ActionBattle(hooks, []);
         battle.arena.leader.hp = 20;
         battle.update(50, NO_INPUT);
