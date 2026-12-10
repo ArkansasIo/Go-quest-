@@ -177,8 +177,10 @@ describe('BattleState in ACTION mode', () => {
         expect(actionOf(battle)).toBeDefined();
     });
 
-    it('keeps the optional active-time gauge mode when selected', () => {
+    it('migrates old turn and active-time gauge saves into action combat', () => {
         game.story.combat = { ...createCombatSettings(), mode: 'realtime' };
-        expect(actionOf(new BattleState(game, 'slime'))).toBeUndefined();
+        expect(actionOf(new BattleState(game, 'slime'))).toBeDefined();
+        game.story.combat = { ...createCombatSettings(), mode: 'turn' };
+        expect(actionOf(new BattleState(game, 'slime'))).toBeDefined();
     });
 });
