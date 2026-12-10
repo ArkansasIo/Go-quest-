@@ -85,6 +85,39 @@ test('completes a two-player trade atomically and notifies both players', async 
   assert.equal(store.states.get('acct-b').gold, 550);
 });
 
+test('transfers stackable items and unique equipment through the atomic trade adapter', async () => {
+  const { handler, world, a, b, store } = setup();
+  store.states.get('acct-a').inventory = [
+    { itemId: 'healing-herb', quantity: 5 },
+    { itemId: 'iron-sword', quantity: 1 },
+  ];
+  await handler(a, { op: 'trade-open', target: 'acct-b' }, world);
+  const tradeId = latest(a).tradeId;
+  await handler(a, { op: 'trade-offer', tradeId, gold: 0, items: [
+    { itemId: 'healing-herb', quantity: 2 },
+    { itemId: 'iron-sword', quantity: 1 },
+  ] }, world);
+  await handler(b, { op: 'trade-offer', tradeId, gold: 0, items: [] }, world);
+  await handler(a, { op: 'trade-accept', tradeId }, world);
+  await handler(b, { op: 'trade-accept', tradeId }, world);
+  assert.deepEqual(store.states.get('acct-a').inventory, [{ itemId: 'healing-herb', quantity: 3 }]);
+  assert.deepEqual(store.states.get('acct-b').inventory, [
+    { itemId: 'healing-herb', quantity: 2 },
+    { itemId: 'iron-sword', quantity: 1 },
+  ]);
+});
+
+test('rejects duplicate item entries that exceed a stack limit', async () => {
+  const { handler, world, a, b } = setup();
+  await handler(a, { op: 'trade-open', target: 'acct-b' }, world);
+  const tradeId = latest(a).tradeId;
+  await handler(a, { op: 'trade-offer', tradeId, gold: 0, items: [
+    { itemId: 'iron-ore', quantity: 600 },
+    { itemId: 'iron-ore', quantity: 600 },
+  ] }, world);
+  assert.equal(latest(a).ok, false);
+});
+
 test('trade cancellation is delivered to both participants', async () => {
   const { handler, world, a, b } = setup();
   await handler(a, { op: 'trade-open', target: 'acct-b' }, world);
