@@ -164,6 +164,14 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     return { tradeId, updated: true };
   }
 
+  async function cancelTrade(tradeId, uid) {
+    const trade = trades.get(tradeId);
+    if (!trade || trade.expiresAt <= now()) { trades.delete(tradeId); fail('Trade expired.', 410); }
+    if (uid !== trade.fromUid && uid !== trade.toUid) fail('You are not part of this trade.', 403);
+    trades.delete(tradeId);
+    return { cancelled: true, tradeId };
+  }
+
   async function acceptTrade(tradeId, uid) {
     const trade = trades.get(tradeId);
     if (!trade || trade.expiresAt <= now()) { trades.delete(tradeId); fail('Trade expired.', 410); }
@@ -246,7 +254,7 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     return { enemyId, damage, hp: 0, defeated: true, reward: reward.result };
   }
 
-  return { snapshot: uid => store.read(uid), addItem, grantGold, purchase, sell, createTrade, offerTrade, acceptTrade, attack };
+  return { snapshot: uid => store.read(uid), addItem, grantGold, purchase, sell, createTrade, offerTrade, acceptTrade, cancelTrade, attack, catalog: () => clone(items) };
 }
 
 module.exports = { createWorldAuthority, createMemoryStore, DEFAULT_ITEMS, DEFAULT_ENEMIES, MAX_GOLD, MAX_STACK, MAX_INVENTORY_SLOTS, ACTION_COOLDOWN_MS };
