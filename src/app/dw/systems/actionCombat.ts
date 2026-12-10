@@ -80,6 +80,7 @@ export interface ActionFoe {
     timer: number;
     /** Where the telegraphed strike will land. */
     target?: { x: number; y: number };
+    targetRadius?: number;
     flash: number;
 }
 
@@ -170,6 +171,7 @@ export class ActionArena {
         foe.state = 'dead';
         foe.hp = 0;
         delete foe.target;
+        delete foe.targetRadius;
     }
 
     /** Foes in the hero's sweep: within `range` and roughly in front. */
@@ -295,11 +297,12 @@ export class ActionArena {
                 }
             } else if (f.state === 'windup' && f.timer <= 0) {
                 const t = f.target ?? { x: f.x, y: f.y };
-                const inside = len(h.x - t.x, h.y - t.y) <= STRIKE_RADIUS + HERO_RADIUS;
+                const inside = len(h.x - t.x, h.y - t.y) <= (f.targetRadius ?? STRIKE_RADIUS) + HERO_RADIUS;
                 events.push(inside && !this.invulnerable ? { kind: 'strike', foe: f, guarded: h.guardTime > 0 } : { kind: 'evade', foe: f });
                 f.state = 'recover';
                 f.timer = RECOVER + this.rng() * 0.5;
                 delete f.target;
+                delete f.targetRadius;
             } else if (f.state === 'recover' && f.timer <= 0) {
                 f.state = 'chase';
                 f.timer = 0.2 + this.rng() * 0.6;
