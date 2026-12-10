@@ -318,8 +318,7 @@ export class BattleState extends BaseState {
         }
 
         // ACTION is the default and primary battle mode. Legacy saved 'turn' settings are migrated.
-        // Arena duels retain their dedicated duel flow; all monster encounters use the action arena.
-        if (this.settings().mode === 'action' && !options.arena) {
+        if (this.settings().mode === 'action') {
             this.action = this.createActionBattle();
         }
     }
@@ -380,12 +379,27 @@ export class BattleState extends BaseState {
                 return undefined;
             },
             victory: () => {
-                this.textBubble.addToConversation({ text: `The ${this.enemy.name} and its pack are beaten!` }, true);
-                this.defeatedEnemy();
+                if (options.arena) {
+                    const lines = this.game.trading?.arenaResult(true, options.arena) ?? ['Duel won.'];
+                    this.textBubble.addToConversation({ text: ['Thou hast won the duel!', ...lines].join('\\n') }, true);
+                    this.game.multiplayer?.onArenaEnd?.(options.arena, true);
+                    this.enemiesDead = true;
+                } else {
+                    this.textBubble.addToConversation({ text: `The ${this.enemy.name} and its pack are beaten!` }, true);
+                    this.defeatedEnemy();
+                }
             },
             death: () => {
-                this.textBubble.addToConversation({ text: 'Thou art dead.' }, true);
-                this.dead = true;
+                if (options.arena) {
+                    game.hero.hp = 1;
+                    const lines = this.game.trading?.arenaResult(false, options.arena) ?? ['Thou yieldest the duel.'];
+                    this.textBubble.addToConversation({ text: lines.join('\\n') }, true);
+                    this.game.multiplayer?.onArenaEnd?.(options.arena, false);
+                    this.enemiesDead = true;
+                } else {
+                    this.textBubble.addToConversation({ text: 'Thou art dead.' }, true);
+                    this.dead = true;
+                }
             },
         }, skillsFromArts(arts));
     }
