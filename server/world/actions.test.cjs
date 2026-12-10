@@ -3,7 +3,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createWorldAuthority } = require('./authority.cjs');
-const { createWorldActionHandler } = require('./actions.cjs');\nconst { WorldEntityRegistry } = require('./entities.cjs');
+const { createWorldActionHandler } = require('./actions.cjs');
+const { WorldEntityRegistry } = require('./entities.cjs');
 
 function memoryStore(initial = {}) {
   const states = new Map(Object.entries(initial).map(([id, state]) => [id, structuredClone(state)]));
