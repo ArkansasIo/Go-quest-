@@ -332,7 +332,7 @@ export class BattleState extends BaseState {
         const arts = typeof game.gearProgress === 'object' ? game.gearProgress.state.arts : [];
         return new ActionBattle({
             game, rng: this.rng, enemyName: this.enemyName, agility: this.enemy.agility,
-            boss: !options.arena && this.isBossFight(), elite: !options.arena && !!this.monsterJob, solo: !!options.arena,
+            boss: !this.options.arena && this.isBossFight(), elite: !this.options.arena && !!this.monsterJob, solo: !!this.options.arena,
             bossMechanics: this.encounter?.mechanics,
             applySkillSelf: (skill) => {
                 if (skill.selfEffect) this.heroEffects.apply(skill.selfEffect.id, skill.selfEffect.turns, { pool: skill.selfEffect.pool });
@@ -423,7 +423,7 @@ export class BattleState extends BaseState {
                 }
             },
             death: () => {
-                if (options.arena) {
+                if (this.options.arena) {
                     game.hero.hp = 1;
                     const lines = this.game.trading?.arenaResult(false, this.options.arena) ?? ['Thou yieldest the duel.'];
                     this.textBubble.addToConversation({ text: lines.join('\\n') }, true);
