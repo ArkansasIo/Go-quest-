@@ -293,6 +293,10 @@ export class ActionBattle {
             this.float(skill.name, '#b9a0ff', hit.x, hit.y);
         }
         this.projectiles = this.projectiles.filter((projectile) => projectile.active);
+        const activeIds = new Set(this.projectiles.map((projectile) => projectile.id));
+        for (const id of this.projectileSkills.keys()) {
+            if (!activeIds.has(id)) this.projectileSkills.delete(id);
+        }
     }
 
     private resolveBossEvent(event: ActionBossEvent) {
