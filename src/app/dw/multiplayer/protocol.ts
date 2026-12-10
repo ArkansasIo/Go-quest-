@@ -58,7 +58,7 @@ export type Message =
     | { t: 'duel'; op: 'challenge' | 'accept' | 'decline' | 'result' | 'attack'; won?: boolean; reason?: string }
     | { t: 'inspect'; op: 'request' }
     | { t: 'inspect'; op: 'reply'; hidden: boolean; pieces: InspectPiece[] }
-    | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'trade-open' | 'trade-offer' | 'trade-accept'; itemId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: { itemId: string; quantity: number }[] }
+    | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; itemId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: { itemId: string; quantity: number }[] }
     | { t: 'worldResult'; ok: boolean; op: string; error?: string; tradeId?: string; target?: string; items?: { id: string; name: string; price: number; sellPrice: number; stackable: boolean }[]; result?: Record<string, unknown>; state?: Record<string, unknown> }
     | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; requestId: string; itemId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
     | { t: 'worldResult'; ok: boolean; op: string; requestId?: string; error?: string; status?: number; items?: Array<{ id: string; name: string; price: number; sellPrice: number; stackable: boolean }>; state?: Record<string, unknown>; result?: Record<string, unknown>; tradeId?: string; target?: string; complete?: boolean; offers?: Record<string, unknown> }
@@ -231,7 +231,7 @@ export const parseMessage = (raw: unknown): Message | undefined => {
             return { t: 'inspect', op: 'reply', hidden: x.hidden === true, pieces };
         }
         case 'worldAction': {
-            const op = oneOf(x.op, [ 'catalog', 'buy', 'sell', 'trade-open', 'trade-offer', 'trade-accept' ] as const);
+            const op = oneOf(x.op, [ 'catalog', 'buy', 'sell', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel' ] as const);
             if (!op) return undefined;
             const itemId = cleanText(x.itemId, 64);
             const quantity = num(x.quantity, 1, 99);
@@ -247,7 +247,7 @@ export const parseMessage = (raw: unknown): Message | undefined => {
             if ((op === 'buy' || op === 'sell') && (!itemId || quantity === undefined)) return undefined;
             if (op === 'trade-open' && !target) return undefined;
             if (op === 'trade-offer' && (!tradeId || gold === undefined || !items)) return undefined;
-            if (op === 'trade-accept' && !tradeId) return undefined;
+            if ((op === 'trade-accept' || op === 'trade-cancel') && !tradeId) return undefined;
             return { t: 'worldAction', op, ...itemId ? { itemId } : {}, ...quantity !== undefined ? { quantity } : {},
                 ...target ? { target } : {}, ...tradeId ? { tradeId } : {}, ...gold !== undefined ? { gold } : {}, ...items ? { items } : {} };
         }
