@@ -15,7 +15,7 @@ describe('roaming combat AI', () => {
     });
 
     it('waits for the warning telegraph before allowing an attack request', () => {
-        let telegraph = beginThreatTelegraph('ashen-wolf', 650);
+        const telegraph = beginThreatTelegraph('ashen-wolf', 650);
         const first = stepThreatTelegraph(telegraph, 250);
         expect(first.ready).toBe(false);
         expect(first.telegraph?.remainingMs).toBe(400);
