@@ -39,7 +39,10 @@ export interface CombatSettings {
 export const createCombatSettings = (): CombatSettings => ({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
 
 /** Old saves may contain mode='turn'; migrate them without requiring a save reset. */
-export const normalizeBattleMode = (_mode: BattleMode | string | undefined): Exclude<BattleMode, 'turn'> => 'action';
+export const normalizeBattleMode = (mode: string | undefined): 'action' => {
+    void mode;
+    return 'action';
+};
 
 export const STANCE_MODS: Record<Stance, StatMods> = {
     balanced: {},
