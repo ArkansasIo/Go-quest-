@@ -196,7 +196,7 @@ test('rejects unknown and malformed game messages without relaying them', () => 
   assert.equal(b.c.messages().length, 0);
 });
 
-test('uses the ticket account name and clamps untrusted profile combat values', () => {
+test('uses ticket identity and persisted server combat values, never client combat values', () => {
   const { world, join } = setup();
   const a = join('a');
   const frame = JSON.stringify({ type: 'broadcast', data: JSON.stringify({
@@ -210,10 +210,25 @@ test('uses the ticket account name and clamps untrusted profile combat values', 
   world.receive(player, frame); // periodic client hello keeps its original local id without changing server identity
   assert.equal(c.closed, null);
   const profile = JSON.parse(player.hello).profile;
-  assert.equal(profile.level, 720);
-  assert.equal(profile.attack, 100000);
+  assert.equal(profile.level, 1);
+  assert.equal(profile.attack, 5);
   assert.equal(profile.defense, 0);
-  assert.equal(profile.maxHp, 1000000);
-  assert.equal(profile.agility, 100000);
+  assert.equal(profile.maxHp, 100);
+  assert.equal(profile.agility, 0);
   assert.ok(a.player);
+});
+
+test('hydrates multiplayer profile combat attributes from the authenticated server state', () => {
+  const { world, join } = setup();
+  const c = conn();
+  const { player } = world.admit(c, {
+    uid: 'persistent-account', name: 'Persisted Hero',
+    state: { level: 42, attack: 317, defense: 205, maxHp: 1840, agility: 73 },
+  });
+  world.receive(player, hello('client-profile'));
+  const profile = JSON.parse(player.hello).profile;
+  assert.deepEqual(
+    { level: profile.level, attack: profile.attack, defense: profile.defense, maxHp: profile.maxHp, agility: profile.agility },
+    { level: 42, attack: 317, defense: 205, maxHp: 1840, agility: 73 },
+  );
 });
