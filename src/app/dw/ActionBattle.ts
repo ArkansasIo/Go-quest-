@@ -236,15 +236,20 @@ export class ActionBattle {
                 if (!foe.statuses.length) this.statusDamageRemainder.delete(foe.id);
                 continue;
             }
-            const damage = stepCombatStatuses({
+            const target = {
                 id: String(foe.id),
-                side: 'enemy',
+                side: 'enemy' as const,
                 x: foe.x,
                 y: foe.y,
                 hp: foe.hp,
                 statuses: foe.statuses,
-            }, deltaSeconds);
-            if (damage <= 0) continue;
+            };
+            const damage = stepCombatStatuses(target, deltaSeconds);
+            foe.statuses = target.statuses;
+            if (damage <= 0) {
+                if (!foe.statuses.length) this.statusDamageRemainder.delete(foe.id);
+                continue;
+            }
             const accumulated = damage + (this.statusDamageRemainder.get(foe.id) ?? 0);
             const dealt = Math.min(foe.hp, Math.floor(accumulated));
             this.statusDamageRemainder.set(foe.id, accumulated - dealt);
