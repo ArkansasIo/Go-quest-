@@ -320,6 +320,9 @@ export class ActionBattle {
                 continue;
             }
             this.paintFoe(ctx, f, px(f.x), py(f.y), cell);
+            if (f.flash > 0) {
+                drawImpactBurst(ctx, px(f.x), py(f.y), cell * 0.62, 'arcane', 1 - f.flash / 0.15);
+            }
         }
 
         // hero
@@ -396,11 +399,6 @@ export class ActionBattle {
         if (hero.swing > 0) {
             const progress = Math.max(0, Math.min(1, 1 - hero.swing / 0.36));
             drawWeaponTrail(ctx, x, y, cell, hero.faceX, hero.faceY, progress, hero.heavyCd > 0.75);
-        }
-        // Elemental hit feedback is attached to the foe's hit-flash window.
-        if (this.arena.foes.some((foe) => foe.id >= 0 && foe.flash > 0)) {
-            const active = this.arena.foes.find((foe) => foe.flash > 0 && foe.state !== 'dead');
-            if (active) drawImpactBurst(ctx, x, y - cell * 0.2, cell * 0.48, 'arcane', 1 - active.flash / 0.15);
         }
     }
 
