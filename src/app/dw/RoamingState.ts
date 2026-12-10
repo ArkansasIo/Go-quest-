@@ -540,25 +540,25 @@ export class RoamingState extends BaseState {
         const hero = this.game.hero;
         const map = this.game.getMap().name;
         const monster = this.game.worldEntities
-            .filter(entity => entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === map)
-            .map(entity => ({
+            .filter((entity) => entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === map)
+            .map((entity) => ({
                 kind: 'monster' as const,
                 id: entity.id,
                 row: entity.row,
                 col: entity.col,
                 distance: Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol),
             }))
-            .filter(entry => entry.distance <= 8)
+            .filter((entry) => entry.distance <= 8)
             .sort((a, b) => a.distance - b.distance)[0];
         const player = this.game.multiplayer.rangedPvpTargets()
-            .map(target => ({
+            .map((target) => ({
                 kind: 'player' as const,
                 id: target.id,
                 row: target.row,
                 col: target.col,
                 distance: Math.abs(target.row - hero.mapRow) + Math.abs(target.col - hero.mapCol),
             }))
-            .filter(entry => entry.distance <= 8)
+            .filter((entry) => entry.distance <= 8)
             .sort((a, b) => a.distance - b.distance)[0];
         const target = !monster ? player : !player || monster.distance <= player.distance ? monster : player;
         if (!target) {
@@ -602,11 +602,11 @@ export class RoamingState extends BaseState {
             const step = Math.min(0.1, remaining);
             remaining -= step;
             const targetRefs = [ ...this.fieldProjectileTargets.values() ];
-            const monsterIds = new Set(targetRefs.filter(target => target.kind === 'monster').map(target => target.targetId));
-            const playerIds = new Set(targetRefs.filter(target => target.kind === 'player').map(target => target.targetId));
+            const monsterIds = new Set(targetRefs.filter((target) => target.kind === 'monster').map((target) => target.targetId));
+            const playerIds = new Set(targetRefs.filter((target) => target.kind === 'player').map((target) => target.targetId));
             const monsters: ProjectileTarget[] = this.game.worldEntities
-                .filter(entity => monsterIds.has(entity.id) && entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === this.game.getMap().name)
-                .map(entity => ({
+                .filter((entity) => monsterIds.has(entity.id) && entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === this.game.getMap().name)
+                .map((entity) => ({
                     id: entity.id,
                     faction: 'enemy',
                     x: entity.col + 0.5,
@@ -616,8 +616,8 @@ export class RoamingState extends BaseState {
                     alive: true,
                 }));
             const players: ProjectileTarget[] = this.game.multiplayer.rangedPvpTargets()
-                .filter(target => playerIds.has(target.id))
-                .map(target => ({
+                .filter((target) => playerIds.has(target.id))
+                .map((target) => ({
                     id: target.id,
                     faction: 'enemy',
                     x: target.col + 0.5,
@@ -644,7 +644,7 @@ export class RoamingState extends BaseState {
         for (const projectile of this.fieldProjectiles) {
             if (!projectile.active) this.fieldProjectileTargets.delete(projectile.id);
         }
-        this.fieldProjectiles = this.fieldProjectiles.filter(projectile => projectile.active);
+        this.fieldProjectiles = this.fieldProjectiles.filter((projectile) => projectile.active);
     }
 
     /** Field hotkeys. Returns whether one fired. */
