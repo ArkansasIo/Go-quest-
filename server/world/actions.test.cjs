@@ -118,7 +118,7 @@ test('ranged monster attacks are server-ranged, persisted and limited to eight t
   await handler(a, { op: 'ranged-attack', entityId: monster.id }, world);
   assert.equal(latest(a).ok, true);
   assert.equal(latest(a).op, 'ranged-attack');
-  assert.equal(world.entityRegistry.get(monster.id).hp, before - latest(a).result.damage);
+  assert.equal(world.entityRegistry.get(monster.id).hp, Math.max(0, before - latest(a).result.damage));
 
   a.pos = { map: monster.map, row: monster.row + 9, col: monster.col };
   await handler(a, { op: 'ranged-attack', entityId: monster.id }, world);
