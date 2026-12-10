@@ -1,0 +1,14 @@
+id,name,category
+ATK,Attack Power,Offense
+AP,Ability Power,Offense
+CRIT_CHANCE,Critical Chance,Offense
+CRIT_DAMAGE,Critical Damage,Offense
+ARMOR,Armor,Defense
+RESIST,Resistance,Defense
+ACCURACY,Accuracy,Offense
+EVASION,Evasion,Defense
+HASTE,Haste,Tempo
+CDR,Cooldown Reduction,Tempo
+MOVE_SPEED,Movement Speed,Utility
+TENACITY,Tenacity,Defense
+THREAT,Threat,Utility
