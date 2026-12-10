@@ -1,83 +1,57 @@
 /**
- * Action-first combat settings:
+ * Turn-based combat settings.
  *
- * - ACTION: direct movement, directional light/heavy attacks, guard, dodge, skills and
- *   telegraphed enemy attacks in the real-time arena.
- * - All encounters use the same continuous action simulation. Legacy TURN and gauge saves
- *   are migrated to ACTION; no command-turn or active-time gauge mode is selectable.
- *
- * Stances, fury, class abilities and monster debuffs remain shared across combat modes.
+ * All encounters use the classic command-and-response battle flow. Legacy real-time
+ * gauge and action-combat saves are migrated to TURN so existing characters keep
+ * their progress without retaining an obsolete combat mode.
  */
 import { StatMods } from './stats';
 import { JobAbility } from './jobs';
 
-/** 'turn' is accepted only to migrate old saved settings; runtime normalizes it to action. */
 export type BattleMode = 'turn' | 'realtime' | 'action';
-
-export const BATTLE_MODES: BattleMode[] = [ 'action' ];
-
-export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'ACTION', realtime: 'ACTION', action: 'ACTION' };
-
+export const BATTLE_MODES: BattleMode[] = [ 'turn' ];
+export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'TURN-BASED', realtime: 'TURN-BASED', action: 'TURN-BASED' };
 export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
-    turn: 'Legacy setting migrated to ACTION combat.',
-    realtime: 'Legacy gauge setting migrated to continuous ACTION combat.',
-    action: 'ACTION: move with arrows or WASD; Z attacks, C heavy attacks, V guards, X dodges, 1-4 use combat arts and H drinks a potion. Avoid red telegraphs!',
+    turn: 'Choose ATTACK, SKILL, SPELL, ITEM or DEFEND. The foe responds after thy turn.',
+    realtime: 'Legacy real-time setting migrated to turn-based combat.',
+    action: 'Legacy action-combat setting migrated to turn-based combat.',
 };
-
-/** The next battle mode in the settings menu. */
-export const nextBattleMode = (mode: BattleMode): BattleMode => BATTLE_MODES[(BATTLE_MODES.indexOf(mode) + 1) % BATTLE_MODES.length];
+export const nextBattleMode = (_mode: BattleMode): BattleMode => 'turn';
 export type Stance = 'balanced' | 'aggressive' | 'defensive';
 
 export interface CombatSettings {
     mode: BattleMode;
-    /** 1 slow, 2 normal, 3 fast. */
+    /** Retained for save compatibility; turn-based combat does not use a gauge speed. */
     speed: number;
     auto: boolean;
     stance: Stance;
 }
-
-export const createCombatSettings = (): CombatSettings => ({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
-
-/** Old saves may contain mode='turn'; migrate them without requiring a save reset. */
-export const normalizeBattleMode = (mode: BattleMode | undefined): 'action' => {
-    if (mode === 'action') return mode;
-    return 'action';
-};
+export const createCombatSettings = (): CombatSettings => ({ mode: 'turn', speed: 2, auto: false, stance: 'balanced' });
+export const normalizeBattleMode = (_mode: BattleMode | undefined): 'turn' => 'turn';
 
 export const STANCE_MODS: Record<Stance, StatMods> = {
     balanced: {},
     aggressive: { dmg: 15, resist: -15 },
     defensive: { dmg: -15, resist: 20 },
 };
-
 export const STANCE_TEXT: Record<Stance, string> = {
     balanced: 'No bonus or penalty.',
     aggressive: '+15% damage dealt, 15% less resistance.',
     defensive: '-15% damage dealt, +20% resistance.',
 };
 
-/** Milliseconds for an average combatant to fill the gauge, by speed setting. */
+/** Retained for compatibility with existing combat calculations and saves. */
 export const GAUGE_MILLIS = [ 0, 4000, 2600, 1600 ];
-
-/**
- * How fast a combatant's gauge fills relative to the average (0.5-2): agility against the
- * other side's, haste up, slows down.
- */
 export const gaugeSpeed = (agility: number, otherAgility: number, hastePct = 0): number => {
     const ratio = (agility + 10) / (otherAgility + 10);
     return Math.max(0.5, Math.min(2, Math.sqrt(ratio) * (1 + hastePct / 200)));
 };
-
-/** Gauge points (0-100) gained over `delta` ms. */
 export const gaugeGain = (delta: number, speedSetting: number, speedFactor: number): number =>
     delta / (GAUGE_MILLIS[Math.max(1, Math.min(3, speedSetting))] ?? 2600) * 100 * speedFactor;
 
-/** Fury gained from damage dealt (vs the foe's max HP) and taken (vs the hero's). */
 export const furyGain = (dealt: number, enemyMaxHp: number, taken: number, heroMaxHp: number): number =>
     Math.round(dealt / Math.max(1, enemyMaxHp) * 60 + taken / Math.max(1, heroMaxHp) * 90);
-
 export const FURY_MAX = 100;
-
 export const EMBER_BURST: JobAbility = {
     name: 'EMBER BURST',
     level: 1,
@@ -89,12 +63,8 @@ const FOE_DEBUFFS: [RegExp, string][] = [
     [ /scorp|sting|venom|serpent|ooze|slime|bog|spider/i, 'venom' ],
     [ /frost|ice|snow|rime|winter|glacier/i, 'frostbite' ],
     [ /wolf|hound|raptor|fang|claw|werewolf|beast|troll/i, 'bleeding' ],
-    [ /wraith|ghost|specter|shade|lich|\bnight|gloom|dusk|wight|skeleton/i, 'weakened' ],
+    [ /wraith|ghost|specter|shade|lich|\\bnight|gloom|dusk|wight|skeleton/i, 'weakened' ],
     [ /storm|wisp|lightning|thunder/i, 'shocked' ],
 ];
-
-/** The debuff a monster can inflict, if any. */
 export const foeDebuff = (enemyName: string): string | undefined => FOE_DEBUFFS.find(([ re ]) => re.test(enemyName))?.[1];
-
-/** Chance a hit inflicts the monster's debuff. */
 export const FOE_DEBUFF_CHANCE = 0.2;
