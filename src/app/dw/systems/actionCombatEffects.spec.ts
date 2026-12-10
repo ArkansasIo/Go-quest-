@@ -37,7 +37,7 @@ describe('action combat area effects', () => {
     });
 
     it('absorbs shield damage before producing the hit packet', () => {
-        const foe = target({ statuses: [{ id: 'shield', duration: 5, absorb: 12 }] });
+        const foe = target({ statuses: [ { id: 'shield', duration: 5, absorb: 12 } ] });
         const effect = createAreaEffect({ id: 'blast', owner: 'hero', shape: { kind: 'circle', x: 0, y: 0, radius: 3 }, damage: 20, damageType: 'lightning', duration: 1, hitOnce: true });
         expect(stepAreaEffect(effect, 0.25, [ foe ])[0].damage).toBe(8);
     });
