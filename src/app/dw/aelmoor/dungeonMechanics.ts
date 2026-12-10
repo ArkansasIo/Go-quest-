@@ -100,6 +100,8 @@ export const placeDungeonMechanics = (
         const candidate = eligible[(i + Math.floor(rng() * eligible.length)) % eligible.length];
         if (!candidate) continue;
         const room = candidate.room;
+        // Larger rooms retain a two-tile buffer; compact rooms use one tile so
+        // generated mechanics remain placeable without consuming their walkable core.
         const rowMargin = room.r1 - room.r0 >= 7 ? 2 : 1;
         const colMargin = room.c1 - room.c0 >= 7 ? 2 : 1;
         const minRow = room.r0 + rowMargin, maxRow = room.r1 - rowMargin;
@@ -118,9 +120,10 @@ export const placeDungeonMechanics = (
         }
         if (!spot) {
             const center = { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) };
-            if (builder.isFree(center.row, center.col) && !used.has(`${center.row},${center.col}`)) {
+            const centerKey = `${center.row},${center.col}`;
+            if (builder.isFree(center.row, center.col) && !used.has(centerKey)) {
                 spot = center;
-                used.add(`${center.row},${center.col}`);
+                used.add(centerKey);
             }
         }
         if (!spot) continue;
