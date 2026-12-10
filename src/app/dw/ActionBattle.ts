@@ -14,6 +14,9 @@ import {
 } from './systems/actionCombat';
 import type { Rng } from './systems/rng';
 import { getArt } from './aelmoor/combatArts';
+import type { MechanicId } from './aelmoor/encounters';
+import { absorbActionBossBarrier, actionBossDrain, createActionBossState, stepActionBoss } from './systems/actionBoss';
+import type { ActionBossEvent, ActionBossState } from './systems/actionBoss';
 
 /** What ActionBattle needs from the battle around it. */
 export interface ActionHooks {
@@ -32,7 +35,8 @@ export interface ActionHooks {
     /** A hero blow's damage against a lesser pack member (not yet applied). */
     addDamage: (mult: number) => { damage: number; crit: boolean };
     /** A foe's blow on the hero (leader or pack member): applies it, returns what to show. */
-    foeStrikes: (leader: boolean) => { damage: number; dodged: boolean };
+    foeStrikes: (leader: boolean, multiplier?: number) => { damage: number; dodged: boolean };
+    bossMechanics?: readonly MechanicId[];
     /** Heals a share of max HP; returns the amount. */
     healHero: (pct: number) => number;
     /** Uses the best healing item in the bag; returns HP healed, or undefined when there is none. */
@@ -55,9 +59,12 @@ export class ActionBattle {
     readonly arena: ActionArena;
     private floaters: Floater[] = [];
     private over = false;
+    readonly bossState?: ActionBossState;
+    private bossCrushMultiplier = 1;
 
     constructor(private readonly h: ActionHooks, skills: ActionSkill[]) {
         const adds = packSize({ boss: h.boss, elite: h.elite }, h.rng);
+        this.bossState = h.bossMechanics?.length ? createActionBossState(h.bossMechanics) : undefined;
         this.arena = new ActionArena(skills, {
             adds, addHpShare: h.boss ? 0.15 : 0.4, leaderMaxHp: h.leaderMaxHp(), agility: h.agility, leaderRanged: isRangedFoe(h.enemyName),
         }, h.rng);
@@ -103,6 +110,11 @@ export class ActionBattle {
         while (left > 0) {
             const dt = Math.min(0.05, left);
             left -= dt;
+            if (this.bossState) {
+                for (const event of stepActionBoss(this.bossState, dt, this.arena.leader.hp / Math.max(1, this.arena.leader.maxHp), this.arena.leader.maxHp, this.h.rng)) {
+                    this.resolveBossEvent(event);
+                }
+            }
             for (const e of this.arena.step(dt, inp)) {
                 this.resolve(e);
                 if (this.over) {
@@ -114,6 +126,26 @@ export class ActionBattle {
         if (!this.arena.living().length) {
             this.over = true;
             this.h.victory();
+        }
+    }
+
+    /** Boss barrier is applied before canonical BattleState damage/reward hooks. */
+    absorbBossBarrier(damage: number): { damage: number; absorbed: number; broke: boolean } {
+        return this.bossState ? absorbActionBossBarrier(this.bossState, damage) : { damage, absorbed: 0, broke: false };
+    }
+
+    private resolveBossEvent(event: ActionBossEvent) {
+        const h = this.arena.hero;
+        const boss = this.arena.leader;
+        if (event.type === 'charge') {
+            boss.state = 'windup';
+            boss.timer = event.duration;
+            boss.target = { x: h.x, y: h.y };
+            this.float(event.message, '#ff6b6b', boss.x, boss.y);
+        } else if (event.type === 'crush') {
+            this.bossCrushMultiplier = event.power;
+        } else {
+            this.float(event.message, event.type === 'enrage' || event.type === 'frenzy' ? '#ff5b5b' : '#ffd36a', boss.x, boss.y);
         }
     }
 
@@ -174,7 +206,16 @@ export class ActionBattle {
                 }
                 break;
             case 'strike': {
-                const r = h.foeStrikes(e.foe.leader);
+                const multiplier = e.foe.leader ? this.bossCrushMultiplier : 1;
+                const r = h.foeStrikes(e.foe.leader, multiplier);
+                if (e.foe.leader) this.bossCrushMultiplier = 1;
+                if (this.bossState && e.foe.leader && r.damage > 0) {
+                    const healed = actionBossDrain(this.bossState, r.damage);
+                    if (healed > 0) {
+                        this.arena.leader.hp = Math.min(this.arena.leader.maxHp, this.arena.leader.hp + healed);
+                        this.float(`+${healed} DRAIN`, '#9dff9d', this.arena.leader.x, this.arena.leader.y);
+                    }
+                }
                 this.float(r.dodged ? 'DODGE' : `-${r.damage}`, r.dodged ? '#8fd0ff' : '#ff5b5b', hero.x, hero.y);
                 if (!r.dodged && h.game.hero.isDead()) {
                     this.over = true;
