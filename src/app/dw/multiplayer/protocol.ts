@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/no-extra-parens, @stylistic/arrow-parens, @stylistic/array-bracket-spacing, @typescript-eslint/array-type */
 /**
  * The multiplayer wire protocol (docs/MULTIPLAYER.md). Peers exchange small JSON messages;
  * every incoming message is checked and cleaned here before the game sees it, because it
