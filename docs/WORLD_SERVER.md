@@ -33,6 +33,7 @@ emptiest online world of the realm.
 | `GBQ_WORLD_PUBLIC_URL` | `ws://<host>:<port>/ws` | The address players connect to; behind a proxy, a `wss://` URL |
 | `GBQ_WORLD_SERVER_ID` | random | A stable name for logs and the realm's registry |
 | `GBQ_WORLD_CAPACITY` | `100` | Players per world (the realm's own capacity also applies) |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | none | Required MySQL connection for durable player state; world server refuses to start if storage cannot initialize |
 | `PORT`, `HOST` | `8790`, `127.0.0.1` | Where to listen |
 
 Run as many world servers as you like, each hosting different worlds. If two claim the same
@@ -94,7 +95,8 @@ hosts one configured realm and region; it does not create overflow realms.
 
 - `server/world/tickets.cjs`: issuing and checking tickets, one-use nonces
 - `server/world/world.cjs`: one world (admission, positions, views, routing)
-- `server/world/server.cjs`: the process (WebSocket, heartbeats, health)
+- `server/world/server.cjs`: the process (WebSocket, heartbeats, health, authenticated state hydration)
+- `server/world/mysql-store.cjs`: transaction-backed MySQL player state adapter
 - `server/server.cjs`: the realm's registry, `/api/worlds/join` and directory status
 - `src/app/dw/multiplayer/transport.ts` (`WorldLink`), `src/app/dw/net/realmClient.ts` (`joinWorld`)
 - Tests: `server/world/world.test.cjs` and `server/world/integration.test.cjs` (a real realm and
