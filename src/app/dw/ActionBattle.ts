@@ -73,6 +73,7 @@ export class ActionBattle {
     private projectiles: CombatProjectile[] = [];
     private readonly projectileSkills = new Map<string, { skill: number; targetId: number }>();
     private projectileSequence = 0;
+    private readonly statusDamageRemainder = new Map<number, number>();
     private over = false;
     readonly bossState?: ActionBossState;
     private bossCrushMultiplier = 1;
@@ -241,7 +242,10 @@ export class ActionBattle {
                 statuses: foe.statuses,
             }, deltaSeconds);
             if (damage <= 0) continue;
-            const dealt = Math.min(foe.hp, Math.max(1, Math.round(damage)));
+            const accumulated = damage + (this.statusDamageRemainder.get(foe.id) ?? 0);
+            const dealt = Math.min(foe.hp, Math.floor(accumulated));
+            this.statusDamageRemainder.set(foe.id, accumulated - dealt);
+            if (dealt <= 0) continue;
             foe.hp -= dealt;
             foe.flash = 0.15;
             this.float(`-${dealt} DOT`, '#ff9a52', foe.x, foe.y);
