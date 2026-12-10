@@ -754,7 +754,7 @@ export class Multiplayer {
         const p = peer.profile;
         const m = companionMember(`peer_${p.id}`, p.name, p.job, Math.min(p.level, 720), p.itemLevel);
         const maxHp = Math.max(memberMaxHp(p.level, p.role), p.maxHp);
-        return { ...m, id: `peer:${p.id}`, role: p.role, look: p.look, source: 'friend', hp: Math.min(maxHp, p.hp), maxHp, skill: 0.9 };
+        return { ...m, id: `peer:${p.id}`, role: p.role, look: p.look, source: 'friend', hp: Math.max(0, Math.min(maxHp, peer.hp)), maxHp, skill: 0.9 };
     }
 
     private joinParty(peer: Peer) {
