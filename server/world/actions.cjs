@@ -51,8 +51,8 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
           expiresAt: trade.expiresAt,
         };
         trades.set(trade.tradeId, session);
-        reply(player, { requestId: message.requestId, ok: true, op: 'trade-open', tradeId: trade.tradeId, target: target.peerId });
-        reply(target, { ok: true, op: 'trade-invite', tradeId: trade.tradeId, target: player.peerId });
+        reply(player, { requestId: message.requestId, ok: true, op: 'trade-open', tradeId: trade.tradeId, target: target.account.name || 'Adventurer' });
+        reply(target, { ok: true, op: 'trade-invite', tradeId: trade.tradeId, target: player.account.name || 'Adventurer' });
         return;
       }
       if (message.op === 'trade-offer' || message.op === 'trade-accept' || message.op === 'trade-cancel') {
