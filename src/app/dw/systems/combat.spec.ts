@@ -3,8 +3,9 @@ import { EMBER_BURST, GAUGE_MILLIS, STANCE_MODS, createCombatSettings, foeDebuff
 import { EFFECTS } from './effects';
 
 describe('combat systems', () => {
-    it('defaults to turn-based, balanced', () => {
-        expect(createCombatSettings()).toEqual({ mode: 'turn', speed: 2, auto: false, stance: 'balanced' });
+    it('defaults to real-time action combat, balanced', () => {
+        expect(createCombatSettings()).toEqual({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
+        expect(createCombatSettings().mode).toBe('action');
         expect(STANCE_MODS.aggressive.dmg).toBeGreaterThan(0);
         expect(STANCE_MODS.defensive.resist).toBeGreaterThan(0);
     });
