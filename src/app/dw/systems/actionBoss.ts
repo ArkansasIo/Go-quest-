@@ -24,7 +24,6 @@ export interface ActionBossState {
 }
 
 const has = (s: ActionBossState, id: MechanicId) => s.mechanics.includes(id);
-const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
 /** Real-time replacement for turn-count boss mechanics. All timers are seconds. */
 export const createActionBossState = (mechanics: readonly MechanicId[]): ActionBossState => ({
@@ -70,7 +69,7 @@ export const stepActionBoss = (
             state.charging = true;
             state.chargeTime = 1.15;
             state.nextSpecial = state.elapsed + 8 + rng() * 4;
-            state.chargePower = state.attackMultiplier * 2.5;
+            state.chargePower = 2.5;
             events.push({ type: 'charge', message: 'The boss gathers power! Leave the marked area or dodge!', duration: state.chargeTime, radius: state.chargeRadius, power: state.chargePower });
         } else if (state.charging && state.chargeTime <= 0) {
             state.charging = false;
