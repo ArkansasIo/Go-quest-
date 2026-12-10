@@ -143,6 +143,7 @@ export class ActionBattle {
         if (event.type === 'charge') {
             boss.state = 'windup';
             boss.timer = event.duration;
+            boss.targetDuration = event.duration;
             boss.target = { x: h.x, y: h.y };
             boss.targetRadius = event.radius;
             this.float(event.message, '#ff6b6b', boss.x, boss.y);
@@ -259,7 +260,7 @@ export class ActionBattle {
         // telegraphs: a red circle filling up until the blow lands
         for (const f of this.arena.living()) {
             if (f.state === 'windup' && f.target) {
-                const done = 1 - Math.max(0, f.timer) / WINDUP;
+                const done = Math.max(0, Math.min(1, 1 - Math.max(0, f.timer) / (f.targetDuration ?? WINDUP)));
                 ctx.fillStyle = 'rgba(255,40,40,0.18)';
                 ctx.beginPath();
                 ctx.arc(px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell, 0, Math.PI * 2);
