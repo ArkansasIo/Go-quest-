@@ -26,7 +26,8 @@ import { openSharedStashRestore } from './SharedStashBackup';
 import { closePanel, openPanel, panelOpen } from './multiplayer/overlay';
 import { keyCodeFromCode } from './aelmoor/keybinds';
 import { controllers } from './engine/systems/input/Controllers';
-import { PAD_ACTIONS, PAD_LAYOUT, REMAPPABLE_BUTTONS, RIGHT_STICK, buttonName, padAction, swapConfirmCancel } from './engine/systems/input/controllerMaps';
+import { PAD_ACTIONS, PAD_LAYOUT, REMAPPABLE_BUTTONS, buttonName, padAction, swapConfirmCancel } from './engine/systems/input/controllerMaps';
+import { controlLayoutSections } from './engine/systems/input/controlLayout';
 import {
     AURAS, BIOME_COLORS, BLOCKED_COLOR, CORE_CONTROLS, CORE_KEYCODE, CUTSCENES, CoreControl, Cutscene, CutsceneShot, DIALOGUES, HERO_LOOKS, LANGUAGES, LOOT_FILTERS,
     LORE, PHOTO_FILTERS, TUTORIAL, WATER_COLOR, alignmentMods, alignmentName, arrowTo, decodeSave, encodeSave, getUiLanguage, keepLoot,
@@ -1262,12 +1263,10 @@ export class UiSystems {
                         pad ? `Connected: ${pad.dualSense ? 'PS5 DualSense' : pad.id.split('(')[0].trim()}` : 'No controller connected: press a button on it.');
                 }),
                 item('PAD BUTTONS (REMAP)', () => this.padRemapMenu()),
-                item('PS5 CONTROLLER LAYOUT', () => {
-                    const family = controllers.connectedPad?.family === 'xbox' ? 'xbox' : 'playstation';
-                    return info('PS5 CONTROLLER',
-                        'D-PAD / LEFT STICK: MOVE',
-                        ...PAD_LAYOUT.filter((b) => b.index < 12 || b.index > 15).map((b) => `${buttonName(b, family)}: ${b.label}`),
-                        ...(Object.keys(RIGHT_STICK) as (keyof typeof RIGHT_STICK)[]).map((d) => `R-STICK ${d.toUpperCase()}: ${RIGHT_STICK[d].label}`));
+                item('CONTROLLER BUTTON LAYOUT', () => {
+                    const family = controllers.connectedPad?.family ?? 'playstation';
+                    const layout = controlLayoutSections(this.game.keybinds, family, controllers.current.padRemap);
+                    return info('CONTROLLER LAYOUT', ...layout.controller);
                 }),
                 item(`TOUCH CONTROLS: ${controllers.current.touch.toUpperCase()}`, () => {
                     const next = controllers.current.touch === 'auto' ? 'on' : controllers.current.touch === 'on' ? 'off' : 'auto';
@@ -1277,11 +1276,13 @@ export class UiSystems {
                 }),
                 item(`MOUSE: ${controllers.current.mouse ? 'ON' : 'OFF'}`, () => {
                     controllers.set('mouse', !controllers.current.mouse);
-                    return info('MOUSE', `Mouse ${controllers.current.mouse ? 'on' : 'off'}.`, 'LEFT CLICK: CONFIRM', 'HOLD LEFT: WALK TOWARD POINTER',
-                        'RIGHT CLICK: CANCEL', 'MIDDLE CLICK: COMMAND MENU', 'WHEEL: MENU UP / DOWN', 'BACK / FORWARD: CANCEL / MAP');
+                    const layout = controlLayoutSections(this.game.keybinds).mouse;
+                    return info('MOUSE', `Mouse ${controllers.current.mouse ? 'on' : 'off'}.`, ...layout);
                 }),
-                item('KEYBOARD', () => info('KEYBOARD', 'ARROWS or NUMPAD 8/4/6/2: MOVE', 'Z or ENTER: CONFIRM', 'X or ESC: CANCEL',
-                    'Field hotkeys can be rebound on the CONTROLS screen (K).')),
+                item('KEYBOARD & ACTION COMBAT LAYOUT', () => {
+                    const layout = controlLayoutSections(this.game.keybinds);
+                    return info('KEYBOARD & ACTION COMBAT', ...layout.keyboard, '', ...layout.combat);
+                }),
                 item('FIELD HOTKEYS (K)', () => info('HOTKEYS', 'Field hotkeys are rebound on the CONTROLS screen (K).', 'New: N minimap, Y quest tracker, O photo mode.',
                     'In battle: 1-8 skill bar, Q weapon swap, F shapeshift.')),
             ],
