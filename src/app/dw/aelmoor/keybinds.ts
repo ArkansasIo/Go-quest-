@@ -4,7 +4,7 @@
  * are kept in localStorage.
  */
 
-export type HotkeyAction = 'menu' | 'map' | 'equip' | 'codex' | 'status' | 'spells' | 'items' | 'inventory' | 'talk' | 'search' |
+export type HotkeyAction = 'menu' | 'attack' | 'map' | 'equip' | 'codex' | 'status' | 'spells' | 'items' | 'inventory' | 'talk' | 'search' |
     'stairs' | 'door' | 'take' | 'hub' | 'controls';
 
 export interface HotkeyDef {
@@ -17,6 +17,7 @@ export interface HotkeyDef {
 const KEY = (ch: string): number => ch.toUpperCase().charCodeAt(0);
 
 export const HOTKEYS: HotkeyDef[] = [
+    { action: 'attack', label: 'FIELD ATTACK', defaultKey: 32 },
     { action: 'map', label: 'WORLD MAP', defaultKey: KEY('M') },
     { action: 'equip', label: 'EQUIPMENT', defaultKey: KEY('E') },
     { action: 'codex', label: 'CODEX JOURNAL', defaultKey: KEY('J') },
