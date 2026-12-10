@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createWorldAuthority } = require('./authority.cjs');
-const { createWorldActionHandler } = require('./actions.cjs');
+const { createWorldActionHandler } = require('./actions.cjs');\nconst { WorldEntityRegistry } = require('./entities.cjs');
 
 function memoryStore(initial = {}) {
   const states = new Map(Object.entries(initial).map(([id, state]) => [id, structuredClone(state)]));
@@ -49,7 +49,7 @@ function setup() {
   } });
   const handler = createWorldActionHandler({ authority, log: { warn() {} } });
   const a = player('acct-a', 'Aster'), b = player('acct-b', 'Bryn');
-  const world = { players: new Set([a, b]) };
+  const world = { players: new Set([a, b]), entityRegistry: new WorldEntityRegistry(), sendWorldEntities() {} };
   return { store, handler, world, a, b };
 }
 
@@ -66,6 +66,26 @@ test('returns a server-owned shop catalog and persists purchases', async () => {
   assert.deepEqual(store.states.get('acct-a').inventory, [{ itemId: 'healing-herb', quantity: 3 }]);
   await handler(a, { op: 'buy', itemId: 'injected-item', quantity: 1 }, world);
   assert.equal(latest(a).ok, false);
+});
+
+test('attacks only server-spawned nearby monsters and persists defeat rewards', async () => {
+  const { handler, world, a, store } = setup();
+  const monster = world.entityRegistry.snapshot('wilds', 10, 10).find(entity => entity.kind === 'monster');
+  assert.ok(monster);
+  a.pos = { map: monster.map, row: monster.row, col: monster.col };
+  await handler(a, { op: 'attack', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).op, 'attack');
+  assert.equal(latest(a).result.defeated, true);
+  assert.equal(world.entityRegistry.get(monster.id).hp, 0);
+  assert.equal(store.states.get('acct-a').xp, 5);
+  assert.ok(store.states.get('acct-a').gold > 1000);
+  assert.deepEqual(store.states.get('acct-a').inventory, [{ itemId: 'healing-herb', quantity: 1 }]);
+
+  a.pos = { map: monster.map, row: monster.row + 10, col: monster.col };
+  await handler(a, { op: 'attack', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /range/);
 });
 
 test('completes a two-player trade atomically and notifies both players', async () => {
