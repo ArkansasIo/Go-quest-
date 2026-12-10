@@ -164,7 +164,7 @@ if (require.main === module) {
     maxPlayers: Math.max(1, Math.min(100, +process.env.GBQ_WORLD_CAPACITY || 100)),
   });
   app.listen(port, host).then((addr) => console.info(`world server ${app.serverId} hosting ${[...app.worlds.keys()].join(', ')} on ${addr.address}:${addr.port}`))
-    .catch((e) => { console.error('Could not start the world server:', e); process.exitCode = 1; });
+    .catch(async (e) => { console.error('Could not start the world server:', e); await app.close().catch(() => {}); process.exitCode = 1; });
   let stopping = false;
   const stop = async (sig) => { if (stopping) return; stopping = true; console.info(`stopping world server (${sig})`); await app.close().catch(() => {}); process.exit(0); };
   process.once('SIGINT', () => void stop('SIGINT'));
