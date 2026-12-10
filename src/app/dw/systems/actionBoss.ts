@@ -36,7 +36,7 @@ export const createActionBossState = (mechanics: readonly MechanicId[]): ActionB
 export const stepActionBoss = (
     state: ActionBossState, deltaSeconds: number, hpRatio: number, maxHp: number, rng: Rng,
 ): ActionBossEvent[] => {
-    const dt = clamp(deltaSeconds, 0, 0.1);
+    const dt = Math.max(0, deltaSeconds);
     state.elapsed += dt;
     const events: ActionBossEvent[] = [];
     if (has(state, 'phases')) {
