@@ -59,7 +59,7 @@ export type Message =
     | { t: 'duel'; op: 'challenge' | 'accept' | 'decline' | 'result' | 'attack'; won?: boolean; reason?: string }
     | { t: 'inspect'; op: 'request' }
     | { t: 'inspect'; op: 'reply'; hidden: boolean; pieces: InspectPiece[] }
-    | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'attack' | 'interact' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; requestId?: string; itemId?: string; entityId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
+    | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'attack' | 'interact' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel' | 'pvp-toggle' | 'pvp-attack'; requestId?: string; itemId?: string; entityId?: string; quantity?: number; target?: string; enabled?: boolean; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
     | { t: 'worldResult'; ok: boolean; op: string; requestId?: string; error?: string; status?: number; items?: Array<{ id: string; name: string; price: number; sellPrice: number; stackable: boolean }>; state?: Record<string, unknown>; result?: Record<string, unknown>; tradeId?: string; target?: string; complete?: boolean; offers?: Record<string, unknown> }
     | { t: 'worldEntities'; map: string; revision: number; entities: WorldEntity[] }
     | { t: 'bye' };
@@ -248,7 +248,7 @@ export const parseMessage = (raw: unknown): Message | undefined => {
             return { t: 'inspect', op: 'reply', hidden: x.hidden === true, pieces };
         }
         case 'worldAction': {
-            const op = oneOf(x.op, [ 'catalog', 'buy', 'sell', 'attack', 'interact', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel' ] as const);
+            const op = oneOf(x.op, [ 'catalog', 'buy', 'sell', 'attack', 'interact', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel', 'pvp-toggle', 'pvp-attack' ] as const);
             const requestId = cleanText(x.requestId, 40);
             if (!op || (x.requestId !== undefined && !requestId)) return undefined;
             if (op === 'buy' || op === 'sell') {
@@ -261,6 +261,14 @@ export const parseMessage = (raw: unknown): Message | undefined => {
                 const entityId = cleanText(x.entityId, 100);
                 return entityId && /^[a-z0-9:_-]+$/i.test(entityId)
                     ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), entityId } : undefined;
+            }
+            if (op === 'pvp-toggle') {
+                return typeof x.enabled === 'boolean' ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), enabled: x.enabled } : undefined;
+            }
+            if (op === 'pvp-attack') {
+                const target = cleanText(x.target, 64);
+                return target && /^[a-z0-9_-]{1,64}$/i.test(target)
+                    ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), target } : undefined;
             }
             if (op === 'trade-open') {
                 const target = cleanText(x.target, 64);
