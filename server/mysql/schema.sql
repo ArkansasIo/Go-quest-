@@ -82,3 +82,12 @@ CREATE TABLE IF NOT EXISTS hero_progress (
     CONSTRAINT hero_progress_account_fk FOREIGN KEY (account_id)
         REFERENCES accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- Durable server-authoritative player state used by live world processes.
+CREATE TABLE IF NOT EXISTS world_player_state (
+    account_id CHAR(36) NOT NULL PRIMARY KEY,
+    state_json JSON NOT NULL,
+    updated_at BIGINT UNSIGNED NOT NULL,
+    CONSTRAINT world_player_state_account_fk FOREIGN KEY (account_id)
+        REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
