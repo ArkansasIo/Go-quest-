@@ -34,7 +34,7 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
       }
       if (message.op === 'pvp-attack') {
         if (!pvpEnabled.has(player)) throw Object.assign(new Error('Enable world PvP before attacking.'), { status: 403 });
-        const target = [...world.players].find(candidate => candidate !== player && candidate.peerId === message.target);
+        const target = [...world.players].find(candidate => candidate !== player && (candidate.clientPeerId === message.target || candidate.peerId === message.target));
         if (!target || !pvpEnabled.has(target)) throw Object.assign(new Error('That player is not online with PvP enabled.'), { status: 403 });
         const attackerPos = player.pos, targetPos = target.pos;
         if (!attackerPos || !targetPos || attackerPos.map !== targetPos.map) {
