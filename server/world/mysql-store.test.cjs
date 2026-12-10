@@ -55,6 +55,28 @@ test('preserves existing world state and seeds a new record from the last valida
   assert.equal(firstJoin.attack, 5);
 });
 
+test('sanitizes malformed persisted stats and inventory before exposing player state', async () => {
+  const fake = fakePool({ 'account-a': {
+    level: 9999, xp: -1, gold: -50, attack: 999999999, defense: -4,
+    maxHp: 0, agility: 999999, inventory: [
+      { itemId: 'healing-herb', quantity: 3 },
+      { itemId: '../admin', quantity: 1 },
+      { itemId: 'iron-ore', quantity: 10000 },
+      null,
+    ],
+  } });
+  const store = createMySqlWorldStore({ pool: fake.pool });
+  const state = await store.read('account-a');
+  assert.equal(state.level, 720);
+  assert.equal(state.xp, 0);
+  assert.equal(state.gold, 0);
+  assert.equal(state.attack, 100000);
+  assert.equal(state.defense, 0);
+  assert.equal(state.maxHp, 1);
+  assert.equal(state.agility, 100000);
+  assert.deepEqual(state.inventory, [{ itemId: 'healing-herb', quantity: 3 }]);
+});
+
 test('commits a player state transaction atomically', async () => {
   const fake = fakePool({ 'account-a': { level: 3, attack: 20, gold: 5, inventory: [] } });
   const store = createMySqlWorldStore({ pool: fake.pool });
