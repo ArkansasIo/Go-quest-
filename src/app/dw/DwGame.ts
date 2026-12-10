@@ -22,7 +22,8 @@ import type { NpcBehavior } from './systems/npcTactics';
 import { Armor } from './Armor';
 import { Weapon } from './Weapon';
 import { Direction } from './Direction';
-import { NpcType, getNpcType } from './NpcType';
+import { NpcType, getNpcType, getNpcSpriteRow } from './NpcType';
+import type { WorldEntity } from './multiplayer/protocol';
 import { Door } from './Door';
 import { Party } from './Party';
 import { MapChangeState } from './MapChangeState';
@@ -147,6 +148,9 @@ export class DwGame extends Game {
     hero: Hero;
     party: Party;
     npcs: Npc[] = [];
+    /** Nearby NPCs and monsters supplied by the authenticated world server. */
+    worldEntities: WorldEntity[] = [];
+    private worldEntityMap?: string;
     private adventureLog = createNewAdventureLog();
     private bumpSoundDelay = 0;
     private readonly mapLogics = new Map<string, MapLogic>();
@@ -1335,6 +1339,13 @@ export class DwGame extends Game {
         this.drawString('\\', x, y); // '\' char replaced by down arrow
     }
 
+    /** Replace the nearby server-owned entity snapshot; stale map snapshots are discarded. */
+    setWorldEntities(map: string, entities: WorldEntity[]) {
+        if (map !== this.getMap().name) return;
+        this.worldEntityMap = map;
+        this.worldEntities = entities.slice(0, 100);
+    }
+
     drawMap(ctx: CanvasRenderingContext2D) {
         const hero: Hero = this.hero;
         const centerCol: number = hero.mapCol;
@@ -1346,11 +1357,54 @@ export class DwGame extends Game {
         //            this.timer.start('drawMap');
         //         }
         this.getMap().draw(ctx, centerRow, centerCol, dx, dy);
+        this.drawWorldEntities(ctx);
         //         if (this._drawMapCount === 10) {
         //            this.timer.endAndLog('drawMap');
         //            this._drawMapCount = 0;
         //         }
 
+    }
+
+    /** Draws nearby server-owned entities using the game's 8-bit NPC sprite sheet. */
+    private drawWorldEntities(ctx: CanvasRenderingContext2D) {
+        const map = this.getMap();
+        if (this.worldEntityMap !== map.name || !this.worldEntities.length) return;
+        const sprites = this.assets.get('npcs');
+        const tile = this.getTileSize();
+        const columns: Record<string, number> = { south: 0, east: 2, north: 4, west: 6 };
+        const rankColours: Record<string, string> = {
+            F: '#c7c7c7', E: '#78c878', D: '#78bce8', C: '#a995ed',
+            B: '#e5a45d', A: '#e87870', S: '#ead36b', SS: '#e9a5dc', SSS: '#fff2c4',
+        };
+        for (const entity of this.worldEntities) {
+            if (entity.map !== map.name) continue;
+            const x = entity.col * tile - this.getMapXOffs();
+            const y = entity.row * tile - this.getMapYOffs();
+            sprites.drawSprite(ctx, x, y, getNpcSpriteRow(getNpcType(entity.sprite)), columns[entity.dir] ?? 0);
+            const label = `${entity.name} · LV ${entity.level}`;
+            ctx.save();
+            ctx.font = '7px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            const labelWidth = Math.min(tile * 5, ctx.measureText(label).width + 6);
+            const labelX = x + tile / 2, labelY = y - 1;
+            const colour = entity.hostile ? '#f07870' : rankColours[entity.rank] ?? '#e8e8e8';
+            ctx.fillStyle = 'rgba(8, 10, 18, 0.86)';
+            ctx.fillRect(labelX - labelWidth / 2, labelY - 9, labelWidth, 9);
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = 0.7;
+            ctx.strokeRect(labelX - labelWidth / 2, labelY - 9, labelWidth, 9);
+            ctx.fillStyle = colour;
+            ctx.fillText(label, labelX, labelY - 1, labelWidth - 4);
+            if (entity.hostile && entity.maxHp > 1) {
+                const ratio = Math.max(0, Math.min(1, entity.hp / entity.maxHp));
+                ctx.fillStyle = '#241010';
+                ctx.fillRect(labelX - labelWidth / 2, labelY - 12, labelWidth, 2);
+                ctx.fillStyle = '#d84848';
+                ctx.fillRect(labelX - labelWidth / 2, labelY - 12, labelWidth * ratio, 2);
+            }
+            ctx.restore();
+        }
     }
 
     drawString(text: string | number, x: number, y: number, color?: string) {
