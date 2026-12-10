@@ -225,10 +225,10 @@ const wireDungeonMechanics = (
                     setFlag(g.story, flag);
                     g.queueAfterTalk(() => {
                         g.startEncounter(enemy, {
-                        bossName: `${mechanic.title} Sentinel`,
-                        name: `${mechanic.title} Sentinel`,
-                        scale: options.content === 'raid' ? 1.8 : 1.25,
-                        mechanics: [ 'telegraph', 'phases' ],
+                            bossName: `${mechanic.title} Sentinel`,
+                            name: `${mechanic.title} Sentinel`,
+                            scale: options.content === 'raid' ? 1.8 : 1.25,
+                            mechanics: [ 'telegraph', 'phases' ],
                         });
                     });
                 }, next: Conversation.DONE },
