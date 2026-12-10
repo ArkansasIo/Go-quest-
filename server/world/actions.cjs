@@ -44,6 +44,24 @@ function createWorldActionHandler({ authority, log = console, now = () => Date.n
         reply(player, { requestId: message.requestId, ok: true, op: 'sell', result: out.result, state: out.state });
         return;
       }
+      if (message.op === 'attack') {
+        const entity = world.entityRegistry?.get(message.entityId);
+        if (!entity || entity.kind !== 'monster' || !entity.hostile || !entity.mobId) {
+          throw Object.assign(new Error('That is not a live hostile monster.'), { status: 404 });
+        }
+        const position = player.pos;
+        if (!position || position.map !== entity.map) {
+          throw Object.assign(new Error('The monster is not on your current map.'), { status: 409 });
+        }
+        const distance = Math.abs(position.row - entity.row) + Math.abs(position.col - entity.col);
+        const result = await authority.attack(uid, entity.mobId, distance, entity.id);
+        world.entityRegistry.updateCombat(entity.id, { hp: result.hp, respawnAt: result.respawnAt || 0 });
+        for (const viewer of world.players) {
+          if (viewer.pos?.map === entity.map) world.sendWorldEntities(viewer);
+        }
+        reply(player, { requestId: message.requestId, ok: true, op: 'attack', result, state: await authority.snapshot(uid) });
+        return;
+      }
       if (message.op === 'trade-open') {
         const target = [...world.players].find(p => p.peerId === message.target && p !== player);
         if (!target) throw Object.assign(new Error('That player is not in this world.'), { status: 404 });
