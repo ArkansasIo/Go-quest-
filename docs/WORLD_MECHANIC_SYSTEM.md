@@ -1,6 +1,6 @@
 # World mechanic save and runtime integration
 
-The puzzle and dungeon-mechanic modules are coordinated by `worldMechanicSystem.ts`.
+The puzzle and dungeon-mechanic modules are coordinated by `worldMechanicSystem.ts`. Generated dungeon consoles in `maps.ts` now initialize map-scoped runtime state and record multi-stage disarm/overload progress in the campaign save.
 
 ## Responsibilities
 
