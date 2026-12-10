@@ -63,7 +63,12 @@ function createMySqlWorldStore({ host, port = 3306, database, user, password, ss
     async read(uid) {
       const [accounts] = await db.execute('SELECT id FROM accounts WHERE id = ? LIMIT 1', [uid]);
       if (!accounts.length) throw Object.assign(new Error('Authenticated account no longer exists.'), { status: 401 });
-      return readWith(db, uid);
+      const state = await readWith(db, uid);
+      // When no world-specific state exists yet, preserve the last server-validated cloud-save level.
+      const [saved] = await db.execute(
+        'SELECT character_level FROM cloud_saves WHERE account_id = ? ORDER BY saved_at DESC LIMIT 1', [uid]);
+      if (saved[0]) state.level = Math.max(1, Math.min(720, Number(saved[0].character_level) || 1));
+      return state;
     },
     transaction,
     async tradeTransaction(accountIds, fn) {
