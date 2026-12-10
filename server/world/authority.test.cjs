@@ -65,6 +65,27 @@ test('trade cannot complete without an atomic persistent store adapter', async (
   await assert.rejects(authority.acceptTrade(trade.tradeId, 'player-b'), /atomic trading is not configured/);
 });
 
+test('restores a monster and releases cooldown when reward persistence fails', async () => {
+  let failWrites = true;
+  const state = { level: 10, xp: 0, gold: 0, attack: 100, defense: 0, maxHp: 100, agility: 0, inventory: [] };
+  const store = {
+    async read() { return structuredClone(state); },
+    async transaction(uid, fn) {
+      if (failWrites) throw new Error('database unavailable');
+      const draft = structuredClone(state);
+      const result = await fn(draft);
+      Object.assign(state, draft);
+      return { result, state: structuredClone(draft) };
+    },
+  };
+  const authority = createWorldAuthority({ store, getPlayerStats: async () => ({ attack: 100, level: 10 }), random: () => 0 });
+  await assert.rejects(authority.attack('player-a', 'moss-slime', 0, 'wilds:moss-slime'), /database unavailable/);
+  failWrites = false;
+  const retry = await authority.attack('player-a', 'moss-slime', 0, 'wilds:moss-slime');
+  assert.equal(retry.defeated, true);
+  assert.equal(state.xp, 5);
+});
+
 test('combat never accepts attack or level values from the client', async () => {
   const { authority } = setup();
   const hit = await authority.attack('player-a', 'ashen-wolf', 1);
