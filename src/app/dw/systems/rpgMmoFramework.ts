@@ -1,5 +1,5 @@
 /**
- * Extended nine-attribute RPG/MMORPG stat model.
+ * Extended ten-attribute RPG/MMORPG stat model.
  *
  * This is an additive layer: the legacy six-key combat model in stats.ts and
  * attributes.ts remains authoritative until a gameplay adapter explicitly opts in.
@@ -95,7 +95,7 @@ export const evaluateStat = (
     };
 };
 
-/** Creates a zero-filled nine-attribute block for new characters and migrations. */
+/** Creates a zero-filled ten-attribute block for new characters and migrations. */
 export const emptyAttributeBlock = (): AttributeBlock => ({
     STR: 0, DEX: 0, CON: 0, INT: 0, WIS: 0, VIT: 0, SPI: 0, LCK: 0, WIL: 0, CHA: 0,
 });
