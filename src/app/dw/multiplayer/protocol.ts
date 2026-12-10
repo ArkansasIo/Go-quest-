@@ -58,8 +58,6 @@ export type Message =
     | { t: 'duel'; op: 'challenge' | 'accept' | 'decline' | 'result' | 'attack'; won?: boolean; reason?: string }
     | { t: 'inspect'; op: 'request' }
     | { t: 'inspect'; op: 'reply'; hidden: boolean; pieces: InspectPiece[] }
-    | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; itemId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: { itemId: string; quantity: number }[] }
-    | { t: 'worldResult'; ok: boolean; op: string; error?: string; tradeId?: string; target?: string; items?: { id: string; name: string; price: number; sellPrice: number; stackable: boolean }[]; result?: Record<string, unknown>; state?: Record<string, unknown> }
     | { t: 'worldAction'; op: 'catalog' | 'buy' | 'sell' | 'trade-open' | 'trade-offer' | 'trade-accept' | 'trade-cancel'; requestId: string; itemId?: string; quantity?: number; target?: string; tradeId?: string; gold?: number; items?: Array<{ itemId: string; quantity: number }> }
     | { t: 'worldResult'; ok: boolean; op: string; requestId?: string; error?: string; status?: number; items?: Array<{ id: string; name: string; price: number; sellPrice: number; stackable: boolean }>; state?: Record<string, unknown>; result?: Record<string, unknown>; tradeId?: string; target?: string; complete?: boolean; offers?: Record<string, unknown> }
     | { t: 'bye' };
@@ -232,46 +230,8 @@ export const parseMessage = (raw: unknown): Message | undefined => {
         }
         case 'worldAction': {
             const op = oneOf(x.op, [ 'catalog', 'buy', 'sell', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel' ] as const);
-            if (!op) return undefined;
-            const itemId = cleanText(x.itemId, 64);
-            const quantity = num(x.quantity, 1, 99);
-            const target = cleanText(x.target, 64);
-            const tradeId = cleanText(x.tradeId, 64);
-            const gold = num(x.gold, 0, 1_000_000_000);
-            const items = Array.isArray(x.items) ? x.items.slice(0, 20).map(entry => {
-                if (!isObj(entry)) return undefined;
-                const id = cleanText(entry.itemId, 64);
-                const count = num(entry.quantity, 1, 999);
-                return id && count !== undefined ? { itemId: id, quantity: count } : undefined;
-            }).filter((entry): entry is { itemId: string; quantity: number } => !!entry) : undefined;
-            if ((op === 'buy' || op === 'sell') && (!itemId || quantity === undefined)) return undefined;
-            if (op === 'trade-open' && !target) return undefined;
-            if (op === 'trade-offer' && (!tradeId || gold === undefined || !items)) return undefined;
-            if ((op === 'trade-accept' || op === 'trade-cancel') && !tradeId) return undefined;
-            return { t: 'worldAction', op, ...itemId ? { itemId } : {}, ...quantity !== undefined ? { quantity } : {},
-                ...target ? { target } : {}, ...tradeId ? { tradeId } : {}, ...gold !== undefined ? { gold } : {}, ...items ? { items } : {} };
-        }
-        case 'worldResult': {
-            if (typeof x.ok !== 'boolean' || typeof x.op !== 'string') return undefined;
-            const items = Array.isArray(x.items) ? x.items.slice(0, 100).flatMap(entry => {
-                if (!isObj(entry)) return [];
-                const id = cleanText(entry.id, 64), name = cleanText(entry.name, 48);
-                const price = num(entry.price, 0, 1_000_000_000), sellPrice = num(entry.sellPrice, 0, 1_000_000_000);
-                return id && name && price !== undefined && sellPrice !== undefined && typeof entry.stackable === 'boolean'
-                    ? [{ id, name, price, sellPrice, stackable: entry.stackable }] : [];
-            }) : undefined;
-            return { t: 'worldResult', ok: x.ok, op: cleanText(x.op, 32) ?? 'unknown',
-                ...cleanText(x.error, 120) ? { error: cleanText(x.error, 120) } : {},
-                ...cleanText(x.tradeId, 64) ? { tradeId: cleanText(x.tradeId, 64) } : {},
-                ...cleanText(x.target, 64) ? { target: cleanText(x.target, 64) } : {},
-                ...items ? { items } : {},
-                ...isObj(x.result) ? { result: x.result } : {},
-                ...isObj(x.state) ? { state: x.state } : {} };
-        }
-        case 'worldAction': {
-            const op = oneOf(x.op, [ 'catalog', 'buy', 'sell', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel' ] as const);
             const requestId = cleanText(x.requestId, 40);
-            if (!op || !requestId) return undefined;
+            if (!op || !requestId || !/^[a-z0-9]{6,40}$/i.test(requestId)) return undefined;
             if (op === 'buy' || op === 'sell') {
                 const itemId = cleanText(x.itemId, 64);
                 const quantity = num(x.quantity, 1, 99);
