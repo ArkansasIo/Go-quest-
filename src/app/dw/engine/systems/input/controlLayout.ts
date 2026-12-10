@@ -3,7 +3,6 @@
  * Keep these descriptions aligned with ActionBattle.readInput and controllerMaps.ts.
  */
 import { HOTKEYS, keyName, type Bindings } from '../../../aelmoor/keybinds';
-import { CORE_KEYCODE } from '../../../aelmoor/interfaceKit';
 import {
     buttonName, PAD_LAYOUT, padAction, RIGHT_STICK, type PadFamily, type PadRemap,
 } from './controllerMaps';
@@ -67,14 +66,3 @@ export const controlLayoutSections = (
         'PAD BUTTONS CAN BE REASSIGNED IN PAD BUTTONS (REMAP).',
     ],
 });
-
-/** The fixed core keyboard codes, useful to verify the visible labels stay truthful. */
-export const CORE_KEY_LABELS = {
-    up: keyName(CORE_KEYCODE.up),
-    down: keyName(CORE_KEYCODE.down),
-    left: keyName(CORE_KEYCODE.left),
-    right: keyName(CORE_KEYCODE.right),
-    confirm: keyName(CORE_KEYCODE.confirm),
-    cancel: keyName(CORE_KEYCODE.cancel),
-    start: keyName(CORE_KEYCODE.start),
-};
