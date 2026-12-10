@@ -8,7 +8,10 @@ const context = () => {
         translate: () => {}, rotate: () => {}, beginPath: () => {}, arc: () => {},
         stroke: () => calls.push('stroke'), fill: () => calls.push('fill'), fillRect: () => {},
     } as unknown as CanvasRenderingContext2D, {
-        set(_target, key) { calls.push(String(key)); return true; },
+        set(target, key, value) {
+            calls.push(String(key));
+            return Reflect.set(target, key, value);
+        },
     });
     return { ctx, calls };
 };
