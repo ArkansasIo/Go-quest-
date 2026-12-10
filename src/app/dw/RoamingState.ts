@@ -13,6 +13,7 @@ import { ItemBubble } from './ItemBubble';
 import { Item } from './Item';
 import { Npc } from './Npc';
 import { Hero } from './Hero';
+import { Direction } from './Direction';
 import { MapLogic } from './engine/systems/scripting/MapLogic';
 import { CheatOption, Cheats, GoldOption, WarpLocation } from './Cheats';
 import { EnemyData } from './Enemy';
@@ -26,6 +27,10 @@ import { Chest } from './Chest';
 import { toRowAndColumn } from './LocationString';
 import { getChestConversation } from './ChestConversations';
 import { getSearchConversation } from './SearchConversations';
+import { spawnProjectile, stepProjectiles } from '@/app/dw/systems/actionCombatProjectiles';
+import type { CombatProjectile, ProjectileTarget } from '@/app/dw/systems/actionCombatProjectiles';
+import { beginThreatTelegraph, selectThreatTarget, stepThreatTelegraph } from '@/app/dw/systems/roamingCombatAI';
+import type { ThreatTelegraph } from '@/app/dw/systems/roamingCombatAI';
 import { SpellBubble } from '@/app/dw/SpellBubble';
 import { Spell } from '@/app/dw/Spell';
 import { ExtMenu , MenuNodeFactory, MenuItem } from '@/app/dw/ExtMenu';
@@ -96,6 +101,13 @@ export class RoamingState extends BaseState {
     private readonly developerRecognizer = new SequenceRecognizer(DEVELOPER_MENU_CODE);
     private readonly eggKeysDown = new Set<number>();
     private glimmerMillis = 0;
+    /** Remaining time for the roaming-world weapon swing trail. */
+    private fieldSwingMillis = 0;
+    private fieldProjectileSequence = 0;
+    private fieldProjectiles: CombatProjectile[] = [];
+    private readonly fieldProjectileTargets = new Map<string, { kind: 'monster' | 'player'; targetId: string }>();
+    private fieldMonsterThreat?: ThreatTelegraph;
+    private fieldMonsterStrikeCooldown = 0;
     private weatherMillis = 0;
     private lastLocationId?: string;
     /** Shared across RoamingState instances (each battle creates a new one). */
@@ -192,6 +204,11 @@ export class RoamingState extends BaseState {
     override update(delta: number) {
 
         const game: DwGame = this.game;
+        this.fieldSwingMillis = Math.max(0, this.fieldSwingMillis - delta);
+        if (this.substate === 'ROAMING') {
+            this.updateFieldProjectiles(delta);
+            this.updateFieldMonsterAI(delta);
+        }
 
         this.handleDefaultKeys();
         const shift = game.inputManager.shift();
@@ -203,7 +220,13 @@ export class RoamingState extends BaseState {
             return;
         } else if (shift && game.inputManager.isKeyDown(Keys.KEY_O, true)) { // debug: skip the night
             this.setSubstate('OVERNIGHT');
+        } else if (this.substate === 'ROAMING' && shift && this.handleFieldSpell()) {
+            return;
         } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && typeof game.ui === 'object' && game.ui.fieldKeys()) {
+            return;
+        } else if (this.substate === 'ROAMING' && !shift && this.handleFieldAttack()) {
+            return;
+        } else if (this.substate === 'ROAMING' && !shift && this.handleFieldSpell()) {
             return;
         } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && this.handleHotkeys()) {
             return;
@@ -506,6 +529,171 @@ export class RoamingState extends BaseState {
             ctx.fillRect(x - s / 2, y - s * 2, s, s * 4);
             ctx.fillRect(x - s * 2, y - s / 2, s * 4, s);
         }
+    }
+
+    /** Real-time field attack: movement can continue while the weapon trail plays. */
+    private handleFieldAttack(): boolean {
+        const key = this.game.keybinds.attack;
+        if (!this.game.inputManager.isKeyDown(key, true)) return false;
+        const sent = this.game.multiplayer.attackNearestWorldEntity();
+        if (sent) {
+            this.fieldSwingMillis = 280;
+            this.game.audio.playSound('attack');
+        }
+        return true;
+    }
+
+    /** Starts visible hostile wind-ups and requests strikes only after their warning completes. */
+    private updateFieldMonsterAI(delta: number): void {
+        const hero = this.game.hero;
+        if (hero.hp <= 0) {
+            this.fieldMonsterThreat = undefined;
+            return;
+        }
+        this.fieldMonsterStrikeCooldown = Math.max(0, this.fieldMonsterStrikeCooldown - delta);
+        const threat = this.fieldMonsterThreat;
+        if (threat) {
+            const target = this.game.worldEntities.find((entity) =>
+                entity.id === threat.targetId &&
+                entity.kind === 'monster' &&
+                entity.hostile &&
+                entity.hp > 0 &&
+                entity.map === this.game.getMap().name,
+            );
+            if (!target) {
+                this.fieldMonsterThreat = undefined;
+                return;
+            }
+            const stepped = stepThreatTelegraph(threat, delta);
+            this.fieldMonsterThreat = stepped.telegraph;
+            if (stepped.ready) {
+                this.game.multiplayer.attackMonsterEntity(target.id);
+                this.fieldMonsterStrikeCooldown = 1_200;
+            }
+            return;
+        }
+        if (this.fieldMonsterStrikeCooldown > 0) return;
+        const target = selectThreatTarget(
+            this.game.worldEntities,
+            this.game.getMap().name,
+            hero.mapRow,
+            hero.mapCol,
+            1,
+        );
+        if (target) this.fieldMonsterThreat = beginThreatTelegraph(target.id, 650);
+    }
+
+    /** Casts a field bolt at the nearest server-spawned hostile within eight tiles. */
+    private handleFieldSpell(): boolean {
+        if (!this.game.inputManager.shift() || !this.game.inputManager.isKeyDown(this.game.keybinds.attack, true)) return false;
+        const hero = this.game.hero;
+        const map = this.game.getMap().name;
+        const monster = this.game.worldEntities
+            .filter((entity) => entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === map)
+            .map((entity) => ({
+                kind: 'monster' as const,
+                id: entity.id,
+                row: entity.row,
+                col: entity.col,
+                distance: Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol),
+            }))
+            .filter((entry) => entry.distance <= 8)
+            .sort((a, b) => a.distance - b.distance)[0];
+        const player = this.game.multiplayer.rangedPvpTargets()
+            .map((target) => ({
+                kind: 'player' as const,
+                id: target.id,
+                row: target.row,
+                col: target.col,
+                distance: Math.abs(target.row - hero.mapRow) + Math.abs(target.col - hero.mapCol),
+            }))
+            .filter((entry) => entry.distance <= 8)
+            .sort((a, b) => a.distance - b.distance)[0];
+        const target = !monster ? player : !player || monster.distance <= player.distance ? monster : player;
+        if (!target) {
+            this.game.setStatusMessage('No hostile target within spell range.');
+            return true;
+        }
+        const dx = target.col - hero.mapCol;
+        const dy = target.row - hero.mapRow;
+        const distance = Math.hypot(dx, dy);
+        if (distance <= 0.001) {
+            if (target.kind === 'monster') this.game.multiplayer.attackRangedWorldEntity(target.id);
+            else this.game.multiplayer.attackRangedPeer(target.id);
+            return true;
+        }
+        const id = `field-spell-${++this.fieldProjectileSequence}`;
+        this.fieldProjectiles.push(spawnProjectile({
+            id,
+            ownerId: 'hero',
+            faction: 'player',
+            x: hero.mapCol + 0.5,
+            y: hero.mapRow + 0.5,
+            velocityX: dx / distance * 10,
+            velocityY: dy / distance * 10,
+            radius: 0.14,
+            maxDistance: distance + 0.4,
+            damage: 0,
+            damageType: 'arcane',
+            hitFactions: [ 'enemy' ],
+            ttl: 1.5,
+        }));
+        this.fieldProjectileTargets.set(id, { kind: target.kind, targetId: target.id });
+        this.game.audio.playSound('castSpell');
+        return true;
+    }
+
+    /** Advances field projectiles; only the world server applies the resulting damage. */
+    private updateFieldProjectiles(delta: number): void {
+        if (!this.fieldProjectiles.length) return;
+        let remaining = Math.min(1000, Math.max(0, delta)) / 1000;
+        while (remaining > 0) {
+            const step = Math.min(0.1, remaining);
+            remaining -= step;
+            const targetRefs = [ ...this.fieldProjectileTargets.values() ];
+            const monsterIds = new Set(targetRefs.filter((target) => target.kind === 'monster').map((target) => target.targetId));
+            const playerIds = new Set(targetRefs.filter((target) => target.kind === 'player').map((target) => target.targetId));
+            const monsters: ProjectileTarget[] = this.game.worldEntities
+                .filter((entity) => monsterIds.has(entity.id) && entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === this.game.getMap().name)
+                .map((entity) => ({
+                    id: entity.id,
+                    faction: 'enemy',
+                    x: entity.col + 0.5,
+                    y: entity.row + 0.5,
+                    radius: 0.3,
+                    hp: entity.hp,
+                    alive: true,
+                }));
+            const players: ProjectileTarget[] = this.game.multiplayer.rangedPvpTargets()
+                .filter((target) => playerIds.has(target.id))
+                .map((target) => ({
+                    id: target.id,
+                    faction: 'enemy',
+                    x: target.col + 0.5,
+                    y: target.row + 0.5,
+                    radius: 0.3,
+                    hp: 1,
+                    alive: true,
+                }));
+            const hits = stepProjectiles(this.fieldProjectiles, step, [ ...monsters, ...players ]);
+            for (const hit of hits) {
+                const target = this.fieldProjectileTargets.get(hit.projectileId);
+                this.fieldProjectileTargets.delete(hit.projectileId);
+                const sent = target?.kind === 'monster'
+                    ? this.game.multiplayer.attackRangedWorldEntity(target.targetId)
+                    : target?.kind === 'player'
+                        ? this.game.multiplayer.attackRangedPeer(target.targetId)
+                        : false;
+                if (sent) {
+                    this.game.audio.playSound('hit');
+                    this.game.setStatusMessage('Spell impact! Server validating damage.');
+                }
+            }
+        }
+        for (const projectile of this.fieldProjectiles) {
+            if (!projectile.active) this.fieldProjectileTargets.delete(projectile.id);
+        }
+        this.fieldProjectiles = this.fieldProjectiles.filter((projectile) => projectile.active);
     }
 
     /** Field hotkeys. Returns whether one fired. */
@@ -1382,6 +1570,7 @@ export class RoamingState extends BaseState {
             this.game.ui.renderAura(ctx);
         }
         this.game.hero.render(ctx);
+        this.renderFieldCombat(ctx);
 
         this.game.getMap().npcs.forEach((npc: Npc) => {
             this.possiblyRenderNpc(npc, ctx);
@@ -1464,8 +1653,76 @@ export class RoamingState extends BaseState {
         }
     }
 
+    /** Draws a directional sword trail over the roaming hero without replacing the map sprite. */
+    private renderFieldCombat(ctx: CanvasRenderingContext2D) {
+        if (this.fieldSwingMillis <= 0 && !this.fieldProjectiles.length && !this.fieldMonsterThreat) return;
+        const hero = this.game.hero;
+        const tile = this.game.getTileSize();
+        if (this.fieldMonsterThreat) {
+            const target = this.game.worldEntities.find((entity) => entity.id === this.fieldMonsterThreat?.targetId);
+            if (target) {
+                const x = (target.col + 0.5) * tile - this.game.getMapXOffs();
+                const y = (target.row + 0.5) * tile - this.game.getMapYOffs();
+                const progress = 1 - this.fieldMonsterThreat.remainingMs / this.fieldMonsterThreat.totalMs;
+                ctx.save();
+                ctx.strokeStyle = '#ff5b54';
+                ctx.lineWidth = Math.max(2, tile * 0.09);
+                ctx.globalAlpha = 0.55 + progress * 0.4;
+                ctx.beginPath();
+                ctx.arc(x, y, tile * 0.58, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.strokeStyle = '#ffd0c8';
+                ctx.beginPath();
+                ctx.arc(x, y, tile * 0.7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+        for (const projectile of this.fieldProjectiles) {
+            const x = projectile.x * tile - this.game.getMapXOffs();
+            const y = projectile.y * tile - this.game.getMapYOffs();
+            ctx.save();
+            ctx.strokeStyle = '#c49aff';
+            ctx.fillStyle = '#e1c9ff';
+            ctx.lineWidth = Math.max(1, tile * 0.08);
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(x - projectile.velocityX * tile * 0.045, y - projectile.velocityY * tile * 0.045);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(2, tile * 0.16), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+        if (this.fieldSwingMillis <= 0) return;
+        const x = hero.mapCol * tile - this.game.getMapXOffs() + hero.xOffs + tile / 2;
+        const y = hero.mapRow * tile - this.game.getMapYOffs() + hero.yOffs + tile / 2;
+        const angle = hero.direction === Direction.NORTH ? -Math.PI / 2 :
+            hero.direction === Direction.EAST ? 0 :
+                hero.direction === Direction.WEST ? Math.PI : Math.PI / 2;
+        const progress = 1 - this.fieldSwingMillis / 280;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = Math.max(0, 1 - progress);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#fff0ad';
+        ctx.lineWidth = Math.max(2, tile * 0.13);
+        ctx.beginPath();
+        ctx.arc(0, 0, tile * 0.95, -1.05 + progress * 0.3, 1.05 - progress * 0.3);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1, tile * 0.035);
+        ctx.beginPath();
+        ctx.arc(0, 0, tile * 0.78, -0.9 + progress * 0.3, 0.9 - progress * 0.3);
+        ctx.stroke();
+        ctx.restore();
+    }
+
     private setSubstate(substate: RoamingSubState) {
         const prevSubstate: RoamingSubState = this.substate;
+        if (substate !== 'ROAMING') this.fieldMonsterThreat = undefined;
         this.substate = substate;
         if (substate === 'MENU' && prevSubstate === 'ROAMING') {
             this.commandBubble.init();

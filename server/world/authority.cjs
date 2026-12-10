@@ -55,6 +55,8 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     throw new Error('A player-state store adapter is required; do not use process-local state in a live world.');
   }
   const cooldowns = new Map();
+  const pvpCooldowns = new Map();
+  const monsterStrikeCooldowns = new Map();
   const enemyState = new Map();
   const trades = new Map();
 
@@ -249,10 +251,10 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     return { complete: true, participants: [trade.fromUid, trade.toUid], result };
   }
 
-  async function attack(uid, enemyId, distance, instanceId = enemyId) {
+  async function attack(uid, enemyId, distance, instanceId = enemyId, maxRange = 2) {
     const def = enemies[enemyId];
     if (!def) fail('Unknown enemy.', 404);
-    if (!Number.isFinite(distance) || distance < 0 || distance > 2) fail('Target is out of range.', 409);
+    if (!Number.isFinite(distance) || distance < 0 || !Number.isFinite(maxRange) || maxRange < 1 || maxRange > 12 || distance > maxRange) fail('Target is out of range.', 409);
     const stats = await getPlayerStats(uid);
     if (!stats || !Number.isFinite(stats.attack) || !Number.isFinite(stats.level)) fail('Player combat stats are unavailable.', 503);
     const last = cooldowns.get(uid) || 0;
@@ -289,7 +291,58 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     }
   }
 
-  return { snapshot: uid => store.read(uid), addItem, grantGold, purchase, sell, createTrade, offerTrade, acceptTrade, cancelTrade, attack, catalog: () => clone(items) };
+  async function monsterStrike(uid, enemyId, distance, instanceId = enemyId, maxRange = 1) {
+    const def = enemies[enemyId];
+    if (!def) fail('Unknown enemy.', 404);
+    if (!Number.isFinite(distance) || distance < 0 || !Number.isFinite(maxRange) || maxRange < 1 || maxRange > 3 || distance > maxRange) {
+      fail('Monster is out of strike range.', 409);
+    }
+    const stats = await getPlayerStats(uid);
+    if (!stats || !Number.isFinite(stats.defense) || !Number.isFinite(stats.maxHp)) {
+      fail('Player defensive stats are unavailable.', 503);
+    }
+    const cooldownKey = `${uid}:${String(instanceId).slice(0, 128)}`;
+    const last = monsterStrikeCooldowns.get(cooldownKey) || 0;
+    if (now() - last < 1_200) fail('Monster attack is on cooldown.', 429);
+    const maxHp = Math.max(1, Math.min(1_000_000, Math.floor(stats.maxHp)));
+    const out = await transact(uid, state => {
+      const currentMax = Number.isFinite(state.maxHp) ? Math.max(1, Math.min(1_000_000, Math.floor(state.maxHp))) : maxHp;
+      const hp = Number.isFinite(state.hp) ? Math.max(0, Math.min(currentMax, Math.floor(state.hp))) : currentMax;
+      if (hp <= 0) fail('You are knocked out.', 409);
+      const damage = Math.max(1, Math.min(100_000, Math.floor(def.attack - stats.defense)));
+      state.maxHp = currentMax;
+      state.hp = Math.max(0, hp - damage);
+      state.updatedAt = now();
+      return { enemyId, instanceId, damage, hp: state.hp, maxHp: currentMax, knockedOut: state.hp === 0 };
+    });
+    monsterStrikeCooldowns.set(cooldownKey, now());
+    return out.result;
+  }
+
+  async function pvpAttack(attackerUid, targetUid, distance, maxRange = 2) {
+    if (!validId(attackerUid) || !validId(targetUid) || attackerUid === targetUid) fail('Invalid PvP participants.', 400);
+    if (!Number.isFinite(distance) || distance < 0 || !Number.isFinite(maxRange) || maxRange < 1 || maxRange > 12 || distance > maxRange) fail('Player target is out of range.', 409);
+    const last = pvpCooldowns.get(attackerUid) || 0;
+    if (now() - last < ACTION_COOLDOWN_MS) fail('PvP attack is on cooldown.', 429);
+    const [attacker, target] = await Promise.all([getPlayerStats(attackerUid), getPlayerStats(targetUid)]);
+    if (!attacker || !target || !Number.isFinite(attacker.attack) || !Number.isFinite(attacker.level) ||
+        !Number.isFinite(target.defense) || !Number.isFinite(target.maxHp)) fail('Player combat stats are unavailable.', 503);
+    const maxHp = Math.max(1, Math.min(1_000_000, Math.floor(target.maxHp)));
+    const out = await transact(targetUid, state => {
+      const currentMax = Number.isFinite(state.maxHp) ? Math.max(1, Math.min(1_000_000, Math.floor(state.maxHp))) : maxHp;
+      const hp = Number.isFinite(state.hp) ? Math.max(0, Math.min(currentMax, Math.floor(state.hp))) : currentMax;
+      if (hp <= 0) fail('That player is knocked out.', 409);
+      const damage = Math.max(1, Math.min(100_000, Math.floor(attacker.attack * (1 + Math.min(720, Math.max(1, attacker.level)) * 0.01) - target.defense)));
+      state.maxHp = currentMax;
+      state.hp = Math.max(0, hp - damage);
+      state.updatedAt = now();
+      return { attackerUid, targetUid, damage, hp: state.hp, maxHp: currentMax, knockedOut: state.hp === 0 };
+    });
+    pvpCooldowns.set(attackerUid, now());
+    return out.result;
+  }
+
+  return { snapshot: uid => store.read(uid), addItem, grantGold, purchase, sell, createTrade, offerTrade, acceptTrade, cancelTrade, attack, monsterStrike, pvpAttack, catalog: () => clone(items) };
 }
 
 module.exports = { createWorldAuthority, createMemoryStore, DEFAULT_ITEMS, DEFAULT_ENEMIES, MAX_GOLD, MAX_STACK, MAX_INVENTORY_SLOTS, ACTION_COOLDOWN_MS };

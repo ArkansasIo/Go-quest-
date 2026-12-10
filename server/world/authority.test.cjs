@@ -56,6 +56,20 @@ test('out-of-range and unknown targets cannot be attacked', async () => {
   await assert.rejects(authority.attack('player-a', 'admin-boss', 1), /Unknown enemy/);
 });
 
+test('ranged world and PvP resolvers accept only their configured server range', async () => {
+  const store = createMemoryStore();
+  const authority = createWorldAuthority({
+    store,
+    getPlayerStats: async () => ({ attack: 100, level: 10, defense: 5, maxHp: 100 }),
+  });
+  const monster = await authority.attack('player-a', 'ashen-wolf', 7, 'ranged:wolf', 8);
+  assert.equal(monster.enemyId, 'ashen-wolf');
+  await assert.rejects(authority.attack('player-b', 'ashen-wolf', 9, 'ranged:wolf-2', 8), /range/);
+  const pvp = await authority.pvpAttack('player-a', 'player-b', 7, 8);
+  assert.equal(pvp.targetUid, 'player-b');
+  await assert.rejects(authority.pvpAttack('player-a', 'player-c', 9, 8), /range/);
+});
+
 test('trade cannot complete without an atomic persistent store adapter', async () => {
   const { authority } = setup();
   const trade = await authority.createTrade('player-a', 'player-b');
@@ -101,6 +115,24 @@ test('defeated enemies cannot be farmed before their respawn window', async () =
   advance(30_000);
   const respawned = await authority.attack('player-a', 'ashen-wolf', 1);
   assert.equal(respawned.defeated, true);
+});
+
+test('monster strikes use server enemy damage, persist HP and enforce per-monster cooldowns', async () => {
+  let time = 10_000;
+  const store = createMemoryStore();
+  const authority = createWorldAuthority({
+    store,
+    getPlayerStats: async () => ({ attack: 50, level: 10, defense: 3, maxHp: 100 }),
+    now: () => time,
+  });
+  const hit = await authority.monsterStrike('player-a', 'ashen-wolf', 1, 'wilds:wolf-1', 1);
+  assert.equal(hit.damage, 5);
+  assert.equal(hit.hp, 95);
+  await assert.rejects(authority.monsterStrike('player-a', 'ashen-wolf', 1, 'wilds:wolf-1', 1), /cooldown/);
+  await assert.rejects(authority.monsterStrike('player-a', 'ashen-wolf', 2, 'wilds:wolf-2', 1), /range/);
+  time += 1_200;
+  const next = await authority.monsterStrike('player-a', 'ashen-wolf', 1, 'wilds:wolf-1', 1);
+  assert.equal(next.hp, 90);
 });
 
 test('refuses to start without an explicit player-state store', () => {

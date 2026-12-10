@@ -9,7 +9,7 @@
 import { Image, Keys } from 'gtp';
 import type { DwGame } from './DwGame';
 import {
-    ARENA_H, ARENA_W, ActionArena, ActionEvent, ActionFoe, ActionInput, ActionSkill, NO_INPUT, ART_COOLDOWN_SECONDS, STRIKE_RADIUS, WINDUP,
+    ARENA_H, ARENA_W, CAST_RANGE, CAST_SPLASH, ActionArena, ActionEvent, ActionFoe, ActionInput, ActionSkill, NO_INPUT, ART_COOLDOWN_SECONDS, STRIKE_RADIUS, WINDUP,
     isRangedFoe, packSize,
 } from './systems/actionCombat';
 import type { Rng } from './systems/rng';
@@ -17,6 +17,11 @@ import { getArt } from './aelmoor/combatArts';
 import type { MechanicId } from './aelmoor/encounters';
 import { absorbActionBossBarrier, actionBossDrain, createActionBossState, stepActionBoss } from './systems/actionBoss';
 import type { ActionBossEvent, ActionBossState } from './systems/actionBoss';
+import { drawHostileTelegraph, drawImpactBurst, drawWeaponTrail } from './systems/actionCombatVisuals';
+import { applyCombatStatus, containsPoint, stepCombatStatuses } from './systems/actionCombatEffects';
+import type { CombatStatus, CombatStatusId } from './systems/actionCombatEffects';
+import { spawnProjectile, stepProjectiles } from './systems/actionCombatProjectiles';
+import type { CombatProjectile, ProjectileTarget } from './systems/actionCombatProjectiles';
 
 /** What ActionBattle needs from the battle around it. */
 export interface ActionHooks {
@@ -65,6 +70,10 @@ export const skillsFromArts = (ids: string[]): ActionSkill[] => ids.map(getArt).
 export class ActionBattle {
     readonly arena: ActionArena;
     private floaters: Floater[] = [];
+    private projectiles: CombatProjectile[] = [];
+    private readonly projectileSkills = new Map<string, { skill: number; targetId: number }>();
+    private projectileSequence = 0;
+    private readonly statusDamageRemainder = new Map<number, number>();
     private over = false;
     readonly bossState?: ActionBossState;
     private bossCrushMultiplier = 1;
@@ -151,12 +160,14 @@ export class ActionBattle {
                     this.resolveBossEvent(event);
                 }
             }
+            this.tickAddStatuses(dt);
             for (const e of this.arena.step(dt, inp)) {
                 this.resolve(e);
                 if (this.over) {
                     return;
                 }
             }
+            this.stepMagicProjectiles(dt);
             inp = { ...inp, skill: undefined, dodge: false, potion: false };
         }
         if (!this.arena.living().length) {
@@ -168,6 +179,124 @@ export class ActionBattle {
     /** Boss barrier is applied before canonical BattleState damage/reward hooks. */
     absorbBossBarrier(damage: number): { damage: number; absorbed: number; broke: boolean } {
         return this.bossState ? absorbActionBossBarrier(this.bossState, damage) : { damage, absorbed: 0, broke: false };
+    }
+
+    private projectileElement(name: string): string {
+        if (/fire|meteor|burn/i.test(name)) return 'fire';
+        if (/frost|ice/i.test(name)) return 'ice';
+        if (/shock|storm|lightning/i.test(name)) return 'lightning';
+        if (/holy|radiance|smite|judgement/i.test(name)) return 'holy';
+        if (/poison|venom|thorn/i.test(name)) return 'poison';
+        if (/void|shadow|doom|hex/i.test(name)) return 'shadow';
+        return 'arcane';
+    }
+
+    private applyAddStatus(foe: ActionFoe, skill: ActionSkill): void {
+        const effect = skill.enemyEffect;
+        if (!effect) return;
+        const statusMap: Record<string, CombatStatusId> = {
+            burning: 'burn',
+            venom: 'poison',
+            poison: 'poison',
+            bleeding: 'bleed',
+            slowed: 'slow',
+            frostbite: 'slow',
+            stunned: 'stun',
+            paralyzed: 'stun',
+            weakened: 'weaken',
+            vulnerable: 'vulnerable',
+        };
+        const id = statusMap[effect.id];
+        if (!id) return;
+        const status: CombatStatus = {
+            id,
+            duration: Math.max(0.25, effect.turns * 1.2),
+            sourceId: skill.name,
+        };
+        if (id === 'burn' || id === 'poison' || id === 'bleed') {
+            status.damagePerSecond = Math.max(1, foe.maxHp * 0.015);
+        } else if (id === 'slow') {
+            status.movementMultiplier = 0.55;
+        } else if (id === 'vulnerable') {
+            status.damageTakenMultiplier = 1.25;
+        }
+        applyCombatStatus({
+            id: String(foe.id),
+            side: 'enemy',
+            x: foe.x,
+            y: foe.y,
+            hp: foe.hp,
+            statuses: foe.statuses,
+        }, status);
+    }
+
+    private tickAddStatuses(deltaSeconds: number): void {
+        for (const foe of this.arena.foes) {
+            if (foe.leader || foe.state === 'dead' || !foe.statuses.length) {
+                if (!foe.statuses.length) this.statusDamageRemainder.delete(foe.id);
+                continue;
+            }
+            const target = {
+                id: String(foe.id),
+                side: 'enemy' as const,
+                x: foe.x,
+                y: foe.y,
+                hp: foe.hp,
+                statuses: foe.statuses,
+            };
+            const damage = stepCombatStatuses(target, deltaSeconds);
+            foe.statuses = target.statuses;
+            if (damage <= 0) {
+                if (!foe.statuses.length) this.statusDamageRemainder.delete(foe.id);
+                continue;
+            }
+            const accumulated = damage + (this.statusDamageRemainder.get(foe.id) ?? 0);
+            const dealt = Math.min(foe.hp, Math.floor(accumulated));
+            this.statusDamageRemainder.set(foe.id, accumulated - dealt);
+            if (dealt <= 0) continue;
+            foe.hp -= dealt;
+            foe.flash = 0.15;
+            this.float(`-${dealt} DOT`, '#ff9a52', foe.x, foe.y);
+            if (foe.hp <= 0) this.arena.kill(foe);
+        }
+    }
+
+    private stepMagicProjectiles(deltaSeconds: number): void {
+        const targets: ProjectileTarget[] = this.arena.living().map((foe) => ({
+            id: String(foe.id),
+            faction: 'enemy',
+            x: foe.x,
+            y: foe.y,
+            radius: 0.28,
+            hp: foe.hp,
+            alive: foe.state !== 'dead',
+        }));
+        const hits = stepProjectiles(this.projectiles, deltaSeconds, targets);
+        for (const hit of hits) {
+            const metadata = this.projectileSkills.get(hit.projectileId);
+            this.projectileSkills.delete(hit.projectileId);
+            if (!metadata) continue;
+            const primary = this.arena.foes.find((foe) => foe.id === metadata.targetId);
+            const skill = this.arena.skills[metadata.skill];
+            if (!primary || !skill) continue;
+            const impact = { kind: 'circle' as const, x: hit.x, y: hit.y, radius: CAST_SPLASH };
+            for (const foe of this.arena.living()) {
+                if (containsPoint(impact, foe.x, foe.y, 0.18)) {
+                    this.resolve({
+                        kind: 'hit',
+                        foe,
+                        mult: foe === primary ? skill.strike : skill.strike * 0.6,
+                        skill: metadata.skill,
+                    });
+                }
+            }
+            this.float(skill.name, '#b9a0ff', hit.x, hit.y);
+        }
+        this.projectiles = this.projectiles.filter((projectile) => projectile.active);
+        const activeIds = new Set(this.projectiles.map((projectile) => projectile.id));
+        for (const id of this.projectileSkills.keys()) {
+            if (!activeIds.has(id)) this.projectileSkills.delete(id);
+        }
     }
 
     private resolveBossEvent(event: ActionBossEvent) {
@@ -198,6 +327,35 @@ export class ActionBattle {
     private resolve(e: ActionEvent) {
         const h = this.h, hero = this.arena.hero;
         switch (e.kind) {
+            case 'projectile': {
+                const dx = e.foe.x - hero.x;
+                const dy = e.foe.y - hero.y;
+                const distance = Math.hypot(dx, dy);
+                if (distance <= 0.001) {
+                    this.resolve({ kind: 'hit', foe: e.foe, mult: this.arena.skills[e.skill].strike, skill: e.skill });
+                    break;
+                }
+                const id = `spell-${++this.projectileSequence}`;
+                const element = this.projectileElement(this.arena.skills[e.skill].name);
+                const projectile = spawnProjectile({
+                    id,
+                    ownerId: 'hero',
+                    faction: 'player',
+                    x: hero.x,
+                    y: hero.y,
+                    velocityX: dx / distance * 10,
+                    velocityY: dy / distance * 10,
+                    radius: 0.16,
+                    maxDistance: Math.min(CAST_RANGE, distance + 0.3),
+                    damage: 0,
+                    damageType: element,
+                    hitFactions: [ 'enemy' ],
+                    ttl: 1.25,
+                });
+                this.projectiles.push(projectile);
+                this.projectileSkills.set(id, { skill: e.skill, targetId: e.foe.id });
+                break;
+            }
             case 'swing':
                 h.game.audio.playSound(e.skill === undefined ? 'attack' : 'hit');
                 if (e.skill !== undefined) h.applySkillSelf?.(this.arena.skills[e.skill]);
@@ -218,10 +376,13 @@ export class ActionBattle {
                         this.arena.kill(e.foe);
                     }
                 } else {
+                    if (e.skill !== undefined) this.applyAddStatus(e.foe, this.arena.skills[e.skill]);
                     const r = h.addDamage(e.mult);
-                    e.foe.hp = Math.max(0, e.foe.hp - r.damage);
+                    const vulnerable = e.foe.statuses.find((status) => status.id === 'vulnerable' && status.duration > 0);
+                    const damage = vulnerable ? Math.round(r.damage * (vulnerable.damageTakenMultiplier ?? 1.25)) : r.damage;
+                    e.foe.hp = Math.max(0, e.foe.hp - damage);
                     e.foe.flash = 0.15;
-                    this.float(r.crit ? `${r.damage}!` : String(r.damage), r.crit ? '#ffd84a' : '#fff', e.foe.x, e.foe.y);
+                    this.float(r.crit ? `${damage}!` : String(damage), r.crit ? '#ffd84a' : '#fff', e.foe.x, e.foe.y);
                     if (e.foe.hp <= 0) {
                         this.arena.kill(e.foe);
                     }
@@ -255,7 +416,8 @@ export class ActionBattle {
                 }
                 break;
             case 'strike': {
-                const multiplier = e.foe.leader ? this.bossCrushMultiplier * (this.bossState?.attackMultiplier ?? 1) : 1;
+                const weakened = e.foe.statuses.some((status) => status.id === 'weaken' && status.duration > 0);
+                const multiplier = (e.foe.leader ? this.bossCrushMultiplier * (this.bossState?.attackMultiplier ?? 1) : 1) * (weakened ? 0.75 : 1);
                 const r = h.foeStrikes(e.foe.leader, multiplier, !!e.guarded);
                 if (e.foe.leader) this.bossCrushMultiplier = 1;
                 if (this.bossState && e.foe.leader && r.damage > 0) {
@@ -298,19 +460,35 @@ export class ActionBattle {
         ctx.lineWidth = sc;
         ctx.strokeRect(ox, oy, cell * ARENA_W, cell * ARENA_H);
 
-        // telegraphs: a red circle filling up until the blow lands
+        // Reusable hostile AoE telegraph: stable danger boundary plus a filling warning ring.
         for (const f of this.arena.living()) {
             if (f.state === 'windup' && f.target) {
                 const done = Math.max(0, Math.min(1, 1 - Math.max(0, f.timer) / (f.targetDuration ?? WINDUP)));
-                ctx.fillStyle = 'rgba(255,40,40,0.18)';
-                ctx.beginPath();
-                ctx.arc(px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = 'rgba(255,40,40,0.45)';
-                ctx.beginPath();
-                ctx.arc(px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell * done, 0, Math.PI * 2);
-                ctx.fill();
+                drawHostileTelegraph(ctx, px(f.target.x), py(f.target.y), (f.targetRadius ?? STRIKE_RADIUS) * cell, done);
             }
+        }
+
+        // Moving spell projectiles are rendered in the same arena coordinate space as foes.
+        for (const projectile of this.projectiles) {
+            const color = projectile.damageType === 'fire' ? '#ff7138' :
+                projectile.damageType === 'ice' ? '#8deaff' :
+                    projectile.damageType === 'lightning' ? '#fff36a' :
+                        projectile.damageType === 'holy' ? '#fff4bd' :
+                            projectile.damageType === 'poison' ? '#9be35b' :
+                                projectile.damageType === 'shadow' ? '#a58acb' : '#c49aff';
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.globalAlpha = 0.8;
+            ctx.lineWidth = Math.max(1, cell * 0.07);
+            ctx.beginPath();
+            ctx.moveTo(px(projectile.x - projectile.velocityX * 0.055), py(projectile.y - projectile.velocityY * 0.055));
+            ctx.lineTo(px(projectile.x), py(projectile.y));
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(px(projectile.x), py(projectile.y), Math.max(2, cell * 0.13), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
         }
 
         // foes
@@ -319,6 +497,9 @@ export class ActionBattle {
                 continue;
             }
             this.paintFoe(ctx, f, px(f.x), py(f.y), cell);
+            if (f.flash > 0) {
+                drawImpactBurst(ctx, px(f.x), py(f.y), cell * 0.62, 'arcane', 1 - f.flash / 0.15);
+            }
         }
 
         // hero
@@ -391,14 +572,10 @@ export class ActionBattle {
             ctx.fillRect(x - size / 3, y - size / 2, size * 2 / 3, size);
         }
         ctx.globalAlpha = 1;
-        // the swing: an arc in front
+        // Animated weapon trail: directional double arc with a heavier strike accent.
         if (hero.swing > 0) {
-            ctx.strokeStyle = 'rgba(255,240,180,0.9)';
-            ctx.lineWidth = Math.max(2, cell * 0.12);
-            const a = Math.atan2(hero.faceY, hero.faceX);
-            ctx.beginPath();
-            ctx.arc(x, y, cell * 1.1, a - 0.9, a + 0.9);
-            ctx.stroke();
+            const progress = Math.max(0, Math.min(1, 1 - hero.swing / 0.36));
+            drawWeaponTrail(ctx, x, y, cell, hero.faceX, hero.faceY, progress, hero.heavyCd > 0.75);
         }
     }
 

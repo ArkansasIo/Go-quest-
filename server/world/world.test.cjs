@@ -235,6 +235,27 @@ test('routes only request-ID-tagged world actions to the authenticated server ha
   assert.deepEqual(calls, [{ uid: 'account-action', op: 'catalog' }]);
 });
 
+test('routes only bounded PvP opt-in and target intents to the authenticated action handler', async () => {
+  const calls = [];
+  const world = new World({
+    id: 'ardenhold-world-01',
+    actionHandler: async (player, message) => calls.push({ uid: player.account.uid, op: message.op, enabled: message.enabled, target: message.target }),
+  });
+  const c = conn();
+  const { player } = world.admit(c, { uid: 'account-pvp', name: 'PvP Hero' });
+  world.receive(player, hello('pvp-client'));
+  const send = message => world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify(message) }));
+  send({ t: 'worldAction', op: 'pvp-toggle', enabled: true, requestId: 'toggle123' });
+  send({ t: 'worldAction', op: 'pvp-attack', target: 'peer_123', requestId: 'attack123' });
+  send({ t: 'worldAction', op: 'pvp-toggle', enabled: 'yes', requestId: 'toggle124' });
+  send({ t: 'worldAction', op: 'pvp-attack', target: '../admin', requestId: 'attack124' });
+  await player.actionQueue;
+  assert.deepEqual(calls, [
+    { uid: 'account-pvp', op: 'pvp-toggle', enabled: true, target: undefined },
+    { uid: 'account-pvp', op: 'pvp-attack', enabled: undefined, target: 'peer_123' },
+  ]);
+});
+
 test('uses ticket identity and persisted server combat values, never client combat values', () => {
   const { world, join } = setup();
   const a = join('a');

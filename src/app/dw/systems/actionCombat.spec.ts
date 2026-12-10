@@ -96,7 +96,7 @@ describe('action arena', () => {
         expect(a.hero.skillCd[0]).toBeCloseTo(3, 1);
         expect(a.step(0.01, input({ skill: 0 })).some((e) => e.kind === 'hit')).toBe(false);
         const cast = a.step(0.01, input({ skill: 1 }));
-        expect(cast.filter((e) => e.kind === 'hit').length).toBeGreaterThanOrEqual(1);
+        expect(cast.some((e) => e.kind === 'projectile')).toBe(true);
         expect(a.step(0.01, input({ skill: 2 }))).toContainEqual({ kind: 'heal', skill: 2 });
         expect(a.step(0.01, input({ skill: 3 }))).toContainEqual({ kind: 'buff', skill: 3 });
     });

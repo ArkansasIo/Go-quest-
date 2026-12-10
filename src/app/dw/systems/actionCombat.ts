@@ -17,6 +17,8 @@
  *   anyone still inside is hit. Ranged foes strike from afar. Leave the circle or dodge.
  */
 import type { Rng } from './rng';
+import { containsPoint } from './actionCombatEffects';
+import type { CombatStatus } from './actionCombatEffects';
 
 export const ARENA_W = 16;
 export const ARENA_H = 9;
@@ -86,6 +88,7 @@ export interface ActionFoe {
     targetRadius?: number;
     targetDuration?: number;
     flash: number;
+    statuses: CombatStatus[];
 }
 
 export interface ActionHero {
@@ -109,6 +112,7 @@ export interface ActionHero {
 export type ActionEvent =
     | { kind: 'swing'; skill?: number }
     | { kind: 'hit'; foe: ActionFoe; mult: number; skill?: number }
+    | { kind: 'projectile'; foe: ActionFoe; skill: number }
     | { kind: 'heal'; skill: number }
     | { kind: 'buff'; skill: number }
     | { kind: 'telegraph'; foe: ActionFoe }
@@ -148,12 +152,12 @@ export class ActionArena {
         this.hero = { x: 3, y: ARENA_H / 2, faceX: 1, faceY: 0, attackCd: 0, dodgeCd: 0, dodging: 0, potionCd: 0, skillCd: skills.map(() => 0), swing: 0, heavyCd: 0, guardTime: 0, combo: 0, comboTime: 0 };
         const speed = clamp(1.8 + pack.agility / 60, 1.8, 3.4);
         this.foes.push({ id: 0, leader: true, ranged: pack.leaderRanged, x: ARENA_W - 3, y: ARENA_H / 2, hp: pack.leaderMaxHp, maxHp: pack.leaderMaxHp,
-            speed, state: 'chase', timer: 0.6, flash: 0 });
+            speed, state: 'chase', timer: 0.6, flash: 0, statuses: [] });
         for (let i = 1; i <= pack.adds; i++) {
             const maxHp = Math.max(1, Math.round(pack.leaderMaxHp * pack.addHpShare));
             const angle = i / (pack.adds + 1) * Math.PI - Math.PI / 2;
             this.foes.push({ id: i, leader: false, ranged: this.rng() < 0.3, x: ARENA_W - 4.5 + Math.cos(angle) * 1.5, y: ARENA_H / 2 + Math.sin(angle) * 2.5,
-                hp: maxHp, maxHp, speed: speed * (0.9 + this.rng() * 0.3), state: 'chase', timer: 0.6 + this.rng() * 0.8, flash: 0 });
+                hp: maxHp, maxHp, speed: speed * (0.9 + this.rng() * 0.3), state: 'chase', timer: 0.6 + this.rng() * 0.8, flash: 0, statuses: [] });
         }
     }
 
@@ -182,13 +186,15 @@ export class ActionArena {
     /** Foes in the hero's sweep: within `range` and roughly in front. */
     inSweep(range: number): ActionFoe[] {
         const h = this.hero;
-        return this.living().filter((f) => {
-            const dx = f.x - h.x, dy = f.y - h.y, d = len(dx, dy);
-            if (d > range + 0.3) {
-                return false;
-            }
-            return d < 0.6 || (dx * h.faceX + dy * h.faceY) / d >= ATTACK_ARC;
-        });
+        return this.living().filter((foe) => containsPoint({
+            kind: 'cone',
+            x: h.x,
+            y: h.y,
+            directionX: h.faceX,
+            directionY: h.faceY,
+            range: range + 0.3,
+            halfAngleRadians: Math.acos(ATTACK_ARC),
+        }, foe.x, foe.y, 0.3));
     }
 
     nearest(range: number): ActionFoe | undefined {
@@ -250,11 +256,7 @@ export class ActionArena {
                     h.skillCd[s] = skill.cooldown;
                     h.swing = 0.25;
                     events.push({ kind: 'swing', skill: s });
-                    for (const f of this.living()) {
-                        if (len(f.x - target.x, f.y - target.y) <= CAST_SPLASH) {
-                            events.push({ kind: 'hit', foe: f, mult: f === target ? skill.strike : skill.strike * 0.6, skill: s });
-                        }
-                    }
+                    events.push({ kind: 'projectile', foe: target, skill: s });
                 } else {
                     events.push({ kind: 'whiff', skill: s });
                 }
@@ -285,17 +287,22 @@ export class ActionArena {
             f.timer -= dt;
             const dx = h.x - f.x, dy = h.y - f.y, d = len(dx, dy);
             const reach = f.ranged ? RANGED_REACH : MELEE_REACH;
+            if (f.statuses.some((status) => status.id === 'stun' && status.duration > 0)) {
+                continue;
+            }
+            const slow = f.statuses.find((status) => status.id === 'slow' && status.duration > 0);
+            const moveSpeed = f.speed * (slow?.movementMultiplier ?? 1);
             if (f.state === 'chase') {
                 if (d > reach * 0.85) {
-                    f.x = clamp(f.x + dx / d * f.speed * dt, 0.4, ARENA_W - 0.4);
-                    f.y = clamp(f.y + dy / d * f.speed * dt, 0.4, ARENA_H - 0.4);
+                    f.x = clamp(f.x + dx / d * moveSpeed * dt, 0.4, ARENA_W - 0.4);
+                    f.y = clamp(f.y + dy / d * moveSpeed * dt, 0.4, ARENA_H - 0.4);
                 } else if (f.ranged && d < 2.2) {
                     // Casters back away a little. If they overlap the hero exactly, choose a
                     // deterministic escape direction instead of dividing by zero (NaN positions).
-                    const awayX = d > 0.0001 ? dx / d : (f.id % 2 === 0 ? -1 : 1);
+                    const awayX = d > 0.0001 ? dx / d : f.id % 2 === 0 ? -1 : 1;
                     const awayY = d > 0.0001 ? dy / d : 0;
-                    f.x = clamp(f.x - awayX * f.speed * 0.6 * dt, 0.4, ARENA_W - 0.4);
-                    f.y = clamp(f.y - awayY * f.speed * 0.6 * dt, 0.4, ARENA_H - 0.4);
+                    f.x = clamp(f.x - awayX * moveSpeed * 0.6 * dt, 0.4, ARENA_W - 0.4);
+                    f.y = clamp(f.y - awayY * moveSpeed * 0.6 * dt, 0.4, ARENA_H - 0.4);
                 }
                 if (d <= reach && f.timer <= 0) {
                     f.state = 'windup';

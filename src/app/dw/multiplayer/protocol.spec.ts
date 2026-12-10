@@ -67,6 +67,33 @@ describe('multiplayer protocol', () => {
             .toMatchObject({ t: 'worldAction', op: 'trade-cancel', tradeId: 'trade-123' });
     });
 
+    it('validates explicit world PvP consent and target intents', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-toggle', enabled: true, requestId: 'pvp123' }))
+            .toEqual({ t: 'worldAction', op: 'pvp-toggle', enabled: true, requestId: 'pvp123' });
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-toggle', enabled: 'yes' })).toBeUndefined();
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-attack', target: 'peer_12345' }))
+            .toEqual({ t: 'worldAction', op: 'pvp-attack', target: 'peer_12345' });
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-attack', target: '../admin' })).toBeUndefined();
+    });
+
+    it('validates ranged monster and PvP attack intents and PvP health roles', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'monster-strike', entityId: 'wilds:fire-drake' }))
+            .toMatchObject({ t: 'worldAction', op: 'monster-strike', entityId: 'wilds:fire-drake' });
+        expect(parseMessage({ t: 'worldAction', op: 'ranged-attack', entityId: 'wilds:fire-drake' }))
+            .toMatchObject({ t: 'worldAction', op: 'ranged-attack', entityId: 'wilds:fire-drake' });
+        expect(parseMessage({ t: 'worldAction', op: 'pvp-ranged-attack', target: 'peer_12345' }))
+            .toMatchObject({ t: 'worldAction', op: 'pvp-ranged-attack', target: 'peer_12345' });
+        expect(parseMessage({ t: 'worldResult', ok: true, op: 'pvp-hit', role: 'target', result: { hp: 25 } }))
+            .toMatchObject({ t: 'worldResult', role: 'target', result: { hp: 25 } });
+        expect(parseMessage({ t: 'worldResult', ok: true, op: 'pvp-hit', role: 'invalid' }))
+            .not.toHaveProperty('role');
+    });
+
+    it('accepts server-validated monster strike intents', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'monster-strike', entityId: 'wilds:ashen-wolf' }))
+            .toMatchObject({ t: 'worldAction', op: 'monster-strike', entityId: 'wilds:ashen-wolf' });
+    });
+
     it('parses authoritative monster attacks and shop results', () => {
         expect(parseMessage({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' }))
             .toMatchObject({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' });
