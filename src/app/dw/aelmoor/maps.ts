@@ -204,6 +204,7 @@ const wireDungeonMechanics = (
     options: MechanicOptions,
     talks: Record<string, NpcTextGenerator>,
     npcConditions: Record<string, (g: DwGame) => boolean>,
+    visibleWhen: (g: DwGame) => boolean = () => true,
 ): void => {
     const plan = placeDungeonMechanics(seed, theme, rooms, builder, options);
     plan.mechanics.forEach((mechanic) => {
@@ -234,7 +235,7 @@ const wireDungeonMechanics = (
                 }, next: Conversation.DONE },
                 { id: 'leave', text: 'The device continues its cycle.', next: Conversation.DONE },
             ];
-        npcConditions[mechanic.id] = (g) => !hasFlag(g.story, flag);
+        npcConditions[mechanic.id] = (g) => visibleWhen(g) && !hasFlag(g.story, flag);
     });
 };
 
@@ -455,8 +456,14 @@ const buildInstanceMap = (game: DwGame, inst: InstanceDef): GeneratedMap => {
     const b = plan.builder;
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
-    wireDungeonMechanics(game, `instance:${inst.id}`, theme, plan.rooms, b,
-        { content: inst.kind, intensity: inst.kind === 'raid' ? 3 : 1 }, talks, npcConditions);
+    // Trial maps are single arena encounters; keep their NPC roster limited to
+    // the warden and boss. Dungeon/raid mechanisms become visible only after the
+    // player starts this specific instance run.
+    if (inst.kind !== 'trial') {
+        wireDungeonMechanics(game, `instance:${inst.id}`, theme, plan.rooms, b,
+            { content: inst.kind, intensity: inst.kind === 'raid' ? 3 : 1 }, talks, npcConditions,
+            (g) => !!runIn(g, inst));
+    }
     const centre = (i: number): Point => {
         const room = plan.rooms[i];
         return room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
