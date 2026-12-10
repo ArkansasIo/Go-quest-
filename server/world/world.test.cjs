@@ -196,6 +196,27 @@ test('rejects unknown and malformed game messages without relaying them', () => 
   assert.equal(b.c.messages().length, 0);
 });
 
+test('routes only request-ID-tagged world actions to the authenticated server handler', async () => {
+  const calls = [];
+  const world = new World({
+    id: 'ardenhold-world-01',
+    actionHandler: async (player, message) => calls.push({ uid: player.account.uid, op: message.op }),
+  });
+  const c = conn();
+  const { player } = world.admit(c, { uid: 'account-action', name: 'Action Hero' });
+  world.receive(player, hello('action-client'));
+  const send = requestId => world.receive(player, JSON.stringify({
+    type: 'broadcast',
+    data: JSON.stringify({ t: 'worldAction', op: 'catalog', requestId }),
+  }));
+  send('bad');
+  await player.actionQueue;
+  assert.equal(calls.length, 0);
+  send('request123');
+  await player.actionQueue;
+  assert.deepEqual(calls, [{ uid: 'account-action', op: 'catalog' }]);
+});
+
 test('uses ticket identity and persisted server combat values, never client combat values', () => {
   const { world, join } = setup();
   const a = join('a');
