@@ -200,11 +200,10 @@ export class QuestMenus {
             const c = story.combat;
             c.mode = normalizeBattleMode(c.mode);
             const items: MenuItem[] = [
-                item('BATTLE MODE: ACTION', () => info('ACTION COMBAT',
-                    'All battles now use continuous real-time action combat. Legacy turn and gauge settings are automatically migrated.',
-                    'Move: arrows or WASD. Light attack: Z, J or SPACE. Heavy attack: C. Guard: hold V. Dodge: X, K or SHIFT.',
-                    'Combat arts: keys 1-4. Healing item: H. Move out of red telegraph circles before attacks land.',
-                    'Bosses use timed phases, enrage, barriers, life drain and charged attacks.'), 'blue'),
+                item('BATTLE MODE: TURN-BASED', () => info('TURN-BASED COMBAT',
+                    'All encounters use the classic command-based battle system.',
+                    'Choose ATTACK, SKILL, SPELL, ITEM or DEFEND. Allies and enemies resolve their actions in turn order.',
+                    'Bosses, raids, trials, dungeons and towers retain their encounter mechanics and rewards.'), 'blue'),
                 item(`STANCE: ${c.stance.toUpperCase()}`, () => () => ({
                     title: 'STANCE',
                     items: (Object.keys(STANCE_TEXT) as Stance[]).map((st) => item(st.toUpperCase(), () => {
@@ -217,7 +216,7 @@ export class QuestMenus {
                     return info(undefined, `Battles now use the ${story.rules === 'd20' ? 'D20' : 'classic'} damage rules.`);
                 }),
                 item('ABOUT COMBAT', () => info('COMBAT',
-                    'All standard monster encounters use real-time action combat. Move, aim, attack, dodge and use skills without waiting for turns.',
+                    'All encounters use turn-based commands. Choose an action, resolve its effects, then face the enemy response.',
                     'FURY fills as thou dealest and takest damage. When full, EMBER BURST becomes available.',
                     'Monsters may inflict burning, venom, frostbite, bleeding, weakness or shock.')),
                 item('ABOUT D20 MODE', () => info('D20 RULES',
