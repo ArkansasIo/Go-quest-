@@ -356,7 +356,7 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
     wireDungeonMechanics(game, `zone-activity:${activity.id}`, theme, plan.rooms, b,
-        { content: activity.kind, intensity: activity.kind === 'raid' ? Math.max(1, game.zoneInstancePartySize / 4) : 1 }, talks, npcConditions);
+        { content: activity.kind, intensity: activity.kind === 'raid' ? Math.max(1, Math.floor((game.zoneInstancePartySize || 4) / 4)) : 1 }, talks, npcConditions);
 
     activity.encounters.forEach((encounter, index) => {
         const spot = encounterSpot(index);
