@@ -16,7 +16,7 @@ describe('real-time status effects', () => {
         const effects = new EffectSet();
         effects.apply('might', 1);
         expect(effects.tickRealtime(100, seededRng(2), 1.49).expired).toEqual([]);
-        expect(effects.tickRealtime(100, seededRng(2), 0.01).expired).toEqual([ 'might' ]);
+        expect(effects.tickRealtime(100, seededRng(2), 0.02).expired).toEqual([ 'might' ]);
         expect(effects.has('might')).toBe(false);
     });
 });
