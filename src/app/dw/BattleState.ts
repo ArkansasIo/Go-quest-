@@ -346,10 +346,10 @@ export class BattleState extends BaseState {
                 const hit = heroHit(this.rng, base, this.heroMods(), 0, this.monsterJob?.armour ?? 0, false, hero.computePhysicalAttackDamage(this.enemy) * mult, this.hitContext());
                 return { damage: Math.max(1, Math.round(hit.damage)), crit: hit.crit };
             },
-            foeStrikes: (leader, multiplier = 1) => {
+            foeStrikes: (leader, multiplier = 1, guarded = false) => {
                 const hero = game.hero;
                 const result = this.enemy.ai(hero, this.enemy);
-                const raw = Math.max(1, Math.round(result.damage * (leader ? multiplier : 0.55)));
+                const raw = Math.max(1, Math.round(result.damage * (leader ? multiplier : 0.55) * (guarded ? 0.35 : 1)));
                 const incoming = incomingHit(this.rng, raw, this.heroMods(), this.heroEffects.getTakenPct(), result.type === 'physical', {
                     element: result.type === 'physical' ? 'physical' : elementFromName(`${this.enemy.name} ${result.type}`),
                     elite: this.isBossFight() || this.isEliteFight(),
