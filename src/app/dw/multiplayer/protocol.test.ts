@@ -17,6 +17,19 @@ describe('live world action protocol', () => {
             .toMatchObject({ t: 'worldAction', op: 'trade-cancel', tradeId: 'trade-123' });
     });
 
+    it('accepts authoritative monster attacks and world entity snapshots', () => {
+        expect(parseMessage({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' }))
+            .toMatchObject({ t: 'worldAction', op: 'attack', entityId: 'wilds:moss-slime' });
+        expect(parseMessage({
+            t: 'worldEntities', map: 'wilds', revision: 1,
+            entities: [{
+                id: 'wilds:moss-slime', map: 'wilds', row: 10, col: 11, dir: 'south',
+                kind: 'monster', name: 'MOSS SLIME', title: 'WILD CREATURE', sprite: 'BOSS_BEAST',
+                level: 2, rank: 'F', hp: 24, maxHp: 24, hostile: true,
+            }],
+        })).toMatchObject({ t: 'worldEntities', map: 'wilds', entities: [{ kind: 'monster', hostile: true }] });
+    });
+
     it('parses server shop catalogs and trade invitations without trusting unknown fields', () => {
         expect(parseMessage({
             t: 'worldResult', ok: true, op: 'catalog',
