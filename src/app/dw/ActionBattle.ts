@@ -12,6 +12,7 @@ import {
     ARENA_H, ARENA_W, ActionArena, ActionEvent, ActionFoe, ActionInput, ActionSkill, NO_INPUT, ART_COOLDOWN_SECONDS, STRIKE_RADIUS, WINDUP,
     isRangedFoe, packSize,
 } from './systems/actionCombat';
+import { consumeTouchActions, mergeActionInput } from './systems/actionCombatInput';
 import type { Rng } from './systems/rng';
 import { getArt } from './aelmoor/combatArts';
 import type { MechanicId } from './aelmoor/encounters';
@@ -68,6 +69,7 @@ export class ActionBattle {
     private over = false;
     readonly bossState?: ActionBossState;
     private bossCrushMultiplier = 1;
+    private touchInput: Partial<ActionInput> = {};
 
     constructor(private readonly h: ActionHooks, skills: ActionSkill[]) {
         const adds = h.solo ? 0 : packSize({ boss: h.boss, elite: h.elite }, h.rng);
@@ -102,7 +104,17 @@ export class ActionBattle {
         if (!this.arena.living().length) this.finishByVictory();
     }
 
-    /** Reads the keyboard (and gamepad, through the input manager) into an arena input. */
+    /** Supplies held virtual controls or one-shot touch actions from the mobile HUD. */
+    setTouchInput(input: Partial<ActionInput>): void {
+        this.touchInput = { ...input };
+    }
+
+    /** Releases all virtual controls when the touch HUD loses focus or the battle closes. */
+    clearTouchInput(): void {
+        this.touchInput = {};
+    }
+
+    /** Reads keyboard/gamepad and merges the virtual mobile controls into one arena input. */
     readInput(): ActionInput {
         const im = this.h.game.inputManager;
         const key = (k: number, clear = false) => im.isKeyDown(k, clear);
@@ -114,7 +126,7 @@ export class ActionBattle {
                 skill = i;
             }
         }
-        return {
+        const keyboard: ActionInput = {
             dx, dy, skill,
             attack: key(Keys.KEY_Z) || key(Keys.KEY_J) || key(Keys.KEY_SPACE),
             heavy: key(Keys.KEY_C),
@@ -122,6 +134,9 @@ export class ActionBattle {
             dodge: key(Keys.KEY_X, true) || key(Keys.KEY_K, true) || im.shift(true),
             potion: key(Keys.KEY_H, true),
         };
+        const merged = mergeActionInput(keyboard, this.touchInput);
+        this.touchInput = consumeTouchActions(this.touchInput);
+        return merged;
     }
 
     update(delta: number, input: ActionInput = this.readInput()) {
