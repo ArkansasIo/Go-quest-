@@ -53,7 +53,7 @@ function createWorldServer({ secret, worldIds, realmUrl = '', publicUrl = '', se
       store,
       getPlayerStats: async uid => {
         const state = await store.read(uid);
-        return { attack: state.attack, level: state.level };
+        return { attack: state.attack, level: state.level, defense: Number.isFinite(state.defense) ? state.defense : 0, maxHp: Number.isFinite(state.maxHp) ? state.maxHp : 100 };
       },
       now,
     }) : null;
