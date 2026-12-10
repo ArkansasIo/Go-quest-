@@ -290,9 +290,12 @@ export class ActionArena {
                     f.x = clamp(f.x + dx / d * f.speed * dt, 0.4, ARENA_W - 0.4);
                     f.y = clamp(f.y + dy / d * f.speed * dt, 0.4, ARENA_H - 0.4);
                 } else if (f.ranged && d < 2.2) {
-                    // casters back away a little
-                    f.x = clamp(f.x - dx / d * f.speed * 0.6 * dt, 0.4, ARENA_W - 0.4);
-                    f.y = clamp(f.y - dy / d * f.speed * 0.6 * dt, 0.4, ARENA_H - 0.4);
+                    // Casters back away a little. If they overlap the hero exactly, choose a
+                    // deterministic escape direction instead of dividing by zero (NaN positions).
+                    const awayX = d > 0.0001 ? dx / d : (f.id % 2 === 0 ? -1 : 1);
+                    const awayY = d > 0.0001 ? dy / d : 0;
+                    f.x = clamp(f.x - awayX * f.speed * 0.6 * dt, 0.4, ARENA_W - 0.4);
+                    f.y = clamp(f.y - awayY * f.speed * 0.6 * dt, 0.4, ARENA_H - 0.4);
                 }
                 if (d <= reach && f.timer <= 0) {
                     f.state = 'windup';
