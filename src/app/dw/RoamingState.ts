@@ -551,9 +551,10 @@ export class RoamingState extends BaseState {
             return;
         }
         this.fieldMonsterStrikeCooldown = Math.max(0, this.fieldMonsterStrikeCooldown - delta);
-        if (this.fieldMonsterThreat) {
+        const threat = this.fieldMonsterThreat;
+        if (threat) {
             const target = this.game.worldEntities.find((entity) =>
-                entity.id === this.fieldMonsterThreat?.targetId &&
+                entity.id === threat.targetId &&
                 entity.kind === 'monster' &&
                 entity.hostile &&
                 entity.hp > 0 &&
@@ -563,7 +564,7 @@ export class RoamingState extends BaseState {
                 this.fieldMonsterThreat = undefined;
                 return;
             }
-            const stepped = stepThreatTelegraph(this.fieldMonsterThreat, delta);
+            const stepped = stepThreatTelegraph(threat, delta);
             this.fieldMonsterThreat = stepped.telegraph;
             if (stepped.ready) {
                 this.game.multiplayer.attackMonsterEntity(target.id);
