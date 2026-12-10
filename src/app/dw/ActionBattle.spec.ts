@@ -75,6 +75,42 @@ describe('ActionBattle', () => {
         expect(battle.finished).toBe(true);
     });
 
+    it('applies a stronger heavy attack on its own cooldown', () => {
+        const { hooks, calls } = fakeHooks();
+        const battle = new ActionBattle(hooks, []);
+        battle.arena.leader.x = battle.arena.hero.x + 1;
+        battle.arena.leader.y = battle.arena.hero.y;
+        battle.arena.leader.timer = 99;
+        battle.update(50, { ...NO_INPUT, heavy: true });
+        expect(calls.leaderHits[0]).toBe(1.65);
+    });
+
+    it('passes a held guard into incoming real-time strikes', () => {
+        let guarded = false;
+        const { hooks } = fakeHooks({ foeStrikes: (_leader, _multiplier, isGuarded) => {
+            guarded = !!isGuarded;
+            return { damage: 1, dodged: false };
+        } });
+        const battle = new ActionBattle(hooks, []);
+        const foe = battle.arena.leader;
+        foe.state = 'windup';
+        foe.target = { x: battle.arena.hero.x, y: battle.arena.hero.y };
+        foe.timer = 0;
+        battle.update(50, { ...NO_INPUT, guard: true });
+        expect(guarded).toBe(true);
+    });
+
+    it('runs boss barriers as real-time encounter state', () => {
+        const { hooks } = fakeHooks({ boss: true, bossMechanics: ['barrier'] });
+        const battle = new ActionBattle(hooks, []);
+        battle.arena.leader.hp = 20;
+        battle.update(50, NO_INPUT);
+        expect(battle.bossState?.barrier).toBeGreaterThan(0);
+        const absorbed = battle.absorbBossBarrier(999);
+        expect(absorbed.broke).toBe(true);
+        expect(absorbed.damage).toBeGreaterThan(0);
+    });
+
     it('lets foe strikes through the battle and ends in death when the hero falls', () => {
         const { hooks, calls, game } = fakeHooks({ foeStrikes: () => {
             game.hero.hp = 0;
@@ -141,7 +177,7 @@ describe('BattleState in ACTION mode', () => {
         expect(actionOf(battle)).toBeUndefined();
     });
 
-    it('stays classic in the other modes', () => {
+    it('keeps the optional active-time gauge mode when selected', () => {
         game.story.combat = { ...createCombatSettings(), mode: 'realtime' };
         expect(actionOf(new BattleState(game, 'slime'))).toBeUndefined();
     });
