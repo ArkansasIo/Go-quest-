@@ -135,6 +135,29 @@ describe('ActionBattle', () => {
         expect(calls.leaderHits).toEqual([ 1.5 ]);
     });
 
+    it('applies a spell impact splash to nearby pack enemies as well as its primary target', () => {
+        const { hooks } = fakeHooks();
+        const battle = new ActionBattle(hooks, [
+            { name: 'FIREBALL', kind: 'casting', strike: 1.5, cooldown: 2 },
+        ]);
+        const leader = battle.arena.leader;
+        const add = battle.arena.foes.find((foe) => !foe.leader);
+        expect(add).toBeDefined();
+        leader.x = battle.arena.hero.x + 4;
+        leader.y = battle.arena.hero.y;
+        leader.timer = 99;
+        add!.x = leader.x + 0.5;
+        add!.y = leader.y;
+        add!.state = 'recover';
+        add!.timer = 99;
+
+        battle.update(50, { ...NO_INPUT, skill: 0 });
+        for (let i = 0; i < 10; i++) battle.update(50, NO_INPUT);
+
+        expect(leader.hp).toBeLessThan(leader.maxHp);
+        expect(add!.state).toBe('dead');
+    });
+
     it('applies real-time damage-over-time to pack enemies without frame-rate rounding', () => {
         const { hooks } = fakeHooks({
             addDamage: () => ({ damage: 1, crit: false }),
