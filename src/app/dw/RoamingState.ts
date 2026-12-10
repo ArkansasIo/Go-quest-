@@ -53,6 +53,8 @@ import { ControlsState } from '@/app/dw/ControlsState';
 import { coreSlotsFor, fusionResult, getCore } from '@/app/dw/systems/characters';
 import { CODEX_PAGES, PAGES_TO_OPEN_DUSKMOOR, hasFlag, nextObjective, regionDisplayName, roman, setFlag } from '@/app/dw/aelmoor/story';
 import { MAX_LEVEL, xpToNextLevel } from '@/app/dw/systems/progression';
+import { spawnProjectile, stepProjectiles } from './systems/actionCombatProjectiles';
+import type { CombatProjectile, ProjectileTarget } from './systems/actionCombatProjectiles';
 
 type RoamingSubState = 'ROAMING' | 'MENU' | 'TALKING' | 'OVERNIGHT' | 'WARP_SELECTION' | 'CHEAT_SELECTION' | 'BATTLE_SELECTION' | 'WEAPON_SELECTION' | 'ARMOR_SELECTION' | 'SHIELD_SELECTION' | 'GOLD_SELECTION' | 'EXT_MENU';
 
@@ -99,6 +101,9 @@ export class RoamingState extends BaseState {
     private glimmerMillis = 0;
     /** Remaining time for the roaming-world weapon swing trail. */
     private fieldSwingMillis = 0;
+    private fieldProjectileSequence = 0;
+    private fieldProjectiles: CombatProjectile[] = [];
+    private readonly fieldProjectileTargets = new Map<string, string>();
     private weatherMillis = 0;
     private lastLocationId?: string;
     /** Shared across RoamingState instances (each battle creates a new one). */
@@ -196,6 +201,7 @@ export class RoamingState extends BaseState {
 
         const game: DwGame = this.game;
         this.fieldSwingMillis = Math.max(0, this.fieldSwingMillis - delta);
+        if (this.substate === 'ROAMING') this.updateFieldProjectiles(delta);
 
         this.handleDefaultKeys();
         const shift = game.inputManager.shift();
@@ -210,6 +216,8 @@ export class RoamingState extends BaseState {
         } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && typeof game.ui === 'object' && game.ui.fieldKeys()) {
             return;
         } else if (this.substate === 'ROAMING' && !shift && this.handleFieldAttack()) {
+            return;
+        } else if (this.substate === 'ROAMING' && !shift && this.handleFieldSpell()) {
             return;
         } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && this.handleHotkeys()) {
             return;
@@ -524,6 +532,86 @@ export class RoamingState extends BaseState {
             this.game.audio.playSound('attack');
         }
         return true;
+    }
+
+    /** Casts a field bolt at the nearest server-spawned hostile within eight tiles. */
+    private handleFieldSpell(): boolean {
+        if (!this.game.inputManager.isKeyDown(Keys.KEY_1, true)) return false;
+        const hero = this.game.hero;
+        const map = this.game.getMap().name;
+        const target = this.game.worldEntities
+            .filter(entity => entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === map)
+            .map(entity => ({
+                entity,
+                distance: Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol),
+            }))
+            .filter(entry => entry.distance <= 8)
+            .sort((a, b) => a.distance - b.distance)[0]?.entity;
+        if (!target) {
+            this.game.setStatusMessage('No hostile target within spell range.');
+            return true;
+        }
+        const dx = target.col - hero.mapCol;
+        const dy = target.row - hero.mapRow;
+        const distance = Math.hypot(dx, dy);
+        if (distance <= 0.001) {
+            this.game.multiplayer.attackRangedWorldEntity(target.id);
+            return true;
+        }
+        const id = `field-spell-${++this.fieldProjectileSequence}`;
+        this.fieldProjectiles.push(spawnProjectile({
+            id,
+            ownerId: 'hero',
+            faction: 'player',
+            x: hero.mapCol + 0.5,
+            y: hero.mapRow + 0.5,
+            velocityX: dx / distance * 10,
+            velocityY: dy / distance * 10,
+            radius: 0.14,
+            maxDistance: distance + 0.4,
+            damage: 0,
+            damageType: 'arcane',
+            hitFactions: [ 'enemy' ],
+            ttl: 1.5,
+        }));
+        this.fieldProjectileTargets.set(id, target.id);
+        this.game.audio.playSound('castSpell');
+        return true;
+    }
+
+    /** Advances field projectiles; only the world server applies the resulting damage. */
+    private updateFieldProjectiles(delta: number): void {
+        if (!this.fieldProjectiles.length) return;
+        let remaining = Math.min(1000, Math.max(0, delta)) / 1000;
+        while (remaining > 0) {
+            const step = Math.min(0.1, remaining);
+            remaining -= step;
+            const targetIds = new Set(this.fieldProjectileTargets.values());
+            const targets: ProjectileTarget[] = this.game.worldEntities
+                .filter(entity => targetIds.has(entity.id) && entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === this.game.getMap().name)
+                .map(entity => ({
+                    id: entity.id,
+                    faction: 'enemy',
+                    x: entity.col + 0.5,
+                    y: entity.row + 0.5,
+                    radius: 0.3,
+                    hp: entity.hp,
+                    alive: true,
+                }));
+            const hits = stepProjectiles(this.fieldProjectiles, step, targets);
+            for (const hit of hits) {
+                const targetId = this.fieldProjectileTargets.get(hit.projectileId);
+                this.fieldProjectileTargets.delete(hit.projectileId);
+                if (targetId && this.game.multiplayer.attackRangedWorldEntity(targetId)) {
+                    this.game.audio.playSound('hit');
+                    this.game.setStatusMessage('Spell impact! Server validating damage.');
+                }
+            }
+        }
+        for (const projectile of this.fieldProjectiles) {
+            if (!projectile.active) this.fieldProjectileTargets.delete(projectile.id);
+        }
+        this.fieldProjectiles = this.fieldProjectiles.filter(projectile => projectile.active);
     }
 
     /** Field hotkeys. Returns whether one fired. */
@@ -1485,9 +1573,27 @@ export class RoamingState extends BaseState {
 
     /** Draws a directional sword trail over the roaming hero without replacing the map sprite. */
     private renderFieldCombat(ctx: CanvasRenderingContext2D) {
-        if (this.fieldSwingMillis <= 0) return;
+        if (this.fieldSwingMillis <= 0 && !this.fieldProjectiles.length) return;
         const hero = this.game.hero;
         const tile = this.game.getTileSize();
+        for (const projectile of this.fieldProjectiles) {
+            const x = projectile.x * tile - this.game.getMapXOffs();
+            const y = projectile.y * tile - this.game.getMapYOffs();
+            ctx.save();
+            ctx.strokeStyle = '#c49aff';
+            ctx.fillStyle = '#e1c9ff';
+            ctx.lineWidth = Math.max(1, tile * 0.08);
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(x - projectile.velocityX * tile * 0.045, y - projectile.velocityY * tile * 0.045);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(2, tile * 0.16), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+        if (this.fieldSwingMillis <= 0) return;
         const x = hero.mapCol * tile - this.game.getMapXOffs() + hero.xOffs + tile / 2;
         const y = hero.mapRow * tile - this.game.getMapYOffs() + hero.yOffs + tile / 2;
         const angle = hero.direction === Direction.NORTH ? -Math.PI / 2 :
