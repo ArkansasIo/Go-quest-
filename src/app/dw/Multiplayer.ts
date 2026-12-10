@@ -171,7 +171,7 @@ export class Multiplayer {
             return false;
         }
         const target = this.peers.get(id);
-        if (target?.link.kind !== 'world' || target.map !== this.game.getMap().name) {
+        if (!target || target.link.kind !== 'world' || target.map !== this.game.getMap().name) {
             this.game.setStatusMessage('That player is no longer in this world or map.');
             return false;
         }
