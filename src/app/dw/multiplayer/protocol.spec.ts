@@ -32,6 +32,22 @@ describe('multiplayer protocol', () => {
         expect(chat?.t === 'chat' && chat.text.length).toEqual(80);
     });
 
+    it('accepts only bounded server world-entity snapshots with known sprite types', () => {
+        const entity = {
+            id: 'overworld:moss-slime', map: 'overworld', row: 12, col: 18, dir: 'south',
+            kind: 'monster', name: 'MOSS SLIME', title: 'WILD CREATURE', sprite: 'BOSS_BEAST',
+            level: 2, rank: 'F', hp: 24, maxHp: 24, hostile: true,
+        };
+        const parsed = parseMessage({ t: 'worldEntities', map: 'overworld', revision: 1, entities: [ entity ] });
+        expect(parsed?.t).toBe('worldEntities');
+        expect(parsed?.t === 'worldEntities' && parsed.entities).toEqual([ entity ]);
+        expect(parseMessage({ t: 'worldEntities', map: 'overworld', revision: 1, entities: [{ ...entity, sprite: 'ADMIN' }] })).toEqual({
+            t: 'worldEntities', map: 'overworld', revision: 1, entities: [],
+        });
+        expect(parseMessage({ t: 'worldEntities', map: 'overworld', revision: 1, entities: Array(101).fill(entity) })
+            ?.t === 'worldEntities' && (parseMessage({ t: 'worldEntities', map: 'overworld', revision: 1, entities: Array(101).fill(entity) }) as any).entities.length).toBe(100);
+    });
+
     it('packs signalling data into a code and back', async() => {
         const data = { k: 'offer', sdp: 'v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\n'.repeat(20) };
         const code = await packCode(data);
