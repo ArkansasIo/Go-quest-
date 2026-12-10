@@ -290,9 +290,9 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     }
   }
 
-  async function pvpAttack(attackerUid, targetUid, distance) {
+  async function pvpAttack(attackerUid, targetUid, distance, maxRange = 2) {
     if (!validId(attackerUid) || !validId(targetUid) || attackerUid === targetUid) fail('Invalid PvP participants.', 400);
-    if (!Number.isFinite(distance) || distance < 0 || distance > 2) fail('Player target is out of range.', 409);
+    if (!Number.isFinite(distance) || distance < 0 || !Number.isFinite(maxRange) || maxRange < 1 || maxRange > 12 || distance > maxRange) fail('Player target is out of range.', 409);
     const last = pvpCooldowns.get(attackerUid) || 0;
     if (now() - last < ACTION_COOLDOWN_MS) fail('PvP attack is on cooldown.', 429);
     const [attacker, target] = await Promise.all([getPlayerStats(attackerUid), getPlayerStats(targetUid)]);
