@@ -102,7 +102,7 @@ class World {
     if (this.players.size >= this.maxPlayers) return { ok: false, error: 'That world is full. Choose another world.' };
     const player = {
       conn, account, peerId: undefined, clientPeerId: undefined, hello: undefined, pos: undefined, lastPosRaw: undefined,
-      view: new Set(), contacts: new Map(), window: [], strikes: 0, joinedAt: this.now(),
+      view: new Set(), contacts: new Map(), window: [], strikes: 0, joinedAt: this.now(), actionQueue: Promise.resolve(),
     };
     this.players.add(player);
     return { ok: true, player };
@@ -160,7 +160,8 @@ class World {
     if (msg.t === 'bye') { this.leave(player); return player.conn.close(1000, 'Bye'); }
     if (msg.t === 'worldAction') {
       if (frame.type !== 'broadcast' || !this.actionHandler) return;
-      Promise.resolve(this.actionHandler(player, msg, this)).catch(error => {
+      // Preserve request order (e.g. offer then accept) for each authenticated connection.
+      player.actionQueue = player.actionQueue.then(() => this.actionHandler(player, msg, this)).catch(error => {
         this.log?.error?.('world action handler failed', { error: error.message });
       });
       return;
