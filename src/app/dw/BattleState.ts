@@ -409,10 +409,10 @@ export class BattleState extends BaseState {
                 return undefined;
             },
             victory: () => {
-                if (options.arena) {
-                    const lines = this.game.trading?.arenaResult(true, options.arena) ?? ['Duel won.'];
+                if (this.options.arena) {
+                    const lines = this.game.trading?.arenaResult(true, this.options.arena) ?? ['Duel won.'];
                     this.textBubble.addToConversation({ text: ['Thou hast won the duel!', ...lines].join('\\n') }, true);
-                    this.game.multiplayer?.onArenaEnd?.(options.arena, true);
+                    this.game.multiplayer?.onArenaEnd?.(this.options.arena, true);
                     this.enemiesDead = true;
                 } else {
                     this.textBubble.addToConversation({ text: `The ${this.enemy.name} and its pack are beaten!` }, true);
@@ -422,9 +422,9 @@ export class BattleState extends BaseState {
             death: () => {
                 if (options.arena) {
                     game.hero.hp = 1;
-                    const lines = this.game.trading?.arenaResult(false, options.arena) ?? ['Thou yieldest the duel.'];
+                    const lines = this.game.trading?.arenaResult(false, this.options.arena) ?? ['Thou yieldest the duel.'];
                     this.textBubble.addToConversation({ text: lines.join('\\n') }, true);
-                    this.game.multiplayer?.onArenaEnd?.(options.arena, false);
+                    this.game.multiplayer?.onArenaEnd?.(this.options.arena, false);
                     this.enemiesDead = true;
                 } else {
                     this.textBubble.addToConversation({ text: 'Thou art dead.' }, true);
