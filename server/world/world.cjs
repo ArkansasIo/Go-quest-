@@ -159,10 +159,23 @@ class World {
     }
     if (msg.t === 'bye') { this.leave(player); return player.conn.close(1000, 'Bye'); }
     if (msg.t === 'worldAction') {
-      if (frame.type !== 'broadcast' || !this.actionHandler) return;
+      if (frame.type !== 'broadcast') return;
+      if (!this.actionHandler) {
+        if (player.conn.readyState === 1) player.conn.send(JSON.stringify({
+          type: 'message', from: 'world-server',
+          data: JSON.stringify({ t: 'worldResult', ok: false, op: msg.op,
+            requestId: msg.requestId, error: 'World services are unavailable until persistent storage is configured.', status: 503 }),
+        }));
+        return;
+      }
       // Preserve request order (e.g. offer then accept) for each authenticated connection.
       player.actionQueue = player.actionQueue.then(() => this.actionHandler(player, msg, this)).catch(error => {
         this.log?.error?.('world action handler failed', { error: error.message });
+        if (player.conn.readyState === 1) player.conn.send(JSON.stringify({
+          type: 'message', from: 'world-server',
+          data: JSON.stringify({ t: 'worldResult', ok: false, op: msg.op, requestId: msg.requestId,
+            error: 'The world service encountered an internal error.', status: 500 }),
+        }));
       });
       return;
     }
