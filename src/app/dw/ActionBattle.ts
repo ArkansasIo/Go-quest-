@@ -182,6 +182,10 @@ export class ActionBattle {
             this.float(event.message, '#ff6b6b', boss.x, boss.y);
         } else if (event.type === 'crush') {
             this.bossCrushMultiplier = event.power;
+        } else if (event.type === 'drain') {
+            const restored = this.h.healLeader?.(event.amount) ?? event.amount;
+            boss.hp = Math.min(boss.maxHp, this.h.leaderHp() + (this.h.healLeader ? 0 : restored));
+            this.float(`+${restored} DRAIN`, '#9dff9d', boss.x, boss.y);
         } else {
             this.float(event.message, event.type === 'enrage' || event.type === 'frenzy' ? '#ff5b5b' : '#ffd36a', boss.x, boss.y);
         }
