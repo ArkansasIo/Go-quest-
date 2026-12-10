@@ -20,7 +20,7 @@ describe('BattleState action combat integration', () => {
         game.assets.set('font', mockFont);
         game.assets.set('enemies', { slime: slimeData });
         vi.spyOn(game.audio, 'playSound').mockReturnValue(0);
-        vi.spyOn(game, 'getMap').mockReturnValue({ name: 'overworld', getProperty: (_name: string, fallback: unknown) => fallback } as never);
+        vi.spyOn(game, 'getMap').mockReturnValue({ name: 'overworld', getProperty: (name: string, fallback: unknown) => fallback } as never);
     });
 
     afterEach(() => {
