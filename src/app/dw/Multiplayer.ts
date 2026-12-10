@@ -153,6 +153,28 @@ export class Multiplayer {
         return true;
     }
 
+    /** Sends a ranged attack intent for a server-spawned hostile; damage and range stay server-owned. */
+    attackRangedWorldEntity(entityId: string): boolean {
+        const worldConnected = [ ...this.links ].some(link => link.kind === 'world');
+        if (!worldConnected) {
+            this.log('Enter a live world before casting field attacks.');
+            return false;
+        }
+        const target = this.game.worldEntities.find(entity =>
+            entity.id === entityId &&
+            entity.kind === 'monster' &&
+            entity.hostile &&
+            entity.hp > 0 &&
+            entity.map === this.game.getMap().name
+        );
+        if (!target) {
+            this.game.setStatusMessage('That hostile target is no longer available.');
+            return false;
+        }
+        this.sendWorldAction({ t: 'worldAction', op: 'ranged-attack', entityId: target.id });
+        return true;
+    }
+
     /** Where a peer is and whether they are in our party (PvP rules, inspect privacy). */
     peerInfo(id: string): { map?: string; partied: boolean } | undefined {
         const p = this.peers.get(id);
