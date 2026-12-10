@@ -432,7 +432,7 @@ export class Multiplayer {
                 const result = msg.result ?? {};
                 const enemyId = typeof result.enemyId === 'string' ? result.enemyId : 'monster';
                 if (result.defeated === true) {
-                    const reward = result.reward ?? {};
+                    const reward = (result.reward && typeof result.reward === 'object' ? result.reward : {}) as Record<string, unknown>;
                     this.log(`DEFEATED ${enemyId.toUpperCase()}: +${String(reward.xp ?? 0)} XP, +${String(reward.gold ?? 0)} gold.`);
                     this.game.setStatusMessage(`Monster defeated: +${String(reward.xp ?? 0)} XP`);
                     playSfx(this.game, 'lootRoll');
