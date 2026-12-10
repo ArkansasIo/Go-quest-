@@ -1,0 +1,57 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { World } = require('./world.cjs');
+
+function connection() {
+  return {
+    readyState: 1, sent: [], closed: null,
+    send(raw) { this.sent.push(JSON.parse(raw)); },
+    close(code, reason) { this.closed = { code, reason }; this.readyState = 3; },
+  };
+}
+
+const send = (player, message) => player.world.receive(player, JSON.stringify({
+  type: 'broadcast', data: JSON.stringify(message),
+}));
+
+test('routes validated world actions only to the configured server action handler', async () => {
+  const calls = [];
+  const world = new World({
+    id: 'ardenhold-world-01',
+    actionHandler: async (player, message, context) => calls.push({ uid: player.account.uid, message, context }),
+  });
+  const conn = connection();
+  const { player } = world.admit(conn, { uid: 'account-123', name: 'Hero' });
+  world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
+    t: 'hello', v: 1, profile: { id: 'client-hero', name: 'Hero' },
+  }) }));
+  world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
+    t: 'worldAction', op: 'catalog',
+  }) }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].uid, 'account-123');
+  assert.equal(calls[0].message.op, 'catalog');
+  assert.equal(calls[0].context, world);
+});
+
+test('rejects malformed world action payloads before invoking server handlers', async () => {
+  let calls = 0;
+  const world = new World({ id: 'ardenhold-world-01', actionHandler: async () => { calls++; } });
+  const conn = connection();
+  const { player } = world.admit(conn, { uid: 'account-123', name: 'Hero' });
+  world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
+    t: 'hello', v: 1, profile: { id: 'client-hero', name: 'Hero' },
+  }) }));
+  world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
+    t: 'worldAction', op: 'buy', itemId: '../admin', quantity: 1,
+  }) }));
+  world.receive(player, JSON.stringify({ type: 'broadcast', data: JSON.stringify({
+    t: 'worldAction', op: 'trade-offer', tradeId: 'x', gold: -1, items: [],
+  }) }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 0);
+  assert.equal(conn.closed, null);
+});
