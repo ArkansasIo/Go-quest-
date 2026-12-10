@@ -355,6 +355,8 @@ const buildZoneActivityMap = (game: DwGame, activity: import('../systems/zoneIns
 
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `zone-activity:${activity.id}`, theme, plan.rooms, b,
+        { content: activity.kind, intensity: activity.kind === 'raid' ? Math.max(1, game.zoneInstancePartySize / 4) : 1 }, talks, npcConditions);
 
     activity.encounters.forEach((encounter, index) => {
         const spot = encounterSpot(index);
@@ -451,6 +453,8 @@ const buildInstanceMap = (game: DwGame, inst: InstanceDef): GeneratedMap => {
     const b = plan.builder;
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `instance:${inst.id}`, theme, plan.rooms, b,
+        { content: inst.kind, intensity: inst.kind === 'raid' ? 3 : 1 }, talks, npcConditions);
     const centre = (i: number): Point => {
         const room = plan.rooms[i];
         return room ? { row: Math.floor((room.r0 + room.r1) / 2), col: Math.floor((room.c0 + room.c1) / 2) } : plan.down;
@@ -560,6 +564,8 @@ const buildDungeonFloor = (game: DwGame, def: DungeonDef, floor: number): Genera
     }
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `dungeon:${name}`, theme, plan.rooms, b,
+        { content: 'dungeon', floor, intensity: Math.max(1, Math.floor(floor / 2)) }, talks, npcConditions);
     if (!last) {
         b.set(plan.down.row, plan.down.col, TILE.stairsDown, false);
         const next = getFloorStairs(game, def, floor + 1);
@@ -897,6 +903,8 @@ const buildTowerFloor = (game: DwGame, floor: number): GeneratedMap => {
     }
     const talks: Record<string, NpcTextGenerator> = {};
     const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `tower:${floor}:${ascension}`, towerTheme(floor), plan.rooms, b,
+        { content: 'tower', floor, intensity: Math.max(1, Math.floor(floor / 10)) }, talks, npcConditions);
     if (floor < TOWER_FLOORS) {
         b.set(plan.down.row, plan.down.col, TILE.stairsUp, false);
         const next = towerFloorStairs(floor + 1);
@@ -960,6 +968,10 @@ const buildRiftFloor = (game: DwGame, floor: number): GeneratedMap => {
     const theme = DUNGEON_THEMES[RIFT_THEMES[biome] ?? 'stone'] ?? DUNGEON_THEMES.stone;
     const plan = riftPlan(seed, floor, theme);
     const b = plan.builder;
+    const talks: Record<string, NpcTextGenerator> = {};
+    const npcConditions: Record<string, (g: DwGame) => boolean> = {};
+    wireDungeonMechanics(game, `rift:${seed}:${floor}`, theme, plan.rooms, b,
+        { content: 'rift', floor, intensity: Math.max(1, Math.floor(level / 10)) }, talks, npcConditions);
     b.set(plan.up.row, plan.up.col, TILE.stairsUp, false);
     if (floor === 1) {
         b.warps.push({ name: 'exit', row: plan.up.row, col: plan.up.col, map: GATEHALL_RETURN.map, toRow: GATEHALL_RETURN.row, toCol: GATEHALL_RETURN.col, dir: 'north' });
