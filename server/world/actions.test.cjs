@@ -185,6 +185,23 @@ test('trade cancellation is delivered to both participants', async () => {
   assert.equal(latest(b).op, 'trade-cancel');
 });
 
+test('hostile world monsters telegraph into server-authoritative strikes within one tile', async () => {
+  const { handler, world, a, store } = setup();
+  const monster = world.entityRegistry.snapshot('wilds', 10, 10).find(entity => entity.kind === 'monster');
+  assert.ok(monster);
+  a.pos = { map: monster.map, row: monster.row + 1, col: monster.col };
+  await handler(a, { op: 'monster-strike', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).op, 'monster-strike');
+  assert.equal(latest(a).result.hp, 120 - latest(a).result.damage);
+  assert.equal(store.states.get('acct-a').hp, latest(a).result.hp);
+
+  a.pos = { map: monster.map, row: monster.row + 4, col: monster.col };
+  await handler(a, { op: 'monster-strike', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /strike range/);
+});
+
 test('server-authoritative ranged PvP checks both opt-ins, eight-tile range and health roles', async () => {
   const { handler, world, a, b } = setup();
   a.pos = { map: 'overworld', row: 10, col: 10 };
