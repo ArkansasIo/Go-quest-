@@ -1,16 +1,17 @@
 # World authority: combat, inventory, gold and trading
 
-The world authority module is the server-side rules boundary for player economy and combat. It is currently a tested rules module, not yet connected to live shop/combat/trade UI routes.
+The world authority module is the server-side rules boundary for player economy and combat. Live world processes now load each authenticated account's persistent character combat state from MySQL before admitting the player. Shop, combat and trade action handlers are still being integrated; the relay continues to reject client mutation messages.
 
 - Clients may request an action; they never choose shop prices, loot tables, enemy health, damage, or reward amounts.
 - Item IDs must exist in the server catalog. Quantities, stack sizes, inventory slots and gold are bounded.
 - Combat uses server-owned enemy definitions and cooldowns. Position/range must be supplied by the world simulation, not copied from client coordinates.
 - Trades are not completed unless the configured persistence adapter exposes an atomic multi-account `tradeTransaction`. The default memory adapter intentionally refuses to finalize a trade.
-- The included memory store is for tests and development only. It loses state on restart and is not a production persistence layer.\n- The live world relay currently rejects client-originated trade, auction, gift, cooperative-damage and duel mutation messages until durable authority handlers are connected. This prevents clients from spoofing those changes.
+- The live world server uses `server/world/mysql-store.cjs` with MySQL transactions for persistent player state. The memory store is for tests only.
+- The live world relay continues to reject client-originated trade, auction, gift, cooperative-damage and duel mutation messages until durable authority handlers are connected. This prevents clients from spoofing those changes.
 
 ## Integration contract
 
-Create one authority instance per world process and pass authenticated account IDs from verified join tickets. A production adapter must implement:
+The MySQL world store is initialized by the world-server process and hydrates player combat attributes from the account's persisted server-side state. Its adapter implements:
 
 - `transaction(accountId, fn)`: lock and commit one account's state atomically.
 - `read(accountId)`: read authoritative state.
