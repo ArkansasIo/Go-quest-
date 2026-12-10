@@ -7,7 +7,7 @@ The world authority module is the server-side rules boundary for player economy 
 - Combat uses server-owned enemy definitions and cooldowns. Position/range must be supplied by the world simulation, not copied from client coordinates.
 - Trades are not completed unless the configured persistence adapter exposes an atomic multi-account `tradeTransaction`. The default memory adapter intentionally refuses to finalize a trade.
 - The live world server uses `server/world/mysql-store.cjs` with MySQL transactions for persistent player state. The memory store is for tests only.
-- The live world relay accepts only request-ID-tagged `worldAction` messages for the server-owned shop and trade handlers. Legacy client-originated trade, auction, gift, cooperative-damage and duel mutation messages remain rejected.
+- The live world relay accepts only request-ID-tagged `worldAction` messages for the server-owned shop, trade and monster-combat handlers. Legacy client-originated trade, auction, gift, cooperative-damage and duel mutation messages remain rejected.
 
 ## Integration contract
 
