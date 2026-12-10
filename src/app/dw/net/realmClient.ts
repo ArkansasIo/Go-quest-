@@ -445,10 +445,23 @@ export class RealmClient {
             headers.Authorization = `Bearer ${token}`;
         }
         let res: Response;
+        // A stalled proxy or unreachable host must not leave the account/realm menu waiting forever.
+        const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
+        const timeout = setTimeout(() => controller?.abort(), 12_000);
         try {
-            res = await this.fetchFn(this.baseUrl + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+            res = await this.fetchFn(this.baseUrl + path, {
+                method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+                ...(controller ? { signal: controller.signal } : {}),
+            });
         } catch {
-            return { ok: false, error: 'The realm server cannot be reached.' };
+            return {
+                ok: false,
+                error: controller?.signal.aborted
+                    ? 'The realm server timed out. Check the server address and try again.'
+                    : 'The realm server cannot be reached.',
+            };
+        } finally {
+            clearTimeout(timeout);
         }
         let data: unknown;
         try {
