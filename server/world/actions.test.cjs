@@ -109,6 +109,23 @@ test('attacks only server-spawned nearby monsters and persists defeat rewards', 
   assert.match(latest(a).error, /range/);
 });
 
+test('ranged monster attacks are server-ranged, persisted and limited to eight tiles', async () => {
+  const { handler, world, a } = setup();
+  const monster = world.entityRegistry.snapshot('wilds', 10, 10).find(entity => entity.kind === 'monster');
+  assert.ok(monster);
+  a.pos = { map: monster.map, row: monster.row + 5, col: monster.col };
+  const before = monster.hp;
+  await handler(a, { op: 'ranged-attack', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).op, 'ranged-attack');
+  assert.equal(world.entityRegistry.get(monster.id).hp, before - latest(a).result.damage);
+
+  a.pos = { map: monster.map, row: monster.row + 9, col: monster.col };
+  await handler(a, { op: 'ranged-attack', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /range/);
+});
+
 test('completes a two-player trade atomically and notifies both players', async () => {
   const { handler, world, a, b, store } = setup();
   await handler(a, { op: 'trade-open', target: 'acct-b' }, world);
