@@ -255,9 +255,9 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     if (!Number.isFinite(distance) || distance < 0 || distance > 2) fail('Target is out of range.', 409);
     const stats = await getPlayerStats(uid);
     if (!stats || !Number.isFinite(stats.attack) || !Number.isFinite(stats.level)) fail('Player combat stats are unavailable.', 503);
-    const { current } = enemyFor(enemyId, instanceId);
     const last = cooldowns.get(uid) || 0;
     if (now() - last < ACTION_COOLDOWN_MS) fail('Attack is on cooldown.', 429);
+    const { current } = enemyFor(enemyId, instanceId);
     cooldowns.set(uid, now());
     const previousHp = current.hp;
     const damage = Math.max(1, Math.min(100_000, Math.floor(stats.attack * (1 + Math.min(720, Math.max(1, stats.level)) * 0.01) - def.defense)));
