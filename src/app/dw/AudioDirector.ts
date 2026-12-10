@@ -158,10 +158,13 @@ export class AudioDirector {
     startStreaming() {
         // Decoded AudioBuffers stay resident for the life of the page. On phones and
         // other constrained devices, fetch optional tracks only when the player selects them.
-        if (isMemoryConstrainedDevice() || this.streaming) {
+        if (this.streaming) {
             return;
         }
         this.streaming = true;
+        if (isMemoryConstrainedDevice()) {
+            return;
+        }
         const queue = TRACKS.filter((t) => !t.core);
         const next = () => {
             const track = queue.shift();
