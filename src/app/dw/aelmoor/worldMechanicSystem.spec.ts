@@ -12,9 +12,9 @@ const plate: DungeonMechanic = {
 
 describe('world mechanic save orchestration', () => {
     it('creates map-scoped state and adds newly generated mechanics without losing progress', () => {
-        const first = ensureMapMechanicState({}, 'crypt', [plate]);
+        const first = ensureMapMechanicState({}, 'crypt', [ plate ]);
         const progressed = interactWithDungeonMechanic(first, 'crypt', plate, 'interact');
-        const next = ensureMapMechanicState(progressed.save, 'crypt', [plate, { ...plate, id: 'new_plate' }]);
+        const next = ensureMapMechanicState(progressed.save, 'crypt', [ plate, { ...plate, id: 'new_plate' } ]);
         expect(next.crypt?.dungeonRuntime.states[plate.id]?.disabled).toBe(true);
         expect(next.crypt?.dungeonRuntime.states.new_plate).toBeDefined();
     });
@@ -33,7 +33,7 @@ describe('world mechanic save orchestration', () => {
     });
 
     it('keeps hazard clocks deterministic and advances them by simulation ticks', () => {
-        const initial = { crypt: createMapMechanicState([plate]) };
+        const initial = { crypt: createMapMechanicState([ plate ]) };
         const one = advanceMapMechanics(initial, 'crypt', 3);
         const two = advanceMapMechanics(initial, 'crypt', 3);
         expect(one).toEqual(two);
@@ -43,7 +43,7 @@ describe('world mechanic save orchestration', () => {
     it('restores only valid save fields and drops malformed entries', () => {
         const restored = restoreWorldMechanicSave({
             crypt: { puzzleState: { door: true, bad: 'yes' }, dungeonRuntime: { tick: 7, states: {} } },
-            '../bad': { puzzleState: {}, dungeonRuntime: { tick: 0, states: {} } },
+            ['../bad']: { puzzleState: {}, dungeonRuntime: { tick: 0, states: {} } },
         });
         expect(restored.crypt?.puzzleState).toEqual({ door: true });
         expect(restored['../bad']).toBeUndefined();
