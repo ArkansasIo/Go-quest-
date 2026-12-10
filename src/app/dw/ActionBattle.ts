@@ -3,7 +3,7 @@
  * steps the arena simulation (systems/actionCombat.ts), turns its events into hits through the
  * battle's own damage rules (the hooks), and draws the arena.
  *
- * Keys: arrows or WASD move; Z, J or SPACE attacks; X, K or SHIFT dodges; 1-4 use the equipped
+ * Keys: arrows or WASD move; Z, J or SPACE attacks; C heavy attack; V guard; X, K or SHIFT dodges; 1-4 use the equipped
  * combat arts; H drinks a healing item.
  */
 import { Image, Keys } from 'gtp';
@@ -35,7 +35,7 @@ export interface ActionHooks {
     /** A hero blow's damage against a lesser pack member (not yet applied). */
     addDamage: (mult: number) => { damage: number; crit: boolean };
     /** A foe's blow on the hero (leader or pack member): applies it, returns what to show. */
-    foeStrikes: (leader: boolean, multiplier?: number) => { damage: number; dodged: boolean };
+    foeStrikes: (leader: boolean, multiplier?: number, guarded?: boolean) => { damage: number; dodged: boolean };
     bossMechanics?: readonly MechanicId[];
     /** Heals a share of max HP; returns the amount. */
     healHero: (pct: number) => number;
@@ -89,6 +89,8 @@ export class ActionBattle {
         return {
             dx, dy, skill,
             attack: key(Keys.KEY_Z) || key(Keys.KEY_J) || key(Keys.KEY_SPACE),
+            heavy: key(Keys.KEY_C),
+            guard: key(Keys.KEY_V),
             dodge: key(Keys.KEY_X, true) || key(Keys.KEY_K, true) || im.shift(true),
             potion: key(Keys.KEY_H, true),
         };
@@ -207,7 +209,7 @@ export class ActionBattle {
                 break;
             case 'strike': {
                 const multiplier = e.foe.leader ? this.bossCrushMultiplier : 1;
-                const r = h.foeStrikes(e.foe.leader, multiplier);
+                const r = h.foeStrikes(e.foe.leader, multiplier, !!e.guarded);
                 if (e.foe.leader) this.bossCrushMultiplier = 1;
                 if (this.bossState && e.foe.leader && r.damage > 0) {
                     const healed = actionBossDrain(this.bossState, r.damage);
