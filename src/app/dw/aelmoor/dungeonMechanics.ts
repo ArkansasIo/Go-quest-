@@ -88,7 +88,8 @@ export const placeDungeonMechanics = (
     const floor = Math.max(1, options.floor ?? 1);
     const intensity = Math.max(1, options.intensity ?? 1);
     const eligible = rooms.map((room, index) => ({ room, index })).filter(({ room, index }) =>
-        index > 0 && index < rooms.length - 1 && room.role !== 'boss' && room.role !== 'final' && room.role !== 'entrance');
+        options.content === 'trial' ? room.r1 - room.r0 >= 7 && room.c1 - room.c0 >= 7 :
+            index > 0 && index < rooms.length - 1 && room.role !== 'boss' && room.role !== 'final' && room.role !== 'entrance');
     const count = Math.min(eligible.length, options.content === 'raid' ? 3 + Math.min(2, Math.floor(intensity / 3)) :
         options.content === 'trial' ? 2 : options.content === 'tower' ? 1 + (floor % 5 === 0 ? 2 : 0) :
             options.content === 'rift' ? 2 : 1 + (floor % 3 === 0 ? 1 : 0));
