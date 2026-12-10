@@ -200,6 +200,35 @@ export class Multiplayer {
         }
     }
 
+    /** Sends economy actions only to the authenticated world server, never peer relays. */
+    private sendWorldAction(msg: Extract<Message, { t: 'worldAction' }>) {
+        const data = JSON.stringify(msg);
+        const worlds = [ ...this.links ].filter(link => link.kind === 'world');
+        if (!worlds.length) {
+            this.log('Enter a live world before using world services.');
+            return false;
+        }
+        worlds.forEach(link => link.send(data));
+        return true;
+    }
+
+    private worldShopMenu(): MenuNodeFactory {
+        const stock = [
+            { id: 'healing-herb', name: 'Healing Herb', price: 12 },
+            { id: 'iron-ore', name: 'Iron Ore', price: 8 },
+            { id: 'wolf-pelt', name: 'Wolf Pelt', price: 25 },
+            { id: 'iron-sword', name: 'Iron Sword', price: 180 },
+            { id: 'oak-shield', name: 'Oak Shield', price: 140 },
+        ];
+        return () => ({
+            title: 'WORLD SHOP',
+            items: stock.map(itemDef => item(`BUY ${itemDef.name} - ${itemDef.price}G`, () => {
+                this.sendWorldAction({ t: 'worldAction', op: 'buy', itemId: itemDef.id, quantity: 1 });
+                return info(undefined, `Purchase request sent for ${itemDef.name}. The world server validates the price and your balance.`);
+            })),
+        });
+    }
+
     private addLink(link: Link, worldName?: string) {
         this.links.add(link);
         link.onOpen = () => {
@@ -269,6 +298,32 @@ export class Multiplayer {
     private receive(link: Link, data: string, from?: string) {
         const msg = parseMessage(data);
         if (!msg) {
+            return;
+        }
+        if (msg.t === 'worldResult' && link.kind === 'world') {
+            if (!msg.ok) {
+                this.log(`WORLD SERVICE: ${msg.error ?? 'Request rejected.'}`);
+                this.game.setStatusMessage('World service request failed.');
+                return;
+            }
+            if (msg.state && typeof msg.state.gold === 'number') {
+                this.game.party.gold = Math.max(0, Math.floor(msg.state.gold));
+            }
+            if (msg.op === 'catalog') {
+                this.log('World shop catalog received.');
+            } else if (msg.op === 'buy' || msg.op === 'sell') {
+                const result = msg.result ?? {};
+                this.log(`WORLD SHOP: ${String(result.purchased ?? result.sold ?? 'Transaction')} completed. Gold: ${String(result.gold ?? this.game.party.gold)}.`);
+                this.game.setStatusMessage(`World gold: ${this.game.party.gold}`);
+                playSfx(this.game, 'coin');
+            } else if (msg.op === 'trade-invite') {
+                this.log(`Trade invitation received from ${msg.target ?? 'another player'}.`);
+                this.game.setStatusMessage('Trade invitation received.');
+            } else if (msg.op === 'trade-complete') {
+                this.log('Trade completed. Character inventory and gold were updated by the world server.');
+            } else {
+                this.log(`WORLD SERVICE: ${msg.op} accepted.`);
+            }
             return;
         }
         if (msg.t === 'hello') {
@@ -769,6 +824,7 @@ export class Multiplayer {
                     this.joinWorld();
                     return 'close';
                 }),
+                item('WORLD SHOP', () => this.worldShopMenu()),
                 item('JOIN REALM ROOM', () => {
                     if (!this.game.ui.realm.signedIn) {
                         this.joinRealm('');
@@ -857,6 +913,10 @@ export class Multiplayer {
                     this.send({ t: 'duel', op: 'challenge' }, p);
                     return info(undefined, `Challenge sent. When ${p.profile.name} accepts, the duel begins.`);
                 }) ],
+                ...[ ...this.links ].some(link => link.kind === 'world') ? [ item('REQUEST TRADE', () => {
+                    this.sendWorldAction({ t: 'worldAction', op: 'trade-open', target: p.profile.id });
+                    return info(undefined, `Trade request sent to ${p.profile.name}.`);
+                }) ] : [],
                 ...typeof this.game.social === 'object' ? this.game.social.peerItems(p.profile) : [],
                 ...[ 50, 200, 1000 ].map((g) => item(`SEND ${g} GOLD`, () => {
                     if (this.game.party.gold < g) {
