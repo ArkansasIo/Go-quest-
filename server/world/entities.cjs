@@ -5,19 +5,19 @@
 // or positions. Map transitions therefore cannot be used to teleport or duplicate mobs.
 
 const NPCS = [
-  { id: 'wayfarer', name: 'MIRA THE WAYFARER', title: 'TRAVELER', sprite: 'WOMAN_BLUE', level: 1, rank: 'E' },
-  { id: 'quartermaster', name: 'BORIN IRONMARK', title: 'QUARTERMASTER', sprite: 'MERCHANT_GREEN', level: 8, rank: 'C' },
-  { id: 'watch', name: 'REALM WATCH', title: 'SENTINEL', sprite: 'SOLDIER_GRAY', level: 12, rank: 'B' },
-  { id: 'scribe', name: 'ELDER THALEN', title: 'LOREKEEPER', sprite: 'OLD_MAN_GRAY', level: 20, rank: 'A' },
+  { id: 'wayfarer', kind: 'npc', name: 'MIRA THE WAYFARER', title: 'TRAVELER', sprite: 'WOMAN_BLUE', level: 1, rank: 'E' },
+  { id: 'quartermaster', kind: 'npc', name: 'BORIN IRONMARK', title: 'QUARTERMASTER', sprite: 'MERCHANT_GREEN', level: 8, rank: 'C' },
+  { id: 'watch', kind: 'npc', name: 'REALM WATCH', title: 'SENTINEL', sprite: 'SOLDIER_GRAY', level: 12, rank: 'B' },
+  { id: 'scribe', kind: 'npc', name: 'ELDER THALEN', title: 'LOREKEEPER', sprite: 'OLD_MAN_GRAY', level: 20, rank: 'A' },
 ];
 
 const MOBS = [
-  { id: 'moss-slime', name: 'MOSS SLIME', title: 'WILD CREATURE', sprite: 'BOSS_BEAST', level: 2, rank: 'F', hp: 24, hostile: true },
-  { id: 'ash-wolf', name: 'ASHEN WOLF', title: 'PREDATOR', sprite: 'BOSS_BEAST', level: 5, rank: 'E', hp: 48, hostile: true },
-  { id: 'gloom-wisp', name: 'GLOOM WISP', title: 'RESTLESS SHADE', sprite: 'BOSS_SHADE', level: 9, rank: 'D', hp: 72, hostile: true },
-  { id: 'thorn-stalker', name: 'THORN STALKER', title: 'ELITE HUNTER', sprite: 'BOSS_BEAST', level: 14, rank: 'C', hp: 110, hostile: true },
-  { id: 'ruin-guardian', name: 'RUIN GUARDIAN', title: 'ANCIENT SENTINEL', sprite: 'BOSS_ROYAL', level: 22, rank: 'B', hp: 260, hostile: true },
-  { id: 'rift-horror', name: 'RIFT HORROR', title: 'ABERRANT', sprite: 'BOSS_SHADE', level: 35, rank: 'A', hp: 480, hostile: true },
+  { id: 'moss-slime', kind: 'monster', name: 'MOSS SLIME', title: 'WILD CREATURE', sprite: 'BOSS_BEAST', level: 2, rank: 'F', hp: 24, hostile: true },
+  { id: 'ash-wolf', kind: 'monster', name: 'ASHEN WOLF', title: 'PREDATOR', sprite: 'BOSS_BEAST', level: 5, rank: 'E', hp: 48, hostile: true },
+  { id: 'gloom-wisp', kind: 'monster', name: 'GLOOM WISP', title: 'RESTLESS SHADE', sprite: 'BOSS_SHADE', level: 9, rank: 'D', hp: 72, hostile: true },
+  { id: 'thorn-stalker', kind: 'monster', name: 'THORN STALKER', title: 'ELITE HUNTER', sprite: 'BOSS_BEAST', level: 14, rank: 'C', hp: 110, hostile: true },
+  { id: 'ruin-guardian', kind: 'monster', name: 'RUIN GUARDIAN', title: 'ANCIENT SENTINEL', sprite: 'BOSS_ROYAL', level: 22, rank: 'B', hp: 260, hostile: true },
+  { id: 'rift-horror', kind: 'monster', name: 'RIFT HORROR', title: 'ABERRANT', sprite: 'BOSS_SHADE', level: 35, rank: 'A', hp: 480, hostile: true },
 ];
 
 function hash(input) {
@@ -31,19 +31,22 @@ function isSettlementMap(map) {
     /^(?:brecconary|garinham|kol|tantegelCastle|cantlin|rimuldar)/i.test(map);
 }
 
-function createPlacements(map) {
+function createPlacements(map, anchor = { row: 16, col: 16 }) {
   const overworld = map === 'overworld';
+  const settlement = isSettlementMap(map);
   const width = overworld ? 200 : 32, height = overworld ? 160 : 32;
-  const defs = isSettlementMap(map) ? NPCS : MOBS;
-  const count = overworld ? 3 : Math.min(defs.length, 4);
-  return defs.slice(0, count).map((def, index) => {
+  const defs = overworld ? [...NPCS.slice(0, 2), ...MOBS] : settlement ? NPCS : MOBS;
+  return defs.map((def, index) => {
     const seed = hash(`${map}:${def.id}`);
-    const col = overworld ? 12 + seed % (width - 24) : 4 + seed % (width - 8);
-    const row = overworld ? 10 + (seed >>> 8) % (height - 20) : 4 + (seed >>> 8) % (height - 8);
+    // The first world entrant anchors this map's deterministic spawn cluster. Every later
+    // player receives the same entity IDs and coordinates, not client-specific fake mobs.
+    const offsetRow = ((seed >>> 8) % 19) - 9;
+    const offsetCol = (seed % 19) - 9;
+    const row = Math.max(1, Math.min(height - 2, anchor.row + offsetRow));
+    const col = Math.max(1, Math.min(width - 2, anchor.col + offsetCol));
     return {
       id: `${map}:${def.id}`, map, row, col, dir: 'south',
-      kind: isSettlementMap(map) ? 'npc' : 'monster',
-      name: def.name, title: def.title, sprite: def.sprite, level: def.level,
+      kind: def.kind, name: def.name, title: def.title, sprite: def.sprite, level: def.level,
       rank: def.rank, hp: def.hp ?? 1, maxHp: def.hp ?? 1, hostile: def.hostile === true,
     };
   });
@@ -55,13 +58,13 @@ class WorldEntityRegistry {
     this.maps = new Map();
   }
 
-  forMap(map) {
-    if (!this.maps.has(map)) this.maps.set(map, createPlacements(map));
+  forMap(map, anchor) {
+    if (!this.maps.has(map)) this.maps.set(map, createPlacements(map, anchor));
     return this.maps.get(map);
   }
 
   snapshot(map, row, col, radius = 32) {
-    return this.forMap(map)
+    return this.forMap(map, { row, col })
       .filter(entity => Math.abs(entity.row - row) + Math.abs(entity.col - col) <= radius)
       .map(entity => ({ ...entity }));
   }
