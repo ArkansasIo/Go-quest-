@@ -30,6 +30,8 @@ const HELLO_INTERVAL_MS = 5000;
 interface Peer {
     profile: PeerProfile;
     link: Link;
+    hp: number;
+    maxHp: number;
     map?: string;
     row: number;
     col: number;
@@ -58,6 +60,8 @@ export class Multiplayer {
     private readonly chatLog: string[] = [];
     private readonly pendingTradeInvites = new Map<string, string>();
     private lastWorldState?: Record<string, unknown>;
+    /** Explicit opt-in for server-authoritative open-world PvP. */
+    private worldPvpEnabled = false;
     private readonly activeTrades = new Map<string, string>();
     /** Our own chat: 5 lines per 10 seconds, like the realm server allows. */
     private readonly outgoing = new FloodGate(5, 10_000);
@@ -126,6 +130,91 @@ export class Multiplayer {
             this.send({ t: 'duel', op: 'attack' }, p);
             this.log(`Thou attackest ${p.profile.name}!`);
         }
+    }
+
+    /** Sends a melee intent for the nearest server-spawned hostile on the current map. */
+    attackNearestWorldEntity(): boolean {
+        const worldConnected = [ ...this.links ].some(link => link.kind === 'world');
+        if (!worldConnected) {
+            this.log('Enter a live world before using field attacks.');
+            return false;
+        }
+        const hero = this.game.hero;
+        const map = this.game.getMap().name;
+        const target = this.game.worldEntities
+            .filter((entity) => entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === map)
+            .map((entity) => ({ entity, distance: Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol) }))
+            .filter(entry => entry.distance <= 2)
+            .sort((a, b) => a.distance - b.distance)[0]?.entity;
+        if (!target) {
+            this.log('No hostile monster is within melee range.');
+            this.game.setStatusMessage('No hostile target in range.');
+            return false;
+        }
+        this.sendWorldAction({ t: 'worldAction', op: 'attack', entityId: target.id });
+        return true;
+    }
+
+    /** Returns world-server peers on this map when our PvP opt-in is enabled. */
+    rangedPvpTargets(): Array<{ id: string; row: number; col: number }> {
+        if (!this.worldPvpEnabled) return [];
+        const map = this.game.getMap().name;
+        return [ ...this.peers.values() ]
+            .filter((peer) => peer.link.kind === 'world' && peer.map === map)
+            .map((peer) => ({ id: peer.profile.id, row: peer.row, col: peer.col }));
+    }
+
+    /** Sends a ranged PvP intent; the server checks both players' opt-in and positions. */
+    attackRangedPeer(id: string): boolean {
+        if (!this.worldPvpEnabled) {
+            this.game.setStatusMessage('Enable world PvP before attacking players.');
+            return false;
+        }
+        const target = this.peers.get(id);
+        if (target?.link.kind !== 'world' || target?.map !== this.game.getMap().name) {
+            this.game.setStatusMessage('That player is no longer in this world or map.');
+            return false;
+        }
+        this.sendWorldAction({ t: 'worldAction', op: 'pvp-ranged-attack', target: id });
+        return true;
+    }
+
+    /** Requests an enemy strike response; server owns the monster's damage and player HP. */
+    attackMonsterEntity(entityId: string): boolean {
+        const worldConnected = [ ...this.links ].some((link) => link.kind === 'world');
+        if (!worldConnected) return false;
+        const target = this.game.worldEntities.find((entity) =>
+            entity.id === entityId &&
+            entity.kind === 'monster' &&
+            entity.hostile &&
+            entity.hp > 0 &&
+            entity.map === this.game.getMap().name,
+        );
+        if (!target) return false;
+        this.sendWorldAction({ t: 'worldAction', op: 'monster-strike', entityId: target.id });
+        return true;
+    }
+
+    /** Sends a ranged attack intent for a server-spawned hostile; damage and range stay server-owned. */
+    attackRangedWorldEntity(entityId: string): boolean {
+        const worldConnected = [ ...this.links ].some(link => link.kind === 'world');
+        if (!worldConnected) {
+            this.log('Enter a live world before casting field attacks.');
+            return false;
+        }
+        const target = this.game.worldEntities.find((entity) =>
+            entity.id === entityId &&
+            entity.kind === 'monster' &&
+            entity.hostile &&
+            entity.hp > 0 &&
+            entity.map === this.game.getMap().name,
+        );
+        if (!target) {
+            this.game.setStatusMessage('That hostile target is no longer available.');
+            return false;
+        }
+        this.sendWorldAction({ t: 'worldAction', op: 'ranged-attack', entityId: target.id });
+        return true;
     }
 
     /** Where a peer is and whether they are in our party (PvP rules, inspect privacy). */
@@ -274,12 +363,12 @@ export class Multiplayer {
             const mapName = this.game.getMap().name;
             const hero = this.game.hero;
             const monsters = this.game.worldEntities
-                .filter(entity => entity.kind === 'monster' && entity.hostile && entity.map === mapName && entity.hp > 0)
+                .filter((entity) => entity.kind === 'monster' && entity.hostile && entity.map === mapName && entity.hp > 0)
                 .sort((a, b) => (Math.abs(a.row - hero.mapRow) + Math.abs(a.col - hero.mapCol)) -
                     (Math.abs(b.row - hero.mapRow) + Math.abs(b.col - hero.mapCol)));
             return {
                 title: 'WORLD ENCOUNTERS',
-                items: monsters.length ? monsters.map(entity => {
+                items: monsters.length ? monsters.map((entity) => {
                     const distance = Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol);
                     return item(`${entity.name} LV${entity.level} HP${entity.hp}/${entity.maxHp} D${distance}`.substring(0, 28), () => {
                         if (distance > 2) return info(undefined, `${entity.name} is ${distance} tiles away. Move within 2 tiles to attack.`);
@@ -296,12 +385,12 @@ export class Multiplayer {
             const mapName = this.game.getMap().name;
             const hero = this.game.hero;
             const npcs = this.game.worldEntities
-                .filter(entity => entity.kind === 'npc' && entity.map === mapName)
+                .filter((entity) => entity.kind === 'npc' && entity.map === mapName)
                 .sort((a, b) => (Math.abs(a.row - hero.mapRow) + Math.abs(a.col - hero.mapCol)) -
                     (Math.abs(b.row - hero.mapRow) + Math.abs(b.col - hero.mapCol)));
             return {
                 title: 'NEARBY NPCS',
-                items: npcs.length ? npcs.map(entity => {
+                items: npcs.length ? npcs.map((entity) => {
                     const distance = Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol);
                     return item(`${entity.name} [${entity.rank}] D${distance}`.substring(0, 28), () => {
                         if (distance > 2) return info(undefined, `${entity.name} is ${distance} tiles away. Move within 2 tiles to speak.`);
@@ -481,6 +570,39 @@ export class Multiplayer {
                     this.log(`HIT ${enemyId.toUpperCase()} for ${damage}. ${hp} HP remain.`);
                     this.game.setStatusMessage(`Hit for ${typeof result.damage === 'number' ? result.damage : 0} damage.`);
                 }
+            } else if (msg.op === 'monster-strike') {
+                const result = msg.result ?? {};
+                if (typeof result.hp === 'number') {
+                    this.game.hero.hp = Math.max(0, Math.min(this.game.hero.maxHp, result.hp));
+                }
+                const damage = typeof result.damage === 'number' ? result.damage : 0;
+                const knockedOut = result.knockedOut === true;
+                this.log(`MONSTER STRIKE: ${damage} damage. ${typeof result.hp === 'number' ? result.hp : '?'} HP remain.`);
+                this.game.setStatusMessage(knockedOut ? 'You have been knocked out.' : `Monster hit you for ${damage} damage.`);
+                playSfx(this.game, 'hit');
+            } else if (msg.op === 'pvp-toggle') {
+                this.worldPvpEnabled = msg.result?.enabled === true;
+                this.log(this.worldPvpEnabled ? 'World PvP enabled. Other players must also opt in.' : 'World PvP disabled.');
+            } else if (msg.op === 'pvp-hit') {
+                const result = msg.result ?? {};
+                const damage = typeof result.damage === 'number' ? result.damage : 0;
+                const hp = typeof result.hp === 'number' ? result.hp : '?';
+                const knockedOut = result.knockedOut === true;
+                if (typeof result.hp === 'number') {
+                    if (msg.role === 'target') {
+                        this.game.hero.hp = Math.max(0, Math.min(this.game.hero.maxHp, result.hp));
+                    } else if (msg.role === 'attacker' && typeof result.target === 'string') {
+                        const targetPeer = this.peers.get(result.target);
+                        if (targetPeer) {
+                            targetPeer.maxHp = typeof result.maxHp === 'number' ? result.maxHp : targetPeer.maxHp;
+                            targetPeer.hp = Math.max(0, Math.min(targetPeer.maxHp, result.hp));
+                            this.syncPartyMember(targetPeer);
+                        }
+                    }
+                }
+                this.log(`PVP HIT: ${damage} damage. ${hp} HP remain.${knockedOut ? ' PLAYER KNOCKED OUT.' : ''}`);
+                this.game.setStatusMessage(knockedOut ? 'PvP opponent knocked out.' : `PvP hit: ${damage} damage.`);
+                playSfx(this.game, 'hit');
             } else if (msg.op === 'trade-open' && msg.tradeId) {
                 this.activeTrades.set(msg.tradeId, msg.target ?? 'Adventurer');
                 this.log('Trade opened. Use MULTIPLAYER > TRADE SESSIONS to make an offer.');
@@ -510,11 +632,13 @@ export class Multiplayer {
             }
             if (known) {
                 known.profile = msg.profile;
+                known.maxHp = msg.profile.maxHp;
+                known.hp = Math.min(known.hp, known.maxHp);
                 known.lastSeen = Date.now();
                 this.syncPartyMember(known);
             } else {
                 this.peers.set(id, {
-                    profile: msg.profile, link, row: 0, col: 0, drawRow: 0, drawCol: 0, dir: 'south',
+                    profile: msg.profile, link, hp: msg.profile.maxHp, maxHp: msg.profile.maxHp, row: 0, col: 0, drawRow: 0, drawCol: 0, dir: 'south',
                     partied: false, invitedUs: false, duelFrom: false, lastSeen: Date.now(),
                 });
                 closePanel(); // the code panel is done once someone arrives
@@ -656,7 +780,7 @@ export class Multiplayer {
         const p = peer.profile;
         const m = companionMember(`peer_${p.id}`, p.name, p.job, Math.min(p.level, 720), p.itemLevel);
         const maxHp = Math.max(memberMaxHp(p.level, p.role), p.maxHp);
-        return { ...m, id: `peer:${p.id}`, role: p.role, look: p.look, source: 'friend', hp: maxHp, maxHp, skill: 0.9 };
+        return { ...m, id: `peer:${p.id}`, role: p.role, look: p.look, source: 'friend', hp: Math.max(0, Math.min(maxHp, peer.hp)), maxHp, skill: 0.9 };
     }
 
     private joinParty(peer: Peer) {
@@ -778,6 +902,11 @@ export class Multiplayer {
             ctx.fillRect(x + ts / 2 - w / 2, y - 8 * game.scale, w, 7 * game.scale);
             ctx.fillStyle = p.partied ? '#9fe8ff' : '#ffe27a';
             ctx.fillText(label, x + ts / 2, y - 2.5 * game.scale);
+            const barWidth = ts * 0.9, barHeight = Math.max(2, game.scale * 1.5);
+            ctx.fillStyle = '#310f12';
+            ctx.fillRect(x + ts * 0.05, y + ts * 0.9, barWidth, barHeight);
+            ctx.fillStyle = '#64c96b';
+            ctx.fillRect(x + ts * 0.05, y + ts * 0.9, barWidth * Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp))), barHeight);
             ctx.restore();
         }
     }
@@ -1060,6 +1189,16 @@ export class Multiplayer {
         return () => ({
             title: p.profile.name,
             items: [
+                ...[ ...this.links ].some(link => link.kind === 'world') ? [
+                    item(this.worldPvpEnabled ? 'DISABLE WORLD PVP' : 'ENABLE WORLD PVP', () => {
+                        this.sendWorldAction({ t: 'worldAction', op: 'pvp-toggle', enabled: !this.worldPvpEnabled });
+                        return info('WORLD PVP', this.worldPvpEnabled ? 'Disabling your PvP participation.' : 'Enabling PvP. The other player must also opt in before attacks can land.');
+                    }),
+                    ...(this.worldPvpEnabled && p.map === this.game.getMap().name ? [ item(`ATTACK ${p.profile.name.toUpperCase()}`, () => {
+                        this.sendWorldAction({ t: 'worldAction', op: 'pvp-attack', target: p.profile.id });
+                        return info('PVP ATTACK', 'The world server checks mutual opt-in, map, distance, cooldown and both players’ combat stats.');
+                    }, 'red') ] : []),
+                ] : [],
                 item('PROFILE', () => info(p.profile.name, `Level ${p.profile.level} ${getJob(p.profile.job).name} (${p.profile.role.toUpperCase()})`,
                     `Item level ${p.profile.itemLevel}, power ${p.profile.power}.`, p.map ? `Now in: ${p.map === this.game.getMap().name ? 'here' : p.map}.` : '')),
                 p.invitedUs ? item('ACCEPT PARTY INVITE', () => {
