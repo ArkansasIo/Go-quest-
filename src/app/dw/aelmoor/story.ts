@@ -11,6 +11,7 @@ import type { QuestLog } from './quests';
 import type { WeaponTree } from './mastery';
 import type { TradeState } from './trading';
 import type { BankState } from './bank';
+import { restoreWorldMechanicSave, type WorldMechanicSaveData } from './worldMechanicSystem';
 
 /**
  * Campaign progress for Lanterns of Aelmoor: the twelve pages of the Ember Codex, story
@@ -128,6 +129,8 @@ export interface StoryState {
     socialTools?: import('./socialTools').SocialToolsState;
     /** Slot enhancement +0-100, legendary gear powers and enhancement stones. */
     gearMastery?: import('../GearMastery').GearMasteryState;
+    /** Persisted overworld puzzle and dungeon hazard state, keyed by map ID. */
+    worldMechanics?: WorldMechanicSaveData;
     /** Vendor purchases today (daily limits, bought gear stock). */
     vendorLedger?: import('../systems/vendorRules').VendorLedger;
 }
@@ -176,6 +179,7 @@ export const migrateStoryState = (s?: Partial<StoryState>): StoryState => ({
     pages: [ ...s?.pages ?? [] ],
     flags: [ ...s?.flags ?? [] ],
     shrines: [ ...s?.shrines ?? [] ],
+    worldMechanics: s?.worldMechanics ? restoreWorldMechanicSave(s.worldMechanics) : undefined,
 });
 
 export const hasFlag = (s: StoryState, flag: string): boolean => s.flags.includes(flag);
