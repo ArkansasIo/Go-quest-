@@ -55,6 +55,7 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     throw new Error('A player-state store adapter is required; do not use process-local state in a live world.');
   }
   const cooldowns = new Map();
+  const pvpCooldowns = new Map();
   const enemyState = new Map();
   const trades = new Map();
 
@@ -289,7 +290,30 @@ function createWorldAuthority({ store, items = DEFAULT_ITEMS, enemies = DEFAULT_
     }
   }
 
-  return { snapshot: uid => store.read(uid), addItem, grantGold, purchase, sell, createTrade, offerTrade, acceptTrade, cancelTrade, attack, catalog: () => clone(items) };
+  async function pvpAttack(attackerUid, targetUid, distance) {
+    if (!validId(attackerUid) || !validId(targetUid) || attackerUid === targetUid) fail('Invalid PvP participants.', 400);
+    if (!Number.isFinite(distance) || distance < 0 || distance > 2) fail('Player target is out of range.', 409);
+    const last = pvpCooldowns.get(attackerUid) || 0;
+    if (now() - last < ACTION_COOLDOWN_MS) fail('PvP attack is on cooldown.', 429);
+    const [attacker, target] = await Promise.all([getPlayerStats(attackerUid), getPlayerStats(targetUid)]);
+    if (!attacker || !target || !Number.isFinite(attacker.attack) || !Number.isFinite(attacker.level) ||
+        !Number.isFinite(target.defense) || !Number.isFinite(target.maxHp)) fail('Player combat stats are unavailable.', 503);
+    const maxHp = Math.max(1, Math.min(1_000_000, Math.floor(target.maxHp)));
+    const out = await transact(targetUid, state => {
+      const currentMax = Number.isFinite(state.maxHp) ? Math.max(1, Math.min(1_000_000, Math.floor(state.maxHp))) : maxHp;
+      const hp = Number.isFinite(state.hp) ? Math.max(0, Math.min(currentMax, Math.floor(state.hp))) : currentMax;
+      if (hp <= 0) fail('That player is knocked out.', 409);
+      const damage = Math.max(1, Math.min(100_000, Math.floor(attacker.attack * (1 + Math.min(720, Math.max(1, attacker.level)) * 0.01) - target.defense)));
+      state.maxHp = currentMax;
+      state.hp = Math.max(0, hp - damage);
+      state.updatedAt = now();
+      return { attackerUid, targetUid, damage, hp: state.hp, maxHp: currentMax, knockedOut: state.hp === 0 };
+    });
+    pvpCooldowns.set(attackerUid, now());
+    return out.result;
+  }
+
+  return { snapshot: uid => store.read(uid), addItem, grantGold, purchase, sell, createTrade, offerTrade, acceptTrade, cancelTrade, attack, pvpAttack, catalog: () => clone(items) };
 }
 
 module.exports = { createWorldAuthority, createMemoryStore, DEFAULT_ITEMS, DEFAULT_ENEMIES, MAX_GOLD, MAX_STACK, MAX_INVENTORY_SLOTS, ACTION_COOLDOWN_MS };
