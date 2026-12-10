@@ -253,8 +253,9 @@ export const parseMessage = (raw: unknown): Message | undefined => {
             if (!op || (x.requestId !== undefined && !requestId)) return undefined;
             if (op === 'buy' || op === 'sell') {
                 const itemId = cleanText(x.itemId, 64);
-                const quantity = num(x.quantity, 1, 99);
-                return itemId && quantity !== undefined ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), itemId, quantity } : undefined;
+                if (!itemId || !/^[a-z0-9][a-z0-9-]{0,63}$/i.test(itemId) ||
+                    !Number.isInteger(x.quantity) || (x.quantity as number) < 1 || (x.quantity as number) > 99) return undefined;
+                return { t: 'worldAction', op, ...(requestId ? { requestId } : {}), itemId, quantity: x.quantity as number };
             }
             if (op === 'attack' || op === 'interact') {
                 const entityId = cleanText(x.entityId, 100);
@@ -267,14 +268,17 @@ export const parseMessage = (raw: unknown): Message | undefined => {
             }
             if (op === 'trade-offer') {
                 const tradeId = cleanText(x.tradeId, 64);
-                const gold = num(x.gold, 0, 1_000_000_000);
-                const items = Array.isArray(x.items) ? x.items.slice(0, 20).flatMap(entry => {
-                    if (!isObj(entry)) return [];
+                if (!tradeId || !Number.isSafeInteger(x.gold) || (x.gold as number) < 0 ||
+                    (x.gold as number) > 1_000_000_000 || !Array.isArray(x.items) || x.items.length > 20) return undefined;
+                const items: Array<{ itemId: string; quantity: number }> = [];
+                for (const entry of x.items) {
+                    if (!isObj(entry)) return undefined;
                     const itemId = cleanText(entry.itemId, 64);
-                    const quantity = num(entry.quantity, 1, 999);
-                    return itemId && quantity !== undefined ? [{ itemId, quantity }] : [];
-                }) : undefined;
-                return tradeId && gold !== undefined && items ? { t: 'worldAction', op, ...(requestId ? { requestId } : {}), tradeId, gold, items } : undefined;
+                    if (!itemId || !/^[a-z0-9][a-z0-9-]{0,63}$/i.test(itemId) ||
+                        !Number.isInteger(entry.quantity) || (entry.quantity as number) < 1 || (entry.quantity as number) > 999) return undefined;
+                    items.push({ itemId, quantity: entry.quantity as number });
+                }
+                return { t: 'worldAction', op, ...(requestId ? { requestId } : {}), tradeId, gold: x.gold as number, items };
             }
             if (op === 'trade-accept' || op === 'trade-cancel') {
                 const tradeId = cleanText(x.tradeId, 64);
