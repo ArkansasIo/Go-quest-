@@ -103,7 +103,7 @@ export class RoamingState extends BaseState {
     private fieldSwingMillis = 0;
     private fieldProjectileSequence = 0;
     private fieldProjectiles: CombatProjectile[] = [];
-    private readonly fieldProjectileTargets = new Map<string, string>();
+    private readonly fieldProjectileTargets = new Map<string, { kind: 'monster' | 'player'; targetId: string }>();
     private weatherMillis = 0;
     private lastLocationId?: string;
     /** Shared across RoamingState instances (each battle creates a new one). */
@@ -539,14 +539,28 @@ export class RoamingState extends BaseState {
         if (!this.game.inputManager.isKeyDown(Keys.KEY_1, true)) return false;
         const hero = this.game.hero;
         const map = this.game.getMap().name;
-        const target = this.game.worldEntities
+        const monster = this.game.worldEntities
             .filter(entity => entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === map)
             .map(entity => ({
-                entity,
+                kind: 'monster' as const,
+                id: entity.id,
+                row: entity.row,
+                col: entity.col,
                 distance: Math.abs(entity.row - hero.mapRow) + Math.abs(entity.col - hero.mapCol),
             }))
             .filter(entry => entry.distance <= 8)
-            .sort((a, b) => a.distance - b.distance)[0]?.entity;
+            .sort((a, b) => a.distance - b.distance)[0];
+        const player = this.game.multiplayer.rangedPvpTargets()
+            .map(target => ({
+                kind: 'player' as const,
+                id: target.id,
+                row: target.row,
+                col: target.col,
+                distance: Math.abs(target.row - hero.mapRow) + Math.abs(target.col - hero.mapCol),
+            }))
+            .filter(entry => entry.distance <= 8)
+            .sort((a, b) => a.distance - b.distance)[0];
+        const target = !monster ? player : !player || monster.distance <= player.distance ? monster : player;
         if (!target) {
             this.game.setStatusMessage('No hostile target within spell range.');
             return true;
@@ -555,7 +569,8 @@ export class RoamingState extends BaseState {
         const dy = target.row - hero.mapRow;
         const distance = Math.hypot(dx, dy);
         if (distance <= 0.001) {
-            this.game.multiplayer.attackRangedWorldEntity(target.id);
+            if (target.kind === 'monster') this.game.multiplayer.attackRangedWorldEntity(target.id);
+            else this.game.multiplayer.attackRangedPeer(target.id);
             return true;
         }
         const id = `field-spell-${++this.fieldProjectileSequence}`;
@@ -574,7 +589,7 @@ export class RoamingState extends BaseState {
             hitFactions: [ 'enemy' ],
             ttl: 1.5,
         }));
-        this.fieldProjectileTargets.set(id, target.id);
+        this.fieldProjectileTargets.set(id, { kind: target.kind, targetId: target.id });
         this.game.audio.playSound('castSpell');
         return true;
     }
@@ -586,9 +601,11 @@ export class RoamingState extends BaseState {
         while (remaining > 0) {
             const step = Math.min(0.1, remaining);
             remaining -= step;
-            const targetIds = new Set(this.fieldProjectileTargets.values());
-            const targets: ProjectileTarget[] = this.game.worldEntities
-                .filter(entity => targetIds.has(entity.id) && entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === this.game.getMap().name)
+            const targetRefs = [ ...this.fieldProjectileTargets.values() ];
+            const monsterIds = new Set(targetRefs.filter(target => target.kind === 'monster').map(target => target.targetId));
+            const playerIds = new Set(targetRefs.filter(target => target.kind === 'player').map(target => target.targetId));
+            const monsters: ProjectileTarget[] = this.game.worldEntities
+                .filter(entity => monsterIds.has(entity.id) && entity.kind === 'monster' && entity.hostile && entity.hp > 0 && entity.map === this.game.getMap().name)
                 .map(entity => ({
                     id: entity.id,
                     faction: 'enemy',
@@ -598,11 +615,27 @@ export class RoamingState extends BaseState {
                     hp: entity.hp,
                     alive: true,
                 }));
-            const hits = stepProjectiles(this.fieldProjectiles, step, targets);
+            const players: ProjectileTarget[] = this.game.multiplayer.rangedPvpTargets()
+                .filter(target => playerIds.has(target.id))
+                .map(target => ({
+                    id: target.id,
+                    faction: 'enemy',
+                    x: target.col + 0.5,
+                    y: target.row + 0.5,
+                    radius: 0.3,
+                    hp: 1,
+                    alive: true,
+                }));
+            const hits = stepProjectiles(this.fieldProjectiles, step, [ ...monsters, ...players ]);
             for (const hit of hits) {
-                const targetId = this.fieldProjectileTargets.get(hit.projectileId);
+                const target = this.fieldProjectileTargets.get(hit.projectileId);
                 this.fieldProjectileTargets.delete(hit.projectileId);
-                if (targetId && this.game.multiplayer.attackRangedWorldEntity(targetId)) {
+                const sent = target?.kind === 'monster'
+                    ? this.game.multiplayer.attackRangedWorldEntity(target.targetId)
+                    : target?.kind === 'player'
+                        ? this.game.multiplayer.attackRangedPeer(target.targetId)
+                        : false;
+                if (sent) {
                     this.game.audio.playSound('hit');
                     this.game.setStatusMessage('Spell impact! Server validating damage.');
                 }
