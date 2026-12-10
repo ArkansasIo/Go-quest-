@@ -38,6 +38,8 @@ export interface ActionHooks {
     /** A foe's blow on the hero (leader or pack member): applies it, returns what to show. */
     foeStrikes: (leader: boolean, multiplier?: number, guarded?: boolean) => { damage: number; dodged: boolean };
     bossMechanics?: readonly MechanicId[];
+    applySkillSelf?: (skill: ActionSkill) => void;
+    applySkillEnemy?: (skill: ActionSkill, leader: boolean) => void;
     /** Heals a share of max HP; returns the amount. */
     healHero: (pct: number) => number;
     /** Uses the best healing item in the bag; returns HP healed, or undefined when there is none. */
@@ -54,6 +56,7 @@ interface Floater { text: string; color: string; x: number; y: number; age: numb
 /** The hero's equipped arts as action skills. */
 export const skillsFromArts = (ids: string[]): ActionSkill[] => ids.map(getArt).filter((a) => !!a).slice(0, 4).map((a) => ({
     name: a.name, kind: a.kind, strike: a.nova ? 0 : a.effect.strike ?? 0, cooldown: Math.max(1, a.cooldown) * ART_COOLDOWN_SECONDS, heal: !!a.nova,
+    healPct: a.effect.healPct, selfEffect: a.effect.selfEffect, enemyEffect: a.effect.enemyEffect,
 }));
 
 export class ActionBattle {
@@ -177,6 +180,7 @@ export class ActionBattle {
         switch (e.kind) {
             case 'swing':
                 h.game.audio.playSound(e.skill === undefined ? 'attack' : 'hit');
+                if (e.skill !== undefined) h.applySkillSelf?.(this.arena.skills[e.skill]);
                 break;
             case 'hit': {
                 if (e.foe.state === 'dead') {
@@ -184,6 +188,7 @@ export class ActionBattle {
                 }
                 hero.combo = Math.min(99, hero.combo + 1);
                 hero.comboTime = 1.5;
+                if (e.skill !== undefined) h.applySkillEnemy?.(this.arena.skills[e.skill], e.foe.leader);
                 if (e.foe.leader) {
                     const r = h.strikeLeader(e.mult);
                     e.foe.hp = h.leaderHp();
@@ -204,11 +209,12 @@ export class ActionBattle {
                 break;
             }
             case 'heal': {
-                const n = h.healHero(0.25);
+                const n = h.healHero((this.arena.skills[e.skill].healPct ?? 25) / 100);
                 this.float(`+${n}`, '#5fd35f', hero.x, hero.y);
                 break;
             }
             case 'buff':
+                h.applySkillSelf?.(this.arena.skills[e.skill]);
                 this.float(this.arena.skills[e.skill].name, '#8fd0ff', hero.x, hero.y);
                 break;
             case 'whiff':
