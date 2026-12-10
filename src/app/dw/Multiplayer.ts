@@ -56,6 +56,7 @@ export class Multiplayer {
     private readonly links = new Set<Link>();
     private readonly chatLog: string[] = [];
     private readonly pendingTradeInvites = new Map<string, string>();
+    private lastWorldState?: Record<string, unknown>;
     private readonly activeTrades = new Map<string, string>();
     /** Our own chat: 5 lines per 10 seconds, like the realm server allows. */
     private readonly outgoing = new FloodGate(5, 10_000);
@@ -267,6 +268,29 @@ export class Multiplayer {
         });
     }
 
+    private worldInventoryMenu(): MenuNodeFactory {
+        return () => {
+            const state = this.lastWorldState ?? {};
+            const inventory = Array.isArray(state.inventory) ? state.inventory.filter((entry): entry is Record<string, unknown> =>
+                !!entry && typeof entry === 'object' && !Array.isArray(entry)) : [];
+            const gold = typeof state.gold === 'number' ? state.gold : this.game.party.gold;
+            const items = [
+                item(`WORLD GOLD: ${gold}`, () => info('WORLD GOLD', `Server-persisted balance: ${gold} gold.`)),
+                ...inventory.map(entry => {
+                    const itemId = typeof entry.itemId === 'string' ? entry.itemId : '';
+                    const quantity = typeof entry.quantity === 'number' ? entry.quantity : 0;
+                    return item(`SELL 1 ${itemId.toUpperCase()} (x${quantity})`.substring(0, 28), () => {
+                        if (!itemId || quantity < 1) return info(undefined, 'This inventory entry cannot be sold.');
+                        this.sendWorldAction({ t: 'worldAction', op: 'sell', itemId, quantity: 1 });
+                        return info(undefined, `Sale request sent for ${itemId}. The world server checks ownership and pays its catalog price.`);
+                    });
+                }),
+            ];
+            if (!inventory.length) items.push(item('NO WORLD ITEMS', () => info(undefined, 'Buy items from WORLD SHOP or receive them through a player trade.')));
+            return { title: 'WORLD INVENTORY', items };
+        };
+    }
+
     private worldShopMenu(): MenuNodeFactory {
         const stock = [
             { id: 'healing-herb', name: 'Healing Herb', price: 12 },
@@ -363,6 +387,9 @@ export class Multiplayer {
                 this.log(`WORLD SERVICE: ${msg.error ?? 'Request rejected.'}`);
                 this.game.setStatusMessage('World service request failed.');
                 return;
+            }
+            if (msg.state) {
+                this.lastWorldState = msg.state;
             }
             if (msg.state && typeof msg.state.gold === 'number') {
                 this.game.party.gold = Math.max(0, Math.floor(msg.state.gold));
@@ -891,6 +918,7 @@ export class Multiplayer {
                     return 'close';
                 }),
                 item('WORLD SHOP', () => this.worldShopMenu()),
+                item('WORLD INVENTORY', () => this.worldInventoryMenu()),
                 ...(this.pendingTradeInvites.size ? [ item(`TRADE REQUESTS (${this.pendingTradeInvites.size})`, () => this.tradeRequestsMenu()) ] : []),
                 ...(this.activeTrades.size ? [ item(`TRADE SESSIONS (${this.activeTrades.size})`, () => this.tradeSessionsMenu()) ] : []),
                 item('JOIN REALM ROOM', () => {
