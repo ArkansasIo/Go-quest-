@@ -18,7 +18,7 @@ These systems must not be replaced wholesale. They are already connected to the 
 
 ## Compatibility decisions
 
-The framework defines nine attributes: STR, DEX, CON, INT, WIS, VIT, SPI, LCK and WIL. The current game uses six different attributes. Several are not semantically equivalent:
+The framework defines ten attributes: STR, DEX, CON, INT, WIS, VIT, SPI, LCK and WIL. The current game uses six different attributes. Several are not semantically equivalent:
 
 | Framework attribute | Existing game key | Integration decision |
 |---|---|---|
@@ -30,15 +30,15 @@ The framework defines nine attributes: STR, DEX, CON, INT, WIS, VIT, SPI, LCK an
 | VIT | sta | Not interchangeable with CON |
 | SPI | no direct key | Add as a separate attribute |
 | LCK | no direct key | Add as a separate attribute; keep loot weighting separate from deterministic combat |
-| WIL | wil | Related but not identical; preserve separately |
+| WIL | wil | Related but not identical; preserve separately |\n| CHA | no direct key | Add as a separate social/leadership attribute |
 
-An additive runtime module now provides the nine-attribute data model and deterministic modifier evaluation without changing legacy hero saves or combat calculations.
+An additive runtime module now provides the ten-attribute data model and deterministic modifier evaluation without changing legacy hero saves or combat calculations.
 
 ## Runtime module
 
 `src/app/dw/systems/rpgMmoFramework.ts` provides:
 
-- Typed definitions for all nine framework attributes.
+- Typed definitions for all ten framework attributes.
 - Safe normalization of partial or invalid attribute input.
 - A deterministic stat modifier pipeline.
 - Minimum and hard-cap enforcement, with soft-cap metadata retained for future curve functions.
