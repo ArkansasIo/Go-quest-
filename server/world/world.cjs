@@ -50,10 +50,12 @@ function validGameMessage(msg) {
     case 'party': return ['invite', 'accept', 'leave'].includes(msg.op);
     case 'inspect': return msg.op === 'request' || (msg.op === 'reply' && Array.isArray(msg.pieces) && msg.pieces.length <= 12);
     case 'worldAction': {
-      if (!['catalog', 'buy', 'sell', 'attack', 'interact', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel'].includes(msg.op) ||
+      if (!['catalog', 'buy', 'sell', 'attack', 'interact', 'trade-open', 'trade-offer', 'trade-accept', 'trade-cancel', 'pvp-toggle', 'pvp-attack'].includes(msg.op) ||
           (msg.requestId !== undefined && (typeof msg.requestId !== 'string' || !/^[a-z0-9]{6,40}$/i.test(msg.requestId)))) return false;
       if (msg.op === 'buy' || msg.op === 'sell') return typeof msg.itemId === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/i.test(msg.itemId) && Number.isInteger(msg.quantity) && msg.quantity >= 1 && msg.quantity <= 99;
       if (msg.op === 'attack' || msg.op === 'interact') return typeof msg.entityId === 'string' && /^[a-z0-9:_-]{1,100}$/i.test(msg.entityId);
+      if (msg.op === 'pvp-toggle') return typeof msg.enabled === 'boolean';
+      if (msg.op === 'pvp-attack') return typeof msg.target === 'string' && /^[a-z0-9_-]{1,64}$/i.test(msg.target);
       if (msg.op === 'trade-open') return typeof msg.target === 'string' && /^[a-z0-9-]{1,64}$/i.test(msg.target);
       if (msg.op === 'trade-offer') return typeof msg.tradeId === 'string' && msg.tradeId.length <= 64 && Number.isSafeInteger(msg.gold) && msg.gold >= 0 && msg.gold <= 1_000_000_000 && Array.isArray(msg.items) && msg.items.length <= 20 && msg.items.every(item => item && typeof item.itemId === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/i.test(item.itemId) && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 999);
       if (msg.op === 'trade-accept' || msg.op === 'trade-cancel') return typeof msg.tradeId === 'string' && msg.tradeId.length <= 64;
