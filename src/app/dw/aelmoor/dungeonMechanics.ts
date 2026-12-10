@@ -100,8 +100,10 @@ export const placeDungeonMechanics = (
         const candidate = eligible[(i + Math.floor(rng() * eligible.length)) % eligible.length];
         if (!candidate) continue;
         const room = candidate.room;
-        const minRow = room.r0 + 2, maxRow = room.r1 - 2;
-        const minCol = room.c0 + 2, maxCol = room.c1 - 2;
+        // Generated hall rooms can be only four tiles deep. Keep one tile of wall
+        // clearance rather than requiring a two-tile inset that leaves no legal spot.
+        const minRow = room.r0 + 1, maxRow = room.r1 - 1;
+        const minCol = room.c0 + 1, maxCol = room.c1 - 1;
         if (minRow > maxRow || minCol > maxCol) continue;
         let spot: Point | undefined;
         for (let attempt = 0; attempt < 24; attempt++) {

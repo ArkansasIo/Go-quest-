@@ -7,6 +7,7 @@ import { AudioSystem, Sound } from 'gtp';
 import {
     AudioSettings, SfxId, TRACKS, TrackDef, getTrack, parseAudioSettings,
 } from './aelmoor/soundtrack';
+import { isMemoryConstrainedDevice } from './deviceBudget';
 
 const STORAGE_KEY = 'aelmoor.audio';
 
@@ -155,10 +156,15 @@ export class AudioDirector {
 
     /** Streams every non-core track in the background, one at a time. */
     startStreaming() {
+        // Decoded AudioBuffers stay resident for the life of the page. On phones and
+        // other constrained devices, fetch optional tracks only when the player selects them.
         if (this.streaming) {
             return;
         }
         this.streaming = true;
+        if (isMemoryConstrainedDevice()) {
+            return;
+        }
         const queue = TRACKS.filter((t) => !t.core);
         const next = () => {
             const track = queue.shift();
