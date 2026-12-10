@@ -24,7 +24,7 @@ describe('action combat area effects', () => {
     it('prevents friendly fire by default and supports one-shot burst effects', () => {
         const effect = createAreaEffect({ id: 'nova', owner: 'hero', shape: { kind: 'circle', x: 0, y: 0, radius: 3 }, damage: 20, damageType: 'arcane', duration: 0.3, hitOnce: true });
         expect(stepAreaEffect(effect, 0.25, [ target() ])).toHaveLength(1);
-        expect(stepAreaEffect(effect, 0.25, [target()])).toHaveLength(0);
+        expect(stepAreaEffect(effect, 0.25, [ target() ])).toHaveLength(0);
     });
 
     it('applies burning and refreshes the same status instead of duplicating it', () => {
