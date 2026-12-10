@@ -40,6 +40,8 @@ export interface ActionHooks {
     bossMechanics?: readonly MechanicId[];
     applySkillSelf?: (skill: ActionSkill) => void;
     applySkillEnemy?: (skill: ActionSkill, leader: boolean) => void;
+    partyAssist?: (deltaSeconds: number) => boolean;
+    groupStatus?: () => string;
     /** Heals a share of max HP; returns the amount. */
     healHero: (pct: number) => number;
     /** Uses the best healing item in the bag; returns HP healed, or undefined when there is none. */
@@ -130,6 +132,12 @@ export class ActionBattle {
         while (left > 0) {
             const dt = Math.min(0.05, left);
             left -= dt;
+            if (this.h.partyAssist?.(dt)) {
+                this.arena.leader.hp = this.h.leaderHp();
+                this.finishByVictory();
+                return;
+            }
+            this.arena.leader.hp = this.h.leaderHp();
             if (this.bossState) {
                 for (const event of stepActionBoss(this.bossState, dt, this.arena.leader.hp / Math.max(1, this.arena.leader.maxHp), this.arena.leader.maxHp, this.h.rng)) {
                     this.resolveBossEvent(event);
@@ -410,6 +418,13 @@ export class ActionBattle {
         };
         globe(r + 6 * sc, hero.hp, hero.maxHp, '#b3201c', 'HP');
         globe(width - r - 6 * sc, hero.mp, hero.maxMp, '#2a4fc0', 'MP');
+        const groupStatus = this.h.groupStatus?.();
+        if (groupStatus) {
+            ctx.fillStyle = '#9dd0ff';
+            ctx.font = `${5 * sc}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(groupStatus, width / 2, top + 14 * sc);
+        }
         if (a.combo > 1) {
             ctx.fillStyle = '#ffe27a';
             ctx.font = `bold ${7 * sc}px monospace`;
