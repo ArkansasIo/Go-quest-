@@ -36,7 +36,7 @@ function connection() {
 }
 
 function player(uid, name) {
-  return { account: { uid, name }, peerId: uid, conn: connection() };
+  return { account: { uid, name }, peerId: uid, clientPeerId: `client-${uid}`, conn: connection() };
 }
 
 function setup() {
@@ -46,7 +46,7 @@ function setup() {
   });
   const authority = createWorldAuthority({ store, getPlayerStats: async uid => {
     const state = await store.read(uid);
-    return { attack: state.attack, level: state.level };
+    return { attack: state.attack, level: state.level, defense: state.defense, maxHp: state.maxHp };
   } });
   const handler = createWorldActionHandler({ authority, log: { warn() {} } });
   const a = player('acct-a', 'Aster'), b = player('acct-b', 'Bryn');
@@ -109,6 +109,23 @@ test('attacks only server-spawned nearby monsters and persists defeat rewards', 
   assert.match(latest(a).error, /range/);
 });
 
+test('ranged monster attacks are server-ranged, persisted and limited to eight tiles', async () => {
+  const { handler, world, a } = setup();
+  const monster = world.entityRegistry.snapshot('wilds', 10, 10).find(entity => entity.kind === 'monster');
+  assert.ok(monster);
+  a.pos = { map: monster.map, row: monster.row + 5, col: monster.col };
+  const before = monster.hp;
+  await handler(a, { op: 'ranged-attack', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).op, 'ranged-attack');
+  assert.equal(world.entityRegistry.get(monster.id).hp, Math.max(0, before - latest(a).result.damage));
+
+  a.pos = { map: monster.map, row: monster.row + 9, col: monster.col };
+  await handler(a, { op: 'ranged-attack', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /range/);
+});
+
 test('completes a two-player trade atomically and notifies both players', async () => {
   const { handler, world, a, b, store } = setup();
   await handler(a, { op: 'trade-open', target: 'acct-b' }, world);
@@ -166,4 +183,63 @@ test('trade cancellation is delivered to both participants', async () => {
   await handler(b, { op: 'trade-cancel', tradeId }, world);
   assert.equal(latest(a).op, 'trade-cancel');
   assert.equal(latest(b).op, 'trade-cancel');
+});
+
+test('hostile world monsters telegraph into server-authoritative strikes within one tile', async () => {
+  const { handler, world, a, store } = setup();
+  const monster = world.entityRegistry.snapshot('wilds', 10, 10).find(entity => entity.kind === 'monster');
+  assert.ok(monster);
+  a.pos = { map: monster.map, row: monster.row + 1, col: monster.col };
+  await handler(a, { op: 'monster-strike', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).op, 'monster-strike');
+  assert.equal(latest(a).result.hp, 120 - latest(a).result.damage);
+  assert.equal(store.states.get('acct-a').hp, latest(a).result.hp);
+
+  a.pos = { map: monster.map, row: monster.row + 4, col: monster.col };
+  await handler(a, { op: 'monster-strike', entityId: monster.id }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /strike range/);
+});
+
+test('server-authoritative ranged PvP checks both opt-ins, eight-tile range and health roles', async () => {
+  const { handler, world, a, b } = setup();
+  a.pos = { map: 'overworld', row: 10, col: 10 };
+  b.pos = { map: 'overworld', row: 17, col: 10 };
+  await handler(a, { op: 'pvp-toggle', enabled: true }, world);
+  await handler(b, { op: 'pvp-toggle', enabled: true }, world);
+  await handler(a, { op: 'pvp-ranged-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).role, 'attacker');
+  assert.equal(latest(b).role, 'target');
+  assert.equal(latest(b).result.hp, 100 - latest(b).result.damage);
+
+  b.pos = { map: 'overworld', row: 19, col: 10 };
+  await handler(a, { op: 'pvp-ranged-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /out of range/);
+});
+
+test('server-authoritative PvP requires both players to opt in and validates map and range', async () => {
+  const { handler, world, a, b, store } = setup();
+  a.pos = { map: 'overworld', row: 10, col: 10 };
+  b.pos = { map: 'overworld', row: 11, col: 10 };
+  await handler(a, { op: 'pvp-toggle', enabled: true }, world);
+  await handler(a, { op: 'pvp-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /not online with PvP enabled/);
+
+  await handler(b, { op: 'pvp-toggle', enabled: true }, world);
+  await handler(a, { op: 'pvp-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, true);
+  assert.equal(latest(a).op, 'pvp-hit');
+  assert.equal(latest(b).op, 'pvp-hit');
+  assert.ok(latest(b).result.damage > 0);
+  assert.equal(store.states.get('acct-b').hp, latest(b).result.hp);
+  assert.equal(latest(b).result.maxHp, 100);
+
+  b.pos = { map: 'another-map', row: 10, col: 10 };
+  await handler(a, { op: 'pvp-attack', target: b.clientPeerId }, world);
+  assert.equal(latest(a).ok, false);
+  assert.match(latest(a).error, /same map/);
 });
