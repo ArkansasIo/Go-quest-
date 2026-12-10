@@ -13,6 +13,7 @@ import { ItemBubble } from './ItemBubble';
 import { Item } from './Item';
 import { Npc } from './Npc';
 import { Hero } from './Hero';
+import { Direction } from './Direction';
 import { MapLogic } from './engine/systems/scripting/MapLogic';
 import { CheatOption, Cheats, GoldOption, WarpLocation } from './Cheats';
 import { EnemyData } from './Enemy';
@@ -96,6 +97,8 @@ export class RoamingState extends BaseState {
     private readonly developerRecognizer = new SequenceRecognizer(DEVELOPER_MENU_CODE);
     private readonly eggKeysDown = new Set<number>();
     private glimmerMillis = 0;
+    /** Remaining time for the roaming-world weapon swing trail. */
+    private fieldSwingMillis = 0;
     private weatherMillis = 0;
     private lastLocationId?: string;
     /** Shared across RoamingState instances (each battle creates a new one). */
@@ -192,6 +195,7 @@ export class RoamingState extends BaseState {
     override update(delta: number) {
 
         const game: DwGame = this.game;
+        this.fieldSwingMillis = Math.max(0, this.fieldSwingMillis - delta);
 
         this.handleDefaultKeys();
         const shift = game.inputManager.shift();
@@ -204,6 +208,8 @@ export class RoamingState extends BaseState {
         } else if (shift && game.inputManager.isKeyDown(Keys.KEY_O, true)) { // debug: skip the night
             this.setSubstate('OVERNIGHT');
         } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && typeof game.ui === 'object' && game.ui.fieldKeys()) {
+            return;
+        } else if (this.substate === 'ROAMING' && !shift && this.handleFieldAttack()) {
             return;
         } else if (this.substate === 'ROAMING' && !shift && !game.hero.isMoving() && this.handleHotkeys()) {
             return;
@@ -506,6 +512,18 @@ export class RoamingState extends BaseState {
             ctx.fillRect(x - s / 2, y - s * 2, s, s * 4);
             ctx.fillRect(x - s * 2, y - s / 2, s * 4, s);
         }
+    }
+
+    /** Real-time field attack: movement can continue while the weapon trail plays. */
+    private handleFieldAttack(): boolean {
+        const key = this.game.keybinds.attack;
+        if (!this.game.inputManager.isKeyDown(key, true)) return false;
+        const sent = this.game.multiplayer.attackNearestWorldEntity();
+        if (sent) {
+            this.fieldSwingMillis = 280;
+            this.game.audio.playSound('attack');
+        }
+        return true;
     }
 
     /** Field hotkeys. Returns whether one fired. */
@@ -1382,6 +1400,7 @@ export class RoamingState extends BaseState {
             this.game.ui.renderAura(ctx);
         }
         this.game.hero.render(ctx);
+        this.renderFieldCombat(ctx);
 
         this.game.getMap().npcs.forEach((npc: Npc) => {
             this.possiblyRenderNpc(npc, ctx);
@@ -1462,6 +1481,35 @@ export class RoamingState extends BaseState {
             ctx.fillRect(0, 0, this.game.getWidth(), this.game.getHeight());
             ctx.restore();
         }
+    }
+
+    /** Draws a directional sword trail over the roaming hero without replacing the map sprite. */
+    private renderFieldCombat(ctx: CanvasRenderingContext2D) {
+        if (this.fieldSwingMillis <= 0) return;
+        const hero = this.game.hero;
+        const tile = this.game.getTileSize();
+        const x = hero.mapCol * tile - this.game.getMapXOffs() + hero.xOffs + tile / 2;
+        const y = hero.mapRow * tile - this.game.getMapYOffs() + hero.yOffs + tile / 2;
+        const angle = hero.direction === Direction.NORTH ? -Math.PI / 2 :
+            hero.direction === Direction.EAST ? 0 :
+                hero.direction === Direction.WEST ? Math.PI : Math.PI / 2;
+        const progress = 1 - this.fieldSwingMillis / 280;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = Math.max(0, 1 - progress);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#fff0ad';
+        ctx.lineWidth = Math.max(2, tile * 0.13);
+        ctx.beginPath();
+        ctx.arc(0, 0, tile * 0.95, -1.05 + progress * 0.3, 1.05 - progress * 0.3);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1, tile * 0.035);
+        ctx.beginPath();
+        ctx.arc(0, 0, tile * 0.78, -0.9 + progress * 0.3, 0.9 - progress * 0.3);
+        ctx.stroke();
+        ctx.restore();
     }
 
     private setSubstate(substate: RoamingSubState) {
