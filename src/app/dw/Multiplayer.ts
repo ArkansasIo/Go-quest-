@@ -171,7 +171,7 @@ export class Multiplayer {
             return false;
         }
         const target = this.peers.get(id);
-        if (!target || target.link.kind !== 'world' || target.map !== this.game.getMap().name) {
+        if (target?.link.kind !== 'world' || target.map !== this.game.getMap().name) {
             this.game.setStatusMessage('That player is no longer in this world or map.');
             return false;
         }
@@ -191,7 +191,7 @@ export class Multiplayer {
             entity.kind === 'monster' &&
             entity.hostile &&
             entity.hp > 0 &&
-            entity.map === this.game.getMap().name
+            entity.map === this.game.getMap().name,
         );
         if (!target) {
             this.game.setStatusMessage('That hostile target is no longer available.');
