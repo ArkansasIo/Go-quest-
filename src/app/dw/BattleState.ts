@@ -413,8 +413,8 @@ export class BattleState extends BaseState {
             },
             victory: () => {
                 if (this.options.arena) {
-                    const lines = this.game.trading?.arenaResult(true, this.options.arena) ?? ['Duel won.'];
-                    this.textBubble.addToConversation({ text: ['Thou hast won the duel!', ...lines].join('\\n') }, true);
+                    const lines = this.game.trading?.arenaResult(true, this.options.arena) ?? [ 'Duel won.' ];
+                    this.textBubble.addToConversation({ text: [ 'Thou hast won the duel!', ...lines ].join('\\n') }, true);
                     this.game.multiplayer?.onArenaEnd?.(this.options.arena, true);
                     this.enemiesDead = true;
                 } else {
@@ -425,7 +425,7 @@ export class BattleState extends BaseState {
             death: () => {
                 if (this.options.arena) {
                     game.hero.hp = 1;
-                    const lines = this.game.trading?.arenaResult(false, this.options.arena) ?? ['Thou yieldest the duel.'];
+                    const lines = this.game.trading?.arenaResult(false, this.options.arena) ?? [ 'Thou yieldest the duel.' ];
                     this.textBubble.addToConversation({ text: lines.join('\\n') }, true);
                     this.game.multiplayer?.onArenaEnd?.(this.options.arena, false);
                     this.enemiesDead = true;
@@ -640,7 +640,7 @@ export class BattleState extends BaseState {
         if (hit.extraHit) {
             lines.push('Thou strikest twice!');
         }
-        if (this.action && this.action.bossState) {
+        if (this.action?.bossState) {
             const barrier = this.action.absorbBossBarrier(hit.damage);
             if (barrier.absorbed > 0) {
                 lines.push(`The boss barrier absorbs ${barrier.absorbed} damage${barrier.broke ? ' and shatters' : ''}!`);
