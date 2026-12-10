@@ -62,7 +62,7 @@ function trustedProfile(profile, account) {
     look: boundedNumber(profile.look, 0, 7),
     itemLevel: boundedNumber(profile.itemLevel, 1, 800) || 1,
     power: boundedNumber(profile.power, 0, 10000000),
-    attack: boundedNumber(state.attack, 1, 100000) || 1,
+    attack: boundedNumber(state.attack, 5, 100000) || 5,
     defense: boundedNumber(state.defense, 0, 100000),
     maxHp: boundedNumber(state.maxHp, 1, 1000000) || 1,
     agility: boundedNumber(state.agility, 0, 100000),
