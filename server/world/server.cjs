@@ -46,9 +46,20 @@ function createWorldServer({ secret, worldIds, realmUrl = '', publicUrl = '', se
   maxPlayers = 100, fetchFn = globalThis.fetch, log = console, now = () => Date.now(), store = null }) {
   if (!secretIsValid(secret)) throw new Error(`GBQ_WORLD_SECRET must be at least ${MIN_SECRET_LENGTH} characters and match the realm's.`);
   if (!worldIds.length) throw new Error('Name at least one world to host (GBQ_WORLDS).');
-  const authority = store ? createWorldAuthority({ store, getPlayerStats: async uid => { const state = await store.read(uid); return { attack: state.attack, level: state.level }; }, now }) : null;
-  const actionHandler = authority ? createWorldActionHandler({ authority, log }) : null;
-  const worlds = new Map(worldIds.map((id) => [id, new World({ id, maxPlayers, now, log, actionHandler })]));
+  const worlds = new Map(worldIds.map(id => {
+    // Keep each world's enemy health, cooldowns and trade sessions isolated while sharing
+    // the same durable account store across the server process.
+    const authority = store ? createWorldAuthority({
+      store,
+      getPlayerStats: async uid => {
+        const state = await store.read(uid);
+        return { attack: state.attack, level: state.level };
+      },
+      now,
+    }) : null;
+    const actionHandler = authority ? createWorldActionHandler({ authority, log, now }) : null;
+    return [id, new World({ id, maxPlayers, now, log, actionHandler })];
+  }));
   const nonces = createNonceCache();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   let lastHeartbeat = { ok: null, at: 0, error: null };
