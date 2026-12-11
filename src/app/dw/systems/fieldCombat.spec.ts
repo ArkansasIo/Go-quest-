@@ -75,6 +75,35 @@ describe('roaming field combat', () => {
         expect(events.some(e => e.type === 'area-hit')).toBe(true);
         expect(w.zones).toHaveLength(0);
     });
+    it('restores versioned field state without sharing mutable entity objects', () => {
+        const original = world();
+        original.spawnEnemy({ kind: 'wolf', x: 7, y: 5, hp: 35 });
+        original.step(0.01, { moveX: 1 }, open);
+        const saved = original.snapshot();
+        const restored = world();
+        restored.restore(saved);
+        expect(restored.hero.x).toBe(original.hero.x);
+        expect(restored.enemies).toEqual(original.enemies);
+        restored.enemies[0].hp = 1;
+        expect(original.enemies[0].hp).toBe(35);
+    });
+
+    it('rejects malformed or unsupported field-combat snapshots', () => {
+        const w = world();
+        expect(() => w.restore({ version: 9 } as never)).toThrow(/Unsupported/);
+        const invalid = { ...w.snapshot(), enemies: [{ ...w.snapshot().enemies[0], x: Number.NaN }] };
+        expect(() => w.restore(invalid)).toThrow(/invalid numeric state/i);
+    });
+
+    it('lets ranged enemies fire map projectiles that can be guarded or dodged', () => {
+        const w = world();
+        const caster = w.spawnEnemy({ kind: 'wisp', x: 5, y: 8, hp: 30, ranged: true, damage: 12, timer: 0 });
+        const events = step(w, 1.2, { guard: true });
+        expect(w.projectiles.length).toBe(0);
+        expect(events.some(e => e.type === 'enemy-hit' && e.guarded)).toBe(true);
+        expect(caster.state).toBe('recover');
+    });
+
     it('spawns bounded packs only at unblocked positions', () => {
         const w = world();
         const pack = spawnFieldPack(w, { kind: 'wolf', center: { x: 8, y: 8 }, count: 20, radius: 2, hp: 25 }, (x) => x > 8.5);
