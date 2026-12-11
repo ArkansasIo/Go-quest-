@@ -8,7 +8,7 @@ const mechanic = (kind: DungeonMechanic['kind'], id = 'test-mechanic'): DungeonM
 
 describe('dungeon mechanic runtime', () => {
     it('creates stable state and does not mutate the supplied plan', () => {
-        const plan = [mechanic('spikeLane')];
+        const plan = [ mechanic('spikeLane' )];
         const runtime = createMechanicRuntime(plan, 12);
         expect(runtime.tick).toBe(12);
         expect(runtime.states['test-mechanic'].phase).toBe('safe');
@@ -16,7 +16,7 @@ describe('dungeon mechanic runtime', () => {
     });
 
     it('cycles through warning, active, recovery and safe phases deterministically', () => {
-        const plan = [mechanic('spikeLane')];
+        const plan = [ mechanic('spikeLane' )];
         const first = createMechanicRuntime(plan);
         const offset = first.states['test-mechanic'].offset;
         const cycle = 10;
