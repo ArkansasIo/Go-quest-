@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-confusing-void-expression */
 import { describe, expect, it } from 'vitest';
 import { BATTLE_MODES, EMBER_BURST, STANCE_MODS, createCombatSettings, normalizeBattleMode, foeDebuff, furyGain } from './combat';
 import { EFFECTS } from './effects';
