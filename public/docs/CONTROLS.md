@@ -43,6 +43,11 @@ Use **START → SETTINGS → FULL SCREEN** to switch the regular browser build t
 
 Settings include **SWAP A/B** for players who prefer the other layout. On PlayStation, hold L2 and press CROSS, CIRCLE, SQUARE or TRIANGLE to use skill-bar slots 1–4; hold R2 with those face buttons for slots 5–8. On Xbox, use LT + A/B/X/Y for slots 1–4 and RT + A/B/X/Y for slots 5–8. Releasing the trigger restores the face buttons' normal actions.
 
-## Real-time combat
+## Top-down action combat
 
-Choose **START → SETTINGS → COMBAT MODE → REAL-TIME** to use action combat. The number keys or mouse can activate the ten hotbar slots during your turn. Actions share a global cooldown; active skills also have individual cooldowns. Enemies and AI companions act automatically. Press **B** to dodge and **Enter** to pause or resume. **TURN-BASED** remains available in Combat Mode settings.
+All encounters now use continuous top-down action combat; there is no turn-based mode selector.
+Move with the D-pad, left stick or Arrow keys / WASD. Use Z / J / Space (controller confirm) for
+directional weapon swings, C for a heavy attack, V for guard and X / K / Shift (controller cancel)
+for a dodge. Use equipped combat arts with keys 1–4 or the controller skill-bar shortcuts, and H
+to drink a healing potion. Face the incoming attack to guard it; move or dodge out of telegraphed
+danger zones. Melee hits push enemies back, and enemy attacks resolve in real time.

@@ -214,6 +214,7 @@ export class ActionBattle {
                     e.foe.hp = h.leaderHp();
                     e.foe.flash = 0.15;
                     this.float(r.damage > 0 ? String(r.damage) : 'MISS', r.damage > 0 ? '#fff' : '#aaa', e.foe.x, e.foe.y);
+                    if (r.damage > 0) this.arena.knockback(e.foe, e.mult >= 1.5 ? 0.7 : 0.42);
                     if (r.dead) {
                         this.arena.kill(e.foe);
                     }
@@ -222,6 +223,7 @@ export class ActionBattle {
                     e.foe.hp = Math.max(0, e.foe.hp - r.damage);
                     e.foe.flash = 0.15;
                     this.float(r.crit ? `${r.damage}!` : String(r.damage), r.crit ? '#ffd84a' : '#fff', e.foe.x, e.foe.y);
+                    if (r.damage > 0) this.arena.knockback(e.foe, e.mult >= 1.5 ? 0.7 : 0.42);
                     if (e.foe.hp <= 0) {
                         this.arena.kill(e.foe);
                     }
@@ -393,12 +395,21 @@ export class ActionBattle {
         ctx.globalAlpha = 1;
         // the swing: an arc in front
         if (hero.swing > 0) {
-            ctx.strokeStyle = 'rgba(255,240,180,0.9)';
-            ctx.lineWidth = Math.max(2, cell * 0.12);
+            const comboColor = hero.combo >= 3 ? 'rgba(255,120,65,0.98)' : hero.combo === 2 ? 'rgba(255,220,120,0.95)' : 'rgba(255,240,180,0.9)';
+            ctx.strokeStyle = comboColor;
+            ctx.lineWidth = Math.max(2, cell * (hero.combo >= 3 ? 0.2 : 0.12));
             const a = Math.atan2(hero.faceY, hero.faceX);
+            const radius = cell * (hero.combo >= 3 ? 1.4 : 1.1);
             ctx.beginPath();
-            ctx.arc(x, y, cell * 1.1, a - 0.9, a + 0.9);
+            ctx.arc(x, y, radius, a - (hero.combo >= 3 ? 1.2 : 0.9), a + (hero.combo >= 3 ? 1.2 : 0.9));
             ctx.stroke();
+            if (hero.combo >= 3) {
+                ctx.strokeStyle = 'rgba(255,185,90,0.7)';
+                ctx.lineWidth = Math.max(1, cell * 0.06);
+                ctx.beginPath();
+                ctx.arc(x, y, radius * 0.72, a - 0.85, a + 0.85);
+                ctx.stroke();
+            }
         }
     }
 

@@ -200,10 +200,10 @@ export class QuestMenus {
             const c = story.combat;
             c.mode = normalizeBattleMode(c.mode);
             const items: MenuItem[] = [
-                item('BATTLE MODE: TURN-BASED', () => info('TURN-BASED COMBAT',
-                    'All encounters use the classic command-based battle system.',
-                    'Choose ATTACK, SKILL, SPELL, ITEM or DEFEND. Allies and enemies resolve their actions in turn order.',
-                    'Bosses, raids, trials, dungeons and towers retain their encounter mechanics and rewards.'), 'blue'),
+                item('BATTLE MODE: TOP-DOWN ACTION', () => info('TOP-DOWN ACTION COMBAT',
+                    'All encounters use continuous top-down combat inspired by classic action-adventure games.',
+                    'Move with arrows or WASD. Swing with Z/J/Space, heavy attack with C, guard with V, and dodge with X/K/Shift.',
+                    'Use equipped combat arts with 1-4 and healing items with H. Bosses, raids, trials, dungeons and towers use the same action engine.'), 'blue'),
                 item(`STANCE: ${c.stance.toUpperCase()}`, () => () => ({
                     title: 'STANCE',
                     items: (Object.keys(STANCE_TEXT) as Stance[]).map((st) => item(st.toUpperCase(), () => {
@@ -216,7 +216,7 @@ export class QuestMenus {
                     return info(undefined, `Battles now use the ${story.rules === 'd20' ? 'D20' : 'classic'} damage rules.`);
                 }),
                 item('ABOUT COMBAT', () => info('COMBAT',
-                    'All encounters use turn-based commands. Choose an action, resolve its effects, then face the enemy response.',
+                    'Read enemy movement and telegraphs, position around attacks, and use directional swings, dodges, guard and combat arts.',
                     'FURY fills as thou dealest and takest damage. When full, EMBER BURST becomes available.',
                     'Monsters may inflict burning, venom, frostbite, bleeding, weakness or shock.')),
                 item('ABOUT D20 MODE', () => info('D20 RULES',

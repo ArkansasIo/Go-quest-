@@ -170,6 +170,29 @@ export class ActionArena {
         return this.hero.dodging > 0;
     }
 
+    /** A shield/guard only covers the forward cone, as in a directional top-down action game. */
+    isGuardingToward(x: number, y: number): boolean {
+        const h = this.hero;
+        if (h.guardTime <= 0) return false;
+        const dx = x - h.x, dy = y - h.y, d = len(dx, dy);
+        if (d < 0.0001) return true;
+        return (dx * h.faceX + dy * h.faceY) / d >= 0.35;
+    }
+
+    /** Hit feedback pushes a living foe away from the hero without changing its health. */
+    knockback(foe: ActionFoe, force = 0.42): void {
+        if (foe.state === 'dead' || !Number.isFinite(force) || force <= 0) return;
+        const h = this.hero;
+        let dx = foe.x - h.x, dy = foe.y - h.y, d = len(dx, dy);
+        if (d < 0.0001) {
+            dx = h.faceX;
+            dy = h.faceY;
+            d = Math.max(0.0001, len(dx, dy));
+        }
+        foe.x = clamp(foe.x + dx / d * force, 0.4, ARENA_W - 0.4);
+        foe.y = clamp(foe.y + dy / d * force, 0.4, ARENA_H - 0.4);
+    }
+
     /** Marks a foe dead (BattleState decides, after damage). */
     kill(foe: ActionFoe) {
         foe.state = 'dead';
@@ -270,13 +293,20 @@ export class ActionArena {
             h.attackCd = 0.85;
             h.heavyCd = 1.15;
             h.swing = 0.36;
+            // Heavy attacks are a deliberate area finisher, not part of the light chain.
+            h.combo = 0;
+            h.comboTime = 0;
             events.push({ kind: 'swing' });
-            for (const f of this.inSweep(ATTACK_RANGE * 1.25)) events.push({ kind: 'hit', foe: f, mult: 1.65 });
+            for (const f of this.inSweep(ATTACK_RANGE * 1.45)) events.push({ kind: 'hit', foe: f, mult: 1.65 });
         } else if (input.attack && h.attackCd <= 0) {
             h.attackCd = ATTACK_COOLDOWN;
             h.swing = 0.2;
+            // Three-hit light chain: the final strike rewards maintaining pressure.
+            h.combo = h.combo >= 3 ? 1 : h.combo + 1;
+            h.comboTime = 0.9;
+            const comboMultiplier = h.combo === 3 ? 1.4 : h.combo === 2 ? 1.15 : 1;
             events.push({ kind: 'swing' });
-            for (const f of this.inSweep(ATTACK_RANGE)) events.push({ kind: 'hit', foe: f, mult: 1 });
+            for (const f of this.inSweep(ATTACK_RANGE)) events.push({ kind: 'hit', foe: f, mult: comboMultiplier });
         }
 
         // the foes
@@ -307,7 +337,7 @@ export class ActionArena {
             } else if (f.state === 'windup' && f.timer <= 0) {
                 const t = f.target ?? { x: f.x, y: f.y };
                 const inside = len(h.x - t.x, h.y - t.y) <= (f.targetRadius ?? STRIKE_RADIUS) + HERO_RADIUS;
-                events.push(inside && !this.invulnerable ? { kind: 'strike', foe: f, guarded: h.guardTime > 0 } : { kind: 'evade', foe: f });
+                events.push(inside && !this.invulnerable ? { kind: 'strike', foe: f, guarded: this.isGuardingToward(f.x, f.y) } : { kind: 'evade', foe: f });
                 f.state = 'recover';
                 f.timer = RECOVER + this.rng() * 0.5;
                 delete f.target;

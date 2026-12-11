@@ -463,7 +463,12 @@ export class BattleState extends BaseState {
     /** Battle mode, speed, auto-battle and stance (CHARACTER > COMBAT SETTINGS). */
     private settings(): CombatSettings {
         const saved = (this.game.story as Partial<StoryState> | undefined)?.combat ?? createCombatSettings();
-        return { ...saved, mode: normalizeBattleMode(saved.mode) };
+        const normalized = { ...saved, mode: normalizeBattleMode(saved.mode) };
+        // Persist the migration so legacy saves no longer advertise the removed turn mode.
+        if (this.game.story.combat) {
+            this.game.story.combat.mode = normalized.mode;
+        }
+        return normalized;
     }
 
     private realTime(): boolean {

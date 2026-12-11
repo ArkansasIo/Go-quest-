@@ -48,8 +48,11 @@ interface and controller settings.
 The world map is opened with **M** or the map action. Its controls and available views are
 shown in game. The world guide has details about map markers, discovery, and navigation.
 
-## Turn-based combat
+## Top-down action combat
 
-Battles use the command menu. Choose **ATTACK**, **SKILL**, **SPELL**, **ITEM** or **DEFEND**;
-after the party resolves its commands, the enemy takes its turn. Real-time movement, dodge and
-guard controls are not used during encounters.
+Encounters use continuous top-down action combat. Move with **Arrow keys / WASD**; attack with
+**Z / J / Space**; heavy attack with **C**; guard with **V**; dodge with **X / K / Shift**;
+use equipped combat arts with **1–4** and a healing potion with **H**. Face enemies before swinging:
+weapon arcs hit foes in front, successful hits cause knockback, and guarding blocks attacks only
+from the direction the hero faces. Enemies telegraph attacks before they land, so move or dodge
+out of the danger area.
