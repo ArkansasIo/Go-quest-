@@ -31,7 +31,7 @@ describe('Zelda-style world puzzles', () => {
     });
 
     it('consumes the configured number of keys when a gate opens', () => {
-        const puzzle = { id: 'crypt-gate', kind: 'key-gate' as const, keyCost: 2, linkedIds: ['crypt-door'] };
+        const puzzle = { id: 'crypt-gate', kind: 'key-gate' as const, keyCost: 2, linkedIds: [ 'crypt-door' ] };
         const denied = resolveWorldPuzzle(puzzle, 'unlock', { state: {}, keys: 1 });
         expect(denied.keys).toBe(1);
         expect(denied.activated).toBe(false);
