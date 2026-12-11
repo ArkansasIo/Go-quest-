@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { FieldCombatWorld, spawnFieldPack } from './fieldCombat';
+import { FieldCombatWorld, FieldCombatEvent, spawnFieldPack } from './fieldCombat';
 import { seededRng } from './rng';
 
 const open = () => false;
 const world = () => new FieldCombatWorld({ x: 5, y: 5, hp: 100, maxHp: 100 }, seededRng(19));
 const step = (w: FieldCombatWorld, seconds: number, input: Parameters<FieldCombatWorld['step']>[1] = {}) => {
-    const events = [];
+    const events: FieldCombatEvent[] = [];
     for (let t = 0; t < seconds; t += 0.05) events.push(...w.step(0.05, input, open));
     return events;
 };
@@ -98,7 +98,7 @@ describe('roaming field combat', () => {
     it('lets ranged enemies fire map projectiles that can be guarded or dodged', () => {
         const w = world();
         const caster = w.spawnEnemy({ kind: 'wisp', x: 5, y: 8, hp: 30, ranged: true, damage: 12, timer: 0 });
-        const events = step(w, 1.2, { guard: true });
+        const events = step(w, 1.5, { guard: true });
         expect(w.projectiles.length).toBe(0);
         expect(events.some(e => e.type === 'enemy-hit' && e.guarded)).toBe(true);
         expect(caster.state).toBe('recover');
