@@ -18,7 +18,7 @@ export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
     realtime: 'Legacy gauge save upgraded to top-down action combat.',
     action: 'Move freely, aim attacks, dodge, guard and use combat arts in real time.',
 };
-export const nextBattleMode = (_mode: BattleMode): BattleMode => 'action';
+export const nextBattleMode = (mode: BattleMode): BattleMode => { void mode; return 'action'; };
 export type Stance = 'balanced' | 'aggressive' | 'defensive';
 
 export interface CombatSettings {
@@ -29,7 +29,7 @@ export interface CombatSettings {
     stance: Stance;
 }
 export const createCombatSettings = (): CombatSettings => ({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
-export const normalizeBattleMode = (_mode: BattleMode | undefined): 'action' => 'action';
+export const normalizeBattleMode = (mode: BattleMode | undefined): 'action' => { void mode; return 'action'; };
 
 export const STANCE_MODS: Record<Stance, StatMods> = {
     balanced: {},
