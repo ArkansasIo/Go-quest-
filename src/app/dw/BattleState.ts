@@ -196,7 +196,7 @@ export class BattleState extends BaseState {
     private floaters: { text: string; color: string; age: number; foe: boolean; dx: number }[] = [];
     private lastFoeHp?: number;
     private lastHeroHp?: number;
-    /** ACTION mode: the real-time arena fight (ActionBattle.ts). */
+    /** Retained for compatibility; turn-based encounters do not construct the action arena. */
     private readonly action?: ActionBattle;
     private actionRegenRemainder = 0;
     private actionEnemyRegenRemainder = 0;
@@ -320,7 +320,7 @@ export class BattleState extends BaseState {
             this.heroEffects.apply('trueveil', 2);
         }
 
-        // ACTION is the default and primary battle mode. Legacy saved 'turn' settings are migrated.
+        // Turn-based command combat is the default. Legacy action and gauge saves migrate here.
         if (this.settings().mode === 'action') {
             this.action = this.createActionBattle();
         }
@@ -464,7 +464,7 @@ export class BattleState extends BaseState {
     private settings(): CombatSettings {
         const saved = (this.game.story as Partial<StoryState> | undefined)?.combat ?? createCombatSettings();
         const normalized = { ...saved, mode: normalizeBattleMode(saved.mode) };
-        // Persist the migration so legacy saves no longer advertise the removed turn mode.
+        // Persist migration so older saves use the current turn-based battle flow.
         if (this.game.story.combat) {
             this.game.story.combat.mode = normalized.mode;
         }

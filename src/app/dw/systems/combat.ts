@@ -1,24 +1,23 @@
 /**
  * Combat mode and shared battle modifiers.
  *
- * All encounters use continuous top-down action combat. The legacy turn and active-time
- * values remain in the save schema only; normalization upgrades them to ACTION so older
- * campaigns keep their characters, equipment, progression and rewards.
+ * Turn-based command combat is the default encounter system. Legacy realtime and action
+ * values remain readable for old saves, but normalize to turn-based combat.
  */
 import { StatMods } from './stats';
 import { JobAbility } from './jobs';
 
 export type BattleMode = 'turn' | 'realtime' | 'action';
-export const BATTLE_MODES: BattleMode[] = [ 'action' ];
+export const BATTLE_MODES: BattleMode[] = [ 'turn' ];
 export const BATTLE_MODE_LABEL: Record<BattleMode, string> = {
-    turn: 'TOP-DOWN ACTION', realtime: 'TOP-DOWN ACTION', action: 'TOP-DOWN ACTION',
+    turn: 'TURN-BASED', realtime: 'TURN-BASED', action: 'TURN-BASED',
 };
 export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
-    turn: 'Legacy turn-based save upgraded to top-down action combat.',
-    realtime: 'Legacy gauge save upgraded to top-down action combat.',
-    action: 'Move freely, aim attacks, dodge, guard and use combat arts in real time.',
+    turn: 'Choose a command, resolve the action, then respond to the enemy turn.',
+    realtime: 'Legacy real-time save upgraded to turn-based combat.',
+    action: 'Legacy action-combat save upgraded to turn-based combat.',
 };
-export const nextBattleMode = (mode: BattleMode): BattleMode => { void mode; return 'action'; };
+export const nextBattleMode = (mode: BattleMode): BattleMode => { void mode; return 'turn'; };
 export type Stance = 'balanced' | 'aggressive' | 'defensive';
 
 export interface CombatSettings {
@@ -28,8 +27,8 @@ export interface CombatSettings {
     auto: boolean;
     stance: Stance;
 }
-export const createCombatSettings = (): CombatSettings => ({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
-export const normalizeBattleMode = (mode: BattleMode | undefined): 'action' => { void mode; return 'action'; };
+export const createCombatSettings = (): CombatSettings => ({ mode: 'turn', speed: 2, auto: false, stance: 'balanced' });
+export const normalizeBattleMode = (mode: BattleMode | undefined): 'turn' => { void mode; return 'turn'; };
 
 export const STANCE_MODS: Record<Stance, StatMods> = {
     balanced: {},
@@ -42,7 +41,7 @@ export const STANCE_TEXT: Record<Stance, string> = {
     defensive: '-15% damage dealt, +20% resistance.',
 };
 
-/** Retained for old save compatibility; action combat uses per-action cooldowns. */
+/** Legacy gauge helpers remain exported for save and plugin compatibility. */
 export const GAUGE_MILLIS = [ 0, 4000, 2600, 1600 ];
 export const gaugeSpeed = (agility: number, otherAgility: number, hastePct = 0): number => {
     const ratio = (agility + 10) / (otherAgility + 10);

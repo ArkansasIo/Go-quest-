@@ -200,10 +200,9 @@ export class QuestMenus {
             const c = story.combat;
             c.mode = normalizeBattleMode(c.mode);
             const items: MenuItem[] = [
-                item('BATTLE MODE: TOP-DOWN ACTION', () => info('TOP-DOWN ACTION COMBAT',
-                    'All encounters use continuous top-down combat inspired by classic action-adventure games.',
-                    'Move with arrows or WASD. Swing with Z/J/Space, heavy attack with C, guard with V, and dodge with X/K/Shift.',
-                    'Use equipped combat arts with 1-4 and healing items with H. Bosses, raids, trials, dungeons and towers use the same action engine.'), 'blue'),
+                item('BATTLE MODE: TURN-BASED', () => info('TURN-BASED COMBAT',
+                    'Choose an action from the battle command menu. The hero and party resolve their commands, then surviving enemies take their turns.',
+                    'Use ATTACK, MAGIC, SKILLS, ITEMS, DEFEND and class abilities. Bosses, raids, trials, dungeons and towers use the same command-based battle flow.'), 'blue'),
                 item(`STANCE: ${c.stance.toUpperCase()}`, () => () => ({
                     title: 'STANCE',
                     items: (Object.keys(STANCE_TEXT) as Stance[]).map((st) => item(st.toUpperCase(), () => {
