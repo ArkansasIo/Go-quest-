@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/arrow-parens, @stylistic/array-bracket-spacing */
 import { describe, expect, it } from 'vitest';
 import { FieldCombatWorld } from './fieldCombat';
 import { buildFieldCombatDrawList, createTileCollisionProbe, updateFieldCombat } from './fieldCombatAdapter';
