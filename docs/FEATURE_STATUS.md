@@ -10,7 +10,7 @@ What is in the game today, what is still missing, and the trade-offs of building
 |---|---|
 | Core | 160×144 browser engine, 64-bit video mode, chip and 64-bit audio, desktop build, debug panel, bug sweep and tests (646 tests in 55 files as of 2026-12-04) |
 | Rules | d20 / 5e-style attributes, saves, proficiency, 16 classes with subclasses, species, backgrounds, feats, levels 1-720 with paragon |
-| Combat | turn-based and realtime modes, 36 combat arts (physical and casting), tier powers, companions with stances, clean battle scenes |
+| Combat | top-down real-time action encounters, directional weapon arcs, heavy attacks, guard, dodge, knockback, enemy telegraphs, 36 combat arts, boss phases and party support |
 | World | Valendria (base game + expansions 1-5) and 8 expansion worlds with their own maps: 154 zones, dungeons, raids, tower, trials, world bosses, weather and waypoints |
 | Creatures | 400 bestiary creatures, plus 300 evolution-line creatures across the 14 creature types |
 | Gear | 12 equipment slots, rarity 1-9, 23 gear tiers, 4 armour classes with sets, 14 weapon subclasses, named items, loot tables, stash |
