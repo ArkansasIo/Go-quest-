@@ -138,7 +138,7 @@ describe('ActionBattle', () => {
     });
 });
 
-describe('BattleState in ACTION mode', () => {
+describe('BattleState turn-based mode', () => {
     let game: DwGame;
 
     beforeEach(() => {
@@ -155,39 +155,26 @@ describe('BattleState in ACTION mode', () => {
         vi.restoreAllMocks();
     });
 
-    const actionOf = (b: BattleState) => (b as unknown as { action?: ActionBattle }).action;
+    const actionOf = (battle: BattleState) => (battle as unknown as { action?: ActionBattle }).action;
 
-    it('fights in the arena and pays out through the classic victory', () => {
+    it('migrates legacy action saves to the command-based turn system', () => {
         const battle = new BattleState(game, 'slime');
-        battle.enter();
-        const action = actionOf(battle);
-        expect(action).toBeDefined();
-        const hp = battle.getEnemy().hp;
-        // put the pack in front of the hero and swing until it falls
-        for (const f of action!.arena.foes) {
-            f.x = action!.arena.hero.x + 1;
-            f.y = action!.arena.hero.y;
-            f.timer = 99;
-        }
-        const goldBefore = game.party.gold;
-        for (let i = 0; i < 200 && !action!.finished; i++) {
-            action!.update(500, { ...NO_INPUT, attack: true });
-        }
-        expect(battle.getEnemy().hp).toBeLessThan(hp);
-        expect(battle.getEnemy().isDead()).toBe(true);
-        expect(action!.finished).toBe(true);
-        expect(game.party.gold).toBeGreaterThan(goldBefore);
+        expect(game.story.combat.mode).toBe('turn');
+        expect(actionOf(battle)).toBeUndefined();
     });
 
-    it('uses action combat for arena duels too', () => {
+    it('keeps arena duels on the same turn-based command system', () => {
         const battle = new BattleState(game, 'slime', { arena: 'opponent-id' });
-        expect(actionOf(battle)).toBeDefined();
+        expect(game.story.combat.mode).toBe('turn');
+        expect(actionOf(battle)).toBeUndefined();
     });
 
-    it('migrates old turn and active-time gauge saves into action combat', () => {
+    it('migrates both old turn and active-time gauge saves to turn-based combat', () => {
         game.story.combat = { ...createCombatSettings(), mode: 'realtime' };
-        expect(actionOf(new BattleState(game, 'slime'))).toBeDefined();
+        expect(new BattleState(game, 'slime')).toBeDefined();
+        expect(game.story.combat.mode).toBe('turn');
         game.story.combat = { ...createCombatSettings(), mode: 'turn' };
-        expect(actionOf(new BattleState(game, 'slime'))).toBeDefined();
+        expect(new BattleState(game, 'slime')).toBeDefined();
+        expect(game.story.combat.mode).toBe('turn');
     });
 });
