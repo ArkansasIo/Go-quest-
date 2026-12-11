@@ -276,6 +276,9 @@ export class LoadingState extends BaseState {
             game.assets.addImage('aelmoorCodex', 'res/aelmoor/codex.png');
             game.assets.addSpriteSheet('hero', 'res/hero.png', 16, 16, 1, 1, true);
             game.assets.addSpriteSheet('npcs', 'res/npcs.png', 16, 16, 1, 1, true);
+            // Supplemental portrait and world-prop atlas; keep the animated walk-cycle sheet above intact.
+            game.assets.addImage('npcWorldSprites', 'res/aelmoor/npc_world_sprites.svg');
+            void game.assets.addJson('npcWorldSpriteAtlas', 'res/aelmoor/npc_world_sprites.json');
             game.assets.addImage('battleBG', 'res/battle_backgrounds.png');
             for (const id of [ ...new Set([ ...BIOMES.map((b) => b.backdrop), 'dungeon', 'cave', 'tower' ]) ]) {
                 game.assets.addImage(`backdrop_${id}`, `res/backdrops/${id}.png`);
