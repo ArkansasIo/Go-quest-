@@ -293,13 +293,20 @@ export class ActionArena {
             h.attackCd = 0.85;
             h.heavyCd = 1.15;
             h.swing = 0.36;
+            // Heavy attacks are a deliberate area finisher, not part of the light chain.
+            h.combo = 0;
+            h.comboTime = 0;
             events.push({ kind: 'swing' });
-            for (const f of this.inSweep(ATTACK_RANGE * 1.25)) events.push({ kind: 'hit', foe: f, mult: 1.65 });
+            for (const f of this.inSweep(ATTACK_RANGE * 1.45)) events.push({ kind: 'hit', foe: f, mult: 1.65 });
         } else if (input.attack && h.attackCd <= 0) {
             h.attackCd = ATTACK_COOLDOWN;
             h.swing = 0.2;
+            // Three-hit light chain: the final strike rewards maintaining pressure.
+            h.combo = h.combo >= 3 ? 1 : h.combo + 1;
+            h.comboTime = 0.9;
+            const comboMultiplier = h.combo === 3 ? 1.4 : h.combo === 2 ? 1.15 : 1;
             events.push({ kind: 'swing' });
-            for (const f of this.inSweep(ATTACK_RANGE)) events.push({ kind: 'hit', foe: f, mult: 1 });
+            for (const f of this.inSweep(ATTACK_RANGE)) events.push({ kind: 'hit', foe: f, mult: comboMultiplier });
         }
 
         // the foes
