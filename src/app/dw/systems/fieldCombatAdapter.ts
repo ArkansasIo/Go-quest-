@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/arrow-parens, @stylistic/array-bracket-spacing */
 import { FieldCombatWorld, FieldPoint, FieldCombatInput, FieldCombatEvent } from './fieldCombat';
 
 export interface TileCollisionMap {
