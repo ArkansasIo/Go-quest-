@@ -1,3 +1,9 @@
+## Unreleased
+
+* **Top-down action combat becomes the only battle mode:** new and existing saves use the real-time action arena. Legacy turn-based and gauge settings are migrated automatically.
+* **Directional combat feedback:** shields guard only attacks from the direction faced, and successful weapon hits apply knockback.
+* **Combat controls:** movement, weapon swings, heavy attacks, guard, dodge, combat arts and potions are documented for keyboard and controller play.
+
 # Changelog
 
 Lanterns of Aelmoor, by ArkansasIo. Built on the Arklight Engine.
