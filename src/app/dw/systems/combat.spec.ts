@@ -22,6 +22,8 @@ describe('combat systems', () => {
         expect(foeDebuff('SnowWraith')).toBe('frostbite');
         expect(foeDebuff('Slime')).toBe('venom');
         expect(foeDebuff('Knight')).toBeUndefined();
-        [ 'burning', 'venom', 'frostbite', 'bleeding', 'weakened', 'shocked' ].forEach((id) => expect(EFFECTS[id]).toBeDefined());
+        [ 'burning', 'venom', 'frostbite', 'bleeding', 'weakened', 'shocked' ].forEach((id) => {
+            expect(EFFECTS[id]).toBeDefined();
+        });
     });
 });
