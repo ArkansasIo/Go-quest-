@@ -16,10 +16,7 @@ export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
     realtime: 'Legacy real-time setting migrated to turn-based combat.',
     action: 'Legacy action-combat setting migrated to turn-based combat.',
 };
-export const nextBattleMode = (mode: BattleMode): BattleMode => {
-    void mode;
-    return 'turn';
-};
+export const nextBattleMode = (mode: BattleMode): BattleMode => BATTLE_MODES[(BATTLE_MODES.indexOf(mode) + 1) % BATTLE_MODES.length] ?? 'turn';
 export type Stance = 'balanced' | 'aggressive' | 'defensive';
 
 export interface CombatSettings {
@@ -31,7 +28,7 @@ export interface CombatSettings {
 }
 export const createCombatSettings = (): CombatSettings => ({ mode: 'turn', speed: 2, auto: false, stance: 'balanced' });
 export const normalizeBattleMode = (mode: BattleMode | undefined): 'turn' => {
-    void mode;
+    if (mode === 'turn') return mode;
     return 'turn';
 };
 
