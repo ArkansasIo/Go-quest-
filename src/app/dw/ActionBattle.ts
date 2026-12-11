@@ -214,6 +214,7 @@ export class ActionBattle {
                     e.foe.hp = h.leaderHp();
                     e.foe.flash = 0.15;
                     this.float(r.damage > 0 ? String(r.damage) : 'MISS', r.damage > 0 ? '#fff' : '#aaa', e.foe.x, e.foe.y);
+                    if (r.damage > 0) this.arena.knockback(e.foe, e.mult >= 1.5 ? 0.7 : 0.42);
                     if (r.dead) {
                         this.arena.kill(e.foe);
                     }
@@ -222,6 +223,7 @@ export class ActionBattle {
                     e.foe.hp = Math.max(0, e.foe.hp - r.damage);
                     e.foe.flash = 0.15;
                     this.float(r.crit ? `${r.damage}!` : String(r.damage), r.crit ? '#ffd84a' : '#fff', e.foe.x, e.foe.y);
+                    if (r.damage > 0) this.arena.knockback(e.foe, e.mult >= 1.5 ? 0.7 : 0.42);
                     if (e.foe.hp <= 0) {
                         this.arena.kill(e.foe);
                     }
