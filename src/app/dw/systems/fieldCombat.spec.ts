@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/arrow-parens, @stylistic/array-bracket-spacing, @typescript-eslint/no-confusing-void-expression */
 import { describe, expect, it } from 'vitest';
 import { FieldCombatWorld, FieldCombatEvent, spawnFieldPack } from './fieldCombat';
 import { seededRng } from './rng';
@@ -44,7 +45,7 @@ describe('roaming field combat', () => {
     });
     it('supports dodge invulnerability and directional guard reduction', () => {
         const w = world();
-        const e = w.spawnEnemy({ kind: 'orc', x: 5, y: 5.8, hp: 30, damage: 20, timer: 0 });
+        w.spawnEnemy({ kind: 'orc', x: 5, y: 5.8, hp: 30, damage: 20, timer: 0 });
         w.step(0.05, { guard: true }, open);
         const events = step(w, 0.6, { guard: true });
         expect(events.find(e => e.type === 'enemy-hit')).toMatchObject({ guarded: true, damage: 4 });
