@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/arrow-parens, @stylistic/array-bracket-spacing, @stylistic/brace-style, @stylistic/no-extra-parens, @typescript-eslint/prefer-optional-chain */
 /**
  * Field-combat simulation for roaming maps.
  *
@@ -22,7 +23,7 @@ export interface FieldZone {
     tick: number; interval: number; owner: 'hero' | 'enemy'; color: string;
 }
 export interface FieldCombatInput {
-    moveX: number; moveY: number; attack?: boolean; heavy?: boolean; dodge?: boolean;
+    moveX?: number; moveY?: number; attack?: boolean; heavy?: boolean; dodge?: boolean;
     guard?: boolean; projectile?: boolean; area?: boolean;
 }
 export interface FieldCombatSnapshot {
@@ -149,14 +150,15 @@ export class FieldCombatWorld {
         this.hero.comboTimer = Math.max(0, this.hero.comboTimer - dt);
         if (this.hero.comboTimer === 0) this.hero.combo = 0;
 
-        const ml = length(input.moveX, input.moveY);
-        if (ml > 0) { this.hero.faceX = input.moveX / ml; this.hero.faceY = input.moveY / ml; }
+        const moveX = input.moveX ?? 0, moveY = input.moveY ?? 0;
+        const ml = length(moveX, moveY);
+        if (ml > 0) { this.hero.faceX = moveX / ml; this.hero.faceY = moveY / ml; }
         if (input.dodge && this.dodgeCd <= 0) {
             this.dodgeTime = this.cfg.dodgeDuration; this.dodgeCd = 0.85;
             this.hero.invulnerable = this.cfg.dodgeDuration; events.push({ type: 'dodge' });
         }
         const speed = this.dodgeTime > 0 ? this.cfg.dodgeSpeed : this.cfg.moveSpeed;
-        const mx = ml ? input.moveX / ml : 0, my = ml ? input.moveY / ml : 0;
+        const mx = ml ? moveX / ml : 0, my = ml ? moveY / ml : 0;
         this.moveCircle(this.hero, mx * speed * dt, my * speed * dt, 0.28, blocked);
 
         if (input.attack && this.attackCd <= 0) {
