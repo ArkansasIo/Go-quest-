@@ -25,6 +25,14 @@ export interface FieldCombatInput {
     moveX: number; moveY: number; attack?: boolean; heavy?: boolean; dodge?: boolean;
     guard?: boolean; projectile?: boolean; area?: boolean;
 }
+export interface FieldCombatSnapshot {
+    version: 1;
+    hero: FieldCombatWorld['hero'];
+    enemies: FieldEnemy[];
+    projectiles: FieldProjectile[];
+    zones: FieldZone[];
+    nextId: number;
+}
 export interface FieldCombatConfig {
     moveSpeed?: number; attackRange?: number; attackArcCos?: number; attackCooldown?: number;
     heavyCooldown?: number; dodgeSpeed?: number; dodgeDuration?: number; enemyAggroRange?: number;
@@ -68,6 +76,38 @@ export class FieldCombatWorld {
     ) {
         this.cfg = { ...DEFAULTS, ...config };
         this.hero = { ...hero, faceX: 0, faceY: 1, invulnerable: 0, guard: 0, combo: 0, comboTimer: 0 };
+    }
+
+    /** A versioned, JSON-safe snapshot for map transitions and save slots. */
+    snapshot(): FieldCombatSnapshot {
+        return {
+            version: 1,
+            hero: { ...this.hero },
+            enemies: this.enemies.map(e => ({ ...e, target: e.target ? { ...e.target } : undefined })),
+            projectiles: this.projectiles.map(p => ({ ...p })),
+            zones: this.zones.map(z => ({ ...z })),
+            nextId: this.nextId,
+        };
+    }
+
+    /** Restore validated combat state; unknown versions and malformed coordinates are rejected. */
+    restore(snapshot: FieldCombatSnapshot): void {
+        if (!snapshot || snapshot.version !== 1 || !snapshot.hero || !Array.isArray(snapshot.enemies) ||
+            !Array.isArray(snapshot.projectiles) || !Array.isArray(snapshot.zones)) {
+            throw new Error('Unsupported or malformed field-combat save data');
+        }
+        const finite = (n: number) => Number.isFinite(n);
+        if (![snapshot.hero.x, snapshot.hero.y, snapshot.hero.hp, snapshot.hero.maxHp].every(finite) ||
+            snapshot.enemies.some(e => ![e.x, e.y, e.hp, e.maxHp, e.speed].every(finite)) ||
+            snapshot.projectiles.some(p => ![p.x, p.y, p.vx, p.vy, p.ttl].every(finite))) {
+            throw new Error('Field-combat save contains invalid numeric state');
+        }
+        Object.assign(this.hero, snapshot.hero);
+        this.enemies.splice(0, this.enemies.length, ...snapshot.enemies.map(e => ({ ...e, target: e.target ? { ...e.target } : undefined })));
+        this.projectiles.splice(0, this.projectiles.length, ...snapshot.projectiles.map(p => ({ ...p })));
+        this.zones.splice(0, this.zones.length, ...snapshot.zones.map(z => ({ ...z })));
+        const highest = Math.max(0, ...this.enemies.map(e => e.id), ...this.projectiles.map(p => p.id), ...this.zones.map(z => z.id));
+        this.nextId = Math.max(highest + 1, Math.floor(snapshot.nextId));
     }
 
     spawnEnemy(args: Partial<Omit<FieldEnemy, 'id' | 'state'>> & Pick<FieldEnemy, 'kind' | 'x' | 'y' | 'hp'>): FieldEnemy {
