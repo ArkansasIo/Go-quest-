@@ -92,7 +92,7 @@ export interface StoryState {
     inventory?: import('./gridInventory').GridLayout;
     /** Grid layout of the personal vault's bags and backpacks. */
     vaultGrid?: import('./gridInventory').GridLayout;
-    /** Top-down action combat settings and stance; legacy mode values migrate on read. */
+    /** Turn-based combat settings and stance; legacy action and gauge values migrate on read. */
     combat?: CombatSettings;
     /** The open-world party, friends and the group for the active instance run. */
     groups?: GroupState;
