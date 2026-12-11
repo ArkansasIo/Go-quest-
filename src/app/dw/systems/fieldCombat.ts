@@ -188,7 +188,11 @@ export class FieldCombatWorld {
             } else if (e.state === 'windup' && e.timer <= 0) {
                 const target = e.target ?? { x: e.x, y: e.y };
                 const hit = length(this.hero.x - target.x, this.hero.y - target.y) <= (e.ranged ? 0.7 : 0.85) && this.hero.invulnerable <= 0;
-                if (hit) {
+                if (e.ranged) {
+                    const vx = this.hero.x - e.x, vy = this.hero.y - e.y, magnitude = Math.max(0.0001, length(vx, vy));
+                    this.spawnProjectile({ owner: 'enemy', x: e.x, y: e.y, vx: vx / magnitude * 5, vy: vy / magnitude * 5,
+                        damage: e.damage, radius: 0.14, ttl: 2.2, color: '#ff775e' });
+                } else if (hit) {
                     const toward = (e.x - this.hero.x) * this.hero.faceX + (e.y - this.hero.y) * this.hero.faceY;
                     const guarded = this.hero.guard > 0 && toward > 0;
                     const damage = guarded ? Math.max(0, Math.floor(e.damage * 0.2)) : e.damage;
@@ -212,6 +216,13 @@ export class FieldCombatWorld {
                     events.push({ type: 'projectile-hit', projectileId: p.id, enemyId: target.id, damage, killed: !this.alive(target) });
                     p.ttl = 0;
                 }
+            } else if (length(this.hero.x - p.x, this.hero.y - p.y) <= 0.28 + p.radius && this.hero.invulnerable <= 0) {
+                const toward = (p.x - this.hero.x) * this.hero.faceX + (p.y - this.hero.y) * this.hero.faceY;
+                const guarded = this.hero.guard > 0 && toward > 0;
+                const damage = guarded ? Math.max(0, Math.floor(p.damage * 0.2)) : p.damage;
+                this.hero.hp = Math.max(0, this.hero.hp - damage);
+                events.push({ type: 'enemy-hit', damage, guarded });
+                p.ttl = 0;
             }
             if (blocked(p.x, p.y, p.radius)) p.ttl = 0;
         }
