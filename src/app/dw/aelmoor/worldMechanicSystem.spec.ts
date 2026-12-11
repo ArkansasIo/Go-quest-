@@ -51,7 +51,7 @@ describe('world mechanic save orchestration', () => {
     });
 
     it('reports only active hazard phases as dangerous', () => {
-        const save = { crypt: createMapMechanicState([plate]) };
+        const save = { crypt: createMapMechanicState([ plate ]) };
         expect(isMapHazardActive(save, 'crypt', plate.id)).toBe(false);
     });
 });
