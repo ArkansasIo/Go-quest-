@@ -1,6 +1,6 @@
 # Combat systems
 
-The active combat implementation is a continuous, top-down action system inspired by the readable movement, directional attacks, projectile patterns and enemy telegraphs of classic top-down action adventures. The reference repository was used to study architecture and gameplay concepts; this project implements its own TypeScript systems and does not copy ZQuest Classic GPL-3.0 source or assets.
+The active combat implementation is a continuous, top-down action system inspired by the readable movement, directional attacks, enemy movement patterns and attack telegraphs of classic top-down action adventures. The reference repository was used to study architecture and gameplay concepts; this project implements its own TypeScript systems and does not copy ZQuest Classic GPL-3.0 source or assets.
 
 Core files:
 - `src/app/dw/systems/actionCombat.ts`: deterministic arena simulation, movement, attack arcs, dodge, guard, enemy AI and encounter events
