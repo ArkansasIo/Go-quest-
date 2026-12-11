@@ -1,33 +1,35 @@
 /**
- * Turn-based combat settings.
+ * Combat mode and shared battle modifiers.
  *
- * All encounters use the classic command-and-response battle flow. Legacy real-time
- * gauge and action-combat saves are migrated to TURN so existing characters keep
- * their progress without retaining an obsolete combat mode.
+ * All encounters use continuous top-down action combat. The legacy turn and active-time
+ * values remain in the save schema only; normalization upgrades them to ACTION so older
+ * campaigns keep their characters, equipment, progression and rewards.
  */
 import { StatMods } from './stats';
 import { JobAbility } from './jobs';
 
 export type BattleMode = 'turn' | 'realtime' | 'action';
-export const BATTLE_MODES: BattleMode[] = [ 'turn' ];
-export const BATTLE_MODE_LABEL: Record<BattleMode, string> = { turn: 'TURN-BASED', realtime: 'TURN-BASED', action: 'TURN-BASED' };
-export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
-    turn: 'Choose ATTACK, SKILL, SPELL, ITEM or DEFEND. The foe responds after thy turn.',
-    realtime: 'Legacy real-time setting migrated to turn-based combat.',
-    action: 'Legacy action-combat setting migrated to turn-based combat.',
+export const BATTLE_MODES: BattleMode[] = [ 'action' ];
+export const BATTLE_MODE_LABEL: Record<BattleMode, string> = {
+    turn: 'TOP-DOWN ACTION', realtime: 'TOP-DOWN ACTION', action: 'TOP-DOWN ACTION',
 };
-export const nextBattleMode = (_mode: BattleMode): BattleMode => 'turn';
+export const BATTLE_MODE_TEXT: Record<BattleMode, string> = {
+    turn: 'Legacy turn-based save upgraded to top-down action combat.',
+    realtime: 'Legacy gauge save upgraded to top-down action combat.',
+    action: 'Move freely, aim attacks, dodge, guard and use combat arts in real time.',
+};
+export const nextBattleMode = (_mode: BattleMode): BattleMode => 'action';
 export type Stance = 'balanced' | 'aggressive' | 'defensive';
 
 export interface CombatSettings {
     mode: BattleMode;
-    /** Retained for save compatibility; turn-based combat does not use a gauge speed. */
+    /** Retained for compatibility with existing saves and settings screens. */
     speed: number;
     auto: boolean;
     stance: Stance;
 }
-export const createCombatSettings = (): CombatSettings => ({ mode: 'turn', speed: 2, auto: false, stance: 'balanced' });
-export const normalizeBattleMode = (_mode: BattleMode | undefined): 'turn' => 'turn';
+export const createCombatSettings = (): CombatSettings => ({ mode: 'action', speed: 2, auto: false, stance: 'balanced' });
+export const normalizeBattleMode = (_mode: BattleMode | undefined): 'action' => 'action';
 
 export const STANCE_MODS: Record<Stance, StatMods> = {
     balanced: {},
@@ -40,7 +42,7 @@ export const STANCE_TEXT: Record<Stance, string> = {
     defensive: '-15% damage dealt, +20% resistance.',
 };
 
-/** Retained for compatibility with existing combat calculations and saves. */
+/** Retained for old save compatibility; action combat uses per-action cooldowns. */
 export const GAUGE_MILLIS = [ 0, 4000, 2600, 1600 ];
 export const gaugeSpeed = (agility: number, otherAgility: number, hastePct = 0): number => {
     const ratio = (agility + 10) / (otherAgility + 10);
