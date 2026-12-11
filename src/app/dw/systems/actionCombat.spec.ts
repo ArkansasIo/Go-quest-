@@ -47,6 +47,40 @@ describe('action arena', () => {
         expect(a.step(0.01, input({ attack: true })).some((e) => e.kind === 'hit')).toBe(false);
     });
 
+    it('chains three light attacks into a stronger finisher and resets after a pause', () => {
+        const a = arena();
+        const foe = a.leader;
+        foe.x = a.hero.x + 1;
+        foe.y = a.hero.y;
+        foe.timer = 99;
+        const first = a.step(0.01, input({ attack: true })).find((e) => e.kind === 'hit');
+        expect(first).toMatchObject({ mult: 1 });
+        expect(a.hero.combo).toBe(1);
+        a.step(ATTACK_COOLDOWN, NO_INPUT);
+        const second = a.step(0.01, input({ attack: true })).find((e) => e.kind === 'hit');
+        expect(second).toMatchObject({ mult: 1.15 });
+        a.step(ATTACK_COOLDOWN, NO_INPUT);
+        const third = a.step(0.01, input({ attack: true })).find((e) => e.kind === 'hit');
+        expect(third).toMatchObject({ mult: 1.4 });
+        expect(a.hero.combo).toBe(3);
+        run(a, 1);
+        expect(a.hero.combo).toBe(0);
+    });
+
+    it('makes heavy attacks a wider area finisher that clears the light combo', () => {
+        const a = arena(2);
+        for (const foe of a.foes) {
+            foe.timer = 99;
+            foe.x = a.hero.x + 1.7;
+            foe.y = a.hero.y;
+        }
+        a.hero.combo = 2;
+        const hits = a.step(0.01, input({ heavy: true })).filter((e) => e.kind === 'hit');
+        expect(hits.length).toBeGreaterThan(0);
+        expect(hits.every((e) => e.kind !== 'hit' || e.mult === 1.65)).toBe(true);
+        expect(a.hero.combo).toBe(0);
+    });
+
     it('guards only attacks coming from the direction the hero faces', () => {
         const front = arena();
         front.hero.faceX = 1;
