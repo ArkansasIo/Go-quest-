@@ -10,7 +10,7 @@ const slimeData: EnemyData = {
     str: 3, agility: 2, hp: 30, resist: {}, dodge: 0, xp: 5, gp: 4, ai: 'attackOnly',
 };
 
-describe('BattleState top-down action combat integration', () => {
+describe('BattleState turn-based combat integration', () => {
     let game: DwGame;
     beforeEach(() => {
         vi.spyOn(Math, 'random').mockReturnValue(0.5);
@@ -24,16 +24,16 @@ describe('BattleState top-down action combat integration', () => {
 
     const actionOf = (battle: BattleState) => (battle as unknown as { action?: unknown }).action;
 
-    it('constructs the top-down action arena for every standard encounter', () => {
+    it('uses the classic command battle flow for standard encounters', () => {
         const battle = new BattleState(game, 'slime');
-        expect(actionOf(battle)).toBeDefined();
+        expect(actionOf(battle)).toBeUndefined();
     });
 
-    it('upgrades saved turn and active-time settings to top-down action combat', () => {
+    it('migrates saved action and active-time settings to turn-based combat', () => {
         for (const mode of [ 'turn', 'realtime', 'action' ] as const) {
             game.story.combat = { ...createCombatSettings(), mode };
-            expect(actionOf(new BattleState(game, 'slime'))).toBeDefined();
-            expect(game.story.combat.mode).toBe('action');
+            expect(actionOf(new BattleState(game, 'slime'))).toBeUndefined();
+            expect(game.story.combat.mode).toBe('turn');
         }
     });
 });
