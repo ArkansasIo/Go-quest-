@@ -8,7 +8,7 @@ const mechanic = (kind: DungeonMechanic['kind'], id = 'test-mechanic'): DungeonM
 
 describe('dungeon mechanic runtime', () => {
     it('creates stable state and does not mutate the supplied plan', () => {
-        const plan = [ mechanic('spikeLane' )];
+        const plan = [ mechanic('spikeLane') ];
         const runtime = createMechanicRuntime(plan, 12);
         expect(runtime.tick).toBe(12);
         expect(runtime.states['test-mechanic'].phase).toBe('safe');
@@ -16,7 +16,7 @@ describe('dungeon mechanic runtime', () => {
     });
 
     it('cycles through warning, active, recovery and safe phases deterministically', () => {
-        const plan = [ mechanic('spikeLane' )];
+        const plan = [ mechanic('spikeLane') ];
         const first = createMechanicRuntime(plan);
         const offset = first.states['test-mechanic'].offset;
         const cycle = 10;
@@ -32,7 +32,7 @@ describe('dungeon mechanic runtime', () => {
 
     it('requires repeated operations for complex locks and disables them on completion', () => {
         const lock = mechanic('runeLock', 'vault-lock');
-        let runtime = createMechanicRuntime([lock]);
+        let runtime = createMechanicRuntime([ lock ]);
         for (let i = 0; i < 2; i++) {
             const result = interactWithMechanic(runtime, lock, 'interact');
             expect(result.accepted).toBe(true);
@@ -47,7 +47,7 @@ describe('dungeon mechanic runtime', () => {
 
     it('requires attacks against exposed cores and operations against consoles', () => {
         const core = mechanic('crystalReactor', 'reactor');
-        const runtime = createMechanicRuntime([core]);
+        const runtime = createMechanicRuntime([ core ]);
         expect(interactWithMechanic(runtime, core, 'interact').accepted).toBe(false);
         expect(interactWithMechanic(runtime, core, 'attack').accepted).toBe(true);
         expect(isMechanicHazardActive(runtime, 'reactor')).toBe(false);
@@ -55,7 +55,7 @@ describe('dungeon mechanic runtime', () => {
 
     it('treats warning as a cue rather than damage and only active phase as hazardous', () => {
         const spike = mechanic('spikeLane');
-        const runtime = createMechanicRuntime([spike]);
+        const runtime = createMechanicRuntime([ spike ]);
         const offset = runtime.states[spike.id].offset;
         const warning = advanceMechanicRuntime(runtime, (10 - offset) % 10, {
             warningTicks: 2, activeTicks: 2, recoveryTicks: 2, safeTicks: 4,
