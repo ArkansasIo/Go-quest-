@@ -1,30 +1,42 @@
 # Combat systems
 
-The code is in these files:
-* `src/app/dw/systems/combat.ts`: battle modes, stances, Fury and foe debuffs
-* `src/app/dw/systems/actionCombat.ts` and `src/app/dw/ActionBattle.ts`: ACTION battles
-* `src/app/dw/systems/effects.ts`: buffs, debuffs and conditions
-* `src/app/dw/systems/d20.ts`: the D20 rules
-* `src/app/dw/BattleState.ts`: the battle itself
+The active combat implementation is a continuous, top-down action system inspired by the readable movement, directional attacks, projectile patterns and enemy telegraphs of classic top-down action adventures. The reference repository was used to study architecture and gameplay concepts; this project implements its own TypeScript systems and does not copy ZQuest Classic GPL-3.0 source or assets.
 
-Settings are in CHARACTER > COMBAT, or QUESTS > COMBAT SETTINGS.
+Core files:
+- `src/app/dw/systems/actionCombat.ts`: deterministic arena simulation, movement, attack arcs, dodge, guard, enemy AI and encounter events
+- `src/app/dw/ActionBattle.ts`: input, sprite rendering, effects, boss hooks, party assistance, damage and victory/death integration
+- `src/app/dw/BattleState.ts`: encounter lifecycle, campaign rewards, status effects, equipment and boss/raid progression
+- `src/app/dw/systems/actionBoss.ts`: boss phases, barriers, drains, charges and enrage
+- `src/app/dw/systems/effects.ts`: buffs, debuffs and conditions
+- `src/app/dw/systems/battleMath.ts`: damage, critical hits, mitigation and equipment interactions
 
-## Turn-based combat
+## Primary controls
 
-Every encounter uses the classic command-based battle flow. Old action-combat and active-time gauge
-save settings are migrated to TURN-BASED automatically; no real-time action mode is selectable.
+| Input | Action |
+|---|---|
+| Arrow keys / WASD | Move in eight directions |
+| Z / J / Space | Directional weapon swing |
+| C | Heavy attack |
+| V | Guard |
+| X / K / Shift | Dodge dash with brief invulnerability |
+| 1–4 | Equipped combat arts |
+| H | Use a healing potion |
 
-Choose commands from the battle menu:
-- **ATTACK** — use the equipped weapon and resolve the attack against the current foe.
-- **SKILL** — use class abilities, combat arts and other learned techniques.
-- **SPELL** — cast an available spell using the character's resources.
-- **ITEM** — use a healing item or other consumable.
-- **DEFEND** — reduce incoming damage for the enemy response.
+Gamepad movement is read through the shared input manager. The combat scene keeps the hero and enemies visible together from a top-down camera. Facing follows movement; melee attacks use a forward arc and can hit multiple foes. Heavy attacks have a larger sweep and a separate cooldown. Dodge is directional and briefly invulnerable. Enemy attacks telegraph their impact area before resolving, so the player can reposition or dodge rather than waiting for a turn.
 
-The hero, party members and enemies resolve their turns through the existing battle rules. Damage,
-critical hits, D20 checks, status effects, equipment modifiers, boss phases, group scaling, loot,
-experience and encounter rewards remain part of the shared battle engine. Bosses, raids, trials,
-dungeons, towers and arena encounters use this same turn-based resolution.
+## Encounter systems
+
+- **Enemy movement:** melee enemies close distance; ranged enemies maintain space; pack members separate to avoid stacking.
+- **Enemy attacks:** wind-up, target marker, strike and recovery phases create readable attack windows.
+- **Combat arts:** equipped physical arts sweep an expanded area; casting arts select a nearby target and splash; nova arts heal.
+- **Boss mechanics:** charges, barriers, drain, phase changes, enrage and crushing attacks use the action clock.
+- **Party support:** companions contribute on a real-time cadence, while damage and healing still resolve through campaign systems.
+- **Progression:** damage, critical hits, weapon procs, effects, Fury, loot, XP, gold, quests and encounter completion continue through the canonical battle hooks.
+- **Accessibility:** reduced motion continues to suppress optional visual movement; UI scale and gamepad support remain available.
+
+## Save compatibility
+
+New campaigns default to `action`. Existing `turn` and `realtime` combat values are normalized to `action` when settings are read. This preserves character saves, gear, story flags and rewards while replacing the command-and-response battle flow.
 
 ## Stances
 
@@ -36,41 +48,12 @@ dungeons, towers and arena encounters use this same turn-based resolution.
 
 ## Fury and Ember Burst
 
-* **Filling Fury:** the gold bar fills from damage dealt (60 points per foe's max HP) and damage
-  taken (90 points per hero's max HP).
-* **Ember Burst:** when the bar is full, SKILL offers EMBER BURST. It strikes for triple damage,
-  leaves the foe VULNERABLE (+25% damage taken) and makes thee MIGHTY (+15% damage) for two
-  turns, and cleanses every debuff and condition on thee. It can be used again whenever Fury
-  refills.
+Fury fills from damage dealt and taken. At 100, Ember Burst becomes available through the class ability flow and applies its damage/effect package through the canonical combat resolver.
 
 ## Buffs, debuffs and conditions
 
-There are 35 effects (`effects.ts`):
-* **Buffs:** bless, haste, regen, fortify, might, barrier, mirror, focus, frenzy, thornskin and more.
-* **Debuffs:** burning, bleeding, venom, frostbite, shocked, weakened, vulnerable, sundered, slowed and doomed.
-* **Conditions:** poisoned, blinded, stunned, paralyzed, asleep, silenced, marked and cursed.
+Effects tick continuously on the action clock. Damage over time, healing over time and expiration are advanced during the encounter rather than waiting for a command turn.
 
-Effects tick on the action clock (one authored duration unit = 1.5 seconds). Damage over time, healing over time and expiration are advanced continuously.
+## Remaining map-world integration
 
-**Where effects come from:** job and racial abilities, skill cores, supplies and weapon procs
-apply them. Monsters now inflict a debuff that suits them, with a 20% chance per hit (30% for
-bosses):
-
-| Monster | Debuff |
-|---|---|
-| fire monsters | burning |
-| scorpions, serpents, oozes | venom |
-| frost monsters | frostbite |
-| beasts | bleeding |
-| undead | weakened |
-| storm wisps | shocked |
-
-**Display:** active effects show beside the battle, buffs in green and debuffs in red. The
-foe's effects show above it.
-
-## Rules layers
-
-* **Classic Dragon Warrior damage**, with substats on top: damage %, crit, haste, dodge, block,
-  lifesteal, thorns and resistances (`battleMath.ts`).
-* **Optional D20 rules:** attack rolls against AC, saving throws and death saves
-  (see [CAMPAIGN_AND_D20.md](CAMPAIGN_AND_D20.md)).
+The current encounter arena is a dedicated top-down combat scene. A later field-combat phase can move enemies and hitboxes directly onto the roaming map, sharing tile collision and world coordinates. This PR does not claim that full seamless field-combat integration is complete.
